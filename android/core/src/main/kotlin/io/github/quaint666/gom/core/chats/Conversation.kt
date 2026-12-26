@@ -29,6 +29,8 @@ data class Conversation(
     /** This person's place in a group: "leader", "deputy" or "member". */
     val role: String? = null,
     val memberCount: Int = 0,
+    /** How far this person's devices have said they have it (DLV-10); null when the server did not say. */
+    val deliveredSeq: Long? = null,
 ) {
     val announcements: Boolean get() = kind == "announce"
     val group: Boolean get() = kind == "group"
@@ -50,6 +52,7 @@ data class Conversation(
                 row.opt("hidden") == true, row.opt("wordsHidden") == true, row.text("myPalette") ?: row.text("palette"),
                 row.optJSONObject("lastMessage")?.let(::lastOf),
                 peer?.takeIf { it.opt("deleted") != true }?.text("id"), row.text("role"), (row.number("memberCount") ?: 0).toInt(),
+                row.number("deliveredSeq"),
             )
         }
 

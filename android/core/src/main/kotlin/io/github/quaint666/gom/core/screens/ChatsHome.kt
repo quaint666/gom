@@ -2,7 +2,6 @@ package io.github.quaint666.gom.core.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,12 +29,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -51,6 +45,7 @@ import io.github.quaint666.gom.core.live.dial
 import io.github.quaint666.gom.core.live.watchNetwork
 import io.github.quaint666.gom.core.number
 import io.github.quaint666.gom.core.say
+import io.github.quaint666.gom.core.thread.Reporting
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -80,8 +75,15 @@ internal fun lasting(on: Boolean): Boolean {
 private const val CLOCK_MS = 30_000L
 
 /** The socket and the list it feeds, one pair for as long as the person's chats are on screen. */
-private class Chats(gom: Gom, me: Me) : AutoCloseable {
+private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
     private val timers = PhoneTimers()
+    val reporting = Reporting { path, body -> gom.http.send("POST", path, body).ok }
+    /** The conversation on screen, which the socket's frames also go to. */
+    @Volatile
+    var thread: OpenThread? = null
+        private set
+
+    fun show(chat: String): OpenThread = thread?.takeIf { it.chat == chat } ?: OpenThread(gom, chat).also { thread = it }
     val list: ChatList = ChatList(me.id, gom.chats, { gom.http.get("/api/conversations") }, timers, { live.send(it) },
         { gom.client.kept()?.limits?.number("listPreviewChars") ?: 0 })
     val live: Live = Live(gom.http.dial(), timers, object : LiveListener {
@@ -89,9 +91,14 @@ private class Chats(gom: Gom, me: Me) : AutoCloseable {
             // The server may have been restarted with other limits, or serve this app no longer.
             gom.client.read()
             list.connected()
+            // What the others have read and received may have moved while there was no connection.
+            thread?.loadReads()
         }
 
-        override fun frame(text: String) = list.frame(text)
+        override fun frame(text: String) {
+            list.frame(text)
+            thread?.frame(text)
+        }
 
         override fun lost() = list.lost()
 
@@ -159,6 +166,11 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
     LaunchedEffect(state) {
         now = System.currentTimeMillis()
         if (state.ended || state.failure?.code == "app_update_required") ended()
+        // Whatever the list took may be of the open chat too; and what it shows has reached this device (DLV-10).
+        withContext(Dispatchers.IO) {
+            chats.thread?.thread?.reread()
+            chats.reporting.listed(state.chats.orEmpty())
+        }
     }
 
     val offline = lasting(state.offline)
@@ -167,7 +179,8 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
     Box(Modifier.fillMaxSize().background(look.colour(look.pair.bg))) {
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             if (chat != null) {
-                ConversationStandIn(titleOf(chat)) { open = null }
+                val shown = remember(chats, chat.id) { chats.show(chat.id) }
+                ConversationScreen(gom, me, chat, shown, chats.reporting, offline, now) { open = null }
                 return@Column
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -181,23 +194,6 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
             Tabs(settings) { settings = it }
         }
         if (chat == null && !settings) ListMenu(tab, gom, list, state, now)
-    }
-}
-
-/** A conversation's name and the way back, until the chat screen is built. */
-@Composable
-private fun ConversationStandIn(title: String, back: () -> Unit) {
-    val words = LocalWords.current
-    val look = LocalLook.current
-    BackHandler { back() }
-    Row(Modifier.fillMaxWidth().background(look.colour(look.pair.surface)).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier.size(48.dp).clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button, onClick = back)
-                .semantics { contentDescription = words.common.back },
-            contentAlignment = Alignment.Center,
-        ) { Icon(look.colour(look.pair.text), "M15 5l-7 7 7 7") }
-        BasicText(title, Modifier.weight(1f).semantics { heading() }, style = style(look.pair.text, 18, FontWeight.SemiBold), maxLines = 1,
-            overflow = TextOverflow.Ellipsis)
     }
 }
 
