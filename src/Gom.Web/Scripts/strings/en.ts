@@ -766,6 +766,7 @@ export const en: Strings = {
     forgotNote: 'Ask the owner of your Gom to send you a link to reset it.',
     twoStepTitle: 'Two-step sign-in',
     twoStepAsk: 'Enter the 6-digit code your authenticator app shows now.',
+    twoStepAskBackup: 'Enter your backup code.',
     backupCode: 'Backup code',
     useBackup: 'Use a backup code',
     usePhoneCode: 'Use the 6-digit code',

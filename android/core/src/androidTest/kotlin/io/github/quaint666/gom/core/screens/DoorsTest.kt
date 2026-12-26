@@ -328,6 +328,21 @@ class DoorsTest {
         assertEquals("OLD1", sent("POST /api/reset").getString("code"))
     }
 
+    // Requirement: ACC-38
+    @Test
+    fun back_from_a_reset_link_opened_while_signed_in_returns_to_the_chats() {
+        signedIn()
+        answer("GET /api/conversations", 200, "[]")
+        answer("GET /api/reset", 200, """{"gomId":"minh_tam","twoStep":false}""")
+        open(DoorLink.Reset("t"))
+        screen.await("Save password")
+
+        screen.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+
+        screen.await("Settings")
+        screen.words("Save password").assertDoesNotExist()
+    }
+
     // Requirement: INV-12
     @Test
     fun a_dead_reset_link_says_so() {

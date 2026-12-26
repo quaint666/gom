@@ -89,7 +89,8 @@ private const val NOTE_MS = 4_000L
  */
 @Composable
 fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, reporting: Reporting, offline: Boolean, now: Long,
-    writing: Writing, back: () -> Unit, retry: (String) -> Unit, discard: (String) -> Unit, send: (String, Quote?) -> Unit) {
+    writing: Writing, back: () -> Unit, retry: (String) -> Unit, discard: (String) -> Unit, reconnect: () -> Unit,
+    send: (String, Quote?) -> Unit) {
     val words = LocalWords.current
     val scope = rememberCoroutineScope()
     val state = open.state
@@ -169,7 +170,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
 
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         Header(chat, gom, back)
-        if (offline) Offline(words.chat.offline)
+        if (offline) Offline(words.chat.offline, reconnect)
         val messages = state.messages
         Column(Modifier.padding(horizontal = 12.dp)) {
             ErrorBox(state.failure?.takeIf { messages.isNullOrEmpty() }?.let { words.say(it) })

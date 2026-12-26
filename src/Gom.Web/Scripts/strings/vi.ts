@@ -771,6 +771,7 @@ export const vi = {
     forgotNote: 'Hãy nhờ chủ Gom của bạn gửi một liên kết đặt lại mật khẩu.',
     twoStepTitle: 'Xác minh hai bước',
     twoStepAsk: 'Nhập mã 6 số đang hiện trong ứng dụng xác thực của bạn.',
+    twoStepAskBackup: 'Nhập mã dự phòng của bạn.',
     backupCode: 'Mã dự phòng',
     useBackup: 'Dùng mã dự phòng',
     usePhoneCode: 'Dùng mã 6 số',

@@ -40,6 +40,17 @@ class LiveTest {
         }
     }
 
+    // Requirement: PLT-5
+    @Test
+    fun trying_again_by_hand_connects_at_once() {
+        live.start()
+        last.failed(null)
+
+        live.retryNow()
+
+        assertEquals(2, opened.size)
+    }
+
     // Requirement: DLV-13
     @Test
     fun once_connected_the_waits_start_again_from_a_second() {

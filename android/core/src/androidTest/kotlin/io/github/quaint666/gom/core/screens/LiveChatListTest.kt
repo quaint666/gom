@@ -2,6 +2,8 @@ package io.github.quaint666.gom.core.screens
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.lifecycle.Lifecycle
 import io.github.quaint666.gom.core.chats.chat
@@ -76,6 +78,23 @@ class LiveChatListTest {
 
         fun top(words: String) = screen.onNode(hasText(words)).fetchSemanticsNode().boundsInRoot.top
         assert(top("Hoa") < top("Lan"))
+    }
+
+    // Requirement: PLT-5
+    @Test
+    fun the_no_connection_bar_has_a_retry_that_connects_again() {
+        server.forget("GET /ws")
+        val gom = phone.gom()
+        screen.setContent { GomScreens(gom, browse = {}, update = {}) }
+        screen.await("see you")
+        screen.await("Try again")
+        server.socket(listener)
+
+        // Not `tap`: the bar is not in anything that scrolls.
+        screen.onNode(hasText("Try again") and hasClickAction()).performClick()
+
+        socket()
+        screen.waitUntil(10_000) { screen.onAllNodes(hasText("Try again")).fetchSemanticsNodes().isEmpty() }
     }
 
     // Requirement: DLV-12

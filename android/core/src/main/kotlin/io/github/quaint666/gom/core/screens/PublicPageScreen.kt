@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
+import io.github.quaint666.gom.core.isGomStart
 import io.github.quaint666.gom.core.isPublicPage
 import io.github.quaint666.gom.core.publicPage
 
@@ -63,8 +64,10 @@ fun PublicPageScreen(origin: String, name: String, language: String, close: () -
                     CookieManager.getInstance().setAcceptCookie(false)
                     webViewClient = object : WebViewClient() {
                         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                            if (isPublicPage(origin, request.url.toString())) return false
-                            browse(request.url.toString().toUri())
+                            val address = request.url.toString()
+                            if (isPublicPage(origin, address)) return false
+                            // The page's own way back returns to the screen under it (ACC-39).
+                            if (isGomStart(origin, address)) close() else browse(address.toUri())
                             return true
                         }
 

@@ -85,12 +85,12 @@ sealed interface ListShown {
  */
 @Composable
 fun ChatListScreen(state: ChatList.State, shown: ListShown, typed: TextFieldState, context: RowContext, scroll: LazyListState,
-    refreshing: Boolean, refresh: () -> Unit, filter: (Boolean) -> Unit, start: (Person) -> Unit, note: String?) {
+    refreshing: Boolean, refresh: () -> Unit, filter: (Boolean) -> Unit, start: (Person) -> Unit, note: String?, retry: () -> Unit) {
     val words = LocalWords.current
     val look = LocalLook.current
     Column(Modifier.fillMaxSize()) {
         Brand(Modifier.fillMaxWidth().background(look.colour(look.pair.surface)).padding(horizontal = 14.dp, vertical = 12.dp), mark = 28.dp)
-        if (state.offline) Offline(words.chat.offline)
+        if (state.offline) Offline(words.chat.offline, retry)
         val chats = state.chats
         if (!chats.isNullOrEmpty()) {
             SearchBox(typed)
@@ -180,11 +180,12 @@ private fun Empty(modifier: Modifier, title: String, lead: String) {
 
 /** There is no connection: what is shown is what the phone kept (MSG-62). */
 @Composable
-internal fun Offline(said: String) {
+internal fun Offline(said: String, retry: () -> Unit) {
     val look = LocalLook.current
     Row(Modifier.fillMaxWidth().background(look.colour(Colours.warnBg)).padding(horizontal = 14.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(look.colour(Colours.warnText), *WIFI_OFF, size = 20.dp)
-        BasicText(said, style = style(Colours.warnText, 14))
+        BasicText(said, Modifier.weight(1f), style = style(Colours.warnText, 14))
+        LinkWords(LocalWords.current.common.retry, strong = true, act = retry)
     }
 }

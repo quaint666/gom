@@ -188,6 +188,11 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
         }
     })
 
+    /** Off the screen's thread, as connecting reads the sign-in from the disk. */
+    fun reconnect() {
+        timers.later(0) { live.retryNow() }
+    }
+
     override fun close() {
         outbox.pause()
         work.cancel()
@@ -269,7 +274,7 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
         if (chat != null) {
             val shown = remember(chats, chat.id) { chats.show(chat.id) }
             ConversationScreen(gom, me, chat, shown, chats.reporting, offline, now, writings.getOrPut(chat.id) { Writing() },
-                back = { open = null }, retry = chats::retry, discard = chats::discard) { body, reply -> chats.send(chat.id, body, reply) }
+                back = { open = null }, retry = chats::retry, discard = chats::discard, reconnect = chats::reconnect) { body, reply -> chats.send(chat.id, body, reply) }
         } else Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (settings) {
@@ -278,7 +283,7 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
                 } else {
                     Column {
                         AccountNotices(gom, chats.news) { notMe = true; settings = true }
-                        ListTab(tab, gom, me, list, state.copy(offline = offline), now) { open = it }
+                        ListTab(tab, gom, me, list, state.copy(offline = offline), now, chats::reconnect) { open = it }
                     }
                 }
             }
