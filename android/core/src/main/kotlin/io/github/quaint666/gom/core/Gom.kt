@@ -2,24 +2,26 @@ package io.github.quaint666.gom.core
 
 import android.content.Context
 import android.os.Build
+import io.github.quaint666.gom.Shares
 import io.github.quaint666.gom.core.calls.NoCalls
 import io.github.quaint666.gom.core.calls.PhoneCalls
 import io.github.quaint666.gom.core.e2e.PhoneKeys
 import io.github.quaint666.gom.core.notify.NoNotices
 import io.github.quaint666.gom.core.notify.PhoneNotices
-import io.github.quaint666.gom.Shares
+import io.github.quaint666.gom.core.send.Tray
+import io.github.quaint666.gom.core.send.scheduleUploads
 import io.github.quaint666.gom.core.share.NoShortcuts
 import io.github.quaint666.gom.core.share.PhoneShortcuts
 import io.github.quaint666.gom.core.share.Sharing
 import io.github.quaint666.gom.core.share.ShortcutPlace
-import io.github.quaint666.gom.core.send.Tray
-import io.github.quaint666.gom.core.send.scheduleUploads
 import io.github.quaint666.gom.core.sound.AndroidMic
 import io.github.quaint666.gom.core.sound.AndroidSpeaker
 import io.github.quaint666.gom.core.sound.Player
 import io.github.quaint666.gom.core.sound.Voice
 import io.github.quaint666.gom.core.stickers.Recents
 import io.github.quaint666.gom.core.stickers.StickerArt
+import io.github.quaint666.gom.core.video.AndroidVideoCodec
+import io.github.quaint666.gom.core.video.VideoMaker
 import io.github.quaint666.gom.shared.Lists
 import java.io.File
 
@@ -30,7 +32,7 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
     val doors = Doors(http, account)
     val pictures = Pictures(http)
     val attachments = AttachmentPictures(http)
-    val tray = Tray(http, File(kept.folder, "tray"))
+    val tray = Tray(http, File(kept.folder, "tray"), VideoMaker(AndroidVideoCodec()))
     val player = Player()
     val stickers = StickerArt(http, File(kept.folder, "stickers"))
     val recents = Recents(File(kept.folder, "recents.json"))

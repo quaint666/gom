@@ -454,6 +454,14 @@ drawn again as a JPEG first) and goes up two at a time by a job of Android's `Jo
 after the app is left and is run again when the server was not reached. Once all are up, Send puts them in the outbox with the
 words, and the message names its uploads.
 
+**Video in the app** (unencrypted chats; `android/core/src/main/kotlin/io/github/quaint666/gom/core/video/`). A picked video is
+copied whole into the tray and made ready by the upload job, one at a time, before it goes up (`VideoMaker`): planned by its
+length as the pages plan it (`VideoPlan.kt`), then decoded, drawn smaller with OpenGL and encoded again with Android's own codecs
+(`AndroidVideoCodec`; AAC sound is copied as it is). Where the phone cannot, the original goes if it fits, one that is not an MP4
+only as a copy in a new MP4. Whatever goes is cleaned of location and times on the phone (`Mp4Clean.kt`, the pages' vectors). A
+still picture follows the upload. In a message a video is its still picture with its length; it plays full screen in the viewer
+(`screens/VideoPage.kt`, Android's `MediaPlayer`), asked a piece at a time and held in memory only (`StreamedVideo`).
+
 **Files and voice messages in the app** (unencrypted chats). "+" offers Android's photo picker or its file picker; a file waits
 in the same tray. A received file is a card (`android/core/src/main/kotlin/io/github/quaint666/gom/core/screens/FileRows.kt`) and is written to the phone only when saved, streamed into a
 `Gom` folder chosen by its type (`screens/Saving.kt`); an app file is asked about first. A sound plays through one player for the

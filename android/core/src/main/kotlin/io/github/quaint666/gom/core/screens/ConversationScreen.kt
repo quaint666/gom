@@ -179,7 +179,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
             }
         }
     }
-    val pickPictures = rememberPicturePicker(::add)
+    val pickPictures = rememberPicturePicker(videos = true, picked = ::add)
     val pickFiles = rememberFilePicker(::add)
     val attach = Attach(tray, { adding = true }) { TrayStrip(tray, gom.tray) { words.saySettings(Failure(it), limits) } }
     // A conversation that is no longer the person's takes what was chosen for it (MED-39).
@@ -330,7 +330,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
         })
     }
     if (adding) Sheet(words.chat.attach, { adding = false }) {
-        Choice(words.stickers.addPictures) { adding = false; pickPictures() }
+        Choice(words.chat.picturesAndVideos) { adding = false; pickPictures() }
         Choice(words.common.file) { adding = false; pickFiles() }
     }
     pack?.let { code ->

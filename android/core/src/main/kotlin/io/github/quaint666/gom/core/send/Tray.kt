@@ -3,8 +3,12 @@ package io.github.quaint666.gom.core.send
 import io.github.quaint666.gom.core.Answer
 import io.github.quaint666.gom.core.GomHttp
 import io.github.quaint666.gom.core.items
+import io.github.quaint666.gom.core.number
 import io.github.quaint666.gom.core.text
 import io.github.quaint666.gom.core.thread.Attached
+import io.github.quaint666.gom.core.video.Ready
+import io.github.quaint666.gom.core.video.VideoMaker
+import io.github.quaint666.gom.core.video.mp4Name
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -16,19 +20,22 @@ import kotlin.concurrent.thread
 import okhttp3.MediaType
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.asRequestBody
 import okio.BufferedSink
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
-/** Where a picture in the tray has got to. */
-enum class Upload { WAITING, SENDING, UP, FAILED }
+/** Where a picture in the tray has got to. [PREPARING]: a video being made ready before it goes up (MED-9). */
+enum class Upload { WAITING, PREPARING, SENDING, UP, FAILED }
 
 /** A picture chosen for the next message of a chat. [error] is the server's code; [progress] goes from 0 to 1. */
 data class TrayItem(val key: String, val chat: String, val name: String, val state: Upload, val error: String? = null,
     val progress: Float = 0f, val attached: Attached? = null,
     /** A voice message: its send was already tapped, so it goes by itself once it is up, apart from what else waits. */
-    val voice: Boolean = false)
+    val voice: Boolean = false,
+    /** A video still to be made ready: the most bytes it may then have, 0 setting no limit. Null for anything else. */
+    val videoMost: Long? = null)
 
 /** How many go up at the same time (MED-22). */
 private const val AT_ONCE = 2
@@ -38,19 +45,22 @@ private const val CHUNK = 64 * 1024
 /** How far an upload moves before the screen hears of it. */
 private const val STEP = 0.05f
 private val OCTETS = "application/octet-stream".toMediaType()
+private val JPEG = "image/jpeg".toMediaType()
 
 /**
  * The pictures and files chosen, and voice messages, not yet in a message (MED-22, MED-33): each copied into [folder], a private one that no backup reaches,
  * so that the screen turning, leaving the app or Android ending it loses none. [upload] sends up what waits; [kick] asks for it to
  * be run, which the app does as a background job of Android. Blocks: never on the main thread.
  */
-class Tray(private val http: GomHttp, private val folder: File) {
+class Tray(private val http: GomHttp, private val folder: File, private val video: VideoMaker? = null) {
     private class Entry(val owner: String, var item: TrayItem)
 
     private val index = File(folder, "tray.json")
     private val entries: MutableList<Entry> by lazy { read() }
     private val listeners = CopyOnWriteArrayList<() -> Unit>()
     private val run = Any()
+    /** One video is made ready at a time: a phone has few encoders. */
+    private val making = Any()
     private var running = false
 
     @Volatile
@@ -71,24 +81,38 @@ class Tray(private val http: GomHttp, private val folder: File) {
     /** The file of a waiting one, for its preview. */
     fun file(key: String): File = File(folder, key)
 
+    /** The still picture of a waiting video, once it has been made ready. */
+    fun still(key: String): File = File(folder, "$key.jpg")
+
+    private fun made(key: String): File = File(folder, "$key.mp4")
+
+    private fun erase(key: String) {
+        file(key).delete()
+        still(key).delete()
+        made(key).delete()
+    }
+
     /**
      * Copies what was chosen into the tray. One over [most] bytes is not kept and says so; [most] of 0 sets no limit.
-     * True when it is kept to be sent up.
+     * True when it is kept to be sent up. A video ([isVideo]) is kept whole however large, and [most] is what it may have once
+     * it has been made ready.
      */
-    fun add(owner: String, chat: String, name: String, most: Long, source: InputStream, voice: Boolean = false): Boolean {
+    fun add(owner: String, chat: String, name: String, most: Long, source: InputStream, voice: Boolean = false,
+        isVideo: Boolean = false): Boolean {
+        val copied = if (isVideo) 0 else most
         val key = UUID.randomUUID().toString()
         folder.mkdirs()
         val fits = try {
             file(key).outputStream().use { out ->
                 val buffer = ByteArray(CHUNK)
                 var written = 0L
-                while (most <= 0 || written <= most) {
+                while (copied <= 0 || written <= copied) {
                     val read = source.read(buffer)
                     if (read < 0) break
                     out.write(buffer, 0, read)
                     written += read
                 }
-                most <= 0 || written <= most
+                copied <= 0 || written <= copied
             }
         } catch (_: IOException) {
             file(key).delete()
@@ -100,7 +124,7 @@ class Tray(private val http: GomHttp, private val folder: File) {
             fail(owner, chat, name, "too_large")
             return false
         }
-        put(owner, TrayItem(key, chat, name, Upload.WAITING, voice = voice))
+        put(owner, TrayItem(key, chat, name, Upload.WAITING, voice = voice, videoMost = most.takeIf { isVideo }))
         wake()
         return true
     }
@@ -138,7 +162,7 @@ class Tray(private val http: GomHttp, private val folder: File) {
             val up = entries.filter { it.owner == owner && it.item.voice && it.item.state == Upload.UP && it.item.attached != null }
             val taken = up.map { take(it.item.chat, it.item.attached!!) }
             entries.removeAll(up)
-            for (entry in up) file(entry.item.key).delete()
+            for (entry in up) erase(entry.item.key)
             if (up.isNotEmpty()) write()
             taken
         }
@@ -206,6 +230,7 @@ class Tray(private val http: GomHttp, private val folder: File) {
 
     /** Sends one. Null when it is settled; otherwise it waits, and whether trying again by itself can help. */
     private fun send(key: String): Boolean? {
+        if (!prepare(key)) return null
         val item = synchronized(this) { entries.firstOrNull { it.item.key == key }?.item } ?: return null
         val name = URLEncoder.encode(item.name, "UTF-8")
         val chat = item.chat.filter { it.isLetterOrDigit() || it == '-' }
@@ -217,6 +242,7 @@ class Tray(private val http: GomHttp, private val folder: File) {
             Answer(0, "")
         }
         val attached = if (answer.ok) try { Attached.of(JSONObject(answer.body)) } catch (_: JSONException) { null } else null
+        if (attached?.kind == "video") attached.id?.let { sendStill(it, key) }
         // No connection, or a server that is busy or away, is waited out; a sign-in or an app that is over waits for what comes after.
         val away = answer.status == 0 || answer.status == 429 || answer.status >= 500 || (answer.ok && attached == null)
         val over = answer.status == 401 || answer.appTooOld
@@ -231,6 +257,54 @@ class Tray(private val http: GomHttp, private val folder: File) {
         }
         tell()
         return if (away) true else if (over) false else null
+    }
+
+    /**
+     * Makes a video ready, if this one is a video that is not (MED-9): the file in the tray is then what goes up. False when there
+     * is nothing to send now.
+     */
+    private fun prepare(key: String): Boolean {
+        synchronized(making) {
+            val most = synchronized(this) { entries.firstOrNull { it.item.key == key }?.item }?.videoMost ?: return true
+            fun gone() = stopped || synchronized(this) { entries.none { it.item.key == key } }
+            note(key) { it.copy(state = Upload.PREPARING, progress = 0f) }
+            var ready = if (gone()) Ready.Stopped
+                else video?.make(file(key), made(key), still(key), most, { progress(key, it) }, ::gone) ?: Ready.Refused("video_cannot_shrink")
+            if (ready == Ready.Made && !made(key).renameTo(file(key))) ready = Ready.Refused("video_cannot_shrink")
+            note(key) {
+                when (val now = ready) {
+                    Ready.Made -> it.copy(state = Upload.SENDING, progress = 0f, name = mp4Name(it.name), videoMost = null)
+                    is Ready.Refused -> it.copy(state = Upload.FAILED, progress = 0f, error = now.code)
+                    Ready.Stopped -> it.copy(state = Upload.WAITING, progress = 0f)
+                }
+            }
+            if (ready != Ready.Made) {
+                made(key).delete()
+                // Taken out while it was being made: nothing of it stays.
+                if (synchronized(this) { entries.none { it.item.key == key } }) erase(key)
+            }
+            return ready == Ready.Made
+        }
+    }
+
+    private fun note(key: String, change: (TrayItem) -> TrayItem) {
+        synchronized(this) {
+            val entry = entries.firstOrNull { it.item.key == key } ?: return
+            entry.item = change(entry.item)
+            write()
+        }
+        tell()
+    }
+
+    /** A video's still picture, which only its sender can give, before it is in a message; without one it still plays. */
+    private fun sendStill(attachment: String, key: String) {
+        val picture = still(key)
+        if (!picture.isFile || !attachment.all { it.isLetterOrDigit() || it == '-' }) return
+        try {
+            http.execute(http.request("/api/attachments/$attachment/poster").put(picture.asRequestBody(JPEG)).build()).close()
+        } catch (_: IOException) {
+            // The video is up: it is not sent again for its still.
+        }
     }
 
     private fun body(key: String): RequestBody = object : RequestBody() {
@@ -278,7 +352,7 @@ class Tray(private val http: GomHttp, private val folder: File) {
             val gone = entries.filter(which)
             if (gone.isEmpty()) return
             entries.removeAll(gone)
-            for (entry in gone) file(entry.item.key).delete()
+            for (entry in gone) erase(entry.item.key)
             write()
         }
         tell()
@@ -292,7 +366,7 @@ class Tray(private val http: GomHttp, private val folder: File) {
             val item = entry.item
             all.put(JSONObject().put("owner", entry.owner).put("key", item.key).put("chat", item.chat).put("name", item.name)
                 .put("state", item.state.name).put("error", item.error).put("attached", item.attached?.json())
-                .put("voice", item.voice))
+                .put("voice", item.voice).put("videoMost", item.videoMost))
         }
         try {
             folder.mkdirs()
@@ -318,9 +392,9 @@ class Tray(private val http: GomHttp, private val folder: File) {
             Entry(json.text("owner") ?: return@mapNotNull null, TrayItem(key, json.text("chat") ?: return@mapNotNull null,
                 json.text("name").orEmpty(),
                 // One that was on its way when the app ended goes again.
-                if (state == Upload.SENDING) Upload.WAITING else state,
+                if (state == Upload.SENDING || state == Upload.PREPARING) Upload.WAITING else state,
                 json.text("error"), if (state == Upload.UP) 1f else 0f, json.optJSONObject("attached")?.let(Attached::of),
-                json.opt("voice") == true))
+                json.opt("voice") == true, json.number("videoMost")))
         }.toMutableList()
     }
 }
