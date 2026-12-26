@@ -98,7 +98,7 @@ class ChatInfoTest {
 
         screen.tap("Search messages")
 
-        screen.waitUntil(10_000) { screen.onAllNodes(hasContentDescription("Search words")).fetchSemanticsNodes().isNotEmpty() }
+        screen.waitUntil(10_000) { screen.onAllNodes(hasContentDescription("Words to search for")).fetchSemanticsNodes().isNotEmpty() }
     }
 
     // Requirement: MSG-14
