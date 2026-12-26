@@ -1,10 +1,12 @@
 package io.github.quaint666.gom.core.screens
 
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -38,8 +40,7 @@ private data class Shown(val state: Account.State, val backupCode: String? = nul
  */
 @Composable
 fun GomScreens(gom: Gom, browse: (Uri) -> Unit, update: () -> Unit, link: DoorLink? = null, linkDone: () -> Unit = {}) {
-    var language by remember { mutableStateOf(gom.kept.language) }
-    var palette by remember { mutableStateOf(gom.kept.palette) }
+    val appearance = remember(gom) { Appearance(gom.kept) }
     var tooOld by remember { mutableStateOf(gom.http.tooOld) }
     /** How often a backup code has been said saved. */
     var saves by remember { mutableIntStateOf(0) }
@@ -57,7 +58,7 @@ fun GomScreens(gom: Gom, browse: (Uri) -> Unit, update: () -> Unit, link: DoorLi
             shown = withContext(Dispatchers.IO) {
                 gom.account.keptMe()?.let { Shown(Account.State.SignedIn(it), gom.account.backupCode(it.id)) }
             }
-            if (shown != null) language = gom.kept.language
+            if (shown != null) appearance.reload()
         }
         val before = saves
         var asked = withContext(Dispatchers.IO) {
@@ -68,8 +69,7 @@ fun GomScreens(gom: Gom, browse: (Uri) -> Unit, update: () -> Unit, link: DoorLi
         if (saves != before) asked = asked.copy(backupCode = null)
         // With no answer, what is on screen from the phone stays; the list says that there is no connection.
         if (asked.state !is Account.State.Unreachable || shown?.state !is Account.State.SignedIn) shown = asked
-        language = gom.kept.language
-        palette = gom.kept.palette
+        appearance.reload()
         tooOld = gom.http.tooOld
     }
 
@@ -95,10 +95,10 @@ fun GomScreens(gom: Gom, browse: (Uri) -> Unit, update: () -> Unit, link: DoorLi
         onPauseOrDispose { asked.cancel() }
     }
 
-    GomLook(language, palette) {
+    CompositionLocalProvider(LocalAppearance provides appearance, LocalBrowse provides browse) { GomLook(appearance.language, appearance.palette, appearance.shade) {
         val words = LocalWords.current
         UpdateGate(tooOld, update = {
-            UpdateScreen(words, palette, gom.account::signOutResult, onSignedOut = ::signedOut, update)
+            UpdateScreen(words, appearance.palette, gom.account::signOutResult, onSignedOut = ::signedOut, update)
         }) {
             val open = page
             if (open != null) {
@@ -107,7 +107,7 @@ fun GomScreens(gom: Gom, browse: (Uri) -> Unit, update: () -> Unit, link: DoorLi
             }
             val now = shown ?: return@UpdateGate
             val foot = @Composable {
-                LanguageChoice(LocalLanguage.current) { gom.kept.language = it; language = it }
+                LanguageChoice(LocalLanguage.current) { appearance.speak(it) }
                 PublicLinks { page = it }
             }
             val me = (now.state as? Account.State.SignedIn)?.me
@@ -132,10 +132,13 @@ fun GomScreens(gom: Gom, browse: (Uri) -> Unit, update: () -> Unit, link: DoorLi
             if (me != null && me.standing != "member") {
                 WaitingScreen(gom, me, check = { check() }, gone = ::signedOut) { page = it }
             } else if (link is DoorLink.Join) {
+                // Signed in, Back leaves the link's screen for the chats, not the app (ACC-38).
+                BackHandler(enabled = me != null, onBack = ::closeLink)
                 kept.SaveableStateProvider(link.toString()) {
                     JoinScreen(gom, link.token, joined = { entered(it, isNew = true) }, signIn = ::closeLink, read = { page = it }, foot = foot)
                 }
             } else if (link is DoorLink.Reset) {
+                BackHandler(enabled = me != null, onBack = ::closeLink)
                 kept.SaveableStateProvider(link.toString()) {
                     ResetScreen(gom, link.token, saved = { entered(null, isNew = false) }, signIn = ::closeLink, foot = foot)
                 }
@@ -159,7 +162,7 @@ fun GomScreens(gom: Gom, browse: (Uri) -> Unit, update: () -> Unit, link: DoorLi
                                 kept.removeState("sign-in")
                                 scope.launch { refresh() }
                             },
-                            foot = { LanguageChoice(LocalLanguage.current) { gom.kept.language = it; language = it } },
+                            foot = { LanguageChoice(LocalLanguage.current) { appearance.speak(it) } },
                         ) {
                             if (open) {
                                 Hint(words.account.noAccount, centred = true)
@@ -189,6 +192,7 @@ fun GomScreens(gom: Gom, browse: (Uri) -> Unit, update: () -> Unit, link: DoorLi
                     } else if (into != null) {
                         WelcomeScreen(gom, state.me.displayName, into, help = { page = "help" }) { welcome = null }
                     } else if (link is DoorLink.Add) {
+                        BackHandler(onBack = ::closeLink)
                         kept.SaveableStateProvider(link.toString()) { AddScreen(gom, link.gomId, leave = ::closeLink) }
                     } else {
                         ChatsHome(gom, state.me, gom.account::signOut, ::signedOut) { scope.launch { check() } }
@@ -196,7 +200,7 @@ fun GomScreens(gom: Gom, browse: (Uri) -> Unit, update: () -> Unit, link: DoorLi
                 }
             }
         }
-    }
+    } }
 }
 
 @Composable

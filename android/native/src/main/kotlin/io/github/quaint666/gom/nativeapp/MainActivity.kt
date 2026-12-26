@@ -43,7 +43,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun browse(address: Uri) {
-        if (address.scheme == "https" || address.scheme == "mailto") start(Intent(Intent.ACTION_VIEW, address))
+        // "otpauth" opens the authenticator app (ACC-42).
+        if (address.scheme == "https" || address.scheme == "mailto" || address.scheme == "otpauth") start(Intent(Intent.ACTION_VIEW, address))
     }
 
     /** A phone with nothing that opens it: nothing happens. */

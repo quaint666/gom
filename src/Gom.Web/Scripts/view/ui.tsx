@@ -58,7 +58,7 @@ export function PasswordField(o: PasswordFieldProps) {
  * A two-step code: the phone's 6 digits, on a number pad. Its link swaps in a text field for the backup code; `digitsOnly` leaves
  * the link out, where no backup code exists yet.
  */
-export function CodeField(o: { value: string; onInput: (value: string) => void; hint?: string; id?: string; digitsOnly?: boolean }) {
+export function CodeField(o: { value: string; onInput: (value: string) => void; hint?: string; id?: string; digitsOnly?: boolean; onBackup?: (backup: boolean) => void }) {
   const [backup, setBackup] = useState(false);
   const id = o.id ?? 'code';
   return (
@@ -71,7 +71,7 @@ export function CodeField(o: { value: string; onInput: (value: string) => void; 
           required enterkeyhint="done" value={o.value} onInput={(e) => o.onInput(e.currentTarget.value)} />}</div>
       <Hint text={o.hint} />
       {o.digitsOnly === true ? null
-        : <button class="linkish" type="button" data-use-backup="" onClick={() => { setBackup(!backup); o.onInput(''); }}>{backup ? say.account.usePhoneCode : say.account.useBackup}</button>}
+        : <button class="linkish" type="button" data-use-backup="" onClick={() => { setBackup(!backup); o.onBackup?.(!backup); o.onInput(''); }}>{backup ? say.account.usePhoneCode : say.account.useBackup}</button>}
     </div>
   );
 }

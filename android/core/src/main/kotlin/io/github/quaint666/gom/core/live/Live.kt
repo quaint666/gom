@@ -105,6 +105,9 @@ class Live(private val dial: Dial, private val timers: Timers, private val liste
         replace()
     }
 
+    /** The person asked to try again: at once, without what is left of the wait (PLT-5). */
+    fun retryNow() = networkChanged()
+
     private fun replace() {
         synchronized(this) {
             if (!running) return

@@ -16,6 +16,16 @@ class PublicPagesTest {
 
     // Requirement: ACC-39
     @Test
+    fun a_pages_own_way_back_is_the_start_of_gom_and_nothing_else_is() {
+        assertTrue(isGomStart(gom, "https://gom.example/"))
+        assertTrue(isGomStart(gom, "https://gom.example"))
+        for (other in listOf("https://gom.example/privacy", "https://other.example/", "http://gom.example/", "mailto:a@gom.example")) {
+            assertFalse(other, isGomStart(gom, other))
+        }
+    }
+
+    // Requirement: ACC-39
+    @Test
     fun the_web_view_goes_only_to_the_public_pages_of_gom() {
         assertTrue(isPublicPage(gom, "https://gom.example/terms?lang=vi"))
         assertTrue(isPublicPage(gom, "https://gom.example/delete-account"))

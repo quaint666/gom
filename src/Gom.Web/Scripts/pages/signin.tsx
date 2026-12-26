@@ -28,6 +28,8 @@ function SignIn({ api, go, next }: { api: Api; go: (path: string) => void; next:
   /** Two-step sign-in: the password was right and the code is asked for; the password is sent again with it. */
   const [asking, setAsking] = useState(false);
   const [code, setCode] = useState('');
+  /** Which code the field takes, for the line over it to ask for. */
+  const [backup, setBackup] = useState(false);
 
   useOnce(() => { void api.signUpOpen().then((result) => { if (result.ok && result.data.open) setOpen(true); }); });
   // The code step is drawn, or its code is refused: the code field takes the focus.
@@ -54,10 +56,10 @@ function SignIn({ api, go, next }: { api: Api; go: (path: string) => void; next:
       <h1 class="center">{say.account.twoStepTitle}</h1>
       <form onSubmit={onSubmit} data-code-step="">
         <ErrorBox failure={error} />
-        <p class="lead">{say.account.twoStepAsk}</p>
-        <CodeField value={code} onInput={setCode} />
+        <p class="lead">{backup ? say.account.twoStepAskBackup : say.account.twoStepAsk}</p>
+        <CodeField value={code} onInput={setCode} onBackup={setBackup} />
         <button class="btn" type="submit" disabled={busy}>{say.account.next}</button>
-        <button class="btn secondary" type="button" data-code-back="" onClick={() => { setAsking(false); setCode(''); setPassword(''); setError(null); }}>{say.account.back}</button>
+        <button class="btn secondary" type="button" data-code-back="" onClick={() => { setAsking(false); setBackup(false); setCode(''); setPassword(''); setError(null); }}>{say.account.back}</button>
       </form>
       <p class="foot">{say.account.twoStepLost}</p>
       <div class="door-foot"><LanguageChoice /></div>

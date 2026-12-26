@@ -172,6 +172,9 @@ class SignInTest {
         screen.field("Verification code").assertIsFocused()
         assertEquals("", screen.field("Verification code").holds())
         screen.tap("Use a backup code")
+        // The line over the field asks for what the field takes.
+        screen.words("Enter your backup code.").assertIsDisplayed()
+        screen.words("Enter the 6-digit code your authenticator app shows now.").assertDoesNotExist()
         screen.field("Backup code").performTextInput("ABCD1234")
         screen.tap("Continue")
         screen.awaitSignedIn()

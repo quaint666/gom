@@ -152,4 +152,15 @@ describe('sign-in page: two-step sign-in', () => {
     expect(root.querySelector<HTMLInputElement>('input[type="password"]')!.value).toBe('');
     expect(root.querySelector<HTMLInputElement>('input[name="gomId"]')!.value).toBe('me');
   });
+
+  // no requirement: the line over the field asks for the code the field takes
+  it('asks for the backup code once that is what the field takes', async () => {
+    start(vi.fn().mockResolvedValueOnce(fail('code_required', 401)));
+    await flush();
+    const lead = () => text(root.querySelector('[data-code-step] .lead')!);
+    expect(lead()).toContain('mã 6 số');
+    root.querySelector<HTMLButtonElement>('[data-use-backup]')!.click();
+    await flush();
+    expect(lead()).toBe('Nhập mã dự phòng của bạn.');
+  });
 });
