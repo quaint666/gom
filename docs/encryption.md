@@ -65,7 +65,14 @@ suite at step 1, and hands both members each other's public account keys and dev
 a step adds is really that person's is checked by the members' devices against the account key. Each step also says which devices
 are in the group; once one of them is removed or retired the keys are **out of date** until a step leaves it out.
 
-**Which group it is.** A group's id is its chat's: a welcome or group information made for another chat is refused.
+**Which group it is.** A group's id is its chat's: a welcome or group information made for another chat is refused. A one-to-one
+chat's group has nothing in its context, and a step or group that puts something there is refused (E2E-101).
+
+**Never backwards.** The libraries cannot tell an old welcome or old group information from a new one, so a device joins only at a
+key number past the last it held (E2E-102).
+
+**Joining again.** A device that is in the tree already, as when its welcome has been deleted, adds itself in its old place (an
+external commit with resync).
 
 **Who is in it (2026-12-25).** A device takes the server's list only when it is two people, itself and the one first seen for that
 chat; otherwise nothing is added, pinned, handed or sealed. Who was first seen travels with that person's sealed pin, so the
@@ -289,7 +296,7 @@ a message, a reaction, a key step or a handover leaves their public keys behind,
 write before the pages can give it keys. From then the server refuses there readable words, stickers, reactions (taking one away is
 still allowed), edits, readable files and copies.
 
-**A group's keys on the server (2026-12-26; no client makes them yet).** A step says who it is for (`people`); the server cannot read
+**A group's keys on the server (2026-12-26; no page makes them yet).** A step says who it is for (`people`); the server cannot read
 the signed list inside the group, so it holds what the step's maker says. It takes a group's step only from a member the step before
 listed (anyone for the first). A device in the keys may list any current members and their devices; a device joining by itself (one not
 in them) lists the same people and no device but those already there and its own. No step holds more than
@@ -300,6 +307,29 @@ welcomes made after they joined. Each of their devices is marked `wanted`: in us
 `Encryption__UnusedDeviceDays` (30), at most 5 a person, those in the keys first and then the latest used; a key package is given only
 for a wanted device not yet in the keys. `stepAt` is when the newest step was made, for the refresh after 7 days. A sealed message's
 mentions and "@all" travel beside it, and its notification offers no Reply.
+
+**A group's keys on a device (web, 2026-12-26; no page calls it yet).** `Scripts/e2e/group.ts` brings a device up to a group's
+keys. It is left out of the page until people who come in can also be let in: a group given keys refuses readable things, and
+someone not yet listed could neither read nor write there.
+
+- **The member list** (`list.ts`) is group context extension `0xF0A0` (private use). Data: `0x01`, base (u32), count (u16), then for
+  each person by ascending id: id (16 bytes, its hex digits in order), key length (1 byte, 0 or 32), account key, first key number
+  (u32), all big-endian. The group's `required_capabilities` is exactly `[0xF0A0]` (no proposal or credential types), every
+  device's key package says it has it, and the context holds nothing else. `key number = base + epoch + 1`; base 0 for a chat's
+  first group. `tests/vectors/group-keys.json` holds the list's bytes and group information to take and to refuse.
+- **Checks** (`rules.ts`), before a step or an offered group is kept, also for a step that takes the checking device out: a
+  member's commit only adds, removes and replaces the list; a device joining by itself changes no extension and takes out at most a
+  place of its own person; every device is of a listed person and certified under the listed key (one already there also under an
+  earlier key); the base and an entry's first number never change, a new entry's is the step's; a member's key in the list changes
+  only to one the server gives or this device has pinned, never to none.
+- **Catching up.** The first device to need keys lists every member the server names and is told who they are. A person with no
+  keys yet is listed without one, and the next step of a member's device writes it. A step is made when the server calls the keys
+  out of date, when a wanted device of a listed person is missing (25 adds a step), or when the list must change: someone gone is
+  taken off with their devices in the same step. A device whose person is not listed with the key it holds sends nothing and is
+  told it waits, as is one past the limit of 5. A verified person's changed key: the step is applied, and nothing is made or
+  sealed. A device from before its person left drops what it held and joins anew.
+- Not built here: letting someone in, the lines in the chat, approving from a group, the 7-day refresh, handover, joining again
+  when a device cannot follow, and taking a new start (a restart is refused).
 
 **Starting the keys again (server, 2026-12-26; no client does yet).** One bad step (junk from a member's device) would otherwise
 stop a chat for good: nobody can follow it, and the server cannot tell. A step with `restart: true` is a new MLS group of the
