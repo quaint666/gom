@@ -568,3 +568,4 @@ One line each: the decision, then the reason.
 - 2026-12-26 (H): the native app supports 32-bit ARM phones: the MLS library is built for `armeabi-v7a` too. CI builds it and runs no test on that processor.
 - 2026-12-26 (H): a requirement line may name its clients (`[on: web, android]`); each named one needs a test of its own, so that one client's test no longer hides another's gap. Unnamed lines count as before, and a client is added to a line when the behaviour reaches it.
 - 2026-12-26 (H): the released app's own requests (calls, notifications, downloads, shares) and the native app's go through one client in its own module (`android/net/`), so the released app needs no Node; where the cookies come from is the one thing each gives it.
+- 2026-12-26 (H): passing anything, words as well as files, from an encrypted chat into one that is not warns first and can be cancelled, since the server will read it there.
