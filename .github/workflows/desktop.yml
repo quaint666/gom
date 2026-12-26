@@ -18,6 +18,7 @@ on:
   pull_request:
     paths:
       - "desktop/**"
+      - "src/Gom.Web/**" # the app carries these pages
       - "VERSION"
       - ".github/workflows/desktop.yml"
       - "Dockerfile" # its Node version is the one used here
@@ -27,6 +28,7 @@ on:
     branches: [main]
     paths:
       - "desktop/**"
+      - "src/Gom.Web/**" # the app carries these pages
       - "VERSION"
       - ".github/workflows/desktop.yml"
       - "Dockerfile" # its Node version is the one used here
@@ -59,12 +61,17 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
-          cache-dependency-path: desktop/package-lock.json
+          cache-dependency-path: |
+            desktop/package-lock.json
+            src/Gom.Web/package-lock.json
       - name: Let Electron's sandbox run on this runner
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: A virtual display and the rpm tools
         run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb rpm
       - run: npm ci --ignore-scripts
+      - name: The web pages' tools, as the app carries the pages
+        run: npm ci --ignore-scripts
+        working-directory: src/Gom.Web
       # Electron fetches its program the first time it is used. Test files run side by side, and two of them use it: left to them, one
       # starts the program while the other is still writing it (spawn ETXTBSY).
       - name: Fetch Electron before the tests
