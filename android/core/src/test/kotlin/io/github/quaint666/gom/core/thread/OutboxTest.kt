@@ -2,6 +2,7 @@ package io.github.quaint666.gom.core.thread
 
 import io.github.quaint666.gom.core.Answer
 import io.github.quaint666.gom.core.OutboxStore
+import io.github.quaint666.gom.core.e2e.Readable
 import io.github.quaint666.gom.core.live.FakeTimers
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -24,6 +25,7 @@ class OutboxTest {
     private var answers: (String) -> Answer = { ok(it) }
     private val taken = mutableListOf<String>()
     private var ids = 0
+    private var judged = Readable.YES
 
     private fun ok(body: String) = Answer(200, JSONObject().put("id", "s${posted.size}").put("seq", posted.size).put("body", body).toString())
 
@@ -31,7 +33,7 @@ class OutboxTest {
         val message = JSONObject(json)
         posted.add("$chat ${message.getString("body")} ${message.getString("clientId")}")
         answers(message.getString("body"))
-    }, { _, message -> taken.add(message.getString("body")) }, {}, { "k${++ids}" }, { 1_000L })
+    }, { _, message -> taken.add(message.getString("body")) }, {}, { "k${++ids}" }, { 1_000L }, { judged })
 
     private val outbox = outbox().also { it.resume() }
 
@@ -131,6 +133,24 @@ class OutboxTest {
         assertEquals(listOf("later QUEUED"), states())
     }
 
+    // Requirement: MED-22
+    @Test
+    fun a_message_names_its_uploads_in_the_order_chosen_also_after_the_app_ends() {
+        val named = mutableListOf<String>()
+        val sends = Outbox("u1", "Minh", store, timers, { _, json ->
+            named.add(JSONObject(json).getJSONArray("attachments").toString())
+            Answer(0, "")
+        }, { _, _ -> }, {}, { "k1" }, { 1_000L }, { Readable.YES })
+        sends.hold("c", "", files = listOf(Attached("image", "b.webp", "a2"), Attached("image", "a.webp", "a1")))
+        val again = outbox()
+        again.restore()
+        assertEquals(listOf("a2", "a1"), again.pending("c").single().attachments.map { it.id })
+
+        sends.resume()
+
+        assertEquals(listOf("""["a2","a1"]"""), named)
+    }
+
     // Requirement: MSG-7
     @Test
     fun a_server_that_keeps_failing_is_given_up_on_after_five_tries() {
@@ -141,5 +161,76 @@ class OutboxTest {
 
         assertEquals(5, posted.size)
         assertEquals(listOf("words FAILED"), states())
+    }
+
+    // Requirement: E2E-38
+    @Test
+    fun a_message_for_an_encrypted_chat_is_never_posted_and_says_why() {
+        judged = Readable.NO
+
+        outbox.post("c", "secret words")
+        outbox.retry("k1")
+
+        assertEquals(emptyList<String>(), posted)
+        assertEquals(listOf("secret words FAILED"), states())
+        assertEquals("chat_encrypted", outbox.pending("c").single().error)
+    }
+
+    // Requirement: E2E-38
+    @Test
+    fun a_message_waits_while_it_cannot_be_told_whether_its_chat_is_encrypted() {
+        judged = Readable.UNKNOWN
+
+        outbox.post("c", "hello")
+        assertEquals(emptyList<String>(), posted)
+        assertEquals(listOf("hello QUEUED"), states())
+
+        judged = Readable.YES
+        timers.pass(1_000)
+        assertEquals(listOf("c hello k1"), posted)
+    }
+
+    // Requirement: MED-11
+    @Test
+    fun a_sticker_is_sent_as_the_whole_message_also_after_the_app_was_ended() {
+        val sent = mutableListOf<JSONObject>()
+        var away = true
+        fun sending() = Outbox("u1", "Minh", store, timers, { _, json ->
+            sent.add(JSONObject(json))
+            if (away) Answer(0, "") else Answer(200, "{}")
+        }, { _, _ -> }, {}, { "k1" }, { 1_000L }, { Readable.YES })
+        val first = sending().also { it.resume() }
+        first.hold("c", "", sticker = "1f600")()
+        first.pause()
+        away = false
+
+        sending().also { it.restore(); it.resume() }
+
+        assertEquals("1f600", sent.last().getString("sticker"))
+        assertEquals("", sent.last().getString("body"))
+        assertEquals(0, store.held.size)
+    }
+
+    // Requirement: NOT-24, MSG-7
+    @Test
+    fun a_reply_from_a_notification_that_cannot_go_waits_and_goes_when_the_app_is_in_front() {
+        answers = { Answer(0, "") }
+        assertEquals(false, outbox().postOnce("c", "from the shade"))
+
+        answers = { ok(it) }
+        outbox.restore()
+        outbox.resume()
+
+        assertEquals(listOf("from the shade"), taken)
+        assertEquals("c from the shade k1", posted.last())
+    }
+
+    // Requirement: NOT-24
+    @Test
+    fun a_reply_from_a_notification_that_goes_leaves_nothing_waiting() {
+        assertEquals(true, outbox().postOnce("c", "on my way"))
+
+        assertEquals(listOf("on my way"), taken)
+        assertEquals(0, store.held.size)
     }
 }

@@ -44,7 +44,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** The largest picture read when the server has not said its limit. */
-private const val MOST_PICTURE_BYTES = 20 * 1024 * 1024
+internal const val MOST_PICTURE_BYTES = 20 * 1024 * 1024
 
 /** The pictures, the name others see, "About", the Gom ID and the friend link (SET-13, ACC-4, ACC-19). */
 @Composable

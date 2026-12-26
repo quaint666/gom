@@ -5,25 +5,12 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- The offline screen goes when the network comes back. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- Calls (docs/voice-calls.md, decision 30): the microphone, Android's call system for an app's own calls, the service that keeps
-         a call going (phoneCall, microphone once the person answers or calls, mediaProjection while the screen is shared), and ringing
-         over the lock screen. -->
+    <!-- A voice message and scanning a code in the page; what a call needs besides is in the calls module's manifest. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <!-- Video calls: asked for only when a camera is first turned on. A device without a camera still gets the app from Play. -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Lint reads this manifest alone: a device without a camera still gets the app from Play. -->
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
-    <uses-permission android:name="android.permission.MANAGE_OWN_CALLS" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_PHONE_CALL" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
-    <!-- Sharing this phone's screen in a call, after Android's own question each time. -->
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
-    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
-    <!-- The screen goes off while the phone is at the ear. -->
-    <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <!-- A call ringing here vibrates as the phone is set. -->
-    <uses-permission android:name="android.permission.VIBRATE" />
 
     <!-- No backup: a session copied to another phone would sign it in. -->
     <application
@@ -67,24 +54,6 @@
                 <data android:mimeType="*/*" />
             </intent-filter>
         </activity>
-
-        <!-- The call screen: over the lock screen, its own task, so leaving it goes back to whatever was open. -->
-        <activity
-            android:name=".calls.CallActivity"
-            android:supportsPictureInPicture="true"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
-            android:exported="false"
-            android:launchMode="singleTask"
-            android:taskAffinity="io.github.quaint666.gom.call"
-            android:excludeFromRecents="true"
-            android:showWhenLocked="true"
-            android:turnScreenOn="true"
-            android:theme="@style/Theme.Gom" />
-
-        <service
-            android:name=".calls.CallService"
-            android:exported="false"
-            android:foregroundServiceType="phoneCall|microphone|mediaProjection" />
 
         <!-- Reply and "Mark as read" on a message notification: only the app's own notifications can send to it. -->
         <receiver

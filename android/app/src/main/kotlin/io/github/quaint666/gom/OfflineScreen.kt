@@ -18,6 +18,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.view.isVisible
+import io.github.quaint666.gom.calls.R as CallsR
 
 /**
  * The "can't reach Gom" screen, over the page: the web page's own (`offline.html`) drawn natively, with the same two cases (the phone has
@@ -57,11 +58,11 @@ class OfflineScreen(private val context: Context, private val tryAgain: () -> Un
 
     private val icon = ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
     private val title = TextView(context).apply {
-        textSize = 22f; setTextColor(colour(R.color.call_text)); gravity = Gravity.CENTER
+        textSize = 22f; setTextColor(colour(CallsR.color.call_text)); gravity = Gravity.CENTER
         typeface = Typeface.create(Typeface.DEFAULT, 600, false)
     }
-    private val lead = TextView(context).apply { textSize = 15f; setTextColor(colour(R.color.call_muted)); gravity = Gravity.CENTER }
-    private val status = TextView(context).apply { textSize = 13f; setTextColor(colour(R.color.call_muted)); gravity = Gravity.CENTER }
+    private val lead = TextView(context).apply { textSize = 15f; setTextColor(colour(CallsR.color.call_muted)); gravity = Gravity.CENTER }
+    private val status = TextView(context).apply { textSize = 13f; setTextColor(colour(CallsR.color.call_muted)); gravity = Gravity.CENTER }
     private val retry = Button(context).apply {
         setText(R.string.offline_retry)
         isAllCaps = false
@@ -71,17 +72,17 @@ class OfflineScreen(private val context: Context, private val tryAgain: () -> Un
         stateListAnimator = null
         minHeight = dp(48)
         minimumHeight = dp(48)
-        val shape = GradientDrawable().apply { cornerRadius = dp(8).toFloat(); setColor(colour(R.color.gom)) }
+        val shape = GradientDrawable().apply { cornerRadius = dp(8).toFloat(); setColor(colour(CallsR.color.gom)) }
         background = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), shape, null)
         setOnClickListener { cycle.retryNow(reset = true) }
     }
 
     private val root = FrameLayout(context).apply {
-        setBackgroundColor(colour(R.color.page))
+        setBackgroundColor(colour(CallsR.color.page))
         isVisible = false
         isClickable = true   // nothing under it is touched
         val circle = FrameLayout(context).apply {
-            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(colour(R.color.call_tint)) }
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(colour(CallsR.color.call_tint)) }
             addView(icon, FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER))
         }
         val column = Capped(context, dp(404)).apply {

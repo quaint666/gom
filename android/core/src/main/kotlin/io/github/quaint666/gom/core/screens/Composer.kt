@@ -19,10 +19,17 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.semantics.Role
@@ -32,11 +39,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.quaint666.gom.core.send.Upload
 import io.github.quaint666.gom.core.thread.ThreadMessage
 import io.github.quaint666.gom.shared.Colours
 
 private val SEND = arrayOf("M4 12l16-8-6 16-3-7z", "M11 13l9-9")
 private val CLOSE = arrayOf("M6 6l12 12M18 6L6 18")
+
+private val MIC = arrayOf("M12 4a3 3 0 0 1 3 3v4a3 3 0 0 1-6 0V7a3 3 0 0 1 3-3z", "M6 11a6 6 0 0 0 12 0", "M12 17v3")
+
+/** How long a tap on the microphone is ignored after it takes the send button's place (MSG-48). */
+private const val IGNORE_MS = 500L
 
 /** How many lines the field grows to before it scrolls. */
 private const val LINES = 6
@@ -50,14 +63,18 @@ private fun sends(event: KeyEvent): Boolean = event.keyCode in listOf(KeyEvent.K
 
 /** What answers or changes a message, the field and the send button. The button takes no focus, so that the keyboard stays up. */
 @Composable
-fun Composer(writing: Writing, me: String, upLast: () -> ThreadMessage?, send: (String) -> Unit) {
+fun Composer(writing: Writing, me: String, upLast: () -> ThreadMessage?, send: (String) -> Unit, attach: Attach? = null,
+    recorder: Recorder? = null, smile: Smile? = null) {
     val words = LocalWords.current
     val look = LocalLook.current
     val draft = writing.draft
-    val ready = draft.text.isNotBlank()
+    // Pictures wait for the next new message, not for a change to one; it goes once all of them are up (MED-22).
+    val files = if (writing.editing == null) attach?.items.orEmpty().filterNot { it.voice } else emptyList()
+    val up = files.all { it.state == Upload.UP }
+    val ready = up && (draft.text.isNotBlank() || files.isNotEmpty())
     fun go() {
         val body = draft.text.toString().trim()
-        if (body.isNotEmpty()) send(body)
+        if (up && (body.isNotEmpty() || files.isNotEmpty())) send(body)
     }
     val reply = writing.reply
     if (writing.editing != null) Bar(words.chat.editing, null, words.chat.cancelEdit, writing::cancel)
@@ -65,12 +82,34 @@ fun Composer(writing: Writing, me: String, upLast: () -> ThreadMessage?, send: (
         val who = if (reply.senderId == me) words.chat.yourself else reply.senderName.orEmpty()
         Bar(words.chat.replyingTo(who), quoted(reply.snippet, reply.sticker, reply.attachment, words), words.chat.cancelReply, writing::cancel)
     }
+    if (writing.editing == null) attach?.strip?.invoke()
+    recorder?.refused?.invoke()
+    recorder?.bar?.let {
+        it()
+        return
+    }
+    // The microphone takes the send button's place while there is nothing to send (MSG-48).
+    val voice = recorder?.takeIf { writing.editing == null && draft.text.isBlank() && files.isEmpty() }
+    // For a moment after what was there has gone, a tap is the send's second one, not a recording.
+    var sendable by remember { mutableStateOf(voice == null) }
+    var held by remember { mutableStateOf(false) }
+    LaunchedEffect(voice == null) {
+        if (voice != null && sendable) {
+            held = true
+            delay(IGNORE_MS)
+        }
+        sendable = voice == null
+        held = false
+    }
     Row(Modifier.fillMaxWidth().background(look.colour(look.pair.surface)).padding(horizontal = 12.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
         val shape = RoundedCornerShape(24.dp)
+        if (writing.editing == null && attach != null) AddPictures(attach.pick)
+        if (smile != null) SmileButton(smile)
         BasicTextField(
             draft,
-            Modifier.weight(1f).heightIn(min = 44.dp).clip(shape).background(look.colour(look.pair.bg))
+            Modifier.weight(1f).heightIn(min = 44.dp).onFocusChanged { if (it.isFocused) smile?.typing?.invoke() }
+                .clip(shape).background(look.colour(look.pair.bg))
                 .border(1.dp, look.colour(look.pair.edge), shape)
                 .onPreviewKeyEvent { pressed ->
                     val event = pressed.nativeKeyEvent
@@ -107,7 +146,12 @@ fun Composer(writing: Writing, me: String, upLast: () -> ThreadMessage?, send: (
                 }
             },
         )
-        Box(
+        if (voice != null) Box(
+            Modifier.size(48.dp).clip(CircleShape).background(look.colour(look.pair.btn))
+                .clickable(role = Role.Button) { if (!held) voice.record() }.semantics { contentDescription = words.chat.recordVoice },
+            contentAlignment = Alignment.Center,
+        ) { Icon(look.colour(Colours.onBtn), *MIC) }
+        else Box(
             Modifier.size(48.dp).alpha(if (ready) 1f else 0.6f).clip(CircleShape).background(look.colour(look.pair.btn))
                 .clickable(enabled = ready, role = Role.Button) { go() }.semantics { contentDescription = words.chat.send },
             contentAlignment = Alignment.Center,

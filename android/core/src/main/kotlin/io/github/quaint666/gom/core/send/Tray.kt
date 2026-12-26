@@ -1,0 +1,326 @@
+package io.github.quaint666.gom.core.send
+
+import io.github.quaint666.gom.core.Answer
+import io.github.quaint666.gom.core.GomHttp
+import io.github.quaint666.gom.core.items
+import io.github.quaint666.gom.core.text
+import io.github.quaint666.gom.core.thread.Attached
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.net.URLEncoder
+import java.util.UUID
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
+import okhttp3.MediaType
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody
+import okio.BufferedSink
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
+
+/** Where a picture in the tray has got to. */
+enum class Upload { WAITING, SENDING, UP, FAILED }
+
+/** A picture chosen for the next message of a chat. [error] is the server's code; [progress] goes from 0 to 1. */
+data class TrayItem(val key: String, val chat: String, val name: String, val state: Upload, val error: String? = null,
+    val progress: Float = 0f, val attached: Attached? = null,
+    /** A voice message: its send was already tapped, so it goes by itself once it is up, apart from what else waits. */
+    val voice: Boolean = false)
+
+/** How many go up at the same time (MED-22). */
+private const val AT_ONCE = 2
+/** An upload is given up only when nothing has moved for this long (UX-17). */
+private const val STILL_SECONDS = 60L
+private const val CHUNK = 64 * 1024
+/** How far an upload moves before the screen hears of it. */
+private const val STEP = 0.05f
+private val OCTETS = "application/octet-stream".toMediaType()
+
+/**
+ * The pictures and files chosen, and voice messages, not yet in a message (MED-22, MED-33): each copied into [folder], a private one that no backup reaches,
+ * so that the screen turning, leaving the app or Android ending it loses none. [upload] sends up what waits; [kick] asks for it to
+ * be run, which the app does as a background job of Android. Blocks: never on the main thread.
+ */
+class Tray(private val http: GomHttp, private val folder: File) {
+    private class Entry(val owner: String, var item: TrayItem)
+
+    private val index = File(folder, "tray.json")
+    private val entries: MutableList<Entry> by lazy { read() }
+    private val listeners = CopyOnWriteArrayList<() -> Unit>()
+    private val run = Any()
+    private var running = false
+
+    @Volatile
+    private var stopped = false
+
+    /** Asks for [upload] to be run. */
+    var kick: () -> Unit = { thread { upload() } }
+
+    fun listen(changed: () -> Unit): AutoCloseable {
+        listeners.add(changed)
+        return AutoCloseable { listeners.remove(changed) }
+    }
+
+    /** [owner]'s pictures waiting in [chat], in the order chosen. */
+    @Synchronized
+    fun items(owner: String, chat: String): List<TrayItem> = entries.filter { it.owner == owner && it.item.chat == chat }.map { it.item }
+
+    /** The file of a waiting one, for its preview. */
+    fun file(key: String): File = File(folder, key)
+
+    /**
+     * Copies what was chosen into the tray. One over [most] bytes is not kept and says so; [most] of 0 sets no limit.
+     * True when it is kept to be sent up.
+     */
+    fun add(owner: String, chat: String, name: String, most: Long, source: InputStream, voice: Boolean = false): Boolean {
+        val key = UUID.randomUUID().toString()
+        folder.mkdirs()
+        val fits = try {
+            file(key).outputStream().use { out ->
+                val buffer = ByteArray(CHUNK)
+                var written = 0L
+                while (most <= 0 || written <= most) {
+                    val read = source.read(buffer)
+                    if (read < 0) break
+                    out.write(buffer, 0, read)
+                    written += read
+                }
+                most <= 0 || written <= most
+            }
+        } catch (_: IOException) {
+            file(key).delete()
+            fail(owner, chat, name, "invalid_attachment")
+            return false
+        }
+        if (!fits) {
+            file(key).delete()
+            fail(owner, chat, name, "too_large")
+            return false
+        }
+        put(owner, TrayItem(key, chat, name, Upload.WAITING, voice = voice))
+        wake()
+        return true
+    }
+
+    /** One that cannot be sent: it stays, saying why, until it is removed. */
+    fun fail(owner: String, chat: String, name: String, code: String) =
+        put(owner, TrayItem(UUID.randomUUID().toString(), chat, name, Upload.FAILED, code))
+
+    fun remove(key: String) = drop { it.item.key == key }
+
+    fun retry(key: String) {
+        synchronized(this) {
+            val entry = entries.firstOrNull { it.item.key == key } ?: return
+            if (!file(key).isFile) return
+            entry.item = entry.item.copy(state = Upload.WAITING, error = null, progress = 0f)
+            write()
+        }
+        tell()
+        wake()
+    }
+
+    /** What the next message of [chat] carries, in the order chosen; null while one is not up, or has failed. */
+    @Synchronized
+    fun ready(owner: String, chat: String): List<Attached>? {
+        val items = items(owner, chat).filterNot { it.voice }
+        return if (items.all { it.state == Upload.UP }) items.mapNotNull { it.attached } else null
+    }
+
+    /**
+     * Gives [owner]'s voice messages that are up to [take], each once, and lets go of them: what [take] gives back is what sends
+     * each.
+     */
+    fun <T> takeVoices(owner: String, take: (String, Attached) -> T): List<T> {
+        val taken = synchronized(this) {
+            val up = entries.filter { it.owner == owner && it.item.voice && it.item.state == Upload.UP && it.item.attached != null }
+            val taken = up.map { take(it.item.chat, it.item.attached!!) }
+            entries.removeAll(up)
+            for (entry in up) file(entry.item.key).delete()
+            if (up.isNotEmpty()) write()
+            taken
+        }
+        if (taken.isNotEmpty()) tell()
+        return taken
+    }
+
+    /** These are in a message now. */
+    fun sent(attached: List<Attached>) {
+        val ids = attached.mapNotNull { it.id }.toSet()
+        drop { it.item.attached?.id in ids }
+    }
+
+    /** A chat that is not the person's any more. */
+    fun forget(chat: String) = drop { it.item.chat == chat }
+
+    /** Only [owner]'s stay. */
+    fun belongTo(owner: String) = drop { it.owner != owner }
+
+    /** Signing out: nothing chosen stays on the phone (ACC-41). */
+    fun clear() {
+        drop { true }
+        folder.deleteRecursively()
+    }
+
+    /** Has what waits sent up, if anything does and nothing is doing it already. */
+    fun wake() {
+        synchronized(this) { if (running || entries.none { it.item.state == Upload.WAITING }) return }
+        kick()
+    }
+
+    /** The job's time is up: what is going up stops, and waits. */
+    fun stop() {
+        stopped = true
+    }
+
+    /** Sends up everything that waits, two at a time. True when some still waits for a connection or a server: try again later. */
+    fun upload(): Boolean = synchronized(run) {
+        stopped = false
+        val deferred = mutableSetOf<String>()
+        var later = false
+        synchronized(this) { running = true }
+        while (true) {
+            val batch = synchronized(this) {
+                val batch = entries.filter { it.item.state == Upload.WAITING && it.item.key !in deferred }.take(AT_ONCE)
+                if (batch.isEmpty() || stopped) running = false
+                else for (entry in batch) entry.item = entry.item.copy(state = Upload.SENDING)
+                batch
+            }
+            if (batch.isEmpty() || stopped) break
+            tell()
+            val again = arrayOfNulls<Boolean>(batch.size)
+            batch.mapIndexed { index, entry ->
+                val key = entry.item.key
+                thread { again[index] = send(key) }
+            }.forEach { it.join() }
+            for ((index, entry) in batch.withIndex()) {
+                val retry = again[index] ?: continue
+                deferred.add(entry.item.key)
+                later = later || retry
+            }
+        }
+        later || stopped
+    }
+
+    /** Sends one. Null when it is settled; otherwise it waits, and whether trying again by itself can help. */
+    private fun send(key: String): Boolean? {
+        val item = synchronized(this) { entries.firstOrNull { it.item.key == key }?.item } ?: return null
+        val name = URLEncoder.encode(item.name, "UTF-8")
+        val chat = item.chat.filter { it.isLetterOrDigit() || it == '-' }
+        val request = http.request("/api/conversations/$chat/attachments?name=$name").post(body(key)).build()
+        val client = http.client.newBuilder().writeTimeout(STILL_SECONDS, TimeUnit.SECONDS).readTimeout(STILL_SECONDS, TimeUnit.SECONDS).build()
+        val answer = try {
+            http.execute(request, client).use { Answer(it.code, it.body.string()) }
+        } catch (_: IOException) {
+            Answer(0, "")
+        }
+        val attached = if (answer.ok) try { Attached.of(JSONObject(answer.body)) } catch (_: JSONException) { null } else null
+        // No connection, or a server that is busy or away, is waited out; a sign-in or an app that is over waits for what comes after.
+        val away = answer.status == 0 || answer.status == 429 || answer.status >= 500 || (answer.ok && attached == null)
+        val over = answer.status == 401 || answer.appTooOld
+        synchronized(this) {
+            val entry = entries.firstOrNull { it.item.key == key } ?: return null
+            entry.item = when {
+                attached != null -> entry.item.copy(state = Upload.UP, progress = 1f, attached = attached)
+                away || over -> entry.item.copy(state = Upload.WAITING, progress = 0f)
+                else -> entry.item.copy(state = Upload.FAILED, progress = 0f, error = answer.error ?: "unknown")
+            }
+            write()
+        }
+        tell()
+        return if (away) true else if (over) false else null
+    }
+
+    private fun body(key: String): RequestBody = object : RequestBody() {
+        private val source = file(key)
+        override fun contentType(): MediaType = OCTETS
+        override fun contentLength(): Long = source.length()
+        override fun writeTo(sink: BufferedSink) {
+            val total = contentLength()
+            var written = 0L
+            var told = 0f
+            source.inputStream().use { input ->
+                val buffer = ByteArray(CHUNK)
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    // Taken out while it was going up, or the job's time is up.
+                    if (stopped || synchronized(this@Tray) { entries.none { it.item.key == key } }) throw IOException("stopped")
+                    sink.write(buffer, 0, read)
+                    written += read
+                    val part = written.toFloat() / total
+                    if (part - told >= STEP) {
+                        told = part
+                        progress(key, part)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun progress(key: String, part: Float) {
+        synchronized(this) { entries.firstOrNull { it.item.key == key }?.let { it.item = it.item.copy(progress = part) } }
+        tell()
+    }
+
+    private fun put(owner: String, item: TrayItem) {
+        synchronized(this) {
+            entries.add(Entry(owner, item))
+            write()
+        }
+        tell()
+    }
+
+    private fun drop(which: (Entry) -> Boolean) {
+        synchronized(this) {
+            val gone = entries.filter(which)
+            if (gone.isEmpty()) return
+            entries.removeAll(gone)
+            for (entry in gone) file(entry.item.key).delete()
+            write()
+        }
+        tell()
+    }
+
+    private fun tell() = listeners.forEach { it() }
+
+    private fun write() {
+        val all = JSONArray()
+        for (entry in entries) {
+            val item = entry.item
+            all.put(JSONObject().put("owner", entry.owner).put("key", item.key).put("chat", item.chat).put("name", item.name)
+                .put("state", item.state.name).put("error", item.error).put("attached", item.attached?.json())
+                .put("voice", item.voice))
+        }
+        try {
+            folder.mkdirs()
+            val next = File(folder, "tray.tmp")
+            next.writeText(all.toString())
+            if (!next.renameTo(index)) next.delete()
+        } catch (_: IOException) {
+            // A full phone: the tray is as good as the app's memory of it.
+        }
+    }
+
+    private fun read(): MutableList<Entry> {
+        val kept = try {
+            JSONArray(index.readText()).items().filterIsInstance<JSONObject>()
+        } catch (_: IOException) {
+            emptyList()
+        } catch (_: JSONException) {
+            emptyList()
+        }
+        return kept.mapNotNull { json ->
+            val key = json.text("key") ?: return@mapNotNull null
+            val state = Upload.entries.firstOrNull { it.name == json.text("state") } ?: return@mapNotNull null
+            Entry(json.text("owner") ?: return@mapNotNull null, TrayItem(key, json.text("chat") ?: return@mapNotNull null,
+                json.text("name").orEmpty(),
+                // One that was on its way when the app ended goes again.
+                if (state == Upload.SENDING) Upload.WAITING else state,
+                json.text("error"), if (state == Upload.UP) 1f else 0f, json.optJSONObject("attached")?.let(Attached::of),
+                json.opt("voice") == true))
+        }.toMutableList()
+    }
+}

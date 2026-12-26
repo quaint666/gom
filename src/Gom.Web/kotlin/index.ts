@@ -1,4 +1,5 @@
 // Every file the Android module gets, by name: what it compiles, and what its unit tests run.
+import * as app from '../Scripts/strings/app.js';
 import { en } from '../Scripts/strings/en.js';
 import { vi } from '../Scripts/strings/vi.js';
 import { kotlinColours } from './colours.js';
@@ -7,10 +8,17 @@ import { kotlinPatterns } from './patterns.js';
 import { kotlinSamples } from './samples.js';
 import { translateWords } from './words.js';
 
-export function generated(sources: { tokens: string; vi: string; en: string; patterns: Record<string, string> }): { main: Record<string, string>; test: Record<string, string> } {
-  const words = translateWords({ vi: sources.vi, en: sources.en });
+/** The words as the app has them: the pages' with its own put in. */
+function both(pages: object, own: object): object {
+  const out: Record<string, unknown> = { ...pages };
+  for (const [key, value] of Object.entries(own)) out[key] = key in out ? both(out[key] as object, value as object) : value;
+  return out;
+}
+
+export function generated(sources: { tokens: string; vi: string; en: string; app: string; patterns: Record<string, string> }): { main: Record<string, string>; test: Record<string, string> } {
+  const words = translateWords({ vi: sources.vi, en: sources.en }, sources.app);
   return {
     main: { 'Colours.kt': kotlinColours(sources.tokens), 'Lists.kt': kotlinLists(), 'Patterns.kt': kotlinPatterns(sources.patterns), ...words.files },
-    test: { 'ViWordsSamplesTest.kt': kotlinSamples('vi', words.vi, vi), 'EnWordsSamplesTest.kt': kotlinSamples('en', words.vi, en) },
+    test: { 'ViWordsSamplesTest.kt': kotlinSamples('vi', words.vi, both(vi, app.vi)), 'EnWordsSamplesTest.kt': kotlinSamples('en', words.vi, both(en, app.en)) },
   };
 }

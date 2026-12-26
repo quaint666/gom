@@ -3,4 +3,15 @@
 
     <!-- The live connection is replaced when the phone changes network (DLV-13). -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!-- Voice messages: asked for at the first recording (MED-34). -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <application>
+        <!-- Sends up the pictures chosen, also after the app is left (MED-33). Only Android may start it. -->
+        <service
+            android:name=".send.UploadJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+    </application>
 </manifest>

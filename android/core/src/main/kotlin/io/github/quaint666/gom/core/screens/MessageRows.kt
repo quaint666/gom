@@ -54,7 +54,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.quaint666.gom.core.AttachmentPictures
 import io.github.quaint666.gom.core.Pictures
+import io.github.quaint666.gom.core.stickers.StickerArt
+import io.github.quaint666.gom.core.stickers.stickerName
+import io.github.quaint666.gom.core.chats.CallLine
+import io.github.quaint666.gom.core.chats.missedBy
 import io.github.quaint666.gom.core.thread.Quote
 import io.github.quaint666.gom.core.thread.SendState
 import io.github.quaint666.gom.core.thread.ThreadMessage
@@ -72,13 +77,18 @@ import java.time.ZoneId
 enum class Tick { SENT, DELIVERED }
 
 /** What the rows need beside their own message. */
-class RowsContext(val me: String, val group: Boolean, val zone: ZoneId, val pictures: Pictures, val avatarOf: (String) -> String?,
+class RowsContext(val me: String, val group: Boolean, val zone: ZoneId, val pictures: Pictures, val attached: AttachmentPictures,
+    val avatarOf: (String) -> String?,
     val tick: (ThreadMessage) -> Tick?, val retry: (String) -> Unit, val discard: (String) -> Unit, val why: (String) -> String,
-    val asks: MessageAsks)
+    val asks: MessageAsks, val files: Files, val stickers: StickerArt, val pack: (String) -> Unit,
+    /** Calls them back, as a video call if that was one; null where they cannot be called (CAL-39). */
+    val callBack: ((video: Boolean) -> Unit)? = null)
 
 /** What a message on screen can ask of the conversation; [answerable] where messages can be answered here. */
 class MessageAsks(val answerable: Boolean, val menu: (ThreadMessage) -> Unit, val reply: (ThreadMessage) -> Unit,
-    val heart: (ThreadMessage) -> Unit, val quote: (String) -> Unit, val reactors: (ThreadMessage) -> Unit)
+    val heart: (ThreadMessage) -> Unit, val quote: (String) -> Unit, val reactors: (ThreadMessage) -> Unit, val view: (String) -> Unit,
+    /** Someone's card, by their id (CON-10). */
+    val person: (String) -> Unit = {})
 
 /** How long a finger is held for a message's menu (MSG-56), and how far a drag goes before it answers (MSG-31). */
 private const val HOLD_MS = 450L
@@ -116,18 +126,18 @@ private fun Modifier.gestures(message: ThreadMessage, mine: Boolean, asks: Messa
         .offset { IntOffset(dragged.roundToInt(), 0) }
 }
 
-private val CHECK = arrayOf("M5 12.5l4.5 4.5L19 7.5")
-private val CHECKS = arrayOf("M2 12.5l4.5 4.5L16 7.5", "M12.5 16.5l.5.5 9.5-9.5")
-private val CLOCK = arrayOf("M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", "M12 7v5l3 2")
+internal val CHECK = arrayOf("M5 12.5l4.5 4.5L19 7.5")
+internal val CHECKS = arrayOf("M2 12.5l4.5 4.5L16 7.5", "M12.5 16.5l.5.5 9.5-9.5")
+internal val CLOCK = arrayOf("M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", "M12 7v5l3 2")
 
 /** What a message carried that this app does not show yet, in words. */
 private fun carried(message: ThreadMessage, words: Words): List<String> = buildList {
-    if (message.sticker != null) add(words.common.sticker)
+    message.sticker?.let { add(words.common.stickerNamed(stickerName(it))) }
     for (attached in message.attachments) {
         add(when (attached.kind) {
-            "image" -> words.common.picture
-            "video" -> words.common.video
-            else -> listOfNotNull(words.common.file, attached.name).joinToString(": ")
+            "image" -> if (attached.removed) words.chat.pictureGone else words.common.picture
+            "video" -> if (attached.removed) words.chat.videoGone else words.common.video
+            else -> if (attached.removed) words.chat.fileGone else listOfNotNull(words.common.file, attached.name).joinToString(": ")
         })
     }
 }
@@ -174,8 +184,17 @@ fun ThreadRowView(row: ThreadRow, context: RowsContext) {
     when (row) {
         is ThreadRow.Day -> Pill(row.label, LocalLook.current.pair.surface, LocalLook.current.pair.muted)
         is ThreadRow.New -> Pill(words.chat.newMessages(row.count), LocalLook.current.pair.tint, LocalLook.current.pair.tintText)
-        is ThreadRow.Notice -> Pill(noticeText(row.message, context.me, context.zone, words), LocalLook.current.pair.bg,
-            LocalLook.current.pair.muted)
+        is ThreadRow.Notice -> {
+            Pill(noticeText(row.message, context.me, context.zone, words), LocalLook.current.pair.bg, LocalLook.current.pair.muted)
+            // Only a missed call offers to call back, and only to the one who missed it (CAL-7).
+            val call = row.message.notice?.call
+            val back = context.callBack
+            if (call != null && back != null && missedBy(context.me, CallLine(call.callerId, call.outcome, call.video, call.seconds))) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    LinkWords(words.calls.callBack, strong = true) { back(call.video) }
+                }
+            }
+        }
         is ThreadRow.Said -> Said(row, context)
     }
 }
@@ -219,11 +238,17 @@ private fun Said(row: ThreadRow.Said, context: RowsContext) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, if (row.mine) Alignment.End else Alignment.Start),
             verticalAlignment = Alignment.Bottom) {
             if (others) {
-                if (row.last) Avatar(message.senderName, context.avatarOf(message.senderId), context.pictures, 32.dp) else Spacer(Modifier.width(32.dp))
+                if (row.last) Box(Modifier.clickable(role = Role.Button) { context.asks.person(message.senderId) }
+                    .semantics { contentDescription = message.senderName }) {
+                    Avatar(message.senderName, context.avatarOf(message.senderId), context.pictures, 32.dp)
+                } else Spacer(Modifier.width(32.dp))
             }
             Column(Modifier.widthIn(max = most), horizontalAlignment = if (row.mine) Alignment.End else Alignment.Start) {
                 CompositionLocalProvider(LocalViewConfiguration provides held) {
-                    Box(if (live) Modifier.gestures(message, row.mine, context.asks) else Modifier) { Bubble(row, context, tick) }
+                    Box(if (live) Modifier.gestures(message, row.mine, context.asks) else Modifier) {
+                        val sticker = message.sticker?.takeUnless { message.deleted || message.sealed }
+                        if (sticker != null) StickerMessage(row, sticker, context, tick) else Bubble(row, context, tick)
+                    }
                 }
                 if (message.reactions.isNotEmpty()) Reactions(message, context)
                 Waiting(message, context)
@@ -249,14 +274,23 @@ private fun Bubble(row: ThreadRow.Said, context: RowsContext, tick: Tick?) {
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         if (context.group && !row.mine && row.first) {
-            BasicText(message.senderName, style = style(look.pair.tintText, 13, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(message.senderName, Modifier.clickable(role = Role.Button) { context.asks.person(message.senderId) },
+                style = style(look.pair.tintText, 13, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         when {
             message.deleted -> BasicText(goneLine(row, context.group, words), style = style(ink, 15).copy(fontStyle = FontStyle.Italic))
             message.sealed -> BasicText(words.chat.cannotOpen, style = style(ink, 15).copy(fontStyle = FontStyle.Italic))
             else -> {
                 message.reply?.let { QuoteBox(it, row.mine, context.me, context.asks.quote) }
-                for (line in carried(message, words)) BasicText(line, style = style(ink, 15, FontWeight.SemiBold))
+                val drawn = message.attachments.filter { it.drawn() }
+                if (drawn.isNotEmpty()) {
+                    PictureGrid(drawn, context.attached, context.asks.view) { if (message.state == null) context.asks.menu(message) }
+                }
+                val cards = message.attachments.filter { it.carded() }
+                if (cards.isNotEmpty()) FileCards(cards, context.files, sent = message.state == null, ink)
+                for (line in carried(message.copy(attachments = message.attachments - drawn.toSet() - cards.toSet()), words)) {
+                    BasicText(line, style = style(ink, 15, FontWeight.SemiBold))
+                }
                 if (message.body.isNotEmpty()) BasicText(linked(message.body), style = style(ink, 15))
             }
         }
@@ -275,7 +309,7 @@ private fun Bubble(row: ThreadRow.Said, context: RowsContext, tick: Tick?) {
 }
 
 @Composable
-private fun QuoteBox(quote: Quote, mine: Boolean, me: String, go: (String) -> Unit) {
+internal fun QuoteBox(quote: Quote, mine: Boolean, me: String, go: (String) -> Unit) {
     val words = LocalWords.current
     val look = LocalLook.current
     val ink = if (mine) Colours.onBtn else look.pair.text

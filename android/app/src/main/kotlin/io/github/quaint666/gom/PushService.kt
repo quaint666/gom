@@ -3,7 +3,6 @@ package io.github.quaint666.gom
 import android.annotation.SuppressLint
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
-import io.github.quaint666.gom.calls.CallPush
 import io.github.quaint666.gom.calls.CallService
 
 /**
@@ -20,19 +19,7 @@ class PushService : FirebaseMessagingService() {
     override fun onDeletedMessages() = Notices.catchUp(this)
 
     override fun onMessageReceived(message: RemoteMessage) {
-        when (val call = CallPush.parse(message.data)) {
-            is CallPush.Ring -> {
-                // Android lets the call service start only from a push FCM delivered as high priority; a lowered one rings nowhere.
-                if (message.priority == RemoteMessage.PRIORITY_HIGH) CallService.ring(this, call.id)
-                return
-            }
-            is CallPush.End -> {
-                CallService.ended(this, call.id, call.outcome)
-                if (call.outcome == "missed" || call.outcome == "busy") Notices.missedCall(this, call.id)
-                return
-            }
-            null -> Unit
-        }
+        if (CallService.push(this, message.data, message.priority == RemoteMessage.PRIORITY_HIGH)) return
         when (val push = Push.parse(message.data)) {
             null -> Unit
             is Push.Recall -> Notices.recall(this, push)

@@ -32,11 +32,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
-/** One screen of Settings: its [title], the way [back] where there is one, and [content], which scrolls. */
+/** One screen of Settings, or one like it: its [title], the way [back] where there is one, and [content], which scrolls. */
 @Composable
-internal fun SettingsPage(title: String, back: (() -> Unit)?, content: @Composable ColumnScope.() -> Unit) {
+internal fun SettingsPage(title: String, back: (() -> Unit)?, backWords: String = LocalWords.current.common.backToSettings,
+    content: @Composable ColumnScope.() -> Unit) {
     val look = LocalLook.current
-    val backWords = LocalWords.current.common.backToSettings
     Column(Modifier.fillMaxSize()) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 56.dp).background(look.colour(look.pair.surface)).padding(horizontal = 4.dp),

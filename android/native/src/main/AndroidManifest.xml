@@ -2,6 +2,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- To say when the phone has no push service (NOT-10). -->
+    <queries>
+        <package android:name="com.google.android.gms" />
+    </queries>
 
     <!-- No backup: a session copied to another phone would sign it in. -->
     <application
@@ -13,6 +19,34 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Native">
 
+        <!-- As the released app: FCM addresses the app by its installation id, registers only when notifications are turned on. -->
+        <meta-data android:name="firebase_messaging_installation_id_enabled" android:value="true" />
+        <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false" />
+        <meta-data android:name="firebase_analytics_collection_enabled" android:value="false" />
+
+        <!-- Reply and "Mark as read" on a message notification: only the app's own notifications can send to it. The class
+             has the web-view app's name, so that the buttons of a notification posted before the update still reach it. -->
+        <receiver
+            android:name="io.github.quaint666.gom.NoticeReceiver"
+            android:exported="false" />
+
+        <!-- The update from the web-view app: its sign-in is taken over at once (PLT-54). Only Android sends this. -->
+        <receiver
+            android:name=".UpdatedReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <service
+            android:name=".PushService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
         <!-- The screen turning, the window resizing or the dark theme coming on redraws the screens and keeps what is under way
              (ACC-37). -->
         <activity
@@ -21,10 +55,6 @@
             android:exported="true"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
             <!-- Invite, reset and friend links of this build's server open the app (ACC-38). The server vouches for the released
                  app's id only, so for this one the person, or `adb shell pm set-app-links`, chooses it. -->
             <intent-filter android:autoVerify="true">
@@ -37,6 +67,29 @@
                 <data android:pathPrefix="/reset/" />
                 <data android:pathPrefix="/add/" />
             </intent-filter>
+            <!-- "Share" in another app lists Gom: words, pictures, video, voice and files go to a chat chosen in the app (PLT-10). -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
         </activity>
+
+        <!-- The web-view app's main screen by name (PLT-55): a notification it posted opens this, and the icon a person put on
+             their home screen stays, since a launcher knows an icon by this name. So the launcher entry is here and only here. -->
+        <activity-alias
+            android:name="io.github.quaint666.gom.MainActivity"
+            android:exported="true"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Recent chats in Android's share sheet (PLT-53): Android reads them from the launcher's entry. -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+        </activity-alias>
     </application>
 </manifest>

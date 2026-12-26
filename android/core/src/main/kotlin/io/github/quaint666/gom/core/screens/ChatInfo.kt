@@ -1,0 +1,444 @@
+package io.github.quaint666.gom.core.screens
+
+import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import io.github.quaint666.gom.core.Doors
+import io.github.quaint666.gom.core.Gom
+import io.github.quaint666.gom.core.chats.ChatActions
+import io.github.quaint666.gom.core.chats.Conversation
+import io.github.quaint666.gom.core.chats.Person
+import io.github.quaint666.gom.core.groups.Banned
+import io.github.quaint666.gom.core.groups.GroupsApi
+import io.github.quaint666.gom.core.groups.Member
+import io.github.quaint666.gom.core.groups.Waiting
+import io.github.quaint666.gom.core.number
+import io.github.quaint666.gom.core.settings.SettingsApi
+import io.github.quaint666.gom.core.text
+import io.github.quaint666.gom.shared.Colours
+import java.time.ZoneId
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+
+/** How many members the information shows before "see all" (GRP-19). */
+private const val FIRST_MEMBERS = 5
+
+/** The inner views of the information. */
+private const val MEMBERS = "members"
+private const val MANAGE = "manage"
+private const val DISAPPEAR = "disappear"
+
+/** The dialogs; the ones about a member are followed by ":" and their id. */
+private const val RENAME = "rename"
+private const val ADD = "add"
+private const val MUTE = "mute"
+private const val LEAVE = "leave"
+private const val END = "end"
+private const val BLOCK = "block"
+private const val MEMBER = "member"
+private const val REMOVE = "remove"
+private const val HAND_OVER = "handOver"
+
+/**
+ * A conversation's information, a screen over it (MSG-58, GRP-21): for a group its members and what each may do to it, for a
+ * one-to-one chat the other person. Back goes from an inner view to it, then to the conversation. [news] counts what the server
+ * said changed, so that what is open follows others (GRP-22); [reload] fetches the chat list again (it blocks). A group left,
+ * ended or taken away leaves the list, and the caller then closes this.
+ */
+@Composable
+fun ChatInfo(gom: Gom, chat: Conversation, news: Int, now: Long, reload: () -> Unit, newGroup: (String) -> Unit, close: () -> Unit) {
+    val words = LocalWords.current
+    val api = remember(gom) { GroupsApi(gom.http) }
+    val actions = remember(gom) { ChatActions(gom.http) }
+    val limits = remember(gom) { gom.client.kept()?.limits.orEmpty() }
+    var view by rememberSaveable(chat.id) { mutableStateOf<String?>(null) }
+    var dialog by rememberSaveable(chat.id) { mutableStateOf<String?>(null) }
+    var members by remember(chat.id) { mutableStateOf<List<Member>?>(null) }
+    var waiting by remember(chat.id) { mutableStateOf(emptyList<Waiting>()) }
+    var banned by remember(chat.id) { mutableStateOf(emptyList<Banned>()) }
+    var done by remember(chat.id) { mutableIntStateOf(0) }
+    var asked by rememberSaveable(chat.id) { mutableStateOf(false) }
+    val sending = rememberSending()
+
+    val role = members?.firstOrNull { it.isMe }?.role ?: chat.role
+    val leads = chat.group && role == "leader"
+    val edits = leads || (chat.group && role == "deputy")
+
+    LaunchedEffect(chat.id, news, done, edits) {
+        if (!chat.group) return@LaunchedEffect
+        withContext(Dispatchers.IO) { api.members(chat.id) }?.let { members = it }
+        if (edits) {
+            withContext(Dispatchers.IO) { api.waiting(chat.id) to api.banned(chat.id) }.let { (asks, bans) ->
+                asks?.let { waiting = it }
+                bans?.let { banned = it }
+            }
+        }
+    }
+    // What others changed closes what no longer applies (GRP-22): a role lost, or the member a dialog is about gone.
+    LaunchedEffect(members, edits) {
+        val all = members ?: return@LaunchedEffect
+        val about = dialog?.substringAfter(':', "").orEmpty()
+        if (about.isNotEmpty() && all.none { it.id == about }) dialog = null
+        if (!edits) {
+            if (view == MANAGE) view = null
+            if (dialog == RENAME || dialog == END) dialog = null
+        }
+    }
+
+    fun open(which: String?) {
+        sending.failure = null
+        dialog = which
+    }
+
+    fun change(request: () -> Doors.Answered, then: (JSONObject) -> Unit = {}) =
+        sending.send({ request().also { if (it is Doors.Answered.Ok) reload() } }, stay = true) {
+            done++
+            then(it.body)
+        }
+
+    fun back() {
+        sending.failure = null
+        if (view != null) view = null else close()
+    }
+    BackHandler { if (dialog != null) open(null) else back() }
+
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.safeDrawingPadding()) {
+            val title = when (view) {
+                MEMBERS -> words.chat.membersHeading
+                MANAGE -> words.chat.manageGroup
+                DISAPPEAR -> words.chat.disappear
+                else -> words.chat.infoTitle
+            }
+            BackPage(title, ::back) {
+                if (dialog == null) ErrorBox(sending.failure?.let { words.sayGroup(it, limits) })
+                when (view) {
+                    MEMBERS -> {
+                        Button(words.chat.addPeople) { open(ADD) }
+                        if (asked) Hint(words.group.askedApproval)
+                        if (members == null) Hint(words.common.loading)
+                        for (member in members.orEmpty()) MemberRow(member, gom) { open("$MEMBER:${member.id}") }
+                    }
+                    MANAGE -> {
+                        if (leads) Tick(words.group.approvalSwitch, chat.joinApproval) { on -> change({ api.approval(chat.id, on) }) }
+                        if (waiting.isEmpty() && banned.isEmpty()) Hint(words.chat.manageEmpty)
+                        if (waiting.isNotEmpty()) SectionTitle(words.group.waiting)
+                        for (one in waiting) {
+                            Named(one.name, words.group.wantsToAdd(one.askedBy))
+                            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                LinkWords("${words.group.approve} ${one.name}", strong = true) { change({ api.approve(chat.id, one.id) }) }
+                                LinkWords("${words.group.decline} ${one.name}") { change({ api.decline(chat.id, one.id) }) }
+                            }
+                        }
+                        if (banned.isNotEmpty()) SectionTitle(words.group.banned)
+                        for (one in banned) {
+                            Named(one.name, null)
+                            if (leads) LinkWords("${words.group.unban} ${one.name}") { change({ api.unban(chat.id, one.id) }) }
+                        }
+                        if (leads) Choice(words.group.disband, danger = Colours.errText) { open(END) }
+                    }
+                    DISAPPEAR -> Disappearing(chat, edits || chat.kind == "direct", limits["disappearChoices"]) { seconds ->
+                        change({ api.disappear(chat.id, seconds) })
+                    }
+                    else -> {
+                        val name = titleOf(chat)
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Avatar(chat, gom.pictures, 96.dp, square = chat.group) }
+                        Title(name)
+                        if (chat.group) {
+                            Hint(words.common.members(chat.memberCount), centred = true)
+                            if (edits) {
+                                GroupPicture(gom, chat, sending, limits.number("imageBytes")) { request -> change(request) }
+                                LinkWords(words.chat.renameGroup) { open(RENAME) }
+                                Button(words.chat.addPeople) { open(ADD) }
+                                if (asked) Hint(words.group.askedApproval)
+                            }
+                            for (member in members.orEmpty().take(FIRST_MEMBERS)) MemberRow(member, gom) { open("$MEMBER:${member.id}") }
+                            SettingsRow(words.chat.seeAllMembers, words.common.members(chat.memberCount)) { view = MEMBERS }
+                        } else {
+                            chat.peerGomId?.let { Hint("@$it", centred = true) }
+                            val friend = chat.peerGomId
+                            if (chat.kind == "direct" && chat.peerId != null && friend != null) {
+                                SettingsRow(words.chat.groupWith(name)) { newGroup(friend) }
+                            }
+                        }
+                        if (chat.isMuted(now)) SettingsRow(words.common.unmute) { change({ answered(actions.unmute(chat.id)) }) }
+                        else SettingsRow(words.common.mute) { open(MUTE) }
+                        if (!chat.announcements) {
+                            SettingsRow(words.chat.disappear, lasts(chat.disappearSeconds)) { view = DISAPPEAR }
+                        }
+                        if (edits) {
+                            SettingsRow(words.chat.manageGroup, waiting.size.takeIf { it > 0 }?.let(words.chat::waitingCount)) { view = MANAGE }
+                        }
+                        if (chat.group) Choice(words.common.leaveGroup, danger = Colours.errText) { open(LEAVE) }
+                        if (chat.kind == "direct" && chat.peerId != null) Choice(words.common.block, danger = Colours.errText) { open(BLOCK) }
+                    }
+                }
+            }
+        }
+
+        val which = dialog?.substringBefore(':')
+        val member = members?.firstOrNull { it.id == dialog?.substringAfter(':', "") }
+        val error = sending.failure?.let { words.sayGroup(it, limits) }
+        // Each dialog closes once the server has said yes; a refusal stays in it, with what was typed.
+        val closed: (JSONObject) -> Unit = { dialog = null }
+        when {
+            which == RENAME -> Sheet(words.chat.renameGroup, { open(null) }) {
+                ErrorBox(error)
+                val typed = rememberSaveable(saver = TextFieldState.Saver) { TextFieldState(chat.title.orEmpty()) }
+                Field(words.group.name, typed, ContentType.PersonFullName, KeyboardType.Text, most = limits.number("nameChars").takeIf { it > 0 })
+                val wanted = typed.text.toString().trim()
+                Button(words.settings.saveName, enabled = !sending.busy && wanted.isNotEmpty() && wanted != chat.title) {
+                    change({ api.rename(chat.id, wanted) }, closed)
+                }
+                Button(words.common.cancel, secondary = true) { open(null) }
+            }
+            which == ADD -> AddPeople(gom, api, chat, members.orEmpty(), error, sending.busy, limits.number("nameChars"), { open(null) }) { picked ->
+                asked = false
+                var pending = false
+                change({
+                    var last: Doors.Answered = Doors.Answered.Ok(JSONObject())
+                    for (gomId in picked) {
+                        val answer = api.add(chat.id, gomId)
+                        last = answer
+                        if (answer !is Doors.Answered.Ok) break
+                        if (answer.body.text("status") == "pending") pending = true
+                    }
+                    last
+                }) {
+                    asked = pending
+                    dialog = null
+                }
+            }
+            which == MUTE -> Sheet(words.common.mute, { open(null) }) {
+                ErrorBox(error)
+                for ((length, label) in muteLengths()) {
+                    Choice(label) { change({ answered(actions.mute(chat.id, length.until(now, ZoneId.systemDefault()))) }, closed) }
+                }
+                Choice(words.common.cancel) { open(null) }
+            }
+            which == LEAVE -> Sheet(words.common.leaveGroup, { open(null) }) {
+                ErrorBox(error)
+                // A leader with others in the group hands over first: there is nothing to confirm.
+                if (leads && chat.memberCount > 1) {
+                    Hint(words.chat.leaderMustHandOver)
+                    Button(words.common.close, secondary = true) { open(null) }
+                } else {
+                    Sure(words.chat.leaveQ, if (leads) words.chat.lastOneDeletes else words.group.leaveNote, words.common.leaveGroup,
+                        words.chat.stay, sending.busy, { open(null) }) { change({ api.leave(chat.id) }, closed) }
+                }
+            }
+            which == END -> Sheet(words.group.disband, { open(null) }) {
+                ErrorBox(error)
+                Sure(words.group.disbandQ, words.group.disbandNote, words.group.disband, words.common.cancel, sending.busy, { open(null) }) {
+                    change({ api.end(chat.id) }, closed)
+                }
+            }
+            which == BLOCK -> Sheet(words.common.block, { open(null) }) {
+                ErrorBox(error)
+                val name = titleOf(chat)
+                Sure(words.common.blockQ(name), words.common.blockNote(name, chat.peerGomId != null), words.common.block,
+                    words.common.cancel, sending.busy, { open(null) }) { change({ answered(actions.block(chat.peerId.orEmpty())) }, closed) }
+            }
+            member == null -> {}
+            which == MEMBER -> Sheet(member.name, { open(null) }) {
+                ErrorBox(error)
+                Named(member.name, member.gomId?.let { "@$it" })
+                if (!member.friend) {
+                    if (member.request == "sent") Hint(words.common.requestSent)
+                    else Choice(if (member.request == "received") words.common.acceptFriend else words.common.befriend) {
+                        change({ api.befriend(chat.id, member.id) })
+                    }
+                }
+                // A leader acts on anyone else; a deputy only on plain members (GRP-4).
+                if (leads && member.role == "member") Choice(words.group.makeDeputy) { change({ api.deputy(chat.id, member.id, true) }, closed) }
+                if (leads && member.role == "deputy") Choice(words.group.dropDeputy) { change({ api.deputy(chat.id, member.id, false) }, closed) }
+                if (leads) Choice(words.group.handOver) { open("$HAND_OVER:${member.id}") }
+                if (leads || (edits && member.role == "member")) {
+                    Choice(words.group.remove, danger = Colours.errText) { open("$REMOVE:${member.id}") }
+                }
+                Choice(words.common.close) { open(null) }
+            }
+            which == REMOVE && (leads || (edits && member.role == "member")) -> Sheet(words.group.remove, { open(null) }) {
+                ErrorBox(error)
+                var ban by rememberSaveable(member.id) { mutableStateOf(false) }
+                Tick(words.group.ban, ban) { ban = it }
+                Sure(words.group.removeQ(member.name), words.group.removeNote(member.name), words.group.remove, words.common.cancel,
+                    sending.busy, { open(null) }) { change({ api.remove(chat.id, member.id, ban) }, closed) }
+            }
+            which == HAND_OVER && leads -> Sheet(words.group.handOver, { open(null) }) {
+                ErrorBox(error)
+                Sure(words.group.handOverQ(member.name), words.group.handOverNote, words.group.handOverYes, words.common.cancel,
+                    sending.busy, { open(null) }) { change({ api.handOver(chat.id, member.id) }, closed) }
+            }
+        }
+    }
+}
+
+/** A [ChatActions] answer as [Sending] takes one. */
+private fun answered(refused: io.github.quaint666.gom.core.Failure?): Doors.Answered =
+    if (refused == null) Doors.Answered.Ok(JSONObject()) else Doors.Answered.Refused(refused)
+
+@Composable
+private fun lasts(seconds: Long?): String {
+    val words = LocalWords.current.chat
+    return if (seconds == null) words.disappearOffChoice else words.lasts(seconds.toInt())
+}
+
+/** A question before something that takes away (GRP-7, GRP-14): the yes is drawn in red. */
+@Composable
+private fun Sure(question: String, note: String, yes: String, no: String, busy: Boolean, close: () -> Unit, confirmed: () -> Unit) {
+    Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        BasicText(question, style = style(LocalLook.current.pair.text, 16, FontWeight.SemiBold))
+        Hint(note)
+        Button(yes, secondary = true, enabled = !busy, tone = Colours.errText, act = confirmed)
+        Button(no, secondary = true, act = close)
+    }
+}
+
+/** A person's name with a line under it. */
+@Composable
+private fun Named(name: String, under: String?) {
+    val look = LocalLook.current
+    Column {
+        BasicText(name, style = style(look.pair.text, 16, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        under?.let { BasicText(it, style = style(look.pair.muted, 14)) }
+    }
+}
+
+/** One member; a tap on anyone but yourself opens what can be done with them. A Gom ID shows for friends only (GRP-2). */
+@Composable
+private fun MemberRow(member: Member, gom: Gom, tap: () -> Unit) {
+    val words = LocalWords.current
+    val tag = when (member.role) {
+        "leader" -> words.common.leader
+        "deputy" -> words.common.deputy
+        else -> null
+    }
+    val under = listOfNotNull(tag, member.gomId?.let { "@$it" }).joinToString(" · ")
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp)
+            .then(if (member.isMe) Modifier else Modifier.clickable(role = Role.Button, onClick = tap)),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Avatar(member.name, member.avatar, gom.pictures, 40.dp)
+        Named(if (member.isMe) member.name + words.chat.youSuffix else member.name, under.ifEmpty { null })
+    }
+}
+
+/** The group's picture, chosen through Android's own picker or removed (GRP-12). */
+@Composable
+private fun GroupPicture(gom: Gom, chat: Conversation, sending: Sending, imageBytes: Int, run: (() -> Doors.Answered) -> Unit) {
+    val words = LocalWords.current
+    val context = LocalContext.current.applicationContext
+    val api = remember(gom) { SettingsApi(gom.http) }
+    val path = "/api/conversations/${chat.id.filter { it.isLetterOrDigit() || it == '-' }}/avatar"
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
+        if (uri != null) {
+            val most = imageBytes.takeIf { it > 0 } ?: MOST_PICTURE_BYTES
+            run { api.setPictureAt(path, context.contentResolver.getType(uri), { context.contentResolver.openInputStream(uri) }, most) }
+        }
+    }
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+        LinkWords(if (chat.avatar == null) words.settings.choosePicture else words.settings.changePicture) {
+            if (!sending.busy) picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        }
+        if (chat.avatar != null) LinkWords(words.settings.removePicture) { run { api.removePictureAt(path) } }
+    }
+}
+
+/** Adding people: only your own friends who are not in it yet (GRP-3). */
+@Composable
+private fun AddPeople(gom: Gom, api: GroupsApi, chat: Conversation, members: List<Member>, error: String?, busy: Boolean, nameChars: Int,
+    close: () -> Unit, add: (List<String>) -> Unit) {
+    val words = LocalWords.current
+    val search = rememberTextFieldState()
+    var picked by rememberSaveable(chat.id) { mutableStateOf(emptyList<String>()) }
+    var friends by remember { mutableStateOf<List<Person>?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        val got = withContext(Dispatchers.IO) { api.friends() }
+        if (got == null) failed = true else friends = got
+    }
+    Sheet(words.chat.addPeople, close) {
+        ErrorBox(error ?: words.errors.network.takeIf { failed })
+        // A member shows with a Gom ID when they are a friend, so the Gom ID is how a friend inside is told.
+        val inside = members.mapNotNull { it.gomId }.toSet()
+        val addable = friends?.filterNot { it.gomId in inside }
+        // Someone added meanwhile is no longer asked for again.
+        val chosen = picked.filter { id -> addable.orEmpty().any { it.gomId == id } }
+        if (addable == null) {
+            if (!failed) Hint(words.common.loading)
+        } else if (addable.isEmpty()) {
+            Hint(words.chat.addNone)
+        } else {
+            PickPeople(addable, gom.pictures, search, chosen, { picked = it }, nameChars)
+        }
+        if (chat.joinApproval) Hint(words.chat.addNeedsApproval)
+        Button(if (chosen.isEmpty()) words.group.add else words.chat.addConfirm(chosen.size), enabled = !busy && chosen.isNotEmpty()) {
+            add(chosen)
+        }
+        Button(words.common.cancel, secondary = true, act = close)
+    }
+}
+
+/** How long new messages last (MSG-46): a choice for who may set it, else what it is now; with what it cannot stop, in the open. */
+@Composable
+private fun Disappearing(chat: Conversation, may: Boolean, offered: Any?, set: (Long?) -> Unit) {
+    val words = LocalWords.current
+    val look = LocalLook.current
+    Note(words.chat.disappearNote)
+    if (!may) {
+        Named(words.chat.disappearNow, lasts(chat.disappearSeconds))
+        return
+    }
+    val choices = listOf<Long?>(null) + (offered as? List<*>)?.filterIsInstance<Long>().orEmpty()
+    Column(Modifier.selectableGroup()) {
+        for (seconds in choices) {
+            val chosen = seconds == chat.disappearSeconds
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(selected = chosen, role = Role.RadioButton) { if (!chosen) set(seconds) },
+                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(20.dp)) { if (chosen) Icon(look.colour(look.pair.link), "M5 12.5l4.5 4.5L19 7.5", size = 20.dp) }
+                BasicText(lasts(seconds), style = style(look.pair.text, 16))
+            }
+        }
+    }
+}

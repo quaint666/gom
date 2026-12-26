@@ -38,7 +38,7 @@ async function pushed({ content = { text: 'chiều về ăn cơm' }, read = true
     const url = String(input);
     asked.push(url);
     if (!state.signedIn) return new Response('{"error":"unauthorized"}', { status: 401 });
-    if (url === '/api/me') return Response.json({ id: 'bob' });
+    if (url === '/api/me') return Response.json({ id: 'bob', displayName: 'Bình' });
     if (url === `/api/conversations/${C}/messages?before=3&limit=1`) return Response.json({ messages: [message] });
     if (url === `/api/keys/chats/${C}?after=2147483647`) return Response.json(await server.read(C, 2147483647));
     return new Response(null, { status: 404 });
@@ -59,6 +59,24 @@ describe('an encrypted message in a browser notification', () => {
     expect(await (await pushed()).show()).toEqual(['chiều về ăn cơm']);
     const long = `${'a'.repeat(99)}👨‍👩‍👧 và nhiều nữa`;
     expect(await (await pushed({ content: { text: long } })).show()).toEqual([`${'a'.repeat(99)}👨‍👩‍👧`]);
+  });
+
+  /** What the push of a group's message says stands before the words. */
+  const group = (named?: 'you' | 'all') => ({ sealed: { chars: 100, sticker: 'Đã gửi 1 nhãn dán', plain: 'An: ',
+    ...(named === undefined ? {} : { named, lead: named === 'you' ? 'An đã nhắc đến bạn: ' : 'An nhắc mọi người: ' }) } });
+
+  it('NOT-2: a group’s says who wrote before the words, and before what a sticker is', async () => {
+    expect(await (await pushed()).show(group())).toEqual(['An: chiều về ăn cơm']);
+    expect(await (await pushed({ content: { sticker: '1f600' } })).show(group())).toEqual(['An: Đã gửi 1 nhãn dán']);
+  });
+
+  it.each([['you', '@Bình ơi', 'An đã nhắc đến bạn: @Bình ơi'], ['all', '@all ơi', 'An nhắc mọi người: @all ơi']] as const)(
+    'MSG-23: words it as naming %s when the words hold that', async (named, text, shown) => {
+      expect(await (await pushed({ content: { text } })).show(group(named))).toEqual([shown]);
+    });
+
+  it.each(['you', 'all'] as const)('MSG-23: does not word it as naming %s when the words do not hold it', async (named) => {
+    expect(await (await pushed({ content: { text: '@Bìnhh ơi' } })).show(group(named))).toEqual(['An: @Bìnhh ơi']);
   });
 
   it('E2E-62: says a sticker was sent, as for a readable one (NOT-2)', async () => {

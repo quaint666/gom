@@ -131,10 +131,19 @@ pub fn public_key(secret: Vec<u8>) -> Result<Vec<u8>> {
 /// An account key's certificate for one of its person's devices, as the web's `certify`.
 #[uniffi::export]
 pub fn certify(account_secret: Vec<u8>, user_id: String, device_id: String, device_public: Vec<u8>) -> Result<Vec<u8>> {
-    Ok(signing_key(&account_secret)?
-        .sign(&trust::vouched(&user_id, &device_id, &device_public))
-        .to_bytes()
-        .to_vec())
+    sign(account_secret, trust::vouched(&user_id, &device_id, &device_public))
+}
+
+/// An Ed25519 signature, as a device signs its messages (Android has Ed25519 only from API 33).
+#[uniffi::export]
+pub fn sign(secret: Vec<u8>, message: Vec<u8>) -> Result<Vec<u8>> {
+    Ok(signing_key(&secret)?.sign(&message).to_bytes().to_vec())
+}
+
+/// Whether `signature` is `public_key`'s over `message`. False also for a key or signature that is not one.
+#[uniffi::export]
+pub fn verify(public_key: Vec<u8>, message: Vec<u8>, signature: Vec<u8>) -> bool {
+    trust::signed_by(&public_key, &message, &signature)
 }
 
 /// The suite's number, recorded with each chat.

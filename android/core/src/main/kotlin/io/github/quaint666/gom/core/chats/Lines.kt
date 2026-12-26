@@ -49,7 +49,7 @@ fun listTime(at: Long, now: Long, zone: ZoneId, words: Words): String {
     }
 }
 
-private fun callLength(seconds: Long): String {
+internal fun callLength(seconds: Long): String {
     val hours = seconds / 3600
     val minutes = seconds / 60 % 60
     val rest = seconds % 60

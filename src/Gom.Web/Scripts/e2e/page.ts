@@ -3,7 +3,7 @@
  * sealed opened on the way in and what goes into a one-to-one chat sealed on the way out, so that the rest of the page draws and
  * sends words as it always has (docs/encryption.md §7).
  */
-import type { Api, Attachment, ChatEvent, ChatMessage, Conversation, ErrorCode, Failure, HeldAttachment, Result } from '../api.js';
+import type { Api, Attachment, ChatEvent, ChatMessage, Conversation, ErrorCode, Failure, HeldAttachment, Mentioned, Result } from '../api.js';
 import type { LiveHandlers } from '../chat/live.js';
 import type { Shown } from '../chat/model.js';
 import type { SafetyKeeper } from '../chat/safety.js';
@@ -17,6 +17,7 @@ import { sealBlob } from './blob.js';
 import type { FileRef, SealedPart } from './box.js';
 import { createFiles, type SealedFiles } from './files.js';
 import { prepareMedia, type Media } from './media.js';
+import { heldMentions, written } from './named.js';
 import { pictureType } from './pictureinfo.js';
 import { canvasDraw, preparePicture, type Draw, type Picture } from './pictures.js';
 import { toBase64 } from '../keys/crypto.js';
@@ -32,8 +33,8 @@ export interface Hooks {
   unreadable: string;
   /** The other person's account key changed (E2E-45). */
   changed(conversation: string): void;
-  /** The other person was given the keys of earlier messages (E2E-11, E2E-56). */
-  given?(conversation: string): void;
+  /** The other person was given the keys of earlier messages (E2E-11, E2E-56); `name`: in a group, who was. */
+  given?(conversation: string, name?: string): void;
   /** The person is without their keys for now: nothing is opened or sent. */
   locked?: boolean;
   /** The page's words that a group's keys show too. */
@@ -58,7 +59,7 @@ export async function open(api: Api, store: KeyStore & ChatBoxes, hooks: Hooks):
     if (kept !== null && kept.aside !== true && kept.pending === undefined) {
       const box = store.chats(me.data.id);
       groups = createGroups({ api, box, userId: me.data.id, deviceId: kept.identity.deviceId, words: hooks.words });
-      session = createSession({ api, identity: kept.identity, userId: me.data.id, box, groups: groups.port, changed: (chat) => hooks.changed(chat), given: (chat) => hooks.given?.(chat) });
+      session = createSession({ api, identity: kept.identity, userId: me.data.id, box, groups: groups.port, changed: (chat) => hooks.changed(chat), given: async (chat, person) => hooks.given?.(chat, await groups?.nameOf(chat, person)) });
       groups.use(session);
       void session.start();
     }
@@ -101,6 +102,10 @@ export function wrap(api: Api, session: Session | null, unreadable: string, wait
   /** What is written here is sealed: a one-to-one chat, and, with this device's keys, a group, whose first send makes its keys. */
   const isSealed = async (conversation: string) => await isDirect(conversation) || (groups !== undefined && await groups.port.is(conversation));
 
+  let mine: Promise<{ id: string; displayName: string } | null> | undefined;
+  /** Who this is, to check that a mention of them is in the words; asked once, and again after no answer. */
+  const myName = () => mine ??= api.me().then((r) => { if (r.ok) return r.data; mine = undefined; return null; });
+
   const content = async (chat: string, sender: string, clientId: string, sealed: NonNullable<ChatMessage['sealed']>) =>
     session === null ? null : session.open(chat, { sender, clientId }, sealed);
 
@@ -114,6 +119,7 @@ export function wrap(api: Api, session: Session | null, unreadable: string, wait
       if (said?.unchecked) out = { ...out, unchecked: true };
       if (m.attachments) out = { ...out, attachments: described(m.attachments, said?.files) };
       out = { ...out, noteWords: noteWords(said) };
+      if (out.mentionsAll || out.mentions?.length) out = heldMentions(out, said !== null && 'text' in said ? said.text : null, await myName());
     }
     pass.saw(out.attachments);
     const reply = m.reply;
@@ -176,13 +182,18 @@ export function wrap(api: Api, session: Session | null, unreadable: string, wait
     return { ok: true, data: { ...described([up.data], [ref])[0]! } };
   }
 
-  async function sealed(conversation: string, clientId: string, said: { text: string } | { sticker: string }, replyTo?: string, files?: FileRef[]): Promise<Result<ChatMessage>> {
+  /** Who is named goes beside the sealed words (MSG-23). */
+  const beside = (words: string, mentions?: string[]): Mentioned =>
+    ({ ...(mentions?.length ? { mentions } : {}), ...(written(words, 'all') ? { mentionsAll: true } : {}) });
+
+  async function sealed(conversation: string, clientId: string, said: { text: string } | { sticker: string }, replyTo?: string, files?: FileRef[],
+    mentioned: Mentioned = {}): Promise<Result<ChatMessage>> {
     if (session === null) return refused('chat_encrypted');
     const out = await session.seal(conversation, clientId, said, replyTo, files);
     // A verified person's key changed since the chat was opened: the page is told, to show what waits.
     if (!out.ok && 'why' in out && out.why === 'blocked') waits(conversation);
     if (!out.ok) return 'why' in out ? refused('chat_blocked') : out;
-    return map(await api.sendSealed(conversation, clientId, out.sealed, replyTo, files?.map((f) => f.id)), message);
+    return map(await api.sendSealed(conversation, clientId, out.sealed, replyTo, files?.map((f) => f.id), mentioned), message);
   }
 
   const hasKeys = async (conversation: string) => groups !== undefined && await groups.port.is(conversation) && await groups.hasKeys(conversation);
@@ -239,11 +250,12 @@ export function wrap(api: Api, session: Session | null, unreadable: string, wait
     },
     send: async (conversation, clientId, body, replyTo, attachments, mentions, noMentions) => {
       if (!await isSealed(conversation)) return api.send(conversation, clientId, body, replyTo, attachments, mentions, noMentions);
-      return attachments && attachments.length > 0 ? refused('chat_encrypted') : sealed(conversation, clientId, { text: body }, replyTo);
+      return attachments && attachments.length > 0 ? refused('chat_encrypted')
+        : sealed(conversation, clientId, { text: body }, replyTo, undefined, noMentions ? {} : beside(body, mentions));
     },
     // Files sealed for an encrypted chat go nowhere else: elsewhere nothing could open them.
-    sendFiles: async (conversation, clientId, body, files, replyTo) =>
-      await isSealed(conversation) ? sealed(conversation, clientId, { text: body }, replyTo, files) : refused('chat_encrypted'),
+    sendFiles: async (conversation, clientId, body, files, replyTo, mentions) =>
+      await isSealed(conversation) ? sealed(conversation, clientId, { text: body }, replyTo, files, beside(body, mentions)) : refused('chat_encrypted'),
     sendSticker: async (conversation, clientId, sticker, replyTo) =>
       await isSealed(conversation) ? sealed(conversation, clientId, { sticker }, replyTo) : api.sendSticker(conversation, clientId, sticker, replyTo),
     addMember: (conversation, gomId) => groups === undefined ? api.addMember(conversation, gomId) : groups.acting(conversation, () => api.addMember(conversation, gomId)),

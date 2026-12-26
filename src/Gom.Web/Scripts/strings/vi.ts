@@ -551,6 +551,17 @@ export const vi = {
     leaveNote: 'Bạn sẽ không còn thấy tin nhắn của nhóm. Một thành viên có thể thêm bạn lại, nhưng bạn chỉ thấy tin sau khi được thêm.',
     askedApproval: 'Đã gửi yêu cầu, chờ trưởng nhóm hoặc phó nhóm duyệt.',
   },
+  // The report sheet, here and not in legal/words.ts: the Android app shows it too.
+  report: {
+    title: (name: string) => `Báo cáo ${name}`,
+    note: 'Gửi cho chủ Gom. Người bị báo cáo không được báo.',
+    copyNote: 'Tin này và 5 tin trước nó được gửi kèm, không gồm ảnh và file.',
+    wordsOnly: 'Chủ Gom sẽ đọc được chữ của tin nhắn này. Tệp đính kèm vẫn được mã hóa.',
+    what: 'Có chuyện gì? (không bắt buộc)',
+    block: (name: string) => `Chặn ${name} luôn`,
+    send: 'Gửi báo cáo',
+    sent: 'Đã gửi cho chủ Gom.',
+  },
   friends: {
     title: 'Danh bạ',
     plus: 'Thêm',

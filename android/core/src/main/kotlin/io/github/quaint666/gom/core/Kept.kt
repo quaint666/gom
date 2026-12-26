@@ -10,12 +10,17 @@ import org.json.JSONObject
  * language, colour pair and background of the account; and how this device draws them (SET-5). Nothing secret: the sign-in is
  * [CookieStore]'s.
  */
-class Kept(folder: File) {
+class Kept(val folder: File) {
     private val file = File(folder, "kept.json")
 
     var client: String?
         get() = get("client")
         set(value) = set("client", value)
+
+    /** Nothing of the web-view app's sign-in is left to take over ([CarryOver]). */
+    var carried: Boolean
+        get() = get("carried") == "1"
+        set(value) = set("carried", if (value) "1" else null)
 
     var language: String?
         get() = get("language")
@@ -42,6 +47,11 @@ class Kept(folder: File) {
     var lift: Int?
         get() = get("lift")?.toIntOrNull()
         set(value) = set("lift", value?.toString())
+
+    /** Whether [chat] has been seen to be encrypted: nothing readable is written into it again (E2E-38). */
+    fun isSealed(chat: String): Boolean = get("sealed:$chat") != null
+
+    fun keepSealed(chat: String) = set("sealed:$chat", "1")
 
     @Synchronized
     private fun get(name: String): String? = read().opt(name) as? String

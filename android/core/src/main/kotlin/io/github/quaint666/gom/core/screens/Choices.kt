@@ -23,7 +23,7 @@ import io.github.quaint666.gom.shared.Colours
 
 /** A box to tick, with its sentence; the whole row ticks it. */
 @Composable
-internal fun Tick(sentence: String, ticked: Boolean, set: (Boolean) -> Unit) {
+internal fun Tick(sentence: String, ticked: Boolean, picture: (@Composable () -> Unit)? = null, set: (Boolean) -> Unit) {
     val look = LocalLook.current
     val shape = RoundedCornerShape(5.dp)
     Row(
@@ -35,6 +35,7 @@ internal fun Tick(sentence: String, ticked: Boolean, set: (Boolean) -> Unit) {
                 .border(1.5.dp, look.colour(if (ticked) look.pair.btn else look.pair.edge), shape),
             contentAlignment = Alignment.Center,
         ) { if (ticked) Icon(look.colour(Colours.onBtn), "M5 12.5l4.5 4.5L19 7.5", size = 16.dp) }
+        picture?.invoke()
         BasicText(sentence, style = style(look.pair.text, 14))
     }
 }

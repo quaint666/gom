@@ -76,7 +76,7 @@ export function createOutbox(page: Page, chat: OutboxContext) {
         const files = p.attachments?.map((a) => a.id) ?? [];
         // Files of an encrypted chat carry their keys, which go sealed inside the message and never as they are.
         const sealed = (p.attachments as HeldAttachment[] | undefined)?.flatMap((a) => (a.sealed ? [a.sealed] : [])) ?? [];
-        const result = sealed.length > 0 ? await api.sendFiles(id, p.clientId, p.body, sealed, p.reply?.id)
+        const result = sealed.length > 0 ? await api.sendFiles(id, p.clientId, p.body, sealed, p.reply?.id, p.mentions ?? undefined)
           : p.sticker ? await api.sendSticker(id, p.clientId, p.sticker, p.reply?.id)
           : p.noMentions ? await api.send(id, p.clientId, p.body, p.reply?.id, files.length > 0 ? files : undefined, undefined, true)
           : p.mentions && p.mentions.length > 0 ? await api.send(id, p.clientId, p.body, p.reply?.id, files.length > 0 ? files : undefined, p.mentions)

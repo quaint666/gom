@@ -64,7 +64,7 @@ fun rememberListTab(): ListTabState {
 /** The Chats tab: the list, its search and filter. [open] opens a conversation. */
 @Composable
 fun ListTab(tab: ListTabState, gom: Gom, me: Me, list: ChatList, state: ChatList.State, now: Long, retry: () -> Unit,
-    open: (String) -> Unit) {
+    addFriend: () -> Unit, open: (String) -> Unit) {
     val words = LocalWords.current
     val query = tab.typed.text.toString()
     val searching = query.isNotBlank()
@@ -121,7 +121,7 @@ fun ListTab(tab: ListTabState, gom: Gom, me: Me, list: ChatList, state: ChatList
                     }
                 }
             },
-            filter = { tab.unread = it }, start = ::start, note = tab.note, retry = retry,
+            filter = { tab.unread = it }, start = ::start, note = tab.note, retry = retry, addFriend = addFriend,
         )
         tab.hidden?.let { id ->
             HiddenToast(Modifier.align(Alignment.BottomCenter)) {
@@ -134,7 +134,7 @@ fun ListTab(tab: ListTabState, gom: Gom, me: Me, list: ChatList, state: ChatList
 
 /** The open menu, over the list and the tabs. */
 @Composable
-fun ListMenu(tab: ListTabState, gom: Gom, list: ChatList, state: ChatList.State, now: Long) {
+fun ListMenu(tab: ListTabState, gom: Gom, list: ChatList, state: ChatList.State, now: Long, newGroup: (String) -> Unit) {
     val words = LocalWords.current
     val chats = state.chats.orEmpty()
     val chat = tab.menu?.let { id -> chats.firstOrNull { it.id == id } } ?: return
@@ -158,5 +158,5 @@ fun ListMenu(tab: ListTabState, gom: Gom, list: ChatList, state: ChatList.State,
                 else -> tab.note = words.say(refused)
             }
         }
-    }, close = { tab.menu = null })
+    }, newGroup = { tab.menu = null; newGroup(it) }, close = { tab.menu = null })
 }

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gom's green (Ngọc's deep colour) and the page background, from gom.css's page background (bg): what shows before the released
+     app's page draws, and behind the call screens. -->
+<resources>
+    <color name="gom">#2F6F66</color>
+    <color name="page">#F5ECDC</color>
+    <!-- The call screens' colours: gom.css's tokens of the same names (call_ and the token), light here and dark in values-night;
+         a unit test (CallColorsTest) keeps them the same. Gom's green (gom) is the answer button, page is the background. -->
+    <color name="call_surface">#FDF9F1</color>
+    <color name="call_text">#26231F</color>
+    <color name="call_muted">#5E574D</color>
+    <color name="call_border">#E4D8C2</color>
+    <color name="call_tint">#D8E0D8</color>
+    <color name="call_tint_text">#23534C</color>
+    <color name="call_link">#2F6F66</color>
+    <color name="call_warn_bg">#FFF1CC</color>
+    <color name="call_warn_text">#7A4F00</color>
+    <color name="call_warn_border">#E3C77A</color>
+    <color name="call_hang">#B3261E</color>
+</resources>

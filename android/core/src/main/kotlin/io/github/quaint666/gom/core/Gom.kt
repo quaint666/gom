@@ -2,15 +2,72 @@ package io.github.quaint666.gom.core
 
 import android.content.Context
 import android.os.Build
+import io.github.quaint666.gom.core.calls.NoCalls
+import io.github.quaint666.gom.core.calls.PhoneCalls
+import io.github.quaint666.gom.core.e2e.PhoneKeys
+import io.github.quaint666.gom.core.notify.NoNotices
+import io.github.quaint666.gom.core.notify.PhoneNotices
+import io.github.quaint666.gom.Shares
+import io.github.quaint666.gom.core.share.NoShortcuts
+import io.github.quaint666.gom.core.share.PhoneShortcuts
+import io.github.quaint666.gom.core.share.Sharing
+import io.github.quaint666.gom.core.share.ShortcutPlace
+import io.github.quaint666.gom.core.send.Tray
+import io.github.quaint666.gom.core.send.scheduleUploads
+import io.github.quaint666.gom.core.sound.AndroidMic
+import io.github.quaint666.gom.core.sound.AndroidSpeaker
+import io.github.quaint666.gom.core.sound.Player
+import io.github.quaint666.gom.core.sound.Voice
+import io.github.quaint666.gom.core.stickers.Recents
+import io.github.quaint666.gom.core.stickers.StickerArt
+import io.github.quaint666.gom.shared.Lists
+import java.io.File
 
 /** One Gom server as this phone holds it: the requests, what is kept and the account. One for the whole app. */
-class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Account, val chats: PhoneStore) {
+class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Account, val chats: PhoneStore,
+    val keys: PhoneKeys? = null) {
     val client = ClientAddress(http, kept)
     val doors = Doors(http, account)
     val pictures = Pictures(http)
+    val attachments = AttachmentPictures(http)
+    val tray = Tray(http, File(kept.folder, "tray"))
+    val player = Player()
+    val stickers = StickerArt(http, File(kept.folder, "stickers"))
+    val recents = Recents(File(kept.folder, "recents.json"))
+    val voice = Voice(File(kept.folder, "voice"), Lists.VOICE_RATE, Lists.VOICE_SECONDS)
+    /** What another app shared, copied where no backup reaches and held for the sign-in it was shared into (PLT-10, PLT-32). */
+    val shares = Shares(File(kept.folder, "shares"), session = { account.session })
+    val sharing = Sharing(shares)
+    var shortcuts: ShortcutPlace = NoShortcuts
+
+    /** The phone's notifications, as the app around the screens has them. */
+    var notices: PhoneNotices = NoNotices
+    /** The phone's calls, likewise. */
+    var calls: PhoneCalls = NoCalls
+    /** What the web-view app left on the phone, where there was one. */
+    var upgrade: CarryOver? = null
+
+    /** Takes over the web-view app's sign-in, before anything asks whether this phone is signed in (ACC-35, PLT-54). Blocks. */
+    fun carryOver() {
+        upgrade?.run()
+    }
 
     init {
-        account.onWiped = pictures::forget
+        // With the rest of what the person had here go their keys (E2E-15).
+        account.onWiped = {
+            pictures.forget()
+            attachments.forget()
+            tray.clear()
+            player.stop()
+            voice.clear()
+            stickers.forget()
+            recents.forget()
+            notices.wipe()
+            calls.end()
+            keys?.wipe()
+            sharing.cancel()
+            shortcuts.clear()
+        }
     }
 
     companion object {
@@ -20,8 +77,17 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
             val http = GomHttp(origin, release, Build.VERSION.RELEASE, cookies)
             val codes = phoneBackupCodes(context)
             val chats = LocalCopies(context)
-            val account = Account(http, cookies, kept, AndroidWebViewData(context), codes, chats)
-            return Gom(origin.removeSuffix("/"), http, kept, account, chats)
+            val web = AndroidWebViewData(context)
+            val account = Account(http, cookies, kept, web, codes, chats)
+            val gom = Gom(origin.removeSuffix("/"), http, kept, account, chats, phoneKeys(context))
+            gom.upgrade = CarryOver(gom.origin, web, cookies, http, kept)
+            val app = context.applicationContext
+            gom.tray.kick = { scheduleUploads(app) }
+            gom.stickers.bundled = { code -> app.assets.open("stickers/$code.webp") }
+            gom.shortcuts = PhoneShortcuts(app)
+            gom.player.speaker = { AndroidSpeaker(app) }
+            gom.voice.mic = AndroidMic(app, Lists.VOICE_RATE)
+            return gom
         }
     }
 }

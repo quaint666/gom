@@ -3,7 +3,6 @@ import java.net.URI
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.play.publisher)
 }
 
@@ -46,7 +45,6 @@ android {
     }
 
     buildFeatures {
-        compose = true
         buildConfig = true
         resValues = true
     }
@@ -159,22 +157,16 @@ dependencies {
     implementation(libs.androidx.activity)
     implementation(libs.androidx.core)
     implementation(libs.androidx.webkit)
-    // Calls (docs/voice-calls.md, PR 6): Android's call system, the service that keeps a call going, and the call's own socket.
-    implementation(libs.androidx.core.telecom)
-    implementation(libs.androidx.lifecycle.service)
-    implementation(libs.kotlinx.coroutines.android)
-    implementation(libs.okhttp)
     // How the app asks Gom: the same headers and cookie rules as the native app.
     implementation(project(":net"))
-    implementation(libs.webrtc)
-    // The call screens (6c): Compose without Material, drawn in Gom's own look.
-    implementation(platform(libs.compose.bom))
-    implementation(libs.compose.foundation)
-    implementation(libs.compose.ui)
-    implementation(libs.androidx.activity.compose)
-    // Previews of the call screens (src/debug, `android preview render`), in debug builds only.
-    debugImplementation(libs.compose.ui.tooling)
-    debugImplementation(libs.compose.ui.tooling.preview)
+    // The notifications, the same as the native app's.
+    implementation(project(":notices"))
+    // Calls (docs/voice-calls.md), the same as the native app's. The other two are for the app's own screens and requests.
+    implementation(project(":calls"))
+    implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.okhttp)
+    // What another app shares into Gom, the same as the native app's.
+    implementation(project(":shares"))
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
     // The app has no fragments, but Firebase brings androidx.fragment 1.1.0, which Play reports as outdated: ask for a current one.
@@ -183,7 +175,6 @@ dependencies {
     testImplementation(libs.junit)
     // Android's own org.json is only a stub in local unit tests.
     testImplementation(libs.json)
-    testImplementation(libs.kotlinx.coroutines.test)
     // A server on this machine, over https.
     testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.okhttp.tls)

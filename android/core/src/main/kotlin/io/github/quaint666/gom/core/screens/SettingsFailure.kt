@@ -8,6 +8,7 @@ import java.util.Locale
 
 /** What the pages say for the codes Settings can get (`Scripts/text.ts`), on top of [say]'s. */
 internal fun Words.saySettings(failure: Failure, limits: Map<String, Any> = emptyMap()): String = when (failure.code) {
+    "two_step_required" -> errors.twoStepRequired
     "wrong_password" -> errors.wrongPassword
     "password_short_for_two_step_off" -> errors.passwordShortForTwoStepOff(limits.number("passwordMin"))
     "two_step_on" -> errors.twoStepOn

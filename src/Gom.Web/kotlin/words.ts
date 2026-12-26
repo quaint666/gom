@@ -53,6 +53,8 @@ function read(language: Language, source: SourceFile): Table {
   const table = declared.get(language);
   if (table === undefined || !isObjectLiteralExpression(table)) throw new Error(`Words: ${language}.ts:1: no "export const ${language}"`);
   declared.delete(language);
+  // app.ts holds both languages in one file: the other one's table is not a helper.
+  declared.delete(language === 'vi' ? 'en' : 'vi');
 
   const parameter = (p: ParameterDeclaration): Parameter => {
     if (!isIdentifier(p.name) || p.initializer !== undefined || p.dotDotDotToken !== undefined) return refuse(p);
@@ -271,13 +273,37 @@ function members(vi: Value & { kind: 'section' }, other: Value & { kind: 'sectio
 }
 
 /** Both files, read and written as Kotlin, with what was read of the Vietnamese one (the samples need its parameters). */
-export function translateWords(sources: Record<Language, string>): { files: Record<string, string>; vi: Table } {
+type Section = Value & { kind: 'section' };
+
+/** [more] put into [base]: a section both have is one section; a line both have stops the build. */
+function merged(base: Section, more: Section, path: string): Section {
+  const entries = new Map(base.entries);
+  for (const [key, value] of more.entries) {
+    const had = entries.get(key);
+    if (had === undefined) entries.set(key, value);
+    else if (had.kind === 'section' && value.kind === 'section') entries.set(key, merged(had, value, `${path}${key}.`));
+    else throw new Error(`Words: app.ts: ${path}${key} is already in the pages' words`);
+  }
+  return { ...base, entries: [...entries] };
+}
+
+export function translateWords(sources: Record<Language, string>, app?: string): { files: Record<string, string>; vi: Table } {
   const api = new API();
   try {
     // A function's body is translated while its file is open, so both stay open until everything is written.
     const leases = { vi: api.createSourceFile('/words/vi.ts', sources.vi), en: api.createSourceFile('/words/en.ts', sources.en) };
     try {
-      const vi = read('vi', leases.vi.sourceFile), en = read('en', leases.en.sourceFile);
+      let vi = read('vi', leases.vi.sourceFile), en = read('en', leases.en.sourceFile);
+      if (app !== undefined) {
+        const lease = api.createSourceFile('/words/app.ts', app);
+        try {
+          const add = (table: Table, extra: Table): Table => ({ words: merged(table.words, extra.words, ''), helpers: [...table.helpers, ...extra.helpers] });
+          vi = add(vi, read('vi', lease.sourceFile));
+          en = add(en, read('en', lease.sourceFile));
+        } finally {
+          lease.dispose();
+        }
+      }
       const object = (language: Language, table: Table): string => file(`Scripts/strings/${language}.ts`,
         `object ${OBJECT[language]} : Words {\n${table.helpers.map((h) => `${h}\n`).join('')}${members(vi.words, table.words, language, '', '    ')}}\n`);
       return {
@@ -293,4 +319,4 @@ export function translateWords(sources: Record<Language, string>): { files: Reco
   }
 }
 
-export const kotlinWords = (sources: Record<Language, string>): Record<string, string> => translateWords(sources).files;
+export const kotlinWords = (sources: Record<Language, string>, app?: string): Record<string, string> => translateWords(sources, app).files;

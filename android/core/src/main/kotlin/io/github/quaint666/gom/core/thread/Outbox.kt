@@ -2,9 +2,12 @@ package io.github.quaint666.gom.core.thread
 
 import io.github.quaint666.gom.core.Answer
 import io.github.quaint666.gom.core.OutboxStore
+import io.github.quaint666.gom.core.e2e.Readable
+import io.github.quaint666.gom.core.items
 import io.github.quaint666.gom.core.live.Timers
 import io.github.quaint666.gom.core.text
 import java.util.UUID
+import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
@@ -17,12 +20,13 @@ private val AWAY = setOf(502, 503, 504, 530)
 /**
  * Messages on their way (`chat/outbox.ts`): one at a time for each conversation in the order written, kept on the phone until the
  * server answers, sent again with the same id (MSG-2, 7, 9, DLV-14). Nothing goes out while [pause]d, which is while the app is not
- * in front. [send] posts a body to a conversation's messages; [sent] takes the server's answer; [changed] hears which conversation's
+ * in front. [readable] is asked before each post: nothing readable goes into an encrypted chat (E2E-38). [send] posts a body to a conversation's messages; [sent] takes the server's answer; [changed] hears which conversation's
  * waiting messages are different. Blocks: never on the main thread.
  */
 class Outbox(private val me: String, private val name: String, private val store: OutboxStore, private val timers: Timers,
     private val send: (String, String) -> Answer, private val sent: (String, JSONObject) -> Unit, private val changed: (String) -> Unit,
-    private val newId: () -> String = { UUID.randomUUID().toString() }, private val now: () -> Long = System::currentTimeMillis) {
+    private val newId: () -> String = { UUID.randomUUID().toString() }, private val now: () -> Long = System::currentTimeMillis,
+    private val readable: (String) -> Readable) {
 
     private class Waiting(val chat: String, val item: JSONObject) {
         val clientId: String = item.getString("clientId")
@@ -37,17 +41,36 @@ class Outbox(private val me: String, private val name: String, private val store
     private val retries = mutableMapOf<String, AutoCloseable>()
     private val failures = mutableMapOf<String, Int>()
     private var paused = true
-    private var restored = false
 
-    /** Puts back what was waiting when the app last ended (MSG-9). */
+    /**
+     * Puts back what was waiting when the app last ended (MSG-9), and takes what was kept since by another hand: a reply from a
+     * notification (NOT-24).
+     */
     fun restore() {
         val chats = synchronized(this) {
-            if (restored) return
-            restored = true
-            for ((chat, item) in store.outbox()) if (item.has("clientId")) waiting.add(Waiting(chat, item))
-            waiting.map { it.chat }.distinct()
+            val held = waiting.mapTo(mutableSetOf()) { it.clientId }
+            val found = store.outbox().filter { (_, item) -> item.has("clientId") && item.getString("clientId") !in held }
+            for ((chat, item) in found) waiting.add(Waiting(chat, item))
+            found.map { it.first }.distinct()
         }
         chats.forEach(changed)
+    }
+
+    /**
+     * A reply from a notification: kept as any message of yours before it is sent, and tried once, behind what already waits in
+     * [chat] (NOT-24, MSG-7). False when it still waits: it goes when the app is next in front.
+     */
+    fun postOnce(chat: String, body: String): Boolean {
+        restore()
+        val before = synchronized(this) { waiting.mapTo(mutableSetOf()) { it.clientId } }
+        val send = hold(chat, body)
+        val mine = synchronized(this) {
+            paused = false
+            waiting.first { it.clientId !in before }.clientId
+        }
+        send()
+        pause()
+        return synchronized(this) { waiting.none { it.clientId == mine } }
     }
 
     /** What is waiting in [chat], as the thread draws it. */
@@ -64,9 +87,13 @@ class Outbox(private val me: String, private val name: String, private val store
      * Keeps a message of yours for [chat], as the answer to [reply] where one is being written. What it gives back sends it: kept
      * in one step and sent in another, so that a slow send does not hold back the next one written.
      */
-    fun hold(chat: String, body: String, reply: Quote? = null): () -> Unit {
+    fun hold(chat: String, body: String, reply: Quote? = null, files: List<Attached> = emptyList(), sticker: String? = null): () -> Unit {
         val item = JSONObject().put("clientId", newId()).put("body", body).put("createdAt", now())
+        // Already uploaded: the message names them, in the order chosen (MED-22).
+        if (files.isNotEmpty()) item.put("attachments", JSONArray(files.map(Attached::json)))
         if (reply != null) item.put("reply", quoteJson(reply))
+        // A sticker is the whole message: it has no words and no files (MED-11).
+        if (sticker != null) item.put("sticker", sticker)
         synchronized(this) {
             store.hold(chat, item.getString("clientId"), item)
             waiting.add(Waiting(chat, item))
@@ -131,7 +158,17 @@ class Outbox(private val me: String, private val name: String, private val store
                 changed(chat)
                 val body = JSONObject().put("clientId", next.clientId).put("body", next.item.text("body").orEmpty())
                 next.item.optJSONObject("reply")?.let { body.put("replyTo", it.text("id")) }
-                if (!settle(next, send(chat, body.toString()))) return
+                next.item.text("sticker")?.let { body.put("sticker", it) }
+                val files = attachedOf(next.item)
+                if (files.isNotEmpty()) body.put("attachments", JSONArray(files.mapNotNull { it.id }))
+                val answer = when (readable(chat)) {
+                    Readable.YES -> send(chat, body.toString())
+                    // Refused here as the server would, before the words have left the phone.
+                    Readable.NO -> Answer(409, """{"error":"chat_encrypted"}""")
+                    // Not known yet: it waits, as with no connection.
+                    Readable.UNKNOWN -> Answer(0, "")
+                }
+                if (!settle(next, answer)) return
             }
         } finally {
             synchronized(this) { flushing.remove(chat) }
@@ -196,8 +233,12 @@ class Outbox(private val me: String, private val name: String, private val store
         val item = waiting.item
         return ThreadMessage(id = waiting.clientId, seq = 0, clientId = waiting.clientId, senderId = me, senderName = name,
             body = item.text("body").orEmpty(), createdAt = item.optLong("createdAt"), reply = item.optJSONObject("reply")?.let(::quoteOf),
-            state = waiting.state, error = waiting.error)
+            attachments = attachedOf(item), state = waiting.state, error = waiting.error,
+            sticker = item.text("sticker"))
     }
+
+    private fun attachedOf(item: JSONObject): List<Attached> =
+        item.optJSONArray("attachments")?.items()?.filterIsInstance<JSONObject>()?.mapNotNull(Attached::of).orEmpty()
 
     private fun quoteJson(quote: Quote) = JSONObject().put("id", quote.id).put("senderId", quote.senderId).put("senderName", quote.senderName)
         .put("snippet", quote.snippet).put("sticker", quote.sticker).put("attachment", quote.attachment)

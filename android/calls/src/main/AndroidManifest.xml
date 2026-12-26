@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What a call needs, merged into each app built on this module. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Calls (docs/voice-calls.md, decision 30): the microphone, Android's call system for an app's own calls, the service that keeps
+         a call going (phoneCall, microphone once the person answers or calls, mediaProjection while the screen is shared), and ringing
+         over the lock screen. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Video calls: asked for only when a camera is first turned on. A device without a camera still gets the app from Play. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+    <uses-permission android:name="android.permission.MANAGE_OWN_CALLS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_PHONE_CALL" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <!-- Sharing this phone's screen in a call, after Android's own question each time. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <!-- The screen goes off while the phone is at the ear. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- A call ringing here vibrates as the phone is set. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+    <application>
+        <!-- The call screen: over the lock screen, its own task, so leaving it goes back to whatever was open. -->
+        <activity
+            android:name=".CallActivity"
+            android:supportsPictureInPicture="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity="${applicationId}.call"
+            android:excludeFromRecents="true"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:theme="@style/Theme.GomCall" />
+
+        <service
+            android:name=".CallService"
+            android:exported="false"
+            android:foregroundServiceType="phoneCall|microphone|mediaProjection" />
+    </application>
+</manifest>

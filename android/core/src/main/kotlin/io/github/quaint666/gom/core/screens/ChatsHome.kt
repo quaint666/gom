@@ -19,36 +19,47 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
+import io.github.quaint666.gom.core.e2e.ReadableWords
+import io.github.quaint666.gom.core.Answer
 import io.github.quaint666.gom.core.Failure
 import io.github.quaint666.gom.core.Gom
 import io.github.quaint666.gom.core.Me
 import io.github.quaint666.gom.core.chats.ChatList
+import io.github.quaint666.gom.core.contacts.ReportTarget
 import io.github.quaint666.gom.core.live.Live
 import io.github.quaint666.gom.core.live.LiveListener
 import io.github.quaint666.gom.core.live.PhoneTimers
 import io.github.quaint666.gom.core.live.dial
 import io.github.quaint666.gom.core.live.watchNetwork
+import io.github.quaint666.gom.core.notify.TappedPage
+import io.github.quaint666.gom.core.notify.tappedChat
+import io.github.quaint666.gom.core.notify.tappedPage
 import io.github.quaint666.gom.core.number
 import io.github.quaint666.gom.core.say
 import io.github.quaint666.gom.core.thread.Outbox
 import io.github.quaint666.gom.core.thread.Quote
 import io.github.quaint666.gom.core.thread.Reporting
+import io.github.quaint666.gom.shared.Colours
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -82,9 +93,15 @@ internal fun lasting(on: Boolean): Boolean {
 /** How often the times of the rows are looked at again, and a mute that has run out ends. */
 private const val CLOCK_MS = 30_000L
 
-/** Whether a frame says that the cards about the account are to be looked at again. */
-private fun isAccountNews(text: String): Boolean = try {
-    JSONObject(text).opt("t") == "notices"
+/** Whether a frame says that something beside the chats is to be read again: [what] is its type. */
+private fun isNews(text: String, what: String): Boolean = try {
+    JSONObject(text).opt("t") == what
+} catch (_: JSONException) {
+    false
+}
+
+private fun isConversationNews(text: String): Boolean = try {
+    JSONObject(text).opt("t") == "conversations"
 } catch (_: JSONException) {
     false
 }
@@ -92,8 +109,14 @@ private fun isAccountNews(text: String): Boolean = try {
 /** The socket and the list it feeds, one pair for as long as the person's chats are on screen. */
 private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
     private val timers = PhoneTimers()
+    private val owner = me.id
     /** How often the server has said there is news of the account. */
     var news by mutableIntStateOf(0)
+        private set
+    /** How often the friend lists may have changed: the server said so, or the socket was away. */
+    var friendNews by mutableIntStateOf(0)
+    /** How often the server has said that conversations or who is in them changed, or may have while unheard (GRP-22). */
+    var changes by mutableIntStateOf(0)
         private set
 
     val reporting = Reporting { path, body -> gom.http.send("POST", path, body).ok }
@@ -112,14 +135,52 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
     private val work = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     /** One at a time, so that messages are kept in the order they were written. */
     private val kept = Dispatchers.IO.limitedParallelism(1)
-    val outbox: Outbox = Outbox(me.id, me.displayName, gom.chats, retries,
-        { chat, body -> gom.http.send("POST", "/api/conversations/${chat.filter { it.isLetterOrDigit() || it == '-' }}/messages", body) },
-        sent = ::sent, changed = ::waiting)
+    /** Asked before anything readable is sent (E2E-38). */
+    val readable: ReadableWords = ReadableWords(gom.kept, { gom.client.kept()?.let { it.limits["encryption"] == true } },
+        { id -> list.state.chats?.firstOrNull { it.id == id } }, { gom.http.get(it) })
+    val outbox: Outbox = Outbox(me.id, me.displayName, gom.chats, retries, ::post,
+        sent = ::sent, changed = ::waiting, readable = readable::judge)
+
+    private fun post(chat: String, body: String): Answer {
+        val answer = gom.http.send("POST", "/api/conversations/${chat.filter { it.isLetterOrDigit() || it == '-' }}/messages", body)
+        if (answer.error == "chat_encrypted") readable.sealed(chat)
+        return answer
+    }
 
     fun send(chat: String, body: String, reply: Quote?) {
         work.launch(kept) {
-            val flush = outbox.hold(chat, body, reply)
+            // The pictures that are up go with it; a second tap finds the tray empty.
+            val files = gom.tray.ready(owner, chat).orEmpty()
+            if (body.isEmpty() && files.isEmpty()) return@launch
+            val flush = outbox.hold(chat, body, reply, files)
+            gom.tray.sent(files)
             work.launch { flush() }
+        }
+    }
+
+    /** A sticker goes at once, by itself, behind what is still on its way (MED-11). */
+    fun sendSticker(chat: String, code: String, reply: Quote?) {
+        work.launch(kept) {
+            val flush = outbox.hold(chat, "", reply, sticker = code)
+            work.launch { flush() }
+        }
+    }
+
+    private var voices: AutoCloseable? = null
+
+    /**
+     * A voice message goes by itself once it is up: its send was tapped (MSG-48). Only after the outbox has put back what it kept,
+     * so that none is there twice.
+     */
+    fun sendVoices() {
+        if (voices == null) voices = gom.tray.listen(::voicesUp)
+        voicesUp()
+    }
+
+    private fun voicesUp() {
+        work.launch(kept) {
+            gom.tray.takeVoices(owner) { chat, voice -> outbox.hold(chat, "", null, listOf(voice)) }
+                .forEach { flush -> work.launch { flush() } }
         }
     }
 
@@ -162,9 +223,12 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
         { gom.client.kept()?.limits?.number("listPreviewChars") ?: 0 })
     val live: Live = Live(gom.http.dial(), timers, object : LiveListener {
         override fun ready() {
+            work.launch { gom.notices.connected() }
             // The server may have been restarted with other limits, or serve this app no longer.
             gom.client.read()
             list.connected()
+            friendNews++
+            changes++
             // What the others have read and received may have moved while there was no connection.
             thread?.loadReads()
             // A conversation that could not be fetched when it was opened is fetched now.
@@ -176,8 +240,10 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
         }
 
         override fun frame(text: String) {
-            if (isAccountNews(text)) news++
+            if (isNews(text, "notices")) news++
+            if (isNews(text, "friends")) friendNews++
             take(text)
+            if (isConversationNews(text)) changes++
         }
 
         override fun lost() = list.lost()
@@ -194,6 +260,7 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
     }
 
     override fun close() {
+        voices?.close()
         outbox.pause()
         work.cancel()
         retries.close()
@@ -207,7 +274,8 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
  * What a signed-in member sees: their chats, a conversation opened from them, and Settings. [ended]: the server no longer takes the sign-in, or this app.
  */
 @Composable
-fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, ended: () -> Unit) {
+fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, ended: () -> Unit, tapped: String? = null,
+    tappedDone: () -> Unit = {}) {
     val words = LocalWords.current
     val scope = rememberCoroutineScope()
     val chats = remember(me.id) { Chats(gom, me) }
@@ -218,7 +286,57 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
     // Set when a new sign-in was answered "Not me": Settings then opens at the password.
     var notMe by rememberSaveable { mutableStateOf(false) }
     var open by rememberSaveable { mutableStateOf<String?>(null) }
+    var people by rememberSaveable { mutableStateOf(false) }
+    // The open conversation's information is over it (GRP-21).
+    var info by rememberSaveable { mutableStateOf(false) }
+    // A new group being made: the Gom ID of the friend it was begun from, or empty; null when none is.
+    var making by rememberSaveable { mutableStateOf<String?>(null) }
+    // The part of Settings a tapped notification names (NOT-23).
+    var settingsAt by rememberSaveable { mutableStateOf<String?>(null) }
+    // The open conversation's place, kept while its information covers it.
+    val places = rememberSaveableStateHolder()
+    /** Another conversation, or none: nothing of the one before stays over it. */
+    fun show(id: String?) {
+        if (id != open) open?.let(places::removeState)
+        open = id
+        info = false
+        making = null
+    }
     val tab = rememberListTab()
+    val contacts = rememberContacts(gom)
+    LaunchedEffect(chats.friendNews, contacts.news) { contacts.load() }
+
+    // A tapped notification: what it names, else Chats; Back then leads to Chats (NOT-23).
+    LaunchedEffect(tapped) {
+        if (tapped == null) return@LaunchedEffect
+        settings = false
+        settingsAt = null
+        notMe = false
+        people = false
+        show(tappedChat(tapped))
+        when (tappedPage(tapped)) {
+            TappedPage.FRIEND_REQUESTS -> {
+                people = true
+                contacts.groups = false
+                contacts.open(ContactsPages.REQUESTS)
+            }
+            TappedPage.JOIN_REQUESTS -> {
+                settings = true
+                settingsAt = REQUESTS
+            }
+            TappedPage.CONTACT_MESSAGES -> {
+                settings = true
+                settingsAt = CONTACT
+            }
+            null -> {}
+        }
+        tappedDone()
+    }
+    // Looked at only while the app is in front (PLT-9, NOT-9).
+    LifecycleResumeEffect(open) {
+        gom.notices.viewing(open)
+        onPauseOrDispose { gom.notices.viewing(null) }
+    }
 
     DisposableEffect(chats) {
         list.listen { state = it }
@@ -228,7 +346,12 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
     val app = LocalContext.current.applicationContext
     LifecycleStartEffect(chats) {
         val started = scope.launch(Dispatchers.IO) {
+            // Another person's pictures are not this one's to send; what still waits goes on being sent.
+            gom.tray.belongTo(me.id)
+            gom.voice.belongTo(me.id)
+            gom.tray.wake()
             chats.outbox.restore()
+            chats.sendVoices()
             list.restore()
             chats.live.start()
         }
@@ -240,8 +363,19 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
             chats.outbox.pause()
         }
     }
+    ChatShortcuts(gom, me, state.chats)
+    // A tapped shortcut: its conversation; one that is not the person's any more leaves them on Chats (PLT-53).
+    LaunchedEffect(gom.sharing.wanted) {
+        val at = gom.sharing.wanted ?: return@LaunchedEffect
+        settings = false
+        notMe = false
+        people = false
+        show(at)
+        gom.sharing.opened()
+    }
     // On coming back the list is asked for again, after what was kept is on screen.
     LifecycleResumeEffect(list) {
+        gom.sharing.sweep()
         val asked = scope.launch(Dispatchers.IO) {
             list.restore()
             list.refresh()
@@ -269,49 +403,142 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
     val writings = rememberSaveable(saver = Writing.SAVER) { mutableMapOf<String, Writing>() }
     val chat = open?.let { id -> state.chats?.firstOrNull { it.id == id } }
     val look = LocalLook.current
+    fun message(gomId: String) = contacts.message(gomId) { id ->
+        withContext(Dispatchers.IO) { list.refresh() }
+        show(id)
+    }
+    /** A friend's chat, opened, and a call to them from it. */
+    val call: ((String) -> Unit)? = { gomId: String ->
+        contacts.message(gomId) { id ->
+            val friend = contacts.lists?.friends?.firstOrNull { it.gomId == gomId }
+            withContext(Dispatchers.IO) { list.refresh() }
+            show(id)
+            gom.calls.call(id, friend?.name.orEmpty(), friend?.avatar, video = false)
+        }
+    }.takeIf { gom.calls.available }
+    /** Contacts at one of its pages, from wherever the person is. */
+    fun contactsAt(page: String) {
+        show(null)
+        settings = false
+        people = true
+        contacts.groups = false
+        contacts.open(page)
+    }
+    val around = ContactsAround(open = { show(it) }, message = { message(it) }, call = call, chatsChanged = { left ->
+        scope.launch(Dispatchers.IO) {
+            // Left: what the phone holds of its messages goes too (MSG-65).
+            left?.let(gom.chats::forget)
+            list.refresh()
+        }
+    }, newGroup = { with -> making = with.orEmpty() }, groupInfo = { id -> show(id); info = true })
+    // Left, ended or removed from: the open conversation and whatever is over it give way to Chats (GRP-22).
+    var there by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(chat?.id, state.chats) {
+        if (chat != null) there = chat.id else if (open != null && open == there) show(null)
+    }
+    fun reload() = list.refresh()
     Box(Modifier.fillMaxSize().background(look.colour(look.pair.bg))) {
+        // What another app shared is asked about first, in place of whatever was open (PLT-51).
+        val sharing = gom.sharing.waiting
         // A conversation pads itself, so that its menu's shade reaches the edges.
-        if (chat != null) {
-            val shown = remember(chats, chat.id) { chats.show(chat.id) }
-            ConversationScreen(gom, me, chat, shown, chats.reporting, offline, now, writings.getOrPut(chat.id) { Writing() },
-                back = { open = null }, retry = chats::retry, discard = chats::discard, reconnect = chats::reconnect) { body, reply -> chats.send(chat.id, body, reply) }
+        val with = making
+        if (sharing) {
+            SharePicker(gom, me, state.chats, { writings.getOrPut(it) { Writing() } }) {
+                settings = false
+                notMe = false
+                people = false
+                show(it)
+            }
+        } else if (with != null) {
+            NewGroupScreen(gom, with, ::reload, back = { making = null }) { id ->
+                show(id)
+                settings = false
+            }
+        } else if (chat != null) {
+            // A card can open another conversation from this one: nothing of the first screen is carried over.
+            key(chat.id) {
+                val shown = remember(chats) { chats.show(chat.id) }
+                if (info) {
+                    ChatInfo(gom, chat, chats.changes, now, ::reload, newGroup = { making = it }, close = { info = false })
+                } else places.SaveableStateProvider(chat.id) {
+                    ConversationScreen(gom, me, chat, shown, chats.readable, chats.reporting, offline, now,
+                        writings.getOrPut(chat.id) { Writing() }, back = { show(null) }, retry = chats::retry, discard = chats::discard,
+                        reconnect = chats::reconnect, sticker = { code, reply -> chats.sendSticker(chat.id, code, reply) },
+                        info = { info = true }, person = contacts::openCard, report = { said ->
+                            val friend = contacts.lists?.friends?.any { it.id == said.senderId } == true
+                            contacts.report = ReportTarget(said.senderName, friend, conversationId = chat.id, messageId = said.id)
+                        }) { body, reply -> chats.send(chat.id, body, reply) }
+                }
+            }
         } else Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (settings) {
-                    BackHandler { settings = false; notMe = false }
-                    SettingsScreen(gom, me, chats.outbox::count, signOut, signedOut, start = if (notMe) ACCOUNT else null, notMe = notMe)
+                    BackHandler { settings = false; settingsAt = null; notMe = false }
+                    key(settingsAt) {
+                        SettingsScreen(gom, me, chats.outbox::count, signOut, signedOut, start = if (notMe) ACCOUNT else settingsAt, notMe = notMe)
+                    }
+                } else if (people) {
+                    BackHandler { people = false }
+                    ContactsScreen(gom, contacts, state.chats, around)
                 } else {
                     Column {
                         AccountNotices(gom, chats.news) { notMe = true; settings = true }
-                        ListTab(tab, gom, me, list, state.copy(offline = offline), now, chats::reconnect) { open = it }
+                        ListTab(tab, gom, me, list, state.copy(offline = offline), now, chats::reconnect,
+                            addFriend = { contactsAt(ContactsPages.ADD) }) { open = it }
                     }
                 }
             }
-            Tabs(settings) { settings = it; notMe = false }
+            Tabs(if (settings) Place.SETTINGS else if (people) Place.CONTACTS else Place.CHATS, contacts.lists?.incoming?.size ?: 0) {
+                settings = it == Place.SETTINGS
+                settingsAt = null
+                people = it == Place.CONTACTS
+                notMe = false
+            }
         }
-        if (chat == null && !settings) ListMenu(tab, gom, list, state, now)
+        if (!sharing && chat == null && !settings && !people && making == null) ListMenu(tab, gom, list, state, now) { making = it }
+        ContactOverlays(gom, contacts, state.chats.orEmpty().map { it.id to it.memberCount }, open = { show(it) },
+            message = { message(it) }, requests = { contactsAt(ContactsPages.REQUESTS) }, call = call)
     }
 }
 
-/** The places at the foot, the one you are in lit by a pill (`.tabbar`). */
+private enum class Place { CHATS, CONTACTS, SETTINGS }
+
+private const val PERSON = "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0 -8z M4 21a8 8 0 0 1 16 0z"
+
+/** The places at the foot, the one you are in lit by a pill (`.tabbar`, CON-8); [requests] waiting are counted on Contacts (FRD-10). */
 @Composable
-private fun Tabs(settings: Boolean, choose: (Boolean) -> Unit) {
+private fun Tabs(at: Place, requests: Int, choose: (Place) -> Unit) {
     val words = LocalWords.current
     val look = LocalLook.current
     Row(Modifier.fillMaxWidth().background(look.colour(look.pair.surface)).padding(horizontal = 8.dp, vertical = 4.dp).selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        for ((lit, label) in listOf(false to words.common.chats, true to words.common.settings)) {
-            val chosen = lit == settings
+        val places = listOf(Place.CHATS to words.common.chats, Place.CONTACTS to words.common.contacts, Place.SETTINGS to words.common.settings)
+        for ((place, label) in places) {
+            val chosen = place == at
             val tint = look.colour(if (chosen) look.pair.tintText else look.pair.muted)
             val pill = RoundedCornerShape(16.dp)
-            Column(
-                Modifier.weight(1f).heightIn(min = 56.dp).clip(pill)
-                    .background(if (chosen) look.colour(look.pair.tint) else androidx.compose.ui.graphics.Color.Transparent)
-                    .selectable(selected = chosen, role = Role.Tab) { choose(lit) }.padding(vertical = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                if (lit) Filled(tint, GEAR, box = 24f, size = 24.dp) else Filled(tint, LOGO, box = 100f, size = 24.dp)
-                BasicText(label, style = style(if (chosen) look.pair.tintText else look.pair.muted, 13, FontWeight.SemiBold, TextAlign.Center))
+            Box(Modifier.weight(1f)) {
+                Column(
+                    Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(pill)
+                        .background(if (chosen) look.colour(look.pair.tint) else androidx.compose.ui.graphics.Color.Transparent)
+                        .selectable(selected = chosen, role = Role.Tab) { choose(place) }.padding(vertical = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    when (place) {
+                        Place.CHATS -> Filled(tint, LOGO, box = 100f, size = 24.dp)
+                        Place.CONTACTS -> Filled(tint, PERSON, box = 24f, size = 24.dp)
+                        Place.SETTINGS -> Filled(tint, GEAR, box = 24f, size = 24.dp)
+                    }
+                    BasicText(label, style = style(if (chosen) look.pair.tintText else look.pair.muted, 13, FontWeight.SemiBold, TextAlign.Center))
+                }
+                if (place == Place.CONTACTS && requests > 0) {
+                    val said = words.friends.requestCount(requests)
+                    BasicText(if (requests > 99) "99+" else requests.toString(),
+                        Modifier.align(Alignment.TopEnd).padding(end = 12.dp).clip(RoundedCornerShape(16.dp))
+                            .background(look.colour(look.pair.badge)).clearAndSetSemantics { contentDescription = said }
+                            .padding(horizontal = 7.dp),
+                        style = style(Colours.onBtn, 13, FontWeight.SemiBold, TextAlign.Center))
+                }
             }
         }
     }

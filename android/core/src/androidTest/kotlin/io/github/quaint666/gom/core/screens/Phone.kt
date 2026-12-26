@@ -57,7 +57,10 @@ class Phone(val server: Server = Server()) : AutoCloseable {
             override fun delete() {}
         }
         val account = Account(http, cookies, kept, web, codes, copies)
-        return Gom(server.origin, http, kept, account, copies)
+        return Gom(server.origin, http, kept, account, copies).also { gom ->
+            // The test's own package holds the library's assets.
+            gom.stickers.bundled = { code -> context.assets.open("stickers/$code.webp") }
+        }
     }
 
     override fun close() {

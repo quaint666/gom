@@ -10,6 +10,9 @@ export const VOICE_SECONDS = 300;
 /** Samples a second: enough for speech, as a phone call carries it. */
 export const VOICE_RATE = 16_000;
 
+/** The speeds a sound goes round: a long voice message is heard faster. */
+export const SOUND_SPEEDS = [1, 1.5, 2];
+
 /** A recording under way: stop it for its WAV (null if nothing came of it), or throw it away. */
 export interface Recording {
   stop(): Promise<Blob | null>;

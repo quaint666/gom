@@ -263,6 +263,8 @@ shell with its own page name.
 
 ## 4. The Android app's components
 
+The call components (`CallService` to `CallActivity` below) are the module `android/calls/`, shared with the native app.
+
 ```mermaid
 flowchart TB
     fcm["<b>Firebase Cloud Messaging</b><br/>[External system]"]:::ext
@@ -312,11 +314,11 @@ flowchart TB
   which would be read with Gom's rights; Android ends the read permission early), keeps the words, loads the start page, and
   offers the share once the chat page says it is ready (`share-ready`). The page asks which conversation, reads each file
   from `/app-share/<token>`, which the web view's `shouldInterceptRequest` answers from the copy (nothing else there), puts the words
-  in the message field and the files in the tray, and says `share-done`, so the app deletes its copies (`Shares.kt`, `chat.ts`).
+  in the message field and the files in the tray, and says `share-done`, so the app deletes its copies (`android/shares/`, `chat.ts`).
   Nothing is sent by itself. A share nobody used is deleted after 15 minutes, and one made while signed in is not offered once
   that sign-in has ended (the app compares the session cookie). There is no web equivalent.
 - A message arrives as a data-only FCM push with ids; the app fetches the words with the web view's session
-  (`GET /api/push/notice`) and builds the notification itself (`PushService.kt`, `Notices.kt`).
+  (`GET /api/push/notice`) and builds the notification itself (`PushService.kt`, and `Notices.kt` of `android/notices/`).
 - A ring starts `CallService` as a foreground service registered with Android's call system (`CallsManager`), so the screen can
   come up over the lock screen and the microphone stays on in the background. The app opens its own socket only during a call
   (`CallSocket.kt`) and uses the web view's cookie, so there is no second sign-in (`CallServer.kt`). Since no socket is open while
@@ -327,13 +329,14 @@ flowchart TB
 - A page on a phone held sideways shows their shared screen at full height with a panel beside it (`Scripts/calls/sidepanel.tsx`);
   upright, a button turns the phone where the browser can lock the orientation (`turn.ts`).
 
-**The MLS library** (`android/mls/`, a Gradle module the app does not use yet; its first piece towards a Kotlin app with encryption).
+**The MLS library** (`android/mls/`, a Gradle module the released app does not use; the native app's `core/` is built on it).
 `rust/` wraps OpenMLS with a UniFFI interface that offers Kotlin what `Scripts/e2e/mls.ts` offers the page, on suite 0x0010
 (X-Wing, AES-128-GCM, SHA-256, Ed25519), with the RustCrypto provider. A group's state is a value: each call takes the saved bytes
 and gives new ones, so a refused or untaken step leaves nothing behind. OpenMLS has no callback that judges a credential, so the
 library does it itself on every call that takes a group, a welcome or a step, and on every one that sends: the rules of `trust.ts`
 and `chat.ts` (E2E-44 to E2E-46), from the people and pinned keys the caller passes in. Lifetimes of key packages already in a group
-are not judged, as ts-mls does not. The saved state holds private keys; sealing it for the disk is the app's work, not yet built.
+are not judged, as ts-mls does not. The saved state holds private keys, which the app seals for the disk (`e2e/PhoneKeys.kt`). It
+also signs and checks messages (Ed25519, which Android itself has only from API 33).
 `rust/tests/web-vectors.json` holds what the web's code made, which the library must still read and match.
 A group's calls also take the member list's rules (`rules.rs`, the web's `rules.ts`; `list.rs`, `list.ts`): the list is group
 context extension `0xF0A0`, which every key package of the library says it has, and every step, welcome and group information
@@ -352,7 +355,12 @@ carry-over below, which deletes the jar, does not leave them without a sign-in: 
 sealed with AES-GCM under a key in Android Keystore, in the folder that is never backed up (SEC-29). `CarryOver` is the first start after the web-view app
 (ACC-35): it reads the web view's cookies, stores them and asks `GET /api/me`. Gom's answer deletes the web view's cookies and
 site data; no answer, or one that is not Gom's, deletes nothing and a later start tries again; a refused session leads to sign-in,
-and only one the person ended also deletes what the web view held, its keys with it (ACC-31).
+and only one the person ended also deletes what the web view held, its keys with it (ACC-31). It runs from the screens and
+also from a push, a notification's button and the update itself (`UpdatedReceiver`), since a push can come before the person opens
+the app (PLT-54); once nothing is left to take over it says so and does not look again. The push address, Android's permission and
+the notification channels stay with the package and the server ties the address to the session, so nothing is turned on again.
+The native app answers to the released app's names for its main screen (an alias) and its notification receiver, so that a
+home-screen icon and a notification posted before the update still work (PLT-55).
 
 The core reads the server's answers forgivingly (PLT-41): `ClientAddress` (`GET /api/client`, the last answer kept), `Me` and the
 socket's `Frame`s ignore a field they do not know, pass over a frame they do not know and keep an unknown event's number. Its
@@ -361,11 +369,33 @@ answered `app_update_required`, `GomHttp` sends only `GET /api/client` and the s
 `UpdateScreen` in place of everything: Compose without Material, its words (`:shared`) in the account's language (ACC-14) and its
 colours in the account's pair.
 
+**Sharing and shortcuts in the native app** (`core/share/`, `screens/SharePicker.kt`). Reading another app's "Share" and holding its
+copies is `android/shares/`, which both apps are built on. The native app copies into its no-backup folder and asks which chat in
+place of whatever is open. The chat chosen gets the words in its field and the files in its tray; nothing is sent. A tray sends a
+file up as soon as it has it, so nothing is added until the chat is known to take readable things (`e2e/Readable.kt`): with
+encryption on, a one-to-one chat takes no share, and a group only while it has no keys. The four newest chats are Android
+shortcuts, and places in its share sheet (`res/xml/shortcuts.xml`), never a hidden one or one with hidden words; they are set
+again whenever the list changes and removed at sign-out, so a chat that goes while the app is closed keeps its shortcut until
+the list is next read.
+
 **The core's sealed formats** (`android/core/src/main/kotlin/io/github/quaint666/gom/core/e2e/`, no screen uses them yet) read and write an encrypted chat's bytes as
 the web does (`docs/encryption.md` §7): sealed files, messages, the list of a message's files with its strict reader and name
 cleaning, and reactions, checked against the web's own `tests/vectors/encrypted-files.json`. The JSON inside them has its own
 small reader and writer, so a unit test and a phone judge it alike. The device's Ed25519 signature is passed in, as Android
 has no Ed25519 of its own before API 33.
+
+**Nothing readable into an encrypted chat** (`e2e/Readable.kt`). The server's refusal would come after the words had reached it,
+so the app asks itself before each waiting message is posted, and before an edit or a reaction: with encryption on, never in a
+one-to-one chat, and in a group only while `GET /api/keys/chats/{id}` says it has no keys. While that cannot be told, a message
+waits. A chat seen to be encrypted is remembered on the phone and stays so, whatever the server says later.
+
+**A one-to-one chat's keys** (`e2e/ChatSync.kt`, not used by a screen yet) are the web's `chat.ts` and `trust.ts` in Kotlin:
+pin each person's account key, apply the steps, join or make the group, take out and add devices, and keep a step only once the
+server has taken it. The key API (`e2e/KeyServer.kt`), the store and the MLS library are passed in; on the phone the library is
+`android/mls/` (`e2e/PhoneMls.kt`, so building `core/` needs Rust and the NDK) and the store is `e2e/PhoneKeys.kt`: the person's
+and this device's keys, group states, content keys and pins, one file each, sealed with its name under an Android Keystore key,
+where no backup reaches (E2E-113); signing out wipes them. `e2e/DeviceKeys.kt` takes the person's keys onto the phone (its own
+certified device key, joined on the server) and keeps a key package published (E2E-71). No screen calls either yet.
 
 **The native app's screens** (`android/core/src/main/kotlin/io/github/quaint666/gom/core/screens/`, Compose without Material, drawn in Gom's own look). `GomScreens` is the
 app from its first screen: signed out it is sign-in and nothing of anyone's (ACC-36), the code step and a new backup code after
@@ -381,13 +411,57 @@ terms' words and version are the server's (`/api/client`), so an acceptance name
 of its own (`io.github.quaint666.gom.next`), so it installs beside the released app; it is never published, and at the release the
 screens take the released app's id and signing key.
 
+**Notifications** (`android/notices/`, a module both apps are built on, needing no Node). `Notices` makes the notification from
+a push, `NoticeActions` answers its buttons and `Registration` holds the FCM address; each app gives them a `NoticeHost` (its
+requests, what a tap starts, the icon's colour) and its own reply. In the released app a failed reply stays in the notification.
+The native app (`native/`) keeps a reply with the unsent messages first, so it goes when the app is next in front (NOT-24), and
+offers Reply only at the level "words" for a chat whose words are not hidden (NOT-25), which it asks the chat list for. A tap
+opens the activity with the path the server named. The screens reach the phone through `PhoneNotices` (`android/core/src/main/kotlin/io/github/quaint666/gom/core/notify/`), so the
+core knows nothing of Firebase; Settings' part is `NotificationsSettings.kt`.
+
+**Calls** (`android/calls/`, a module both apps are built on, needing no Node): the code of section 4's call components, moved
+out of the released app. Each app gives it its requests (`CallService.http`); a ring or an end comes in by `CallService.push`,
+and "the chat" opens as a tapped notification does (`Notices.host`). The native screens reach it through `PhoneCalls`
+(`android/core/src/main/kotlin/io/github/quaint666/gom/core/calls/`), so the core knows nothing of WebRTC: the call button shows
+only for a friend (CAL-39), `CallActivity.calling` asks for the microphone before it dials, and a call whose screen is away has a
+bar above every screen (CAL-40). The call's words and the "keep Gom ringing" dialogs follow the phone's language, not the
+person's choice.
+
+**Contacts and cards** (`core/contacts/`, `screens/Contact*.kt`). `ContactsApi` sends what the pages send; `ContactsHolder` keeps
+the friend lists as last read and reads them again after each act, on the socket's `friends` frame and on every connect, which is
+also how a new request or friend is noticed (FRD-10). The groups and "last talked with" come from the chat list already held. A
+person's card, a request's card and the report sheet are sheets over whatever screen is up.
+
 **The phone's copies** (`LocalCopies`, SQLite in the folder that is never backed up). Messages are kept as the server holds
 them, by the events of each chat, with the number of the last one taken; an encrypted message stays encrypted, and there is no way
 to put its words here. A message taken back, removed or run out keeps only who and when, and its words also leave the quotes of it;
 deleted content is overwritten in the file and no write-ahead log keeps old pages. Sign-out and a session the person ended remove
 everything; another person signing in does too. No screen reads the copies yet.
 
-**The chat list** (`core/chats/`, `screens/ChatListScreen.kt`). `ChatList` holds the rows of `GET /api/conversations` as the server wrote them: first the ones `LocalCopies` kept, then the server's, so the list is on screen with no connection (the screen says there is none). The kept rows carry no words for a chat whose words are hidden or whose messages disappear. A lazy list draws only the rows in view; a chat that moves up does not take along a person reading further down. A row's menu (held finger or right click) offers only what the app can do; each choice is a request, after which the list is read again. The search looks through chat names and friends on the phone, never messages. People's pictures are held in memory only. A conversation opens a stand-in until the chat screen is built.
+**The chat list** (`core/chats/`, `screens/ChatListScreen.kt`). `ChatList` holds the rows of `GET /api/conversations` as the server wrote them: first the ones `LocalCopies` kept, then the server's, so the list is on screen with no connection (the screen says there is none). The kept rows carry no words for a chat whose words are hidden or whose messages disappear. A lazy list draws only the rows in view; a chat that moves up does not take along a person reading further down. A row's menu (held finger or right click) offers only what the app can do; each choice is a request, after which the list is read again. The search looks through chat names and friends on the phone, never messages. People's pictures are held in memory only. A conversation's header opens its information (`screens/ChatInfo.kt`, what it asks in `core/groups/`): for a group the members, roles, requests and leaving, each a request after which the list and the members are read again; the socket's `conversations` frame reads them again for what others did, and a chat that leaves the list closes with whatever is over it. A new group (`NewGroupScreen.kt`) is begun from a friend's chat.
+
+**Pictures in the app** (unencrypted chats). A message's pictures take their place from the size the server says, then load into
+memory only (`AttachmentPictures`): nothing received is written to the phone unless the person saves it, into `Pictures/Gom`.
+The viewer (`PictureViewer`) steps through the pictures of the messages loaded in the conversation. A picture picked with
+Android's photo picker is copied into a private folder that is never backed up (`Tray`, `android/core/src/main/kotlin/io/github/quaint666/gom/core/send/`; a HEIC, AVIF or TIFF is
+drawn again as a JPEG first) and goes up two at a time by a job of Android's `JobScheduler` (`UploadJob`), which carries on
+after the app is left and is run again when the server was not reached. Once all are up, Send puts them in the outbox with the
+words, and the message names its uploads.
+
+**Files and voice messages in the app** (unencrypted chats). "+" offers Android's photo picker or its file picker; a file waits
+in the same tray. A received file is a card (`android/core/src/main/kotlin/io/github/quaint666/gom/core/screens/FileRows.kt`) and is written to the phone only when saved, streamed into a
+`Gom` folder chosen by its type (`screens/Saving.kt`); an app file is asked about first. A sound plays through one player for the
+whole app (`android/core/src/main/kotlin/io/github/quaint666/gom/core/sound/Player.kt`), from memory, and pauses when a call rings, another app takes the sound or headphones come out
+(`SoundFocus`). A voice message is recorded as the same 16 kHz WAV the pages make, into a private folder (`Voice`); leaving the
+screen or the app, or a call, stops the microphone and keeps it. Its Send puts it in the tray, and the chats' screen moves it to
+the outbox once it is up, without waiting for the words being typed.
+
+**Stickers in the app** (unencrypted chats; `android/core/src/main/kotlin/io/github/quaint666/gom/core/stickers/`,
+`android/core/src/main/kotlin/io/github/quaint666/gom/core/screens/StickerPanel.kt` and `PackSheet.kt`). Gom's own are
+the pages' SVG files, drawn as WebP (384 px) into the app's assets by its build (`src/Gom.Web/kotlin/stickers.mjs`, with sharp; the
+pictures are not committed), so the app needs no SVG library and they need no connection. Anyone else's picture (WebP or GIF) is asked of the server and kept in private storage that is never backed
+up, so that one once shown still draws with no connection; once a run the app asks again, and drops one whose pack was removed.
+What was used lately is a small file beside it. Both go at sign-out. Making and editing packs is not in the app.
 
 **Live delivery in the app** (`core/live/`). `Live` holds the socket while the app is in front and closes it on leaving; it replaces it after a minute of silence or on another network, tries again after 1, 2, 4 … 30 seconds, and stops for good on 4401 or 4426. On every connect the list is asked for again, and `CatchUp` asks, one chat at a time, for what the phone's copies of messages have missed; an event that skips a number is not kept but asked for. Events that arrive while the list is being fetched are laid over the answer, so an older answer cannot undo them.
 
@@ -404,6 +478,7 @@ a function. A function may be only one expression: a text or template, a paramet
 numbers, a helper of the same file, `String()` and `.trim()`. Anything else stops the build, so a new form is taught to the
 generator before it can reach the app. The build also runs the TypeScript with sample arguments and writes Kotlin unit tests that
 expect the same outputs.
+Words only the app shows are in `strings/app.ts`, which no page loads; the generator puts them into the sections of the same name.
 
 A native app's requests are those of any client: it sends the server's own `Origin` and holds the two cookies, and the Origin
 check has no exemption for it (`tests/Gom.Tests/AppRequestTests.cs`). Its web view shows the public pages with no bridge, so the
@@ -637,7 +712,7 @@ as the call allows (SEC-12), checked by the server and again by the
 Android app before its WebRTC reads it: the app's WebRTC build lags Chrome's fixes, and has no browser sandbox around it.
 
 Where: `Chat/CallEndpoints.cs`, `CallRecords.cs`, `CallRelay.cs`, `CallSweeper.cs`, `Chat/Turn.cs`, `Push/CallPusher.cs`, `Scripts/calls/`,
-`android/app/src/main/kotlin/io/github/quaint666/gom/calls/`.
+`android/calls/`.
 - Every step is a REST request (the same rule as sending), and reaches the other side as a socket frame. The server decides
   which answer wins. Each offer and answer carries all its addresses (no trickle ICE), so a device gets its relay login before it
   builds either.

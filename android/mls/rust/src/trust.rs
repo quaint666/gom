@@ -71,15 +71,22 @@ pub(crate) fn leaf_of(credential: &Credential, public_key: &[u8]) -> Option<Leaf
     })
 }
 
-pub(crate) fn certified(account_key: &[u8], leaf: &Leaf) -> bool {
+/// The one Ed25519 check, of certificates and of messages alike.
+pub(crate) fn signed_by(public_key: &[u8], message: &[u8], signature: &[u8]) -> bool {
     let check = || -> Option<()> {
-        let account = VerifyingKey::from_bytes(account_key.try_into().ok()?).ok()?;
-        let certificate = Signature::from_slice(&leaf.certificate).ok()?;
-        account
-            .verify_strict(&vouched(&leaf.user_id, &leaf.device_id, &leaf.public_key), &certificate)
-            .ok()
+        let key = VerifyingKey::from_bytes(public_key.try_into().ok()?).ok()?;
+        let signature = Signature::from_slice(signature).ok()?;
+        key.verify_strict(message, &signature).ok()
     };
     check().is_some()
+}
+
+pub(crate) fn certified(account_key: &[u8], leaf: &Leaf) -> bool {
+    signed_by(
+        account_key,
+        &vouched(&leaf.user_id, &leaf.device_id, &leaf.public_key),
+        &leaf.certificate,
+    )
 }
 
 fn person<'a>(people: &'a [Person], leaf: &Leaf) -> Option<&'a Person> {

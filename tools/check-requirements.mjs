@@ -128,6 +128,7 @@ each('tests', (n) => n.endsWith('.cs'), (file, source) => {
 const kotlinIds = new RegExp(`// Requirement: ((?:${ID})(?:,\\s*${ID})*)`, 'g');
 for (const [set, dir, end, isTest] of [
   ['android', 'android/app/src/test', '.kt', /@Test\b/],
+  ['android', 'android/calls/src/test', '.kt', /@Test\b/],
   ['android', 'android/core/src/test', '.kt', /@Test\b/],
   ['android', 'android/core/src/androidTest', '.kt', /@Test\b/],
   ['android', 'android/mls/src/androidTest', '.kt', /@Test\b/],

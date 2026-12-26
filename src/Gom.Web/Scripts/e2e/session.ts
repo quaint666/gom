@@ -9,8 +9,11 @@ import { limits } from '../limits.js';
 import type { Box } from '../keys/store.js';
 import { otherPerson, syncChat, Unanswered, type ChatStore, type Sync } from './chat.js';
 import { syncGroup, type GroupServer, type GroupSync, type Note } from './group.js';
+import { restartDirect, restartGroup } from './restart.js';
 import { fitsGroups, newPackage, type Package } from './mls.js';
-import { encryptionKey, givable, openKey, sealKey } from './handover.js';
+import { createFormer } from './former.js';
+import { createHanding } from './handing.js';
+import { encryptionKey } from './handover.js';
 import { isCustomSticker, NOT_OFFERED, STICKERS } from '../stickers.js';
 import { openBox, sealBox, type FileRef } from './box.js';
 import { messageKey, sealMessage, type Content } from './envelope.js';
@@ -22,7 +25,7 @@ import { safetyNumber, type Safety } from './safety.js';
 import { approve, look, type Person } from './trust.js';
 
 export type SessionApi = Pick<Api, 'chatKeys' | 'chatStep' | 'contentKeys' | 'addContentKeys' | 'setKeyPackage'
-  | 'setEncryptionKey' | 'handKeys' | 'handovers' | 'keptPins' | 'keepPin'>;
+  | 'setEncryptionKey' | 'handKeys' | 'handovers' | 'formerKeys' | 'keptPins' | 'keepPin'>;
 export type { Meta, Opened } from './opening.js';
 /** A message opened, with its files when it carries a list of them: null when that list does not open. */
 export type Read = Opened & { files?: FileRef[] | null };
@@ -34,6 +37,8 @@ export interface GroupPort {
   is(chat: string): Promise<boolean>;
   synced(chat: string, result: GroupSync, people: Person[]): Promise<void>;
   note(chat: string, note: Note): Promise<void>;
+  /** A one-to-one chat's keys could not be followed (`stuck`), or can again. */
+  direct?(chat: string, stuck: boolean): void;
 }
 /** What is shown of one person's key: the safety number with it, and with the one waiting to be approved. */
 export type About = Safety;
@@ -41,16 +46,13 @@ export type About = Safety;
 const DAY = 24 * 60 * 60 * 1000;
 /** A new key package after this long, and how long the private half of a replaced one is kept: as long as it can be used. */
 const RENEW = 7 * DAY, USABLE = 83 * DAY;
-/** The most keys one request hands over, as the server takes them. */
-const AT_ONCE = 100;
 /** The fixed list, the ones no longer offered too (MED-11, MED-17). */
 const LISTED = new Set([...STICKERS, ...NOT_OFFERED]);
-const absentName = (chat: string, person: string) => `absent:${chat}:${person}`;
 /** The name a device's key package, private half and all, is kept under. */
 export const packageName = (deviceId: string) => `package:${deviceId}`;
 export function createSession(deps: { api: SessionApi; identity: Identity; userId: string; box: Box; changed?: (chat: string, people: string[]) => void;
   /** Earlier keys of this chat were handed to this person: the others are told (E2E-11). */
-  given?: (chat: string, person: string) => void;
+  given?: (chat: string, person: string) => unknown;
   /** Absent: every chat is one-to-one. */
   groups?: GroupPort; now?: () => number }) {
   const { api, identity, userId, box } = deps;
@@ -151,47 +153,6 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
     })().catch((e: unknown) => { publishedKey = undefined; throw e; });
   }
 
-  /** Gives the other person the keys of this chat they have no other way to (E2E-56). One not sent is tried again next time. */
-  async function handOver(chat: string): Promise<void> {
-    for (const person of people.get(chat) ?? []) {
-      if (person.id === userId) continue;
-      // Remembered, to say so once they have come and been given the keys.
-      if (!person.accountKey) { await box.put(absentName(chat, person.id), true); continue; }
-      if (!person.lacks?.length) continue;
-      const recipient = givable(person, await store.pin(person.id), fromBase64);
-      if (recipient === null) continue;
-      // A device that joined since holds only the newer ones itself: the rest are in the person's backup.
-      for (const number of person.lacks) if (await box.get(contentName(chat, number)) === undefined) { await fromBackup(chat); break; }
-      const keys: { number: number; sealed: string; signature: string }[] = [];
-      for (const number of person.lacks) {
-        const kept = await box.get<Kept>(contentName(chat, number));
-        if (kept === undefined) continue;
-        const out = await sealKey(recipient, { chat, to: person.id, number }, kept.key, identity.deviceSecret);
-        keys.push({ number, sealed: toBase64(out.sealed), signature: toBase64(out.signature) });
-        if (keys.length === AT_ONCE) break;
-      }
-      if (keys.length === 0) continue;
-      const sent = await api.handKeys(chat, { to: person.id, accountKey: person.accountKey, keys });
-      if (sent.ok && await box.get<boolean>(absentName(chat, person.id)) === true) {
-        await box.put(absentName(chat, person.id), false);
-        deps.given?.(chat, person.id);
-      }
-    }
-  }
-
-  /** The keys of this chat that the other person's devices handed to this one's (checked, then kept in the backup too). */
-  async function fromHandover(chat: string): Promise<void> {
-    const rows = await api.handovers(chat);
-    if (!rows.ok) return;
-    for (const { from, device, number, sealed, signature } of rows.data.keys) {
-      if (await box.get(contentName(chat, number)) !== undefined) continue;
-      const signer = (await deviceKey(chat, from, device))?.key ?? null;
-      if (signer === null) continue;
-      const key = await openKey(identity.accountSecret, { chat, to: userId, number }, fromBase64(sealed), fromBase64(signature), signer);
-      if (key !== null) await store.keep(chat, number, key);
-    }
-  }
-
   /** The other person of a chat as the server describes them now, with what this device has pinned of them; null: no answer. */
   async function otherOf(chat: string): Promise<{ id: string } | null> {
     // No steps are wanted, only the people.
@@ -261,12 +222,26 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
     // Keys the backup did not take when they were made.
     if (result.state === 'ready') for (let number = 1; number <= result.number; number++) await save(chat, number);
     if (groups !== undefined) await groups.synced(chat, result as GroupSync, people.get(chat) ?? []);
-    else if (result.state === 'ready') {
-      if (result.changed.length > 0) deps.changed?.(chat, result.changed);
-      // Not being able to hand keys over never stands in the way of sending.
-      await handOver(chat).catch(() => undefined);
+    else {
+      deps.groups?.direct?.(chat, result.state === 'refused');
+      if (result.state === 'ready' && result.changed.length > 0) deps.changed?.(chat, result.changed);
     }
+    // Not being able to hand keys over never stands in the way of sending.
+    if (result.state === 'ready') await handing.give(chat, people.get(chat) ?? [], groups === undefined ? undefined : (result as Extract<GroupSync, { state: 'ready' }>).list).catch(() => undefined);
     return result;
+  }
+
+  /** Starts a stuck chat's keys again (E2E-89). One that is stuck no longer, or may not be started from here, is left alone. */
+  async function restart(chat: string): Promise<void> {
+    const before = await sync(chat);
+    if (await deps.groups?.is(chat)) {
+      if (!('again' in before) || before.again === undefined) return;
+      await restartGroup({ server: groupServer, store, self, note: (note) => deps.groups!.note(chat, note) }, chat);
+    } else {
+      if (before.state !== 'refused') return;
+      await restartDirect({ server, store, self }, chat);
+    }
+    await sync(chat);
   }
 
   /** The keys of this chat that the person's other devices have put in their backup. */
@@ -288,30 +263,49 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
     return now;
   }
 
-  async function contentKeyFor(chat: string, number: number): Promise<Bytes | null> {
+  const former = createFormer(api);
+  const handing = createHanding({
+    api, identity, userId, box, store, fromBackup, given: deps.given,
+    signer: async (chat, from, device) => (await deviceKey(chat, from, device, false))?.key ?? null,
+  });
+
+  /** `fits`: whether a key opens what it is wanted for, which one handed over must do before it is kept (E2E-86). */
+  async function contentKeyFor(chat: string, number: number, fits: (key: Bytes) => Promise<boolean>): Promise<Bytes | null> {
     const read = async () => (await box.get<Kept>(contentName(chat, number)))?.key ?? null;
     let key = await read();
     if (key === null) { await fromBackup(chat); key = await read(); }
-    if (key === null) { await fromHandover(chat); key = await read(); }
+    if (key === null) key = await handing.take(chat, number, fits);
     // A step that could not be made (E2E-88) may still have caught this device up.
     if (key === null) { await sync(chat).catch(() => undefined); key = await read(); }
     return key;
   }
 
-  /** The sending device's key, as `signerOf` judges it, once the person has been read and met. */
-  async function deviceKey(chat: string, sender: string, device: string): Promise<Signer | null> {
-    // Someone never met here is pinned first, by catching up.
-    if (await store.pin(sender) === undefined) await sync(chat);
+  /**
+   * The sending device's key, as `signerOf` judges it, once the person has been read and met. `left`: a person who has left a
+   * group is looked for too, to check what they said there.
+   */
+  async function deviceKey(chat: string, sender: string, device: string, left = true): Promise<Signer | null> {
+    const own = sender === userId ? toBase64(identity.accountPublic) : null;
+    const member = () => people.get(chat)?.find((p) => p.id === sender);
+    // Someone never met here is pinned first, by catching up; one who has left never is.
+    if (await store.pin(sender) === undefined && !former.has(chat, sender)) await sync(chat);
     for (let look = 0; look < 2; look++) {
-      const person = people.get(chat)?.find((p) => p.id === sender);
-      if (person?.devices.some((d) => d.id === device)) return signerOf(person, device, await store.pin(sender), sender === userId ? toBase64(identity.accountPublic) : null);
+      const person = member();
+      if (person?.devices.some((d) => d.id === device)) return signerOf(person, device, await store.pin(sender), own);
       if (look === 0) await server.read(chat, 0);
     }
-    return null;
+    if (!left || member() !== undefined || !await deps.groups?.is(chat)) return null;
+    const gone = await former.person(chat, sender, device);
+    return gone === null ? null : signerOf(gone, device, await store.pin(sender), own);
   }
+
+  /** Whether this key opens the message: a wrong one for its number does not. */
+  const opens = (device: Signer, chat: string, meta: Meta, sealed: Sealed) => async (key: Bytes) =>
+    await openSealed(key, device, chat, meta, sealed) !== null;
 
   return {
     sync,
+    restart,
     /** Publishes the key package, so that others can add this device before it has opened any chat. */
     start: async (): Promise<void> => {
       await publishedEncryptionKey().catch(() => undefined);
@@ -337,7 +331,7 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
     async open(chat: string, meta: Meta, sealed: Sealed): Promise<Read | null> {
       try {
         const device = await deviceKey(chat, meta.sender, sealed.device);
-        const key = device === null ? null : await contentKeyFor(chat, sealed.keyNumber);
+        const key = device === null ? null : await contentKeyFor(chat, sealed.keyNumber, opens(device, chat, meta, sealed));
         if (device === null || key === null) return null;
         const said = await openSealed(key, device, chat, meta, sealed);
         if (said === null || ('sticker' in said && !LISTED.has(said.sticker) && !isCustomSticker(said.sticker))) return null;
@@ -372,10 +366,11 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
     async openReaction(chat: string, messageId: string, reaction: SealedReaction): Promise<string | null> {
       try {
         const device = await deviceKey(chat, reaction.user.id, reaction.device);
-        const key = device === null ? null : await contentKeyFor(chat, reaction.keyNumber);
-        if (device === null || key === null) return null;
-        return await openReaction(key, { chat, messageId, reactor: reaction.user.id, keyNumber: reaction.keyNumber },
+        if (device === null) return null;
+        const open = (key: Bytes) => openReaction(key, { chat, messageId, reactor: reaction.user.id, keyNumber: reaction.keyNumber },
           fromBase64(reaction.sealed), fromBase64(reaction.signature), device.key);
+        const key = await contentKeyFor(chat, reaction.keyNumber, async (k) => await open(k) !== null);
+        return key === null ? null : await open(key);
       } catch {
         return null;
       }
@@ -383,7 +378,8 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
 
     /** The key of one message, to report it with (E2E-47). */
     async reportKey(chat: string, meta: Meta, sealed: Sealed): Promise<string | null> {
-      const key = await contentKeyFor(chat, sealed.keyNumber);
+      const device = await deviceKey(chat, meta.sender, sealed.device);
+      const key = device === null ? null : await contentKeyFor(chat, sealed.keyNumber, opens(device, chat, meta, sealed));
       return key === null ? null : toBase64(await messageKey(key, meta.sender, meta.clientId));
     },
 

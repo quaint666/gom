@@ -71,8 +71,8 @@ chat's group has nothing in its context, and a step or group that puts something
 **Never backwards.** The libraries cannot tell an old welcome or old group information from a new one, so a device joins only at a
 key number past the last it held (E2E-102).
 
-**Joining again.** A device that is in the tree already, as when its welcome has been deleted, adds itself in its old place (an
-external commit with resync).
+**Joining again.** A device that is in the tree already, as when its welcome has been deleted or it cannot apply a step, adds itself
+in its old place (an external commit with resync). In a one-to-one chat too it may take out no device of the other person.
 
 **Who is in it (2026-12-25).** A device takes the server's list only when it is two people, itself and the one first seen for that
 chat; otherwise nothing is added, pinned, handed or sealed. Who was first seen travels with that person's sealed pin, so the
@@ -337,10 +337,29 @@ writes there as before until then.
   person's list, which the server answers as not theirs, has its keys deleted from the device.
 - Edits, reactions, forwarding and stickers work in a group with keys as in a one-to-one chat. In a group without keys an edit or a
   reaction stays readable and makes none; a file passed on there is sealed, as anything sent there is.
-- Not built: handover and former members (so what someone who has left wrote no longer opens), joining again when a device cannot
-  follow, and taking a new start (a restart is refused).
+- **Earlier keys** (`handing.ts`). After a sync a device hands each listed person what they lack, from their first number in the
+  list, only under the account key the list holds and never to one that replaced another. A handed key is kept only once it opens
+  a message or reaction of its number, and every one handed for that number is tried; one from a person who has left is not taken.
+  Keys handed to a person are read when a message is next opened: a thread already on the screen is not opened again by itself.
+- **Former members** (`former.ts`) are asked for when a message or reaction names a sender who is not in the group. Their keys
+  are kept apart, never pinned, and used to check signatures only; without an earlier pin their messages say "not checked".
+- **Mentions** (`named.ts`): the sender puts the ids and "@all" beside the sealed words; the receiver keeps a mention of itself,
+  or "@all", only if the opened words hold it. The chat list's "@" mark still comes from the server's ids, and so does a
+  browser notification below the level "words", which opens nothing. A person renamed since is not lit.
+- **Search** in a group with keys reads and opens the history on the device, as in a one-to-one chat.
+- **Notifications** of a group say before the opened words who wrote, and that this person is named where the words hold it; the
+  push carries those leading words (`sealed.plain`, `sealed.lead`), since the server knows the language and the sender.
+- **Joining again and starting again** (E2E-89; `chat.ts`, `group.ts`, `restart.ts`). A device that cannot apply a step, or meets
+  a new start, drops nothing yet: it comes in by the welcome or the group information, judged by what it last held (`inPlaceOf`
+  in `rules.ts`): the numbers carry on, and in a group nobody listed before reads more, and nobody is new up to the start. Where
+  that fails the chat says its encryption keys are broken and offers "Tạo lại khóa". A group's list for the new start is the one the device
+  last held, or, for one that held none, what the group information says where it can be read; with nobody of that list left, any
+  member, from the server's members, and is told so. A one-to-one chat's new group carries a list naming nobody, only the number
+  it counts on from (E2E-101). A device that held no keys takes a new start as it takes any first group. Not covered: a new
+  device whose group information cannot be read offers no new start in a group; and a device that was away while someone was let in
+  and the keys then started again refuses that start, if it could not follow the steps up to it.
 
-**Starting the keys again (server, 2026-12-26; no client does yet).** One bad step (junk from a member's device) would otherwise
+**Starting the keys again (2026-12-26; the server and the web page, not yet the app).** One bad step (junk from a member's device) would otherwise
 stop a chat for good: nobody can follow it, and the server cannot tell. A step with `restart: true` is a new MLS group of the
 restarting device alone: the next number, no commit, no welcome, `devices` that one device; numbers carry on, so earlier messages
 stay readable. In a one-to-one chat either friend may send it. In a group, a current member whom the newest step lists, or whom a
@@ -349,7 +368,7 @@ them out; with no such member left, any current member. `people` names only thos
 newest after the caller joined) and marks the step; a welcome from before it is not given. The suite may change with it. Whether to
 take it is each device's to check. Two at once: the server takes one.
 
-**A group's history on the server (2026-12-26; no client uses it yet).**
+**A group's history on the server (2026-12-26; the web page uses it).**
 
 - **Handing over.** `POST /api/keys/handover/{id}` in a group takes keys from one listed member for another, friends or not, and only
   numbers after the receiver joined. Each device's row is kept apart (`group_handovers`), so a wrong key from one does not stand in
@@ -445,7 +464,7 @@ go as a picture is, also when the person is no longer in the chat; a new page ho
 | 3 | device keys, backup and the recovery-key screen (**built 2026-12-23**); the new-sign-in notice; then linking by QR code (**built 2026-12-24**; no real camera or phone tried) | a new device gets back its keys by both ways; the server's database holds no usable key | built |
 | 4 | encrypted one-to-one text, safety number, search on the device, notifications | two browsers talk; the database shows no words; a server-added device is refused | built in the browser; the Android app's notification words are not |
 | 5 | files, voice, video, reactions, edits | the untrusted-content rules have tests | built in the browser, for one-to-one chats and groups that have keys; not in the Android app |
-| 6 | groups | adds, removals and removed devices change the key | web: a group gets keys at its first send, with letting in; not built: handover, former members, joining again, the Android app |
+| 6 | groups | adds, removals and removed devices change the key | web: a group gets keys at its first send, with letting in; handover, former members, search and mentions; not built: joining again, the Android app |
 | 7 | the Android app becomes a native app, the Linux app carries its own pages | both apps run without page code from the server | not built; the native app's MLS library and foundations are started (`android/mls/`, `android/core/`) |
 | 8 | our own review, written as an attacker | its findings answered | not done |
 

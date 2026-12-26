@@ -69,6 +69,21 @@ describe('the words', () => {
     expect(() => kotlinWords({ vi: source('vi', vi), en: source('en', en) })).toThrow(/Words: en\.ts.*a|Words: en\.ts.*b/);
   });
 
+  const own = (vi: string, en: string) => `export const vi = {\n${vi}\n};\nexport const en: typeof vi = {\n${en}\n};`;
+
+  it('puts the app’s own words into the section of the same name, in both languages', () => {
+    const sources = { vi: source('vi', 'app: { a: "x" },'), en: source('en', 'app: { a: "y" },') };
+    const out = kotlinWords(sources, own('app: { b: "chỉ app" },', 'app: { b: "app only" },'));
+    expect(out['Words.kt']).toContain('interface App {\n        val a: String\n        val b: String\n');
+    expect(out['ViWords.kt']).toContain('"chỉ app"');
+    expect(out['EnWords.kt']).toContain('"app only"');
+  });
+
+  it('stops the build when a line of the app’s is already the pages’', () => {
+    const sources = { vi: source('vi', 'app: { a: "x" },'), en: source('en', 'app: { a: "y" },') };
+    expect(() => kotlinWords(sources, own('app: { a: "z" },', 'app: { a: "z" },'))).toThrow(/Words: app\.ts: app\.a is already/);
+  });
+
   it('reads every line of the pages’ own words', () => {
     const out = kotlinWords({ vi: readFileSync('Scripts/strings/vi.ts', 'utf8'), en: readFileSync('Scripts/strings/en.ts', 'utf8') });
     expect(out['ViWords.kt']).toContain('"vi-VN"');

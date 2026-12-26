@@ -1,0 +1,251 @@
+package io.github.quaint666.gom.core.screens
+
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
+import io.github.quaint666.gom.core.chats.chat
+import io.github.quaint666.gom.core.chats.last
+import io.github.quaint666.gom.core.chats.list
+import io.github.quaint666.gom.core.chats.said
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+
+private const val NONE = """{"friends":[],"incoming":[],"outgoing":[]}"""
+private const val HOA = """{"id":"u7","gomId":"hoa_le","displayName":"Hoa","avatar":null,"createdAt":"2026-01-02T03:04:05Z"}"""
+private const val FRIEND = """{"friends":[$HOA],"incoming":[],"outgoing":[]}"""
+private const val ASKING = """{"friends":[],"incoming":[$HOA],"outgoing":[]}"""
+
+private fun card(friend: String, gomId: String? = "\"hoa_le\"") =
+    """{"id":"u7","displayName":"Hoa","gomId":$gomId,"avatar":null,"cover":null,"about":"Likes tea","friend":"$friend","blocked":false,"deleted":false,"commonGroups":[]}"""
+
+/** Contacts, the requests, the cards and the report, against a server on the phone. */
+class ContactsTest {
+    @get:Rule val screen = createComposeRule()
+    private val phone = Phone()
+    private val server get() = phone.server
+    @Volatile private var socket: WebSocket? = null
+
+    @Before
+    fun signedIn() {
+        phone.kept.language = "en"
+        phone.cookies.put("__Host-gom", "s1")
+        server.route("GET /api/client", 503)
+        server.route("GET /api/me", 200, ME)
+        server.route("GET /api/blocks", 200, "[]")
+        server.route("GET /api/conversations", 200, list())
+        server.socket(object : WebSocketListener() {
+            override fun onOpen(webSocket: WebSocket, response: Response) {
+                socket = webSocket
+                webSocket.send("""{"t":"ready","v":null}""")
+            }
+        })
+    }
+
+    @After
+    fun stop() = phone.close()
+
+    private fun open(friends: String) {
+        server.route("GET /api/friends", 200, friends)
+        val gom = phone.gom()
+        screen.setContent { GomScreens(gom, browse = {}, update = {}) }
+        screen.await("Contacts")
+    }
+
+    /** Its click, not a touch at a place, which the keyboard can move. */
+    private fun choose(words: String) {
+        screen.await(words)
+        // The last of them: what lies on top is drawn last.
+        screen.onAllNodes(hasText(words) and hasClickAction() and !hasSetTextAction()).onLast().performSemanticsAction(SemanticsActions.OnClick)
+    }
+
+    private fun press(description: String) {
+        screen.waitUntil(10_000) { screen.onAllNodes(hasContentDescription(description)).fetchSemanticsNodes().isNotEmpty() }
+        screen.onNodeWithContentDescription(description).performSemanticsAction(SemanticsActions.OnClick)
+    }
+
+    private fun wait(request: String, times: Int = 1) = screen.waitUntil(10_000) { server.sent(request).size >= times }
+
+    // Requirement: CON-8, CON-9
+    @Test
+    fun contacts_is_the_second_of_three_places_and_says_when_there_are_no_friends() {
+        open(NONE)
+
+        choose("Contacts")
+
+        screen.await("No friends yet. Send a request above.")
+        screen.onNode(hasText("Contacts") and hasClickAction()).assertIsSelected()
+        screen.words("Requests sent 0").assertDoesNotExist()
+        screen.words("Blocked 0").assertDoesNotExist()
+    }
+
+    // Requirement: CON-9
+    @Test
+    fun an_empty_chat_list_offers_to_add_friends() {
+        open(NONE)
+
+        choose("Add friends")
+
+        screen.await("Add a friend by Gom ID")
+    }
+
+    // Requirement: CON-7, CON-11, FRD-1
+    @Test
+    fun a_request_by_id_says_what_happened_and_your_link_can_be_copied_or_shared() {
+        server.route("POST /api/friends/requests", 200, """{"status":"pending"}""")
+        open(NONE)
+        choose("Contacts")
+        press("Add")
+        choose("Add friend")
+        screen.await("${server.origin}/add/minh_tam")
+
+        choose("Send request")
+        screen.onNode(hasSetTextAction()).performTextInput("@Hoa_Le")
+        choose("Send request")
+
+        screen.await("Request sent to @hoa_le.")
+        // The empty one sent nothing.
+        assertEquals(1, server.sent("POST /api/friends/requests").size)
+        screen.words("Share").performScrollTo().assertIsDisplayed()
+        screen.onNode(hasText("Copy link") and hasClickAction()).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        screen.await("Copied")
+    }
+
+    // Requirement: FRD-10, FRD-12
+    @Test
+    fun a_request_is_counted_shown_as_a_card_and_accepted() {
+        server.route("GET /api/people/u7", 200, card("received"))
+        server.route("POST /api/friends/requests/hoa_le/accept", 204)
+        open(ASKING)
+        choose("Contacts")
+        screen.waitUntil(10_000) { screen.onAllNodes(hasContentDescription("1 friend request")).fetchSemanticsNodes().isNotEmpty() }
+        choose("1 friend request")
+        choose("Hoa")
+        screen.await("Likes tea")
+
+        server.forget("GET /api/friends")
+        server.route("GET /api/friends", 200, FRIEND)
+        choose("Accept")
+
+        screen.await("You and Hoa are now friends")
+        assertEquals(1, server.sent("POST /api/friends/requests/hoa_le/accept").size)
+    }
+
+    // Requirement: FRD-10
+    @Test
+    fun a_request_that_arrives_is_said_with_a_way_to_see_it() {
+        open(NONE)
+        choose("Contacts")
+        screen.await("No friends yet. Send a request above.")
+        screen.waitUntil(10_000) { socket != null }
+
+        server.forget("GET /api/friends")
+        server.route("GET /api/friends", 200, ASKING)
+        socket!!.send("""{"t":"friends"}""")
+
+        screen.await("Hoa wants to be friends")
+        choose("View")
+        screen.await("Requests received")
+    }
+
+    // Requirement: FRD-9, CON-12
+    @Test
+    fun unfriending_asks_first_and_the_friends_page_closes() {
+        server.route("GET /api/people/u7", 200, card("friends"))
+        server.route("DELETE /api/friends/hoa_le", 204)
+        open(FRIEND)
+        choose("Contacts")
+        press("Options for Hoa")
+        choose("Unfriend")
+        screen.await("Unfriend Hoa?")
+        choose("Cancel")
+        assertEquals(0, server.sent("DELETE /api/friends/hoa_le").size)
+
+        choose("Hoa")
+        screen.await("Likes tea")
+        server.forget("GET /api/friends")
+        server.route("GET /api/friends", 200, NONE)
+        choose("Unfriend")
+        screen.await("Unfriend Hoa?")
+        choose("Unfriend")
+
+        wait("DELETE /api/friends/hoa_le")
+        screen.await("No friends yet. Send a request above.")
+    }
+
+    // Requirement: FRD-15
+    @Test
+    fun someone_blocked_is_named_and_can_be_unblocked() {
+        server.forget("GET /api/blocks")
+        server.route("GET /api/blocks", 200, """[{"id":"u9","displayName":"Tú"}]""")
+        server.route("DELETE /api/blocks/by-id/u9", 204)
+        open(NONE)
+        choose("Contacts")
+
+        choose("Blocked 1")
+        screen.words("Tú").assertIsDisplayed()
+        choose("Unblock")
+
+        wait("DELETE /api/blocks/by-id/u9")
+    }
+
+    // Requirement: CON-6
+    @Test
+    fun a_leader_with_others_is_told_to_hand_over_before_leaving() {
+        server.forget("GET /api/conversations")
+        server.route("GET /api/conversations", 200, list(chat("g", "Family", "group") { put("role", "leader").put("memberCount", 3) }))
+        open(NONE)
+        choose("Contacts")
+        choose("Groups")
+
+        press("Options for Family")
+        choose("Leave group")
+
+        screen.words("Leave group").assertDoesNotExist()
+        choose("Close")
+        assertEquals(0, server.sent("DELETE /api/conversations/g/members/me").size)
+    }
+
+    // Requirement: CON-10, FRD-14, RPT-4
+    @Test
+    fun a_card_from_a_chat_offers_no_unfriending_for_a_stranger_and_reports_without_also_block() {
+        server.forget("GET /api/conversations")
+        server.route("GET /api/conversations", 200, list(chat("a", "Hoa") {
+            put("peer", JSONObject().put("id", "u7").put("displayName", "Hoa"))
+            last(said("see you"))
+        }))
+        server.route("GET /api/people/u7", 200, card("none", gomId = null))
+        server.route("POST /api/reports", 204)
+        open(NONE)
+        choose("Hoa")
+        screen.waitUntil(10_000) { screen.onAllNodes(hasText("Hoa") and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
+        choose("Hoa")
+        screen.await("Likes tea")
+
+        screen.words("Unfriend").assertDoesNotExist()
+        screen.words("Block").performScrollTo().assertIsDisplayed()
+        choose("Report")
+        screen.await("Sent to the owner of this Gom. The person reported is not told.")
+        screen.words("Also block Hoa").assertDoesNotExist()
+        choose("Send report")
+
+        screen.await("Sent to the owner.")
+        assertEquals("u7", JSONObject(server.sent("POST /api/reports").single()).getString("userId"))
+    }
+}

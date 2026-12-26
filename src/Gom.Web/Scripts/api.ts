@@ -133,7 +133,9 @@ export interface SealedEmoji { keyNumber: number; sealed: string; signature: str
 /** A chat's keys as the server holds them (docs/encryption.md §4); the bytes in base64. */
 export interface ServerChatKeys {
   suite: number | null; number: number; groupInfo: string | null;
-  steps: { number: number; commit: string | null }[];
+  steps: { number: number; commit: string | null; restart?: boolean }[];
+  /** The newest start again of the chat's keys, and the device that made it. */
+  restart?: { number: number; device: string } | null;
   welcome?: { number: number; welcome: string | null } | null;
   people: { id: string; accountKey: string | null; retiredKeys: { publicKey: string }[]; devices: { id: string; publicKey: string; certificate: string; live: boolean; keyPackage?: string | null; wanted?: boolean }[] }[];
   /** A group's: the first key number this member is given steps from, and whether a step is needed before anything is sealed. */
@@ -141,6 +143,11 @@ export interface ServerChatKeys {
   /** When the newest step was made. */
   stepAt?: string | null;
 }
+export interface FormerPerson {
+  id: string; accountKey: string | null; retiredKeys: { publicKey: string }[]; devices: { id: string; publicKey: string; certificate: string }[];
+}
+/** Who an encrypted message mentions, told beside it since the server cannot read the words (MSG-23). */
+export interface Mentioned { mentions?: string[]; mentionsAll?: boolean }
 /**
  * A picture or a file in a message. Fetch it at /api/attachments/{id}; a picture also has a small version at /api/attachments/{id}/thumb.
  * `removed`: the owner trimmed it; only a placeholder is shown, and it cannot be opened, saved or forwarded.
@@ -255,7 +262,7 @@ export interface Api {
   openLink(): Promise<Result<{ id: string; seconds: number }>>;
   chatKeys(conversation: string, after: number): Promise<Result<ServerChatKeys>>;
   /** 409 `step_taken`: another device's step got this number first. */
-  chatStep(conversation: string, number: number, step: { suite: number; commit: string | null; groupInfo: string; devices: string[]; welcome?: string; added?: string[]; unusable?: string[]; people?: string[] }): Promise<Result<void>>;
+  chatStep(conversation: string, number: number, step: { suite: number; commit: string | null; groupInfo: string; devices: string[]; welcome?: string; added?: string[]; unusable?: string[]; people?: string[]; restart?: true }): Promise<Result<void>>;
   /** Publishes this device's key package (MLS). */
   setKeyPackage(keyPackage: string): Promise<Result<void>>;
   /** This person's own content keys for a chat, each sealed under their backup key. */
@@ -266,6 +273,8 @@ export interface Api {
   /** Earlier content keys of a chat, sealed to the other person (E2E-56). */
   handKeys(conversation: string, body: { to: string; accountKey: string; keys: { number: number; sealed: string; signature: string }[] }): Promise<Result<void>>;
   handovers(conversation: string): Promise<Result<{ keys: { from: string; device: string; number: number; sealed: string; signature: string }[] }>>;
+  /** The public keys of those who have left a group and whose sealed messages or reactions this person can see (E2E-36). */
+  formerKeys(conversation: string): Promise<Result<{ former: FormerPerson[] }>>;
   /** All of this person's content keys, a page at a time: `after` is the last row of the page before. */
   allContentKeys(after?: { conversation: string; number: number }): Promise<Result<{ keys: { conversation: string; number: number; sealed: string }[]; more: boolean }>>;
   /** All that was handed to this person, a page at a time. */
@@ -275,7 +284,7 @@ export interface Api {
   /** What the person's devices keep about others' keys, each row sealed under the backup key (E2E-60). */
   keptPins(): Promise<Result<{ pins: { about: string; sealed: string }[] }>>;
   keepPin(about: string, body: { accountKey: string; sealed: string }): Promise<Result<void>>;
-  sendSealed(conversation: string, clientId: string, sealed: { keyNumber: number; ciphertext: string; signature: string }, replyTo?: string, attachments?: string[]): Promise<Result<ChatMessage>>;
+  sendSealed(conversation: string, clientId: string, sealed: { keyNumber: number; ciphertext: string; signature: string }, replyTo?: string, attachments?: string[], mentioned?: Mentioned): Promise<Result<ChatMessage>>;
   /** For the session that asked: the sealed keys, once; null while there are none. */
   takeLink(id: string): Promise<Result<{ sealed: string | null }>>;
   /** For the device that scanned: what the one asking is called. */
@@ -426,7 +435,7 @@ export interface Api {
   setPattern(pattern: string): Promise<Result<void>>;
   send(conversation: string, clientId: string, body: string, replyTo?: string, attachments?: string[], mentions?: string[], noMentions?: boolean): Promise<Result<ChatMessage>>;
   /** Sends a message whose files were sealed on this device; e2e.js seals their keys into it. Refused without it: never sent readable. */
-  sendFiles(conversation: string, clientId: string, body: string, files: FileRef[], replyTo?: string): Promise<Result<ChatMessage>>;
+  sendFiles(conversation: string, clientId: string, body: string, files: FileRef[], replyTo?: string, mentions?: string[]): Promise<Result<ChatMessage>>;
   /** Sends one sticker, the whole message (no words, no files). */
   sendSticker(conversation: string, clientId: string, sticker: string, replyTo?: string): Promise<Result<ChatMessage>>;
   /** The pictures ("image") or files ("file") of a conversation, newest first; `before` is the seq of the last item of the page you have. */
@@ -448,7 +457,7 @@ export interface Api {
   /** This device has the conversation up to here. */
   markDelivered(conversation: string, seq: number): Promise<Result<void>>;
   /** In an encrypted chat e2e.js hands `body` on as the sealed new words. */
-  edit(conversation: string, message: string, body: string | SealedWords, mentions?: string[]): Promise<Result<void>>;
+  edit(conversation: string, message: string, body: string | SealedWords, mentions?: string[], mentionsAll?: boolean): Promise<Result<void>>;
   react(conversation: string, message: string, emoji: string | SealedEmoji): Promise<Result<void>>;
   unreact(conversation: string, message: string): Promise<Result<void>>;
   /** In an encrypted chat e2e.js searches on the device, handing on what it has as it goes; `progress` false: stop. */
@@ -669,12 +678,13 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     setEncryptionKey: (body) => call('PUT', '/api/keys/encryption', body),
     handKeys: (conversation, body) => call('POST', `/api/keys/handover/${enc(conversation)}`, body),
     handovers: (conversation) => call('GET', `/api/keys/handover/${enc(conversation)}`),
+    formerKeys: (conversation) => call('GET', `/api/keys/chats/${enc(conversation)}/former`),
     allContentKeys: (after) => call('GET', `/api/keys/content${from(after)}`),
     allHandovers: (after) => call('GET', `/api/keys/handover${from(after)}`),
     replaceKeys: (body) => call('POST', '/api/keys/replace', body),
     keptPins: () => call('GET', '/api/keys/pins'),
     keepPin: (about, body) => call('PUT', `/api/keys/pins/${enc(about)}`, body),
-    sendSealed: (conversation, clientId, sealed, replyTo, attachments) => call('POST', `/api/conversations/${enc(conversation)}/messages`, { clientId, sealed, replyTo, attachments }),
+    sendSealed: (conversation, clientId, sealed, replyTo, attachments, mentioned) => call('POST', `/api/conversations/${enc(conversation)}/messages`, { clientId, sealed, replyTo, attachments, ...mentioned }),
     takeLink: (id) => call('GET', `/api/keys/link/${enc(id)}`),
     linkDevice: (id) => call('GET', `/api/keys/link/${enc(id)}/device`),
     answerLink: (id, sealed) => call('PUT', `/api/keys/link/${enc(id)}`, { sealed }),
@@ -824,7 +834,7 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     unpin: (conversation, message) => call('DELETE', `/api/conversations/${enc(conversation)}/messages/${enc(message)}/pin`),
     react: (conversation, message, emoji) => call('PUT', `/api/conversations/${enc(conversation)}/messages/${enc(message)}/reaction`, typeof emoji === 'string' ? { emoji } : emoji),
     unreact: (conversation, message) => call('DELETE', `/api/conversations/${enc(conversation)}/messages/${enc(message)}/reaction`),
-    edit: (conversation, message, body, mentions) => call('PATCH', `/api/conversations/${enc(conversation)}/messages/${enc(message)}`, typeof body !== 'string' ? { sealed: body } : { body, ...(mentions && mentions.length > 0 ? { mentions } : {}) }),
+    edit: (conversation, message, body, mentions, mentionsAll) => call('PATCH', `/api/conversations/${enc(conversation)}/messages/${enc(message)}`, { ...(typeof body !== 'string' ? { sealed: body } : { body }), ...(mentions && mentions.length > 0 ? { mentions } : {}), ...(mentionsAll ? { mentionsAll } : {}) }),
     markRead: (conversation, seq) => call('POST', `/api/conversations/${enc(conversation)}/read`, { seq }),
     markDelivered: (conversation, seq) => call('POST', `/api/conversations/${enc(conversation)}/delivered`, { seq }),
   };

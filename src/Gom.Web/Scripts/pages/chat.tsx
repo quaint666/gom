@@ -85,7 +85,7 @@ export interface ChatDeps {
   /** The opened pictures of encrypted chats, where encryption is on. */
   files?: SealedFiles;
   /** Hears, by conversation, whose account key changed (E2E-45) or who was given the keys of earlier messages (E2E-56). */
-  keyNews?: (heard: (conversation: string, news: 'changed' | 'given') => void) => void;
+  keyNews?: (heard: (conversation: string, news: 'changed' | 'given', name?: string) => void) => void;
   /** The safety number of a one-to-one chat, where encryption is on (E2E-57). */
   safety?: SafetyKeeper;
   /** A group's keys, where encryption is on and this device has the person's. */
@@ -244,7 +244,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   deps.sealedChats?.listen(() => update());
   /** An element of a group's keys, which e2e.js draws in. */
   const keysOf = (id: string, part: 'bar' | 'members') => <div key={`${part}:${id}`} data-group-keys={part} ref={(el: HTMLElement | null) => { if (el) deps.sealedChats?.draw(el, id, part); }} />;
-  deps.keyNews?.((id, news) => { void safety.load(id); state.notice = (news === 'changed' ? say.chat.keyChanged : say.chat.keysGiven)(chatOf(id)?.title ?? ''); });
+  deps.keyNews?.((id, news, name) => { void safety.load(id); state.notice = (news === 'changed' ? say.chat.keyChanged : say.chat.keysGiven)(name ?? chatOf(id)?.title ?? ''); });
   const composer = createComposer(page, {
     sealedOnly, blocked: (id) => safety.blocked(id) || deps.sealedChats?.blocked(id) === true,
     me: () => state.me, openId: () => state.openId, thread: (id) => threadOf(id), memberName: (conversation, userId) => state.people.get(conversation)?.find((p) => p.id === userId)?.displayName,
@@ -657,7 +657,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
         {stickerPack.view()}
         {mentions.view()}
         {c?.peer?.deleted ? <p class="closed-note" role="status" data-peer-deleted="">{say.chat.peerDeletedNote}</p>
-          : c?.kind === 'announce' && state.me?.isOwner !== true ? <p class="closed-note" role="status" data-owner-only="">{say.chat.ownerOnlyPost}</p> : <>{c?.kind === 'group' ? keysOf(c.id, 'bar') : c && sealedOnly(c.id) ? safety.bar(c) : null}{composer.view(state.openId)}</>}
+          : c?.kind === 'announce' && state.me?.isOwner !== true ? <p class="closed-note" role="status" data-owner-only="">{say.chat.ownerOnlyPost}</p> : <>{c?.kind === 'group' ? keysOf(c.id, 'bar') : c && sealedOnly(c.id) ? <>{keysOf(c.id, 'bar')}{safety.bar(c)}</> : null}{composer.view(state.openId)}</>}
       </section>
     );
   }

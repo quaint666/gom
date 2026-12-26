@@ -15,8 +15,21 @@ data class Quote(val id: String, val senderId: String?, val senderName: String?,
 /** One emoji on a message and who chose it, in the order they did. */
 data class Reaction(val emoji: String, val users: List<Pair<String, String>>)
 
-/** A picture, video or file of a message; this app does not show them yet, only that they are there. */
-data class Attached(val kind: String, val name: String?)
+/** A picture, video or file of a message. [audio]: a file the server found to be sound. */
+data class Attached(val kind: String, val name: String?, val id: String? = null, val width: Int? = null, val height: Int? = null,
+    val removed: Boolean = false, val size: Long? = null, val audio: Boolean = false) {
+
+    /** As the server writes one, for what is kept on the phone until it is sent. */
+    fun json(): JSONObject = JSONObject().put("id", id).put("kind", kind).put("name", name).put("width", width).put("height", height)
+        .put("size", size).put("audio", audio)
+
+    companion object {
+        fun of(json: JSONObject): Attached? = json.text("kind")?.let {
+            Attached(it, json.text("name"), json.text("id"), json.number("width")?.toInt(), json.number("height")?.toInt(),
+                json.opt("removed") == true, json.number("size"), json.opt("audio") == true)
+        }
+    }
+}
 
 /** A line that says what happened in the chat (`Scripts/api.ts`, `Notice`). */
 data class Notice(val type: String, val targetId: String?, val targetName: String?, val title: String?, val seconds: Int?, val before: Long?,
@@ -59,7 +72,7 @@ data class ThreadMessage(
                 reply = json.optJSONObject("reply")?.let(::quoteOf),
                 reactions = json.optJSONArray("reactions")?.items()?.filterIsInstance<JSONObject>()?.mapNotNull(::reactionOf).orEmpty(),
                 attachments = json.optJSONArray("attachments")?.items()?.filterIsInstance<JSONObject>()
-                    ?.mapNotNull { a -> a.text("kind")?.let { Attached(it, a.text("name")) } }.orEmpty(),
+                    ?.mapNotNull(Attached::of).orEmpty(),
                 notice = json.optJSONObject("notice")?.let(::noticeOf),
                 sticker = json.text("sticker"),
                 expiresAt = json.text("expiresAt")?.let(::millis),

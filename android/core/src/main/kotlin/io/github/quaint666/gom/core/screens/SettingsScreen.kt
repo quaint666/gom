@@ -15,6 +15,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.quaint666.gom.core.Failure
 import io.github.quaint666.gom.core.Gom
 import io.github.quaint666.gom.core.Me
+import io.github.quaint666.gom.core.owner.OwnerApi
 import io.github.quaint666.gom.core.say
 import io.github.quaint666.gom.core.settings.Blocked
 import io.github.quaint666.gom.core.settings.Profile
@@ -28,6 +29,7 @@ import kotlinx.coroutines.withContext
 private const val PROFILE = "profile"
 private const val APPEARANCE = "appearance"
 private const val PRIVACY = "privacy"
+private const val NOTIFICATIONS = "notifications"
 internal const val ACCOUNT = "account"
 
 /** What Settings has read of the server, asked again each time it comes to the front, so that each row says how it is set now. */
@@ -64,8 +66,9 @@ internal class SettingsData(val api: SettingsApi) {
 }
 
 /**
- * Settings: a list of parts, each a screen of its own with a way back, each row saying how that part is set now (SET-14). The
- * owner's parts are the web's, opened in the browser, and only the owner is shown them (SET-3). [start] is the part to open at;
+ * Settings: a list of parts, each a screen of its own with a way back, each row saying how that part is set now (SET-14). Of
+ * the owner's parts, requests to join and contact messages are screens here and the others are the web's, opened in the browser
+ * (OWN-15); only the owner is shown any of them (SET-3). [start] is the part to open at;
  * [notMe] says that a sign-in was just answered with "Not me", which leads to the password (ACC-26).
  */
 @Composable
@@ -74,12 +77,20 @@ fun SettingsScreen(gom: Gom, me: Me, unsent: () -> Int, signOut: () -> Failure?,
     val words = LocalWords.current
     val appearance = LocalAppearance.current
     val data = remember(me.id) { SettingsData(SettingsApi(gom.http)) }
+    val owner = remember(me.id) { OwnerData(OwnerApi(gom.http)) }
     var part by rememberSaveable { mutableStateOf(start) }
     var page by rememberSaveable { mutableStateOf<String?>(null) }
     val kept = rememberSaveableStateHolder()
     val scope = rememberCoroutineScope()
     LifecycleResumeEffect(data) {
-        val asked = scope.launch { data.load(gom, appearance) }
+        val asked = scope.launch {
+            data.load(gom, appearance)
+            // For what the owner's rows say.
+            if (data.profile?.let { it.owner && it.twoStep } == true) {
+                owner.loadRequests()
+                owner.loadContacts()
+            }
+        }
         onPauseOrDispose { asked.cancel() }
     }
 
@@ -88,7 +99,8 @@ fun SettingsScreen(gom: Gom, me: Me, unsent: () -> Int, signOut: () -> Failure?,
         PublicPageScreen(gom.origin, open, LocalLanguage.current, close = { page = null }, LocalBrowse.current)
         return
     }
-    val shown = part
+    // A member asking for an owner's screen gets the menu (SET-3).
+    val shown = part.takeUnless { (it == REQUESTS || it == CONTACT) && data.profile?.owner == false }
     if (shown != null) BackHandler { part = null }
     kept.SaveableStateProvider(shown ?: "menu") {
         val back = { part = null }
@@ -96,9 +108,11 @@ fun SettingsScreen(gom: Gom, me: Me, unsent: () -> Int, signOut: () -> Failure?,
             PROFILE -> ProfilePart(gom, data, back)
             APPEARANCE -> AppearancePart(data, back)
             PRIVACY -> PrivacyPart(data, back)
+            NOTIFICATIONS -> NotificationsPart(gom, back)
             ACCOUNT -> AccountPart(gom, me, data, notMe, back, signedOut)
+            REQUESTS, CONTACT -> OwnerPart(shown.orEmpty(), data, owner, back, account = { part = ACCOUNT })
             else -> SettingsPage(words.common.settings, back = null) {
-                Menu(gom, me, data, unsent, signOut, signedOut, choose = { part = it }, read = { page = it })
+                Menu(gom, me, data, owner, unsent, signOut, signedOut, choose = { part = it }, read = { page = it })
             }
         }
     }
@@ -111,7 +125,7 @@ private fun schemeName(words: Words, scheme: String?) = when (scheme) {
 }
 
 @Composable
-private fun Menu(gom: Gom, me: Me, data: SettingsData, unsent: () -> Int, signOut: () -> Failure?, signedOut: () -> Unit, choose: (String) -> Unit,
+private fun Menu(gom: Gom, me: Me, data: SettingsData, owner: OwnerData, unsent: () -> Int, signOut: () -> Failure?, signedOut: () -> Unit, choose: (String) -> Unit,
     read: (String) -> Unit) {
     val words = LocalWords.current
     val appearance = LocalAppearance.current
@@ -123,14 +137,20 @@ private fun Menu(gom: Gom, me: Me, data: SettingsData, unsent: () -> Int, signOu
         if (LocalLanguage.current == "en") "English" else "Tiếng Việt",
     ).joinToString(" · ")) { choose(APPEARANCE) }
     SettingsRow(words.settings.privacy, profile?.let { words.settings.receiptsSummary(it.receipts) }) { choose(PRIVACY) }
+    NotificationsRow(gom) { choose(NOTIFICATIONS) }
     SettingsRow(words.settings.account, data.sessions?.let { words.settings.accountSummary(it.size) }) { choose(ACCOUNT) }
     if (profile?.owner == true) {
         SectionTitle(words.settings.ownerHeading)
-        for ((section, title) in listOf(
-            "invites" to words.owner.invites, "requests" to words.owner.signUp, "members" to words.owner.members,
-            "stickers" to words.owner.stickers, "contact" to words.owner.contactHeading, "reports" to words.owner.reports,
-            "storage" to words.settings.storage,
-        )) SettingsRow(title) { browse("${gom.origin}/settings/$section".toUri()) }
+        if (!profile.twoStep) Hint(words.settings.ownerNeedsTwoStep)
+        WebPart(gom, "invites", words.owner.invites)
+        SettingsRow(words.owner.signUp, owner.requests?.let { list ->
+            words.settings.requestsSummary(list.requests.count { !it.refused }, list.open)
+        }) { choose(REQUESTS) }
+        WebPart(gom, "members", words.owner.members)
+        WebPart(gom, "stickers", words.owner.stickers)
+        SettingsRow(words.owner.contactHeading, owner.contacts?.let { words.settings.contactSummary(it.size) }) { choose(CONTACT) }
+        WebPart(gom, "reports", words.owner.reports)
+        WebPart(gom, "storage", words.settings.storage)
     }
     SettingsRow(words.whatsNew.title, data.release?.let { words.whatsNew.latest(it) }) { read("whats-new") }
     SettingsRow(words.help.link) { read("help") }
@@ -140,6 +160,13 @@ private fun Menu(gom: Gom, me: Me, data: SettingsData, unsent: () -> Int, signOu
     // The server's release, and the app's own, which may be behind it (PLT-2).
     Hint(listOfNotNull(data.release?.let { "v$it" }, words.settings.appVersion(gom.http.release)).joinToString(" · "), centred = true)
     SignOutButton(unsent, signOut, signedOut)
+}
+
+/** One of the owner's parts that stays on the web: its row says so, and opens it in the browser (OWN-15). */
+@Composable
+private fun WebPart(gom: Gom, section: String, title: String) {
+    val browse = LocalBrowse.current
+    SettingsRow(title, LocalWords.current.settings.opensInBrowser) { browse("${gom.origin}/settings/$section".toUri()) }
 }
 
 @Composable

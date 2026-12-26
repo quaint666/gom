@@ -1,0 +1,151 @@
+package io.github.quaint666.gom.core.e2e
+
+import io.github.quaint666.gom.core.Seal
+import java.io.File
+import java.io.IOException
+import java.nio.ByteBuffer
+import java.util.Base64
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
+
+/** This device's keys and its person's: what the web's key store holds for a person. Never log one, or anything holding one. */
+class Identity(val userId: String, val deviceId: String, val deviceSecret: ByteArray, val devicePublic: ByteArray,
+    val certificate: ByteArray, val accountSecret: ByteArray, val backupKey: ByteArray)
+
+/** A key package this device made, and when (milliseconds). */
+class MadePackage(val held: HeldPackage, val made: Long)
+
+/** Something kept cannot be read. It says nothing of what. */
+class KeysUnreadable : IOException("the keys cannot be read")
+
+/**
+ * The keys as this phone keeps them (E2E-113): one file for each thing, in [folder], which no backup reaches, each sealed with
+ * [seal]. It is one person's at a time, and after [wipe] nothing is written until [belongTo] names one again. What cannot be
+ * written or read throws, so that a key is never taken for absent. Blocks: never on the main thread.
+ */
+class PhoneKeys(private val folder: File, private val seal: Seal) : ChatKeyStore {
+
+    /** Another person's keys go first (E2E-26's rule, for a phone). */
+    @Synchronized
+    fun belongTo(userId: String) {
+        val owner = try { get(OWNER)?.decodeToString() } catch (_: KeysUnreadable) { null }
+        if (owner == userId) return
+        wipe()
+        if (!folder.isDirectory && !folder.mkdirs()) throw IOException("no folder for the keys")
+        write(OWNER, userId.encodeToByteArray())
+    }
+
+    /** Signed out, the account deleted or the device removed (E2E-15). */
+    @Synchronized
+    fun wipe() {
+        val files = folder.listFiles() ?: return
+        // The owner last: a wipe cut short is still seen to be someone's, and another person's start removes the rest.
+        val owner = file(OWNER)
+        for (file in files) if (file != owner && !file.delete()) throw IOException("a key was not deleted")
+        if (owner.exists() && !owner.delete()) throw IOException("a key was not deleted")
+    }
+
+    @Synchronized
+    fun identity(): Identity? = json("identity")?.let {
+        Identity(it.getString("user"), it.getString("device"), it.bytes("secret"), it.bytes("public"), it.bytes("certificate"),
+            it.bytes("account"), it.bytes("backup"))
+    }
+
+    @Synchronized
+    fun saveIdentity(identity: Identity) = put("identity", JSONObject().put("user", identity.userId).put("device", identity.deviceId)
+        .put("secret", encode(identity.deviceSecret)).put("public", encode(identity.devicePublic))
+        .put("certificate", encode(identity.certificate)).put("account", encode(identity.accountSecret))
+        .put("backup", encode(identity.backupKey)).toString().encodeToByteArray())
+
+    /** The published one first, then those it has since replaced. */
+    @Synchronized
+    fun packages(): List<MadePackage> {
+        val all = json("packages")?.getJSONArray("all") ?: return emptyList()
+        return (0 until all.length()).map { all.getJSONObject(it) }
+            .map { MadePackage(HeldPackage(it.bytes("published"), it.bytes("secret")), it.getLong("made")) }
+    }
+
+    @Synchronized
+    fun savePackages(packages: List<MadePackage>) = put("packages", JSONObject().put("all", JSONArray(packages.map {
+        JSONObject().put("published", encode(it.held.published)).put("secret", encode(it.held.secret)).put("made", it.made)
+    })).toString().encodeToByteArray())
+
+    @Synchronized
+    override fun state(chat: String): ByteArray? = get("state:$chat")
+
+    @Synchronized
+    override fun saveState(chat: String, state: ByteArray) = put("state:$chat", state)
+
+    /** A content key is never replaced: what was opened with it stays openable. */
+    @Synchronized
+    override fun keep(chat: String, number: Long, key: ByteArray) {
+        if (!file("key:$chat:$number").exists()) put("key:$chat:$number", key)
+    }
+
+    @Synchronized
+    fun contentKey(chat: String, number: Long): ByteArray? = get("key:$chat:$number")
+
+    @Synchronized
+    override fun pin(userId: String): Pin? = json("pin:$userId")?.let { pin ->
+        val earlier = pin.getJSONArray("earlier")
+        Pin(pin.getString("key"), pin.getBoolean("verified"), (0 until earlier.length()).map(earlier::getString),
+            pin.opt("waiting") as? String, pin.getInt("mark"), pin.opt("chat") as? String)
+    }
+
+    @Synchronized
+    override fun savePin(userId: String, pin: Pin) = put("pin:$userId", JSONObject().put("key", pin.key).put("verified", pin.verified)
+        .put("earlier", JSONArray(pin.earlier)).put("waiting", pin.waiting).put("mark", pin.mark).put("chat", pin.chat)
+        .toString().encodeToByteArray())
+
+    @Synchronized
+    override fun peer(chat: String): String? = get("peer:$chat")?.decodeToString()
+
+    @Synchronized
+    override fun savePeer(chat: String, userId: String) = put("peer:$chat", userId.encodeToByteArray())
+
+    /** A file's name says nothing of what it holds, and no id from the server becomes part of a path. */
+    private fun file(name: String) = File(folder, sha256(name.encodeToByteArray()).joinToString("") { "%02x".format(it) })
+
+    private fun put(name: String, value: ByteArray) {
+        // Keys wiped while a request was on its way are not written again.
+        if (!file(OWNER).exists()) throw IOException("the keys are no one's")
+        write(name, value)
+    }
+
+    /** Written beside and moved over, so that a stop halfway leaves the one before. */
+    private fun write(name: String, value: ByteArray) {
+        val next = File(folder, "next")
+        next.writeBytes(seal.seal(framed(name, value)))
+        if (!next.renameTo(file(name))) throw IOException("a key was not saved")
+    }
+
+    /** Null when there is none. The name is sealed with the value, so one file cannot stand in for another. */
+    private fun get(name: String): ByteArray? {
+        val file = file(name)
+        if (!file.exists()) return null
+        val clear = seal.open(file.readBytes()) ?: throw KeysUnreadable()
+        val head = framed(name)
+        val start = head.size + Int.SIZE_BYTES
+        if (clear.size < start || !clear.copyOf(head.size).contentEquals(head) ||
+            ByteBuffer.wrap(clear, head.size, Int.SIZE_BYTES).int != clear.size - start) throw KeysUnreadable()
+        return clear.copyOfRange(start, clear.size)
+    }
+
+    private fun json(name: String): JSONObject? = get(name)?.let {
+        try {
+            JSONObject(it.decodeToString())
+        } catch (_: JSONException) {
+            // The exception would carry what was read.
+            throw KeysUnreadable()
+        }
+    }
+
+    private fun JSONObject.bytes(name: String): ByteArray = Base64.getDecoder().decode(getString(name))
+
+    private fun encode(bytes: ByteArray) = Base64.getEncoder().encodeToString(bytes)
+
+    private companion object {
+        const val OWNER = "owner"
+    }
+}

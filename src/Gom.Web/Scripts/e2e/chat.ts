@@ -7,12 +7,15 @@ import type { Bytes } from '../keys/crypto.js';
 import { fromBase64, toBase64 } from '../keys/crypto.js';
 import type { ClientState } from 'ts-mls';
 import * as mls from './mls.js';
-import type { Rules } from './rules.js';
+import { direct, inPlaceOf, type Restarted, type Rules } from './rules.js';
 import { approve, current, look, vouchedBy, type Leaf, type Person, type Pin } from './trust.js';
 
 export interface ServerChat {
   suite: number | null; number: number; groupInfo: string | null;
-  steps: { number: number; commit: string | null }[];
+  /** `restart`: a new group, which no commit leads to. */
+  steps: { number: number; commit: string | null; restart?: boolean }[];
+  /** The newest start again of the chat's keys, and the device that made it. */
+  restart?: { number: number; device: string } | null;
   /** The newest step that added this device, where it joins when it is not in the group. */
   welcome?: { number: number; welcome: string | null } | null;
   people: Person[];
@@ -23,6 +26,8 @@ export interface NewStep {
   suite: number; commit: string | null; groupInfo: string; devices: string[]; welcome?: string; added?: string[];
   /** Devices whose key package could not be used: the server drops it, or would go on calling the keys out of date (E2E-71). */
   unusable?: string[];
+  /** The keys are started again: a new group of the sender's device alone (E2E-89). */
+  restart?: true;
 }
 export interface ChatServer {
   read(chat: string, after: number): Promise<ServerChat>;
@@ -112,6 +117,13 @@ export async function meet(store: Pick<ChatStore, 'pin' | 'savePin'>, self: mls.
   return met;
 }
 
+/** The start again that came after the number this device held, with whose device made it; undefined: none did. */
+export function restartSince(now: Pick<ServerChat, 'restart' | 'people'>, held: number): Restarted | undefined {
+  const at = now.restart;
+  if (at == null || at.number <= held) return undefined;
+  return { number: at.number, by: now.people.find((p) => p.devices.some((d) => d.id === at.device))?.id };
+}
+
 /**
  * The welcome offered, joined with the package of the day or one this device has since replaced. Null: it is for none of them, or
  * it is an old one offered again, which only the last number this device held can tell (`floor`).
@@ -174,6 +186,8 @@ async function sync({ server, store, self, mine, old }: Deps, chat: string): Pro
   for (let attempt = 0; attempt < TRIES; attempt++) {
     const saved = await store.state(chat);
     let state = saved === null ? null : mls.loadState(saved);
+    /** The last state kept, by which keys offered in its place are judged. */
+    let last = state;
     const now = await server.read(chat, state === null ? 0 : mls.keyNumber(state));
     if (await otherPerson(store, chat, self.userId, now.people) === null) return { state: 'refused', changed };
 
@@ -182,8 +196,6 @@ async function sync({ server, store, self, mine, old }: Deps, chat: string): Pro
     const { pins } = met;
     changed.push(...met.changed);
     if (met.blocked.length > 0) return { state: 'blocked', people: met.blocked };
-    /** The number this device last held: nothing it joins may be from before it. */
-    const floor = state === null ? 0 : mls.keyNumber(state);
 
     const person = (id: string) => now.people.find((p) => p.id === id);
     /** A device a step brings in: certified under its person's key as pinned now. */
@@ -203,22 +215,31 @@ async function sync({ server, store, self, mine, old }: Deps, chat: string): Pro
 
     try {
       if (now.suite !== null && now.suite !== mls.SUITE) return { state: 'refused', changed };
+      // A step this device cannot take, or a new start of the keys: it comes in again (E2E-89).
+      let lost = false;
       if (state !== null && mls.active(state)) {
-        for (const { commit } of now.steps) {
+        for (const { commit, restart } of now.steps) {
+          if (restart === true || commit === null) { lost = true; break; }
           // The commit's own new devices are checked as added ones: those not in the group before it. One since removed or
           // replaced may be under an earlier key (catching up on an old step): it is taken out before anything is sealed.
           const live = (leaf: Leaf) => person(leaf.userId)?.devices.some((d) => d.id === leaf.deviceId && d.live) === true;
           const before = new Set(mls.members(state).map((m) => m.deviceId));
-          state = await mls.apply(state, fromBase64(commit!), (leaf) => (before.has(leaf.deviceId) || !live(leaf) ? present(leaf) : added(leaf)));
+          try {
+            state = await mls.apply(state, fromBase64(commit), (leaf) => (before.has(leaf.deviceId) || !live(leaf) ? present(leaf) : added(leaf)));
+          } catch { lost = true; break; }
           if (!mls.active(state)) break;
           await keep(state);
+          last = state;
         }
       }
-      // Not in the group, or taken out of it: add itself, or make it.
-      if (state === null || !mls.active(state)) {
+      // Not in the group, taken out of it, or unable to follow it: add itself, or make it.
+      if (lost || state === null || !mls.active(state)) {
+        const reached = last === null ? 0 : mls.keyNumber(last);
+        const rules = last === null ? direct
+          : inPlaceOf(direct, { extensions: last.groupContext.extensions, number: reached }, restartSince(now, reached));
         const offered = now.welcome;
         if (mine !== undefined && offered != null && offered.welcome !== null && offered.number > notMine) {
-          const joined = await fromWelcome(chat, offered.welcome, mine, present, floor);
+          const joined = await fromWelcome(chat, offered.welcome, mine, present, reached, rules);
           if (joined === null) notMine = offered.number;
           else { await keep(joined); attempt--; }
           continue;
@@ -226,8 +247,8 @@ async function sync({ server, store, self, mine, old }: Deps, chat: string): Pro
         if (now.groupInfo === null) {
           if (!await publish(await mls.create(self, chat, added), null)) continue;
         } else {
-          const joined = await mls.join(self, chat, fromBase64(now.groupInfo), present);
-          if (mls.keyNumber(joined.state) <= floor) return { state: 'refused', changed };
+          const joined = await mls.join(self, chat, fromBase64(now.groupInfo), present, rules);
+          if (mls.keyNumber(joined.state) <= reached) return { state: 'refused', changed };
           if (!await publish(joined.state, joined.commit)) continue;
         }
         continue;

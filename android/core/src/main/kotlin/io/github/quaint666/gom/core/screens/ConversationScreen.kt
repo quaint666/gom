@@ -2,6 +2,7 @@ package io.github.quaint666.gom.core.screens
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -59,7 +60,11 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.quaint666.gom.core.Failure
 import io.github.quaint666.gom.core.Gom
 import io.github.quaint666.gom.core.Me
+import io.github.quaint666.gom.core.calls.call
+import io.github.quaint666.gom.core.calls.offers
 import io.github.quaint666.gom.core.chats.Conversation
+import io.github.quaint666.gom.core.e2e.Readable
+import io.github.quaint666.gom.core.e2e.ReadableWords
 import io.github.quaint666.gom.core.say
 import io.github.quaint666.gom.core.thread.Reporting
 import io.github.quaint666.gom.core.thread.SendState
@@ -76,6 +81,7 @@ import kotlinx.coroutines.withContext
 const val THREAD = "thread"
 
 private const val BACK = "M15 5l-7 7 7 7"
+private val INFO = arrayOf("M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18z", "M12 11v5", "M12 8h.01")
 private const val DOWN = "M5 9l7 7 7-7"
 
 /** How near the end still counts as looking at the newest message. */
@@ -88,9 +94,14 @@ private const val NOTE_MS = 4_000L
  * the first unread one. [chat] is its row of the list, [open] what is held of it while it is on screen.
  */
 @Composable
-fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, reporting: Reporting, offline: Boolean, now: Long,
+fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, readableWords: ReadableWords,
+    reporting: Reporting, offline: Boolean, now: Long,
     writing: Writing, back: () -> Unit, retry: (String) -> Unit, discard: (String) -> Unit, reconnect: () -> Unit,
-    send: (String, Quote?) -> Unit) {
+    sticker: (String, Quote?) -> Unit,
+    /** The chat's information (MSG-58, GRP-19). */
+    info: () -> Unit,
+    /** [person] opens someone's card (CON-10); [report] the report of a message (RPT-1). */
+    person: (String) -> Unit = {}, report: (ThreadMessage) -> Unit = {}, send: (String, Quote?) -> Unit) {
     val words = LocalWords.current
     val scope = rememberCoroutineScope()
     val state = open.state
@@ -99,11 +110,14 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     val lastRead by rememberSaveable(chat.id) { mutableLongStateOf(chat.lastReadSeq) }
     val unread by rememberSaveable(chat.id) { mutableStateOf(chat.unread) }
     BackHandler(onBack = back)
+    // The picture the viewer shows: kept when the screen turns (MED-38).
+    var viewing by rememberSaveable(chat.id) { mutableStateOf<String?>(null) }
     // The message whose menu is open, the one whose reactions are named, and the one a quote is taking the person to.
     var menu by remember(chat.id) { mutableStateOf<String?>(null) }
     var named by remember(chat.id) { mutableStateOf<String?>(null) }
     var sought by remember(chat.id) { mutableStateOf<String?>(null) }
-    var note by remember(chat.id) { mutableStateOf<String?>(null) }
+    // Starts with what there is to tell about a share just put here.
+    var note by remember(chat.id) { mutableStateOf(gom.sharing.takeNote()) }
     val limits = remember(open) { gom.client.kept()?.limits.orEmpty() }
     val reactions = remember(open) { gom.client.kept()?.reactions.orEmpty() }
     val actions = remember(open) { MessageActions(chat.id) { method, path, body -> gom.http.send(method, path, body) } }
@@ -111,7 +125,11 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
         note = null
         scope.launch { withContext(Dispatchers.IO) { what() }?.let { note = words.say(it, limits) } }
     }
-    fun editable(message: ThreadMessage) = message.senderId == me.id && message.state == null && !message.deleted && message.notice == null &&
+    // Null until it has been looked at; the outbox asks again for itself before anything goes.
+    var readable by remember(chat.id) { mutableStateOf<Readable?>(null) }
+    // A readable reaction would reach the server too; taking one back says nothing new.
+    fun react(message: String, emoji: String?) = ask { emoji?.let { readableWords.refusal(chat.id) } ?: actions.react(message, emoji) }
+    fun editable(message: ThreadMessage) = readable != Readable.NO && message.senderId == me.id && message.state == null && !message.deleted && message.notice == null &&
         message.sticker == null && message.body.isNotEmpty() && (!chat.announcements || me.owner)
     val asks = MessageAsks(
         answerable = !chat.announcements,
@@ -121,7 +139,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
         heart = { message ->
             val heart = reactions.getOrNull(1)
             if (heart != null && message.reactions.none { r -> r.emoji == heart && r.users.any { it.first == me.id } }) {
-                ask { actions.react(message.id, heart) }
+                react(message.id, heart)
             }
         },
         quote = { id ->
@@ -129,7 +147,54 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
             if (open.state.messages?.none { it.id == id } == true) scope.launch(Dispatchers.IO) { open.thread.older(to = id) }
         },
         reactors = { named = it.id },
+        view = { viewing = it },
+        person = person,
     )
+    val panel = rememberPanel(gom, me.id, chat.id)
+    // The custom sticker whose pack is open.
+    var pack by rememberSaveable(chat.id) { mutableStateOf<String?>(null) }
+    /** Sends a sticker at once, as the answer where one is being written, and remembers it (MED-24, 41). */
+    fun stick(code: String) {
+        note = null
+        gom.recents.usedSticker(me.id, code)
+        panel.used++
+        sticker(code, if (writing.editing == null) writing.reply else null)
+        if (writing.editing == null) writing.answered()
+    }
+    val device = LocalContext.current
+    val files = rememberFiles(gom.player, gom.attachments) { note = it }
+    val recorder = rememberRecorder(gom, me.id, chat.id, limits.number("fileBytes").toLong()) { note = it }
+    // The "+" asks which: pictures, or files (MED-22).
+    var adding by remember(chat.id) { mutableStateOf(false) }
+    val tray = rememberTray(gom.tray, me.id, chat.id)
+    fun add(chosen: List<Uri>) {
+        note = null
+        scope.launch {
+            val most = limits.number("attachments")
+            val room = if (most > 0) (most - tray.count { !it.voice }).coerceAtLeast(0) else chosen.size
+            if (chosen.size > room) note = words.errors.tooManyAttachments(most)
+            withContext(Dispatchers.IO) {
+                gom.tray.addPicked(device.applicationContext, me.id, chat.id, chosen.take(room), { mostBytes(limits, it) },
+                    words.chat.fileFallbackName)
+            }
+        }
+    }
+    val pickPictures = rememberPicturePicker(::add)
+    val pickFiles = rememberFilePicker(::add)
+    val attach = Attach(tray, { adding = true }) { TrayStrip(tray, gom.tray) { words.saySettings(Failure(it), limits) } }
+    // A conversation that is no longer the person's takes what was chosen for it (MED-39).
+    LaunchedEffect(state.gone) {
+        if (state.gone) withContext(Dispatchers.IO) {
+            gom.tray.forget(chat.id)
+            gom.voice.bin(me.id, chat.id)
+        }
+    }
+    // A sound whose message is taken back, removed or run out stops.
+    LaunchedEffect(state.messages) {
+        val heard = gom.player.now()?.id ?: return@LaunchedEffect
+        val all = state.messages ?: return@LaunchedEffect
+        if ((all + open.pending).none { m -> !m.deleted && m.attachments.any { it.id == heard } }) gom.player.stop()
+    }
     fun submit(body: String) {
         val editing = writing.editing
         note = null
@@ -139,7 +204,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
         } else {
             // What was typed stays when the server says no, so that it can be tried again.
             scope.launch {
-                val refused = withContext(Dispatchers.IO) { actions.edit(editing, body) }
+                val refused = withContext(Dispatchers.IO) { readableWords.refusal(chat.id) ?: actions.edit(editing, body) }
                 if (refused == null) writing.cancel() else note = words.say(refused, limits)
             }
         }
@@ -161,6 +226,13 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
         }
     }
     LaunchedEffect(state.messages) { if (state.messages != null) reached = open.thread.from }
+    val sealedSeen = state.messages?.any { it.sealed } == true
+    LaunchedEffect(chat.id, chat.lastMessage?.sealed, sealedSeen, offline) {
+        readable = withContext(Dispatchers.IO) {
+            if (sealedSeen) readableWords.sealed(chat.id)
+            readableWords.judge(chat.id)
+        }
+    }
     // A message that runs out leaves the screen when it does, not at the next thing that happens (MSG-46).
     LaunchedEffect(state.messages) {
         val next = state.messages?.mapNotNull { it.expiresAt }?.minOrNull() ?: return@LaunchedEffect
@@ -169,19 +241,24 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     }
 
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-        Header(chat, gom, back)
+        // A press on the messages or the name puts the panel away (MED-24).
+        Box(Modifier.closing(panel)) {
+            Header(chat, gom, back, info, person, call = { gom.calls.call(chat) }.takeIf { gom.calls.offers(chat) })
+        }
         if (offline) Offline(words.chat.offline, reconnect)
         val messages = state.messages
         Column(Modifier.padding(horizontal = 12.dp)) {
             ErrorBox(state.failure?.takeIf { messages.isNullOrEmpty() }?.let { words.say(it) })
         }
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+        Box(Modifier.weight(1f).fillMaxWidth().closing(panel)) {
             // Composed once there is something to show, so that a redrawn screen finds the place it was reading (MSG-67).
             if (messages != null) {
-                val context = RowsContext(me.id, chat.group, ZoneId.systemDefault(), gom.pictures,
+                val context = RowsContext(me.id, chat.group, ZoneId.systemDefault(), gom.pictures, gom.attachments,
                     avatarOf = { id -> if (id == chat.peerId) chat.avatar else open.avatars[id] },
                     tick = tickOf(open, chat, me.id), retry = retry, discard = discard,
-                    why = { words.say(Failure(it), limits) }, asks = asks)
+                    why = { words.saySettings(Failure(it), limits) }, asks = asks, files = files, stickers = gom.stickers,
+                    pack = { panel.close(); pack = it },
+                    callBack = { video: Boolean -> gom.calls.call(chat, video) }.takeIf { gom.calls.offers(chat) })
                 val pending = open.pending
                 val rows = remember(messages, pending, words, now / 60_000) {
                     threadRows(messages, pending, if (chat.announcements) "" else me.id, lastRead, unread, now, context.zone, words)
@@ -193,38 +270,68 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
             }
         }
         note?.let { Toast(it) }
+        val writable = !(state.messages?.any { it.sealed } == true || (chat.announcements && !me.owner) ||
+            (chat.kind == "direct" && chat.peerId == null) || state.gone)
         when {
-            // Encrypted chats are not opened by this app yet: nothing is written into one.
-            state.messages?.any { it.sealed } == true -> NoComposer(words.chat.cannotOpen)
+            // Encrypted chats are not written into by this app yet (E2E-38).
+            sealedSeen || readable == Readable.NO -> NoComposer(words.say(Failure("chat_encrypted")))
             chat.announcements && !me.owner -> NoComposer(words.chat.ownerOnlyPost)
             chat.kind == "direct" && chat.peerId == null -> NoComposer(words.chat.peerDeletedNote)
-            !state.gone -> Composer(writing, me.id, upLast = { state.messages?.lastOrNull(::editable) }, send = ::submit)
+            !state.gone -> Composer(writing, me.id, upLast = { state.messages?.lastOrNull(::editable) }, send = ::submit, attach = attach,
+                recorder = recorder, smile = panel.smile())
         }
+        if (writable && panel.open) PickerPanel(gom, me.id, panel, sticker = ::stick, emoji = { emoji ->
+            writing.insert(emoji)
+            gom.recents.usedEmoji(me.id, emoji)
+        })
     }
 
     fun message(id: String?) = state.messages?.firstOrNull { it.id == id && !it.deleted }
-    val device = LocalContext.current
     message(menu)?.let { message ->
         val may = May(answer = !chat.announcements, edit = editable(message),
-            remove = message.senderId != me.id && chat.group && (chat.role == "leader" || (me.owner && me.twoStep)))
+            remove = message.senderId != me.id && chat.group && (chat.role == "leader" || (me.owner && me.twoStep)),
+            // A message with one picture or file offers to save it (MED-3).
+            save = message.state == null && message.attachments.singleOrNull()?.let { it.id != null && !it.removed } == true,
+            // Nothing of your own, nor of the announcements; an encrypted one needs a key this app does not hold (RPT-2).
+            report = message.senderId != me.id && !chat.announcements && message.notice == null && !message.sealed)
         MessageMenu(message, me.id, reactions, may, close = { menu = null }, chosen = { choice ->
             menu = null
             when (choice) {
-                is Choose.React -> ask { actions.react(message.id, choice.emoji) }
+                is Choose.React -> react(message.id, choice.emoji)
                 Choose.Reply -> writing.answer(message, limits.number("quoteChars"))
                 Choose.Edit -> writing.edit(message)
                 Choose.Copy -> {
                     device.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Gom", message.body))
                     note = words.chat.copied
                 }
+                Choose.Save -> message.attachments.singleOrNull()?.let(files.save)
                 Choose.Recall -> ask { actions.recall(message.id) }
                 Choose.Hide -> ask { actions.hide(message.id) }
                 Choose.Remove -> ask { actions.remove(message.id) }
+                Choose.Report -> report(message)
             }
         })
     }
+    if (adding) Sheet(words.chat.attach, { adding = false }) {
+        Choice(words.stickers.addPictures) { adding = false; pickPictures() }
+        Choice(words.common.file) { adding = false; pickFiles() }
+    }
+    pack?.let { code ->
+        PackSheet(gom, code, limits, canSend = !chat.announcements || me.owner, send = { stick(it); pack = null }, close = { pack = null })
+    }
     message(named)?.takeIf { it.reactions.isNotEmpty() }?.let { message ->
         Reactors(message, me.id, remove = { named = null; ask { actions.react(message.id, null) } }, close = { named = null })
+    }
+    viewing?.let { at ->
+        val shown = viewable(state.messages.orEmpty() + open.pending)
+        // Taken back, removed or run out while it was open: the viewer closes (MED-23).
+        if (shown.none { it.id == at }) {
+            LaunchedEffect(at) { if (state.messages != null) viewing = null }
+        } else {
+            PictureViewer(shown, at, moved = { viewing = it }, gom.attachments,
+                name = { if (it.senderId == me.id) words.common.you else it.senderName },
+                goTo = { viewing = null; sought = it.id }, close = { viewing = null })
+        }
     }
 }
 
@@ -252,7 +359,7 @@ private fun tickOf(open: OpenThread, chat: Conversation, me: String): (ThreadMes
 }
 
 @Composable
-private fun Header(chat: Conversation, gom: Gom, back: () -> Unit) {
+private fun Header(chat: Conversation, gom: Gom, back: () -> Unit, info: () -> Unit, person: (String) -> Unit, call: (() -> Unit)?) {
     val words = LocalWords.current
     val look = LocalLook.current
     Row(Modifier.fillMaxWidth().background(look.colour(look.pair.surface)).padding(4.dp), verticalAlignment = Alignment.CenterVertically,
@@ -261,11 +368,27 @@ private fun Header(chat: Conversation, gom: Gom, back: () -> Unit) {
             Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = back).semantics { contentDescription = words.common.back },
             contentAlignment = Alignment.Center,
         ) { Icon(look.colour(look.pair.text), BACK) }
-        Avatar(chat, gom.pictures, 36.dp, square = chat.group)
         val name = titleOf(chat)
-        // A group is named with its size (MSG-54).
-        BasicText(if (chat.group) "$name (${chat.memberCount})" else name, Modifier.weight(1f).semantics { heading() },
-            style = style(look.pair.text, 18, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // In a one-to-one chat the name and picture open the other person's card (CON-10); else the chat's information (GRP-19).
+        val peer = chat.peerId.takeIf { chat.kind == "direct" }
+        Row(Modifier.weight(1f).heightIn(min = 48.dp)
+            .clickable(role = Role.Button, onClickLabel = words.chat.info.takeIf { peer == null }) { if (peer == null) info() else person(peer) },
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Avatar(chat, gom.pictures, 36.dp, square = chat.group)
+            // A group is named with its size (MSG-54).
+            BasicText(if (chat.group) "$name (${chat.memberCount})" else name, Modifier.weight(1f).semantics { heading() },
+                style = style(look.pair.text, 18, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        call?.let {
+            Box(
+                Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = it).semantics { contentDescription = words.calls.call },
+                contentAlignment = Alignment.Center,
+            ) { Icon(look.colour(look.pair.text), PHONE) }
+        }
+        Box(
+            Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = info).semantics { contentDescription = words.chat.info },
+            contentAlignment = Alignment.Center,
+        ) { Icon(look.colour(look.pair.text), *INFO) }
     }
 }
 

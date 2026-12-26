@@ -57,7 +57,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - name: Lint, unit tests and debug builds
         run: >
-          ./gradlew --no-daemon lintProdDebug lintStagingDebug testProdDebugUnitTest assembleProdDebug assembleStagingDebug
+          ./gradlew --no-daemon lintProdDebug lintStagingDebug testProdDebugUnitTest :calls:testDebugUnitTest assembleProdDebug assembleStagingDebug
           -Pgom.prod.baseUrl=https://gom.example -Pgom.staging.baseUrl=https://gom-staging.example
       # R8 runs only in a release build. The key is made here, signs nothing anyone installs, and goes with the runner.
       - name: Release build (R8)
