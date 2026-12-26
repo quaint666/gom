@@ -337,8 +337,19 @@ writes there as before until then.
   person's list, which the server answers as not theirs, has its keys deleted from the device.
 - Edits, reactions, forwarding and stickers work in a group with keys as in a one-to-one chat. In a group without keys an edit or a
   reaction stays readable and makes none; a file passed on there is sealed, as anything sent there is.
-- Not built: handover and former members (so what someone who has left wrote no longer opens), joining again when a device cannot
-  follow, and taking a new start (a restart is refused).
+- **Earlier keys** (`handing.ts`). After a sync a device hands each listed person what they lack, from their first number in the
+  list, only under the account key the list holds and never to one that replaced another. A handed key is kept only once it opens
+  a message or reaction of its number, and every one handed for that number is tried; one from a person who has left is not taken.
+  Keys handed to a person are read when a message is next opened: a thread already on the screen is not opened again by itself.
+- **Former members** (`former.ts`) are asked for when a message or reaction names a sender who is not in the group. Their keys
+  are kept apart, never pinned, and used to check signatures only; without an earlier pin their messages say "not checked".
+- **Mentions** (`named.ts`): the sender puts the ids and "@all" beside the sealed words; the receiver keeps a mention of itself,
+  or "@all", only if the opened words hold it. The chat list's "@" mark still comes from the server's ids, and so does a
+  browser notification below the level "words", which opens nothing. A person renamed since is not lit.
+- **Search** in a group with keys reads and opens the history on the device, as in a one-to-one chat.
+- **Notifications** of a group say before the opened words who wrote, and that this person is named where the words hold it; the
+  push carries those leading words (`sealed.plain`, `sealed.lead`), since the server knows the language and the sender.
+- Not built: joining again when a device cannot follow, and taking a new start (a restart is refused).
 
 **Starting the keys again (server, 2026-12-26; no client does yet).** One bad step (junk from a member's device) would otherwise
 stop a chat for good: nobody can follow it, and the server cannot tell. A step with `restart: true` is a new MLS group of the
@@ -349,7 +360,7 @@ them out; with no such member left, any current member. `people` names only thos
 newest after the caller joined) and marks the step; a welcome from before it is not given. The suite may change with it. Whether to
 take it is each device's to check. Two at once: the server takes one.
 
-**A group's history on the server (2026-12-26; no client uses it yet).**
+**A group's history on the server (2026-12-26; the web page uses it).**
 
 - **Handing over.** `POST /api/keys/handover/{id}` in a group takes keys from one listed member for another, friends or not, and only
   numbers after the receiver joined. Each device's row is kept apart (`group_handovers`), so a wrong key from one does not stand in
@@ -445,7 +456,7 @@ go as a picture is, also when the person is no longer in the chat; a new page ho
 | 3 | device keys, backup and the recovery-key screen (**built 2026-12-23**); the new-sign-in notice; then linking by QR code (**built 2026-12-24**; no real camera or phone tried) | a new device gets back its keys by both ways; the server's database holds no usable key | built |
 | 4 | encrypted one-to-one text, safety number, search on the device, notifications | two browsers talk; the database shows no words; a server-added device is refused | built in the browser; the Android app's notification words are not |
 | 5 | files, voice, video, reactions, edits | the untrusted-content rules have tests | built in the browser, for one-to-one chats and groups that have keys; not in the Android app |
-| 6 | groups | adds, removals and removed devices change the key | web: a group gets keys at its first send, with letting in; not built: handover, former members, joining again, the Android app |
+| 6 | groups | adds, removals and removed devices change the key | web: a group gets keys at its first send, with letting in; handover, former members, search and mentions; not built: joining again, the Android app |
 | 7 | the Android app becomes a native app, the Linux app carries its own pages | both apps run without page code from the server | not built; the native app's MLS library and foundations are started (`android/mls/`, `android/core/`) |
 | 8 | our own review, written as an attacker | its findings answered | not done |
 

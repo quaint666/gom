@@ -12,8 +12,11 @@ export interface Person {
   id: string; accountKey: string | null; retiredKeys: { publicKey: string }[]; devices: PublicDevice[];
   /** The account's encryption key and the account key's signature over it, once published (E2E-54). */
   encryptionKey?: string | null; encryptionCertificate?: string | null;
-  /** The chat's key numbers neither their backup nor anyone's handover has for them. */
-  lacks?: number[];
+  /**
+   * The chat's key numbers neither their backup nor a handover has for them: a one-to-one chat's as numbers, anyone's handover
+   * counted; a group's as [first, last] ranges, only this person's handovers counted.
+   */
+  lacks?: (number | [number, number])[];
 }
 
 /** What this device remembers of a person's account keys. `waiting`: a changed key of a verified person, not yet approved. */

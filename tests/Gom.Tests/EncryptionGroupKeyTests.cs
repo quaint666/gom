@@ -301,6 +301,30 @@ public class EncryptionGroupKeyTests(EncryptionAppFixture app) : IClassFixture<E
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-2")]
+    [Trait("Requirement", "MSG-23")]
+    public async Task A_browser_opening_a_groups_message_is_told_who_wrote_and_how_to_say_it_was_named()
+    {
+        var t = await Keys();
+        using var browser = new FakeBrowser();
+        await Is(app.Call(HttpMethod.Put, "/api/push", browser.Subscription("words"), t.B.Cookie), HttpStatusCode.NoContent);
+        async Task<JsonElement> Pushed(object? more, int before)
+        {
+            await Is(Send(t.A, t.Chat, 1, more), HttpStatusCode.OK);
+            return browser.Read((await app.Push.Next(browser.Endpoint, already: before)).Body).GetProperty("sealed");
+        }
+        static string? Said(JsonElement open, string name) => open.TryGetProperty(name, out var said) ? said.GetString() : null;
+        var name = t.A.User.DisplayName;
+
+        var plain = await Pushed(null, 0);
+        Assert.Equal(($"{name}: ", null, null), (Said(plain, "plain"), Said(plain, "lead"), Said(plain, "named")));
+        var you = await Pushed(new[] { t.B.User.Id }, 1);
+        Assert.Equal(($"{name}: ", $"{name} đã nhắc đến bạn: ", "you"), (Said(you, "plain"), Said(you, "lead"), Said(you, "named")));
+        var all = await Pushed(true, 2);
+        Assert.Equal(($"{name} nhắc mọi người: ", "all"), (Said(all, "lead"), Said(all, "named")));
+    }
+
+    [Fact]
     [Trait("Requirement", "E2E-87")]
     public async Task At_most_five_devices_of_a_person_are_wanted_those_in_the_keys_first_and_none_unused_for_30_days()
     {

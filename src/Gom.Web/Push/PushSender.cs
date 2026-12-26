@@ -131,13 +131,33 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
             var (title, body) = Words(job, chat.Kind, chat.Title, say, shows, mention);
             // An encrypted message has no words here. A browser that may show them is told to fetch and open it (E2E-62), with how many
             // characters to show and what to call a sticker; the push itself carries none (E2E-42).
-            var open = job.Sealed && shows ? new { chars = Chat.Replies.SnippetChars, sticker = say.SentSticker } : null;
+            var open = job.Sealed && shows ? SealedNote.For(job, chat.Kind, say, mention) : null;
             object payload = job.Recalled ? new { c = job.ConversationId, m = job.MessageId, title, body = job.Removed ? say.Removed : say.Recalled, recalled = true }
                 // `s` is the message's number: the browser tells the server it has it ("delivered").
                 : d.Level == PushLevel.Nothing ? new { c = job.ConversationId, m = job.MessageId, s = job.Seq, title = "Gom", body = NamelessWords(say, mention), recalled = false, keep = job.OnlyMentioned }
                 : new { c = job.ConversationId, m = job.MessageId, s = job.Seq, title, body, recalled = false, keep = job.OnlyMentioned, @sealed = open };
             await SendAsync(sends, d.Id, d.Endpoint, d.P256dh, d.Auth, payload, job.Recalled ? "normal" : "high", topic, now, ct);
         }
+    }
+
+    /// <summary>
+    /// What a browser is told of an encrypted message it may open. In a group also what stands before the words once it has them:
+    /// who wrote (<c>plain</c>), and for a message that names the person, that it does (<c>lead</c>, <c>named</c>), which the browser
+    /// says only if the opened words hold the name (MSG-23).
+    /// </summary>
+    private sealed record SealedNote(int chars, string sticker, string? plain = null, string? lead = null, string? named = null)
+    {
+        public static SealedNote For(PushJob job, ConversationKind kind, ServerText say, Mention mention) =>
+            kind != ConversationKind.Group ? new(Chat.Replies.SnippetChars, say.SentSticker)
+            : new(Chat.Replies.SnippetChars, say.SentSticker, Lead(job, say, Mention.None),
+                mention == Mention.None ? null : Lead(job, say, mention), mention switch { Mention.You => "you", Mention.All => "all", _ => null });
+
+        private static string Lead(PushJob job, ServerText say, Mention mention) => mention switch
+        {
+            Mention.You => say.MentionedYou(job.SenderName, ""),
+            Mention.All => say.MentionedAll(job.SenderName, ""),
+            _ => $"{job.SenderName}: ",
+        };
     }
 
     /// <summary>A held notification: waits, then looks again. Nobody awaits the loop's copy, so a failure is logged here.</summary>
