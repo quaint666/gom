@@ -9,7 +9,7 @@ const PLACE = '+10.7769+106.7009/';
 async function recorded(): Promise<File> {
   const output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target: new BufferTarget() });
   const pictures = new EncodedVideoPacketSource('avc');
-  output.addVideoTrack(pictures);
+  output.addVideoTrack(pictures, { name: PLACE });
   output.setMetadataTags({ raw: { '©xyz': PLACE } });
   await output.start();
   const description = new Uint8Array([1, 0x42, 0xc0, 0x1e, 0xff, 0xe1, 0, 4, 0x67, 0x42, 0xc0, 0x1e, 1, 0, 4, 0x68, 0xce, 0x3c, 0x80]);

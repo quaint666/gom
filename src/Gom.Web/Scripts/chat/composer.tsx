@@ -11,6 +11,7 @@ import type { Thread } from './store.js';
 import type { createTray } from './tray.js';
 import type { createTyping } from './typing.js';
 import type { createVoiceBar } from './voicebar.js';
+import { isApple } from '../push.js';
 
 /** How long the microphone ignores a tap after the send button was in its place. */
 const MIC_AFTER_SEND_MS = 500;
@@ -219,7 +220,8 @@ export function createComposer(page: Page, chat: ComposerContext) {
                       <button class="mi" type="button" role="menuitem" data-attach="" onClick={() => { closeAttach(); root.querySelector<HTMLInputElement>('input[name="files"]')?.click(); }}>{icons.attach()}<span>{say.chat.attach}</span></button>
                     </div>
                   </>) : null}
-                <input class="file-input" type="file" name="gallery" accept="image/*,video/*" multiple tabIndex={-1} aria-hidden="true"
+                {/* An iPhone hands over a HEIC photo as JPEG when HEIC is not asked for (MED-28). The Android app's chooser takes only a list's first type. */}
+                <input class="file-input" type="file" name="gallery" accept={isApple(navigator) ? 'image/jpeg,image/png,image/gif,image/webp,video/*' : 'image/*,video/*'} multiple tabIndex={-1} aria-hidden="true"
                   onChange={(e) => { const input = e.currentTarget; tray.add(id, [...(input.files ?? [])]); input.value = ''; }} />
                 <input class="file-input" type="file" name="files" multiple tabIndex={-1} aria-hidden="true"
                   onChange={(e) => { const input = e.currentTarget; tray.add(id, [...(input.files ?? [])]); input.value = ''; }} />

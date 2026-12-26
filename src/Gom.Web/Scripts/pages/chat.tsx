@@ -111,6 +111,8 @@ export interface ChatDeps {
    * is picked. Without it every video goes as it is.
    */
   prepareVideo?(file: File, onProgress: (fraction: number) => void, maxBytes: number): Promise<PreparedVideo | 'too_long' | null>;
+  /** A picture or video as it may go: itself, drawn again, a clean copy, or null when it cannot (video.ts). */
+  asSent?(file: File): Promise<File | null>;
   /** In the Android app: what another app shared into Gom. `ready` is said once the list is drawn; `done` once the app may delete its copies. */
   shares?: { onShare(callback: (share: AppShare) => void): void; ready(): void; done(): void };
   /** Records a voice message from the microphone (`voice.ts`); without it there is no microphone button. */
