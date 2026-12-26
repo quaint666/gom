@@ -1,3 +1,5 @@
+import java.net.URI
+
 // The native app, as far as it is built: its screens are :core's. It installs beside the released app under its own id, so that it
 // can be tried on a phone or an emulator, and it never goes to Google Play; at the release it takes the released app's id
 // (docs/android.md). Like :core it needs Node and `npm ci` in src/Gom.Web.
@@ -9,7 +11,7 @@ plugins {
 val release: String = rootDir.resolve("../VERSION").readText().trim()
 
 /** The server's address, from ~/.gradle/gradle.properties or -P, never from the repository; unset, a name that is never a real site. */
-val baseUrl: String = providers.gradleProperty("gom.native.baseUrl").orNull?.trim()?.takeIf(String::isNotEmpty) ?: "https://gom.invalid"
+val baseUrl: String = providers.gradleProperty("gom.native.baseUrl").orNull?.trim()?.takeIf(String::isNotEmpty) ?: "https://gom.example"
 
 android {
     namespace = "io.github.quaint666.gom.nativeapp"
@@ -21,6 +23,7 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = release
+        manifestPlaceholders["gomHost"] = runCatching { URI(baseUrl).host }.getOrNull() ?: "gom.example"
         buildConfigField("String", "BASE_URL", "\"" + baseUrl.replace("\\", "\\\\").replace("\"", "\\\"") + "\"")
     }
 

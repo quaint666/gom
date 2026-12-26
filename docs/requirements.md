@@ -30,13 +30,13 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - ACC-14  [on: server, web, android] Each person MUST have a language (Vietnamese by default, or English), chosen in Settings and kept for all their devices. Before anyone signs in, an English browser or phone MUST get English and every other Vietnamese. Choosing a language MUST show everything in it at once, every line MUST exist in both, and the choice MUST be a switch, or a list for more than three. (D 2026-11-25, H 2026-12-18, 2026-12-26)
 - ACC-15  The Gom ID field MUST be made without capital letters, autocorrect or spellcheck. (`ui.ts`) [assumed: written only as a code comment]
 - ACC-16  After signing in, a page MUST go only to a path on this site (`?next=`), never to another address. (D 2026-11-24)
-- ACC-17  A page that needs a person MUST send a signed-out visitor to sign-in and bring them back to the same place afterwards; the server MUST do it at once for Chats, Contacts and Settings, so no empty page shows first. A signed-in person opening sign-in MUST be sent to where they were headed. An address that is no page MUST go to `/`. (D 2026-11-24, D 2026-12-09)
-- ACC-18  A person who asked to join and is not yet let in MUST see only the waiting screen, whatever page they open, and MUST be able to take the request back. The waiting screen MUST check again on a tap and on returning to it, and MUST let the person sign out. (D 2026-11-25, H 2026-12-18)
+- ACC-17  [on: server, web, android] A page that needs a person MUST send a signed-out visitor to sign-in and bring them back to the same place afterwards; the server MUST do it at once for Chats, Contacts and Settings, so no empty page shows first. A signed-in person opening sign-in MUST be sent to where they were headed. An address that is no page MUST go to `/`. In the Android app, a link or notification opened while signed out MUST lead to sign-in and then to what it named. (D 2026-11-24, D 2026-12-09, H 2026-12-26)
+- ACC-18  [on: server, web, android] A person who asked to join and is not yet let in MUST see only the waiting screen, whatever page they open, and MUST be able to take the request back. The waiting screen MUST check again on a tap and on returning to it, and MUST let the person sign out. (D 2026-11-25, H 2026-12-18)
 - ACC-19  A person MAY write a "Giới thiệu" of up to 200 characters on up to 5 lines, and MAY take it away. (H 2026-12-18)
 - ACC-20  A display name MUST NOT hold control or invisible formatting characters; emoji joined into one MUST be accepted. (H 2026-12-18)
 - ACC-21  A person MUST be able to change their password in Settings by giving the current one, and with two-step sign-in on also a 6-digit code; a wrong password or code MUST be said and change nothing, and on success the fields MUST clear and the device list reload. (H 2026-12-18, 2026-12-24)
 - ACC-22  [on: web, android] Sign-in, sign-up, reset and password forms MUST tell the password manager (the browser's or Android's autofill) which field is the username, the current password and a new one, and a password MUST be able to be shown and hidden. Two password fields MUST show and hide together. (H 2026-12-18)
-- ACC-23  A reset link's page MUST name whose password it is, and once saved MUST take them in. Where two-step stays on, saving MUST also need a code. (H 2026-12-18, 2026-12-24)
+- ACC-23  [on: server, web, android] A reset link's page MUST name whose password it is, and once saved MUST take them in. Where two-step stays on, saving MUST also need a code. (H 2026-12-18, 2026-12-24)
 - ACC-24  [on: web, android] The pages before signing in MUST offer the other language at their foot. (H 2026-12-18)
 - ACC-25 After a new sign-in, the person's devices that were signed in before it MUST show a notice with the new device's name and time until it is answered, and send a notification where those are on. (H 2026-12-23, encryption.md §5)
 - ACC-26 "It was me" MUST clear the notice on every device; "Not me" MUST need the password, end the new session and lead to changing the password. A session MUST NOT be able to answer about itself or a session older than it. (H 2026-12-23, 2026-12-24)
@@ -51,16 +51,17 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - ACC-35  [on: android] After an update from the web-view app, the Android app MUST stay signed in with the same session, known as the same device, and MUST then delete the web view's cookies and site data. While the server cannot be reached it MUST delete nothing; a session the server refuses MUST lead to sign-in (ACC-31 still holds). (H 2026-12-25)
 - ACC-36  [on: android] A signed-out person MUST see the sign-in screen and nothing of anyone's: no chat, name or picture kept from before, in the app, its recent-apps picture or its notifications. (H 2026-12-26)
 - ACC-37  [on: android] A sign-in under way MUST survive the screen turning and the person leaving for another app (to copy a password or a code): what was typed and the code step MUST stay. The password and code MUST NOT be written to the disk. (H 2026-12-26)
+- ACC-38  [on: android] Invite, friend and reset links MUST open their screen in the app, signed in or out as the link needs, and the secret after `#` MUST NOT be sent in any address or logged. (H 2026-12-26)
 - ACC-39  [on: android] The privacy, terms, help and account-deletion links of the sign-in screens MUST open those pages in the person's language (PLT-40), and Back MUST return to the screen with what was typed. (H 2026-12-26)
 - ACC-40  [on: android, server] A backup code used at sign-in MUST lead straight to the new one, shown until the person says it is saved, also if the app is ended meanwhile. (H 2026-12-26)
 
 ## TRM — Terms, age and leaving
 
-- TRM-1  Joining by an invite and asking to join MUST need two ticks, the terms of use (with "16 or over, or a parent has approved") and, separately, data leaving Vietnam; without both, no account is made and no invite used. The version and the time MUST be kept. (H 2026-12-24)
-- TRM-2  Someone who has not accepted the current terms MUST be asked, on whatever page they open, and MUST NOT get past without both ticks; they MAY sign out or read how to delete the account. Accepted once, they are not asked again for those terms. (H 2026-12-24)
+- TRM-1  [on: server, web, android] Joining by an invite and asking to join MUST need two ticks, the terms of use (with "16 or over, or a parent has approved") and, separately, data leaving Vietnam; without both, no account is made and no invite used. The version and the time MUST be kept. (H 2026-12-24)
+- TRM-2  [on: server, web, android] Someone who has not accepted the current terms MUST be asked, on whatever page they open, and MUST NOT get past without both ticks; they MAY sign out or read how to delete the account. Accepted once, they are not asked again for those terms. (H 2026-12-24)
 - TRM-3  The terms (`/terms`) and a page saying how an account is deleted, what goes and what stays (`/delete-account`) MUST open signed out, in Vietnamese and English. (H 2026-12-24)
 - TRM-4  The terms MUST say that senders are responsible for what they send, list what is not allowed, and say the age rule; they MUST NOT claim the operator has no legal duties. (H 2026-12-24)
-- TRM-5  An acceptance of the terms, at joining, asking to join or later, MUST name the version that was shown; one naming another version, or none, MUST be refused, with no account made and no invite used. (H 2026-12-25)
+- TRM-5  [on: server, web, android] An acceptance of the terms, at joining, asking to join or later, MUST name the version that was shown; one naming another version, or none, MUST be refused, with no account made and no invite used. (H 2026-12-25)
 
 ## INV — Invites and joining
 
@@ -75,9 +76,9 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - INV-9  The owner MUST be able to approve (the person becomes a member and the owner's friend), refuse (the person can still sign in and is told) or delete a request (the Gom ID is free again). The owner's devices MUST be told of a request, and MUST NOT be sent its note. The owner MUST see who waits, with their note, and the refused apart. (D 2026-11-25, H 2026-12-18)
 - INV-10  An invite, or an approval, MAY add the new person to one of the owner's groups (one they lead or are a deputy of), as an addition by the owner; the account MUST still be made when the group step cannot be (full, banned, no longer theirs). (D 2026-11-28)
 - INV-11  A new account MUST see the welcome page once, after joining by invite or when the waiting page finds the request approved; it MUST say invite only, history on its own server, the group it was put in, and the way in. The welcome page MUST lead to the chats and to their picture; with no group named, it shows the only one they are in. (D 2026-11-28, H 2026-12-18)
-- INV-12  An invite or reset link that no longer works MUST show a page saying so, with a way to sign in. (H 2026-12-17)
-- INV-13  A live invite link MUST say who invited. (H 2026-12-18)
-- INV-14  The secret in a new invite or reset link MUST come after `#` and MUST NOT be part of any address sent to the server. A link made before MUST work until it expires. (H 2026-12-24)
+- INV-12  [on: server, web, android] An invite or reset link that no longer works MUST show a page saying so, with a way to sign in. (H 2026-12-17)
+- INV-13  [on: server, web, android] A live invite link MUST say who invited. (H 2026-12-18)
+- INV-14  [on: server, web, android] The secret in a new invite or reset link MUST come after `#` and MUST NOT be part of any address sent to the server. A link made before MUST work until it expires. (H 2026-12-24)
 
 ## FRD — Friends and blocking
 

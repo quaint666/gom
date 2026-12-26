@@ -7,17 +7,39 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import io.github.quaint666.gom.core.DoorLink
 import io.github.quaint666.gom.core.playStore
 import io.github.quaint666.gom.core.screens.GomScreens
 
 class MainActivity : ComponentActivity() {
+    /** The Gom link whose screen is still to be seen, as it was opened. */
+    private var link by mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val gom = (application as NativeApp).gom
+        // A screen redrawn after the app was ended finds the link it still had, not one already dealt with.
+        link = if (savedInstanceState == null) intent?.dataString else savedInstanceState.getString(LINK)
         setContent {
-            GomScreens(gom, browse = ::browse, update = { start(playStore(packageName.removeSuffix(".next"))) })
+            GomScreens(
+                gom, browse = ::browse, update = { start(playStore(packageName.removeSuffix(".next"))) },
+                link = link?.let { DoorLink.of(gom.origin, it) }, linkDone = { link = null },
+            )
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        intent.dataString?.let { link = it }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(LINK, link)
     }
 
     private fun browse(address: Uri) {
@@ -30,5 +52,9 @@ class MainActivity : ComponentActivity() {
             startActivity(intent)
         } catch (_: ActivityNotFoundException) {
         }
+    }
+
+    private companion object {
+        const val LINK = "link"
     }
 }

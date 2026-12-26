@@ -23,6 +23,7 @@ import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.maxLengthTrim
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -58,7 +59,7 @@ import androidx.compose.ui.unit.dp
 fun Field(
     label: String, state: TextFieldState, kind: ContentType, keyboard: KeyboardType, modifier: Modifier = Modifier,
     onDone: (() -> Unit)? = null, prefix: String? = null, hidden: Boolean? = null, hint: String? = null, focus: FocusRequester? = null,
-    most: Int? = null, aside: (@Composable () -> Unit)? = null, trailing: (@Composable () -> Unit)? = null,
+    most: Int? = null, lines: Int = 1, aside: (@Composable () -> Unit)? = null, trailing: (@Composable () -> Unit)? = null,
 ) {
     val look = LocalLook.current
     var focused by remember { mutableStateOf(false) }
@@ -91,7 +92,7 @@ fun Field(
         if (hidden == null) {
             BasicTextField(
                 state, box, inputTransformation = most?.let { InputTransformation.maxLengthTrim(it) }, textStyle = text,
-                keyboardOptions = options, onKeyboardAction = action, lineLimits = TextFieldLineLimits.SingleLine, cursorBrush = cursor,
+                keyboardOptions = options, onKeyboardAction = action, lineLimits = if (lines == 1) TextFieldLineLimits.SingleLine else TextFieldLineLimits.MultiLine(lines, lines + 2), cursorBrush = cursor,
                 decorator = decorator,
             )
         } else {
@@ -102,6 +103,23 @@ fun Field(
         }
         aside?.invoke()
         hint?.let { Hint(it) }
+    }
+}
+
+/** The two-step code, or with [backup] the backup code; the link under it swaps the two (ACC-11, ACC-29). */
+@Composable
+fun CodeField(code: TextFieldState, backup: Boolean, setBackup: (Boolean) -> Unit, onDone: (() -> Unit)? = null, focus: FocusRequester? = null) {
+    val words = LocalWords.current.account
+    val swap = @Composable {
+        LinkWords(if (backup) words.usePhoneCode else words.useBackup, strong = true) {
+            setBackup(!backup)
+            code.clearText()
+        }
+    }
+    if (backup) {
+        Field(words.backupCode, code, ContentType.Password, KeyboardType.Ascii, onDone = onDone, focus = focus, most = 40, aside = swap)
+    } else {
+        Field(words.code, code, ContentType.SmsOtpCode, KeyboardType.Number, onDone = onDone, focus = focus, most = 7, aside = swap)
     }
 }
 

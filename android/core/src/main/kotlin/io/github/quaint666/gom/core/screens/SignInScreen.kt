@@ -18,9 +18,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.text.input.KeyboardType
 import io.github.quaint666.gom.core.Account
 import io.github.quaint666.gom.core.Failure
 import io.github.quaint666.gom.core.say
@@ -87,17 +85,7 @@ fun SignInScreen(signIn: (gomId: String, password: String, code: String?) -> Acc
             Title(words.account.twoStepTitle)
             ErrorBox(failure?.let { words.say(it) })
             Lead(words.account.twoStepAsk)
-            val swap = @Composable {
-                LinkWords(if (backup) words.account.usePhoneCode else words.account.useBackup, strong = true) {
-                    backup = !backup
-                    code.clearText()
-                }
-            }
-            if (backup) {
-                Field(words.account.backupCode, code, ContentType.Password, KeyboardType.Ascii, onDone = ::submit, focus = codeFocus, most = 40, aside = swap)
-            } else {
-                Field(words.account.code, code, ContentType.SmsOtpCode, KeyboardType.Number, onDone = ::submit, focus = codeFocus, most = 7, aside = swap)
-            }
+            CodeField(code, backup, { backup = it }, onDone = ::submit, focus = codeFocus)
             Button(words.account.next, enabled = !busy, act = ::submit)
             Button(words.account.back, secondary = true, enabled = !busy, act = ::back)
         }

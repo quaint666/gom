@@ -19,8 +19,11 @@ data class Failure(val code: String, val retryAfter: Int? = null) {
     }
 }
 
-/** What the pages say for [failure] (`Scripts/text.ts`), for the codes the app's screens can get (UX-17). */
-fun Words.say(failure: Failure): String = when (failure.code) {
+/**
+ * What the pages say for [failure] (`Scripts/text.ts`), for the codes the app's screens can get (UX-17). [limits] are the server's
+ * (`GET /api/client`), for the sentences that name one; the server does not refuse with such a code before they are known.
+ */
+fun Words.say(failure: Failure, limits: Map<String, Any> = emptyMap()): String = when (failure.code) {
     "network" -> errors.network
     "server" -> errors.server
     "invalid_credentials" -> errors.invalidCredentials
@@ -34,5 +37,25 @@ fun Words.say(failure: Failure): String = when (failure.code) {
             else -> errors.tooManyAttemptsMinutes((wait + 59) / 60)
         }
     }
+    "terms_required" -> errors.termsRequired
+    "id_taken" -> errors.idTaken
+    "invalid_gom_id" -> errors.invalidGomId(limits.number("gomIdMin"), limits.number("gomIdMax"))
+    "password_too_short" -> errors.passwordTooShort(limits.number("passwordMin"))
+    "password_too_short_two_step" -> errors.passwordTooShort(limits.number("passwordMinTwoStep"))
+    "password_too_long" -> errors.passwordTooLong(limits.number("passwordMax"))
+    "password_too_common" -> errors.passwordTooCommon
+    "password_has_name" -> errors.passwordHasName
+    "invalid_display_name" -> errors.invalidDisplayName(limits.number("nameChars"))
+    "invalid_note" -> errors.invalidNote(limits.number("noteChars"))
+    "missing_fields" -> errors.missingFields
+    "sign_up_full" -> errors.signUpFull
+    "invalid_link" -> errors.invalidLink
+    "user_not_found" -> errors.userNotFound
+    "cannot_add_self" -> errors.cannotAddSelf
+    "already_friends" -> errors.alreadyFriends
+    "you_blocked_them" -> errors.youBlockedThem
     else -> errors.other
 }
+
+/** A number among the server's limits; 0 when it is not one. */
+fun Map<String, Any>.number(name: String): Int = (get(name) as? Long)?.toInt() ?: 0
