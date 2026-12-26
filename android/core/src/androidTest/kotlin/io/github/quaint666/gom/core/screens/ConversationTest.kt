@@ -199,7 +199,7 @@ class ConversationTest {
 
         screen.await("This message was taken back")
         screen.onNode(hasText("regretted words")).assertDoesNotExist()
-        assertEquals(listOf(""), phone.copies.messages("c").map { it.getString("body") })
+        assertEquals(listOf(""), phone.copies.messages("c").map { it.optString("body") })
     }
 
     // Requirement: MSG-36
