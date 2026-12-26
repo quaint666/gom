@@ -50,7 +50,7 @@ describe('unsent messages when a step goes wrong', () => {
     document.body.append(again);
     const second = open(again, { outbox: first.outbox.items, api: { sendFiles, send } });
     await flush();
-    expect(sendFiles).toHaveBeenCalledWith(C1, 'old-1', 'tệp đây', [sealed], undefined);
+    expect(sendFiles).toHaveBeenCalledWith(C1, 'old-1', 'tệp đây', [sealed], undefined, undefined);
     expect(send).not.toHaveBeenCalled();
     expect(second.outbox.items).toEqual([]);
   });

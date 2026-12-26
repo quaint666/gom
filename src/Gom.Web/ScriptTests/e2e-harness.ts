@@ -118,10 +118,12 @@ export function sessionApi(server: Server, backup: Map<string, { number: number;
     },
     handKeys: async (_chat, { to, keys }) => {
       for (const key of keys)
-        if (!server.handed.some((h) => h.to === to && h.number === key.number)) server.handed.push({ to, from: holds.person!, device: holds.device!, ...key });
+        if (!server.handed.some((h) => h.to === to && h.from === holds.person && h.number === key.number)) server.handed.push({ to, from: holds.person!, device: holds.device!, ...key });
       return { ok: true, data: undefined };
     },
     handovers: async () => ({ ok: true, data: { keys: server.handed.filter((h) => h.to === holds.person) } }),
+    // Everyone is in a one-to-one chat; a group's server answers this itself.
+    formerKeys: async () => ({ ok: true, data: { former: [] } }),
     keptPins: async () => ({ ok: true, data: { pins: [...server.pins.get(holds.person ?? '') ?? []].map(([about, sealed]) => ({ about, sealed })) } }),
     keepPin: async (about, { sealed }) => {
       const mine = server.pins.get(holds.person!) ?? new Map<string, string>();

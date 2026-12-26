@@ -8,10 +8,14 @@ import { toBase64 } from '../keys/crypto.js';
 import type { ChatBoxes, KeyStore } from '../keys/store.js';
 import { firstChars } from '../chars.js';
 import { contentName, current, openSealed, pinName, seenName, signerOf, type Kept, type Seen } from './opening.js';
+import { written } from './named.js';
 import type { Pin } from './trust.js';
 
-/** What the push says of a message it may show: where it is, how many characters, and what to call a sticker. */
-export interface Asked { conversation: string; seq: number; message: string; chars: number; sticker: string }
+/**
+ * What the push says of a message it may show: where it is, how many characters, and what to call a sticker. In a group also what
+ * stands before the words, saying who wrote (`plain`), and when the message names this person or everyone, saying that (`lead`).
+ */
+export interface Asked { conversation: string; seq: number; message: string; chars: number; sticker: string; plain?: string; lead?: string; named?: 'you' | 'all' }
 
 export function createNotice(ask: typeof fetch, store: KeyStore & ChatBoxes) {
   async function read<T>(address: string): Promise<T | null> {
@@ -19,8 +23,8 @@ export function createNotice(ask: typeof fetch, store: KeyStore & ChatBoxes) {
     return response.ok ? await response.json() as T : null;
   }
 
-  async function words({ conversation, seq, message, chars, sticker }: Asked): Promise<string | null> {
-    const me = await read<{ id: string }>('/api/me');
+  async function words({ conversation, seq, message, chars, sticker, plain = '', lead, named }: Asked): Promise<string | null> {
+    const me = await read<{ id: string; displayName: string }>('/api/me');
     if (me === null) return null;
     const mine = await store.load(me.id);
     if (mine === null || mine.aside === true || mine.pending !== undefined) return null;
@@ -40,7 +44,12 @@ export function createNotice(ask: typeof fetch, store: KeyStore & ChatBoxes) {
     if (signer === null || signer.unchecked) return null;
     const said = await openSealed(kept.key, signer, conversation, { sender: sender.id, clientId: found.clientId }, found.sealed);
     if (said === null || !current(said, found.sealed.revision ?? 0, await box.get<Seen>(seenName(conversation, { sender: sender.id, clientId: found.clientId })))) return null;
-    return 'sticker' in said ? sticker : firstChars(said.text, chars);
+    if ('sticker' in said) return plain + sticker;
+    // Named only if the words hold it: what travels beside them is not what was written (MSG-23).
+    const held = named !== undefined && written(said.text, named === 'all' ? 'all' : me.displayName);
+    const shown = firstChars(said.text, chars);
+    // With no words to show, the line the server wrote (what kind of files came) stays.
+    return shown === '' ? '' : (held ? lead ?? plain : plain) + shown;
   }
 
   return (asked: Asked): Promise<string | null> => words(asked).catch(() => null);

@@ -154,7 +154,10 @@ self.addEventListener('push', (event) => {
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const looking = conversation !== '' && windows.some((w) => w.focused && w.visibilityState === 'visible' && new URL(w.url).pathname === `/c/${conversation}`);
     const words = sealed && !looking
-      ? await opened({ conversation, seq: note.s, message, chars: sealed.chars, sticker: String(sealed.sticker) }) : null;
+      // A group's also says what stands before the words: who wrote, and whether this person is named.
+      ? await opened({ conversation, seq: note.s, message, chars: sealed.chars, sticker: String(sealed.sticker),
+        ...(typeof sealed.plain === 'string' ? { plain: sealed.plain } : {}),
+        ...(typeof sealed.lead === 'string' && (sealed.named === 'you' || sealed.named === 'all') ? { lead: sealed.lead, named: sealed.named } : {}) }) : null;
     await self.registration.showNotification(title, { body: words || body, tag, renotify: !looking, silent: looking, icon: ICON, data });
     if (looking) for (const n of await self.registration.getNotifications({ tag })) n.close();
     await delivered;

@@ -18,6 +18,8 @@ export class Group {
   members = new Map<string, number>();
   chat: Kept | null = null;
   steps: (GroupStep & { number: number })[] = [];
+  /** Set to have the server say every member lacks every key, listed or not and whenever they came in. */
+  lacksAll = false;
   /** Devices not used for 30 days. */
   unused = new Set<string>();
   /** Set to have the server say a step is needed whatever it holds. */
@@ -54,6 +56,22 @@ export class Group {
       .sort((a, b) => Number(inKeys.includes(b.id)) - Number(inKeys.includes(a.id))).slice(0, PER_PERSON).map((d) => d.id));
   }
 
+  /** As the real server: for those the last step lists, numbers since they joined that neither their backup nor the reader handed. */
+  private lacks(reader: string, person: string): [number, number][] {
+    const chat = this.chat;
+    if (chat === null || reader === person || (!this.lacksAll && (!chat.people.includes(reader) || !chat.people.includes(person)))) return [];
+    const has = new Set([...this.accounts.backups.get(person)?.get(CHAT)?.map((r) => r.number) ?? [],
+      ...this.accounts.handed.filter((h) => h.to === person && h.from === reader).map((h) => h.number)]);
+    const from = this.lacksAll ? 1 : this.members.get(person)! + 1;
+    return Array.from({ length: Math.max(0, chat.number - from + 1) }, (_, i) => from + i).filter((n) => !has.has(n)).map((n) => [n, n]);
+  }
+
+  /** As the real server: the public keys of those no longer members. */
+  former() {
+    return [...this.accounts.people.values()].filter((p) => !this.members.has(p.id))
+      .map(({ id, accountKey, retiredKeys, devices }) => ({ id, accountKey, retiredKeys, devices }));
+  }
+
   read(after: number, reader: string): ServerGroup {
     const me = this.of(reader).id;
     const joined = this.members.get(me)!;
@@ -69,7 +87,7 @@ export class Group {
       people: [...this.members.keys()].map((id) => {
         const person = this.accounts.people.get(id)!;
         const wanted = this.wanted(person);
-        return { ...person, devices: person.devices.map((d) => ({ ...d, wanted: wanted.has(d.id) })) };
+        return { ...person, lacks: this.lacks(me, id), devices: person.devices.map((d) => ({ ...d, wanted: wanted.has(d.id) })) };
       }),
       ...this.lie,
     });

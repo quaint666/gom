@@ -185,6 +185,10 @@ export function createGroups(deps: {
 
   return {
     port, chats, listed,
+    /** A member's name, in a group; undefined in any other chat. */
+    async nameOf(chat: string, id: string): Promise<string | undefined> {
+      return await port.is(chat) ? (await named(chat))(id).name : undefined;
+    },
     use(of: Session) { session = of; },
     /** Whether this group has keys: one seen to have them is not asked about again. */
     async hasKeys(chat: string): Promise<boolean> {

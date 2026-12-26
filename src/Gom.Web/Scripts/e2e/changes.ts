@@ -1,5 +1,6 @@
 /** What is changed on a message of an encrypted chat after it was sent: its words (E2E-41) and the reactions to it (E2E-78). */
 import type { Api, ChatMessage, ErrorCode, Failure, Reaction } from '../api.js';
+import { written } from './named.js';
 import type { Read, Session } from './session.js';
 
 export interface ChangesDeps {
@@ -39,7 +40,7 @@ export function createChanges(deps: ChangesDeps) {
     if (said === null || !('text' in said) || (m.attachments?.length && !said.files)) return refused('not_editable');
     const revision = (m.sealed.revision ?? 0) + 1;
     const out = await session.seal(conversation, m.clientId, { text: body }, m.sealed.replyTo ?? undefined, said.files ?? undefined, revision);
-    return out.ok ? api.edit(conversation, message, { ...out.sealed, revision }) : unsealed(conversation, out);
+    return out.ok ? api.edit(conversation, message, { ...out.sealed, revision }, mentions, written(body, 'all')) : unsealed(conversation, out);
   };
 
   const react: Api['react'] = async (conversation, message, emoji) => {
