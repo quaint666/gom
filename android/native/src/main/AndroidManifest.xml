@@ -24,10 +24,20 @@
         <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false" />
         <meta-data android:name="firebase_analytics_collection_enabled" android:value="false" />
 
-        <!-- Reply and "Mark as read" on a message notification: only the app's own notifications can send to it. -->
+        <!-- Reply and "Mark as read" on a message notification: only the app's own notifications can send to it. The class
+             has the web-view app's name, so that the buttons of a notification posted before the update still reach it. -->
         <receiver
-            android:name=".NoticeReceiver"
+            android:name="io.github.quaint666.gom.NoticeReceiver"
             android:exported="false" />
+
+        <!-- The update from the web-view app: its sign-in is taken over at once (PLT-54). Only Android sends this. -->
+        <receiver
+            android:name=".UpdatedReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <service
             android:name=".PushService"
@@ -45,10 +55,6 @@
             android:exported="true"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
             <!-- Invite, reset and friend links of this build's server open the app (ACC-38). The server vouches for the released
                  app's id only, so for this one the person, or `adb shell pm set-app-links`, chooses it. -->
             <intent-filter android:autoVerify="true">
@@ -62,5 +68,17 @@
                 <data android:pathPrefix="/add/" />
             </intent-filter>
         </activity>
+
+        <!-- The web-view app's main screen by name (PLT-55): a notification it posted opens this, and the icon a person put on
+             their home screen stays, since a launcher knows an icon by this name. So the launcher entry is here and only here. -->
+        <activity-alias
+            android:name="io.github.quaint666.gom.MainActivity"
+            android:exported="true"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
     </application>
 </manifest>

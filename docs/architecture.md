@@ -352,7 +352,12 @@ carry-over below, which deletes the jar, does not leave them without a sign-in: 
 sealed with AES-GCM under a key in Android Keystore, in the folder that is never backed up (SEC-29). `CarryOver` is the first start after the web-view app
 (ACC-35): it reads the web view's cookies, stores them and asks `GET /api/me`. Gom's answer deletes the web view's cookies and
 site data; no answer, or one that is not Gom's, deletes nothing and a later start tries again; a refused session leads to sign-in,
-and only one the person ended also deletes what the web view held, its keys with it (ACC-31).
+and only one the person ended also deletes what the web view held, its keys with it (ACC-31). It runs from the screens and
+also from a push, a notification's button and the update itself (`UpdatedReceiver`), since a push can come before the person opens
+the app (PLT-54); once nothing is left to take over it says so and does not look again. The push address, Android's permission and
+the notification channels stay with the package and the server ties the address to the session, so nothing is turned on again.
+The native app answers to the released app's names for its main screen (an alias) and its notification receiver, so that a
+home-screen icon and a notification posted before the update still work (PLT-55).
 
 The core reads the server's answers forgivingly (PLT-41): `ClientAddress` (`GET /api/client`, the last answer kept), `Me` and the
 socket's `Frame`s ignore a field they do not know, pass over a frame they do not know and keep an unknown event's number. Its

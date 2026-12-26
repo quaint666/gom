@@ -10,8 +10,9 @@ interface WebViewData {
 
 /**
  * The first start after the web-view app (ACC-35): its session and device cookies go into [cookies], `GET /api/me` says whether the
- * session still holds, and only then is the web view's data deleted. Run at every start: with nothing left it asks nothing, and
- * after a start that could not finish it goes on. Blocks: never on the main thread.
+ * session still holds, and only then is the web view's data deleted. Run by every way into the app, a push too (PLT-54): once
+ * nothing is left it says so in [kept] and does not look again, and after a start that could not finish it goes on. Blocks: never
+ * on the main thread.
  */
 class CarryOver(private val origin: String, private val web: WebViewData, private val cookies: CookieStore, private val http: GomHttp,
     private val kept: Kept) {
@@ -27,13 +28,32 @@ class CarryOver(private val origin: String, private val web: WebViewData, privat
         data object TooOld : Result
     }
 
+    /** Whether nothing of the web view's sign-in is left to take over. */
+    val done: Boolean get() = kept.carried
+
+    @Synchronized
     fun run(): Result {
-        val held = web.cookies(origin).orEmpty().split(';').map(String::trim)
+        if (done) return Result.Nothing
+        // A web view that cannot be started (Android is updating it): a later start tries again.
+        val held = held() ?: return Result.Retry
+        val result = carry(held)
+        // Whatever could not be deleted is looked for again.
+        if (held()?.isEmpty() == true) kept.carried = true
+        return result
+    }
+
+    /** Gom's cookies in the web view, by name; null when the web view cannot be asked. */
+    private fun held(): Map<String, String>? {
+        val line = try { web.cookies(origin) } catch (_: RuntimeException) { return null }
+        return line.orEmpty().split(';').map(String::trim)
             .associate { it.substringBefore('=') to it.substringAfter('=', "") }
-        val carried = listOf(SESSION_COOKIE, DEVICE_COOKIE).filter { !held[it].isNullOrEmpty() }
-        if (carried.isEmpty()) return Result.Nothing
+            .filter { (name, value) -> (name == SESSION_COOKIE || name == DEVICE_COOKIE) && value.isNotEmpty() }
+    }
+
+    private fun carry(held: Map<String, String>): Result {
+        if (held.isEmpty()) return Result.Nothing
         // What the app already has is newer than what the web view was left with.
-        for (name in carried) if (cookies[name] == null) cookies.put(name, held[name])
+        for ((name, value) in held) if (cookies[name] == null) cookies.put(name, value)
 
         val answer = http.get("/api/me")
         return when {

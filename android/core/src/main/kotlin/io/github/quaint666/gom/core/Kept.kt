@@ -17,6 +17,11 @@ class Kept(folder: File) {
         get() = get("client")
         set(value) = set("client", value)
 
+    /** Nothing of the web-view app's sign-in is left to take over ([CarryOver]). */
+    var carried: Boolean
+        get() = get("carried") == "1"
+        set(value) = set("carried", if (value) "1" else null)
+
     var language: String?
         get() = get("language")
         set(value) = set("language", value)

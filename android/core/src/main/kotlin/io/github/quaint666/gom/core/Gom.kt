@@ -12,6 +12,13 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
     val pictures = Pictures(http)
     /** The phone's notifications, as the app around the screens has them. */
     var notices: PhoneNotices = NoNotices
+    /** What the web-view app left on the phone, where there was one. */
+    var upgrade: CarryOver? = null
+
+    /** Takes over the web-view app's sign-in, before anything asks whether this phone is signed in (ACC-35, PLT-54). Blocks. */
+    fun carryOver() {
+        upgrade?.run()
+    }
 
     init {
         account.onWiped = {
@@ -27,8 +34,11 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
             val http = GomHttp(origin, release, Build.VERSION.RELEASE, cookies)
             val codes = phoneBackupCodes(context)
             val chats = LocalCopies(context)
-            val account = Account(http, cookies, kept, AndroidWebViewData(context), codes, chats)
-            return Gom(origin.removeSuffix("/"), http, kept, account, chats)
+            val web = AndroidWebViewData(context)
+            val account = Account(http, cookies, kept, web, codes, chats)
+            return Gom(origin.removeSuffix("/"), http, kept, account, chats).also {
+                it.upgrade = CarryOver(it.origin, web, cookies, http, kept)
+            }
         }
     }
 }

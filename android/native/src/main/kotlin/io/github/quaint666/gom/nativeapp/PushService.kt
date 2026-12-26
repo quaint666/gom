@@ -21,16 +21,20 @@ class PushService : FirebaseMessagingService() {
     override fun onRegistered(installationId: String) {
         val changed = Registration.fid(this).let { it != null && it != installationId }
         Registration.registered(this, installationId)
+        // The first thing after an update may be a push: the sign-in is taken over before it is asked for (PLT-54).
+        gom.carryOver()
         if (changed && gom.account.signedIn) PhoneTimers().use { timers ->
             PushSetting(gom.notices, timers) { method, path, body -> gom.http.send(method, path, body) }.renew(installationId)
         }
     }
 
     override fun onDeletedMessages() {
+        gom.carryOver()
         if (gom.account.signedIn) Notices.catchUp(this)
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
+        gom.carryOver()
         if (!gom.account.signedIn) return
         val data = message.data
         if (data["t"] == "call-end") {

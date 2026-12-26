@@ -129,4 +129,41 @@ class CarryOverTest {
 
         assertEquals("__Host-gom=new; __Host-gom_device=d1", server.request().headers["Cookie"])
     }
+
+    // Requirement: ACC-35
+    @Test
+    fun once_taken_over_the_web_view_is_not_looked_at_again() {
+        server.answer(200, ME)
+        run()
+        web.held = "__Host-gom=other"
+
+        assertEquals(CarryOver.Result.Nothing, run())
+        assertEquals("s1", cookies[SESSION_COOKIE])
+        assertEquals(1, server.requests)
+    }
+
+    // Requirement: ACC-35
+    @Test
+    fun a_web_view_that_cannot_be_started_is_tried_again() {
+        val broken = object : WebViewData {
+            override fun cookies(origin: String): String = throw IllegalStateException("no web view")
+            override fun delete() {}
+        }
+        val kept = server.kept(folder.root)
+
+        assertEquals(CarryOver.Result.Retry, CarryOver(server.origin, broken, cookies, server.http(cookies), kept).run())
+
+        server.answer(200, ME)
+        assertEquals(CarryOver.Result.SignedIn(Me("u1", "m_a75030d765", "Minh")), run())
+    }
+
+    // Requirement: PLT-54
+    @Test
+    fun with_no_answer_the_phone_is_signed_in_all_the_same_for_a_push() {
+        server.answer(503)
+
+        run()
+
+        assertEquals("s1", cookies[SESSION_COOKIE])
+    }
 }

@@ -475,6 +475,9 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - PLT-47  The Linux app MUST run only the pages, scripts and styles it was installed with, and no worker but the HEIC decoder's (MED-30): nothing from the server MUST run as a page or a script, also not what an earlier version of the app kept (sign-in and keys are kept). Only `/api` and the socket MUST reach the server. (H 2026-12-26)
 - PLT-48  In the Linux app encryption MUST be on whatever the server says, and the terms accepted MUST be the ones whose words the app shows. (H 2026-12-26)
 - PLT-49  The Linux app MUST name its release on every request and socket. (H 2026-12-26)
+- PLT-50  [no test: a CI build check] The Android app MUST run on 64-bit and 32-bit ARM phones with Android 12 or later. (H 2026-12-26)
+- PLT-54  [on: android] After the update, notifications MUST go on arriving without being turned on again, at the same level and with the person's Android settings for them. (H 2026-12-26)
+- PLT-55  [on: android] After the update, invite links and a notification posted before it MUST still open in the app. (H 2026-12-26)
 
 ## OPS — Running Gom
 

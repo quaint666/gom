@@ -58,3 +58,60 @@ gom.play.serviceAccountFile=/…/play-publisher.json
 Without it every build still works; only the upload fails. `--artifact-dir <dir>` uploads a bundle already built and checked, instead of building again. The release notes testers see are `app/src/main/play/release-notes/en-US/default.txt` (at most 500 characters), changed in the release's pull request. Staging is never uploaded.
 
 Closed testing gets the same release without a second upload (Play refuses a version code twice): after the upload to internal testing, `./gradlew promoteProdReleaseArtifact --from-track internal --promote-track alpha` promotes that release to the closed track `alpha` (Gradle Play Publisher). The build machine's `gom-build <tag> publish` runs both. The task is listed by `gradlew tasks --all` on the build machine **[verified: the homelab session, 2026-12-06]**. **[Not verified: that the service account's testing-track right covers a promote to `alpha`; the first scripted run is the test.]** A refused promote prints Play's error and a warning, and the upload still counts as done (exit 0).
+
+## The release where the native app replaces the web-view app
+
+Nobody signs in again or turns notifications on again only if the native app is, to Android and to the server, the same app. The
+steps, at the release:
+
+1. **Id and key.** `native/build.gradle.kts` takes `applicationId` `io.github.quaint666.gom` (the rehearsal properties go), the
+   `staging` flavour with its `.staging` suffix, and the released app's upload signing, `checkUploadKey`, R8 and Play publishing.
+   Play's app signing key stays, so installs from Play update in place. An APK installed by hand updates only if it is signed with
+   the same key as the one on the phone; otherwise Android refuses it, and removing the app signs out.
+2. **Version code.** The released app's formula from `VERSION` (in place of 1), so it is higher than what phones hold.
+3. **Settings of the build.** The same server address, and the same Firebase values as `gom.prod.firebase.*`: the push address on
+   the server belongs to that Firebase app. A Firebase app registered for `.next` is then unused.
+4. **Keep the names.** The alias `io.github.quaint666.gom.MainActivity` (launcher icon, old notifications), the class
+   `io.github.quaint666.gom.NoticeReceiver`, the channel ids `messages`, `owner`, `missed_calls` and, for calls, `ringing` (a
+   person's Android settings hang on the ids), the preference file `gom.push` (push address, whether Android was asked) and, with
+   calls, the released app's `Readiness` preferences, so its questions are not put again.
+5. **Permissions.** The native manifest declares every permission of the released app's that is still used (microphone, camera,
+   calls), or Android drops what the person granted.
+6. **Links and sharing.** The server's `AppLinks__AndroidPackage` and fingerprints stay as they are. The "Share" filter comes with
+   sharing into the app.
+7. **Calls.** A phone that takes calls registers `video` and `screen` on `PUT /api/push/fcm`, as the web-view app did.
+8. **The released app's module** (`app/`) goes, and `removeSuffix(".next")` in the native `MainActivity`.
+
+What the update does not keep (decided): drafts, unsent messages, light or dark and recent stickers, and keys made inside the web
+view, so such a phone asks for the recovery key. The release notes say so. The server goes on serving web-view apps it has not
+refused (OPS-11).
+
+### Trying the upgrade before the release
+
+No CI run installs one app over the other. On an emulator with Google Play (for push) or a phone, against a test server with push
+set up, build both on the same machine, so that the debug key is the same:
+
+```
+./gradlew :app:assembleStagingDebug
+./gradlew :native:assembleDebug -Pgom.native.baseUrl=<the staging address> \
+  -Pgom.native.rehearsal.applicationId=io.github.quaint666.gom.staging -Pgom.native.rehearsal.versionCode=999999 \
+  -Pgom.native.firebase.projectId=… -Pgom.native.firebase.appId=… -Pgom.native.firebase.apiKey=… -Pgom.native.firebase.senderId=…
+```
+
+with the Firebase values the staging build uses. Install the first with `adb install`, do what the left column says, then install
+the second over it with `adb install -r` (never uninstall):
+
+| Before | After the update |
+|---|---|
+| Signed in, two-step on | Still signed in, no code asked, no new-sign-in notice (ACC-35) |
+| Notifications on, the messages channel silenced | A message sent before the app is opened is notified; Settings shows the same level; the channel is still silent (PLT-54) |
+| Level set to "name only" | A new notification offers no Reply (NOT-25) |
+| A notification left showing | Its tap opens the chat; "Đánh dấu đã đọc" and Reply work (PLT-55) |
+| The icon moved to the home screen | It is still there and opens the app |
+| An invite link to hand (with a server that vouches for the build, or `adb shell pm set-app-links`) | It opens the join screen (PLT-55) |
+| The network off during the update, then on | Nothing lost; signed in once the server answers (ACC-35) |
+| The session ended from another device | Sign-in, and nothing of the person's (ACC-31) |
+
+Also once: restart the phone after the update and send a message (NOT-22), and against a server that refuses the build's release,
+that the update screen comes with the sign-in kept (PLT-38). Real push after a restart, and what a maker's Android does to a
+stopped app, show only on a real phone.
