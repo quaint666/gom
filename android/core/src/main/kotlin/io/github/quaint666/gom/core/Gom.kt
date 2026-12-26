@@ -4,7 +4,7 @@ import android.content.Context
 import android.os.Build
 
 /** One Gom server as this phone holds it: the requests, what is kept and the account. One for the whole app. */
-class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Account, val chats: ChatStore) {
+class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Account, val chats: ThreadStore) {
     val client = ClientAddress(http, kept)
     val doors = Doors(http, account)
     val pictures = Pictures(http)
