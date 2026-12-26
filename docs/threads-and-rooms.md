@@ -52,7 +52,7 @@ Rooms are not conversations: a table of rooms, who is in one held by the server 
 An encrypted group's threads use the group's keys, and encryption is built first (`docs/encryption.md`, H 2026-12-23).
 
 ## Build order
-1. Threads: server, then pages. The Android app gets them through its pages; only its notifications change.
+1. Threads: server, then pages, then natively in the Android app, which no longer shows the pages (H, 2026-12-26).
 2. A throwaway test with 6 devices: phone heat and battery, five connections with the screen off, sharing to five viewers.
 3. Audio rooms in pages, then natively in the Android app (calls there are Kotlin, so rooms are built twice).
 4. Screen sharing in rooms.
