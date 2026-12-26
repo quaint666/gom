@@ -19,7 +19,7 @@ class LinksTest {
     @Test
     fun other_schemes_and_addresses_with_a_name_before_the_host_stay_plain() {
         assertEquals(emptyList<Pair<String, String>>(), found("javascript:alert(1) ftp://example.com mailto:a@example.com"))
-        assertEquals(emptyList<Pair<String, String>>(), found("https://bank.example.com@evil.example.net/login"))
+        assertEquals(emptyList<Pair<String, String>>(), found("https://bank.example.com" + "@" + "evil.example.net/login"))
         assertEquals(emptyList<Pair<String, String>>(), found("xwww.example.com http://localhost"))
     }
 }
