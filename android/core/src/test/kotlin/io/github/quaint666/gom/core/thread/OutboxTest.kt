@@ -269,7 +269,7 @@ class OutboxTest {
         assertEquals("chat_blocked", sends.pending("c").single().error)
     }
 
-    private val ref = FileRef("44444444-4444-4444-8444-444444444444", SealedPart("k", "s", 5), FileKind.Image, "cat.webp")
+    private val ref = FileRef("44444444-4444-4444-8444-444444444444", SealedPart("A".repeat(43) + "=", "B".repeat(43) + "=", 5), FileKind.Image, "cat.webp")
 
     // Requirement: E2E-73
     @Test
