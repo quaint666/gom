@@ -23,6 +23,16 @@ data class Held(val list: KeyList?, val restart: Restart?)
 
 class MlsMember(val index: Long, val leaf: Leaf)
 
+/** The group another device's step leads to, and whose device made the step (E2E-90). */
+class MlsApplied(val state: ByteArray, val by: String)
+
+/**
+ * From key number [number] on: [by] added [added] to the group's keys, or, with [first], made the first keys for them, or, with
+ * [left], started the keys again, leaving those out. Each a person's id (E2E-81, E2E-90).
+ */
+class KeyNote(val number: Long, val by: String, val added: List<String> = emptyList(), val first: Boolean = false,
+    val left: List<String>? = null)
+
 /** A key package this device published, with its private half. */
 class HeldPackage(val published: ByteArray, val secret: ByteArray)
 
@@ -40,10 +50,11 @@ class MlsRefused(cause: Throwable? = null) : Exception(cause)
  */
 interface ChatMls {
     val suite: Int
-    fun create(chat: MlsChat): ByteArray
+    /** A group of this device alone; [list]: a group's member list, or what a restarted chat's numbers carry on from. */
+    fun create(chat: MlsChat, list: KeyList? = null): ByteArray
     fun join(chat: MlsChat, info: ByteArray, floor: Long, before: Held?): MlsJoined
     fun welcomed(chat: MlsChat, welcome: ByteArray, held: HeldPackage, floor: Long, before: Held?): ByteArray
-    fun apply(state: ByteArray, chat: MlsChat, commit: ByteArray): ByteArray
+    fun apply(state: ByteArray, chat: MlsChat, commit: ByteArray): MlsApplied
     /** [list]: a group's new member list; null keeps the one it has. */
     fun step(state: ByteArray, chat: MlsChat, remove: List<Long>, add: List<ByteArray>, list: KeyList? = null): MlsStep
     /** The saved group's member list; null for one that has none. */
@@ -115,25 +126,51 @@ internal fun otherPerson(store: ChatKeyStore, chat: String, me: String, people: 
  * on a chat. [old]: whether the newest step is too old to seal under (E2E-88). Blocks: never on the main thread.
  */
 class ChatSync(private val server: KeyServer, private val store: ChatKeyStore, private val mls: ChatMls, private val self: OwnDevice,
-    private val verify: Verify, private val old: (stepAt: Long?) -> Boolean = { false }) {
+    private val verify: Verify,
+    /** A change to who a group's keys are for that this device made or checked. */
+    private val note: (chat: String, KeyNote) -> Unit = { _, _ -> },
+    private val old: (stepAt: Long?) -> Boolean = { false }) {
 
     private val locks = ConcurrentHashMap<String, Any>()
 
-    private val groups = GroupSync(server, store, mls, self, verify, old)
+    private val groups = GroupSync(server, store, mls, self, verify, old, note)
+
+    private val restarts = Restarts(server, store, mls, self, verify, note)
 
     /**
      * [packages]: this device's key packages, the published one first, then those it has since replaced. [group]: the chat is one;
-     * [letIn]: those of its members that this person lets in (E2E-83).
+     * [letIn]: those of its members that this person lets in (E2E-83). [make]: something is to be sealed, so a group without keys
+     * gets its first ones; asking makes none (E2E-107).
      */
-    fun sync(chat: String, packages: List<HeldPackage>, group: Boolean = false, letIn: List<String> = emptyList()): Sync =
-        synchronized(locks.getOrPut(chat) { Any() }) {
-            try {
-                if (group) groups.run(chat, packages, letIn) else run(chat, packages)
-            } catch (_: MlsRefused) {
-                // A step or group that does not check out: nothing of it is kept, and nothing is sealed.
-                Sync.Refused
-            }
+    fun sync(chat: String, packages: List<HeldPackage>, group: Boolean = false, letIn: List<String> = emptyList(),
+        make: Boolean = false): Sync = locked(chat) {
+        try {
+            if (group) groups.run(chat, packages, letIn, make) else run(chat, packages)
+        } catch (_: MlsRefused) {
+            // A step or group that does not check out: nothing of it is kept, and nothing is sealed.
+            Sync.Refused
         }
+    }
+
+    /** Whether a stuck group's keys may be started again from here (E2E-89). */
+    fun restartable(chat: String): Again? = locked(chat) {
+        try {
+            restarts.restartable(chat)?.how
+        } catch (_: MlsRefused) {
+            null
+        }
+    }
+
+    /** Starts a chat's keys again; whether it is stuck is the caller's to know. */
+    fun restart(chat: String, group: Boolean) = locked(chat) {
+        try {
+            if (group) restarts.group(chat) else restarts.direct(chat)
+        } catch (_: MlsRefused) {
+            // Nothing of it is kept: the chat stays as it was.
+        }
+    }
+
+    private fun <T> locked(chat: String, work: () -> T): T = synchronized(locks.getOrPut(chat) { Any() }, work)
 
     private fun run(chat: String, packages: List<HeldPackage>): Sync {
         val changed = mutableListOf<String>()
@@ -165,7 +202,7 @@ class ChatSync(private val server: KeyServer, private val store: ChatKeyStore, p
             var lost = false
             if (state != null && mls.active(state)) {
                 for (commit in now.steps) {
-                    val next = commit?.let { taken(checkNotNull(state), facts, it) }
+                    val next = commit?.let { taken(checkNotNull(state), facts, it)?.state }
                     if (next == null) {
                         lost = true
                         break
@@ -235,7 +272,7 @@ class ChatSync(private val server: KeyServer, private val store: ChatKeyStore, p
     }
 
     /** The group the step leads to; null when this device cannot take it. */
-    private fun taken(state: ByteArray, chat: MlsChat, commit: ByteArray): ByteArray? = try {
+    private fun taken(state: ByteArray, chat: MlsChat, commit: ByteArray): MlsApplied? = try {
         mls.apply(state, chat, commit)
     } catch (_: MlsRefused) {
         null

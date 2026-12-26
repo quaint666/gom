@@ -22,10 +22,15 @@ private const val GROUPS = "groups"
 enum class Standing { READY, UNLISTED, DEVICES, BLOCKED, STUCK }
 
 /** [waiting]: members the keys do not list, who wait to be let in (E2E-83); [blocked]: whose changed key waits for approval. */
-data class GroupKeys(val standing: Standing, val waiting: List<String> = emptyList(), val blocked: List<String> = emptyList())
+data class GroupKeys(val standing: Standing, val waiting: List<String> = emptyList(), val blocked: List<String> = emptyList(),
+    /** The keys can be started again from here (E2E-89). */
+    val again: Again? = null)
 
-/** Whose key changed (E2E-45), and who was handed earlier keys (E2E-11), since this was last asked. */
-data class ChatNews(val changed: List<String>, val given: List<String>)
+/**
+ * Whose key changed (E2E-45), and who was handed earlier keys (E2E-11), since this was last asked. [stuck]: a one-to-one chat
+ * whose keys this device cannot follow (E2E-89).
+ */
+data class ChatNews(val changed: List<String>, val given: List<String>, val stuck: Boolean = false)
 
 /** What this device sends for a message: what is sealed, or why nothing may be (a code, as the server's). */
 sealed interface Sealing {
@@ -56,6 +61,9 @@ internal class Session(val identity: Identity, private val keys: PhoneKeys,
     private val former = ConcurrentHashMap<String, List<ChatPerson>>()
     private val changed = ConcurrentHashMap<String, Set<String>>()
     private val given = ConcurrentHashMap<String, Set<String>>()
+    private val stuck: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    private val lines = LineStore(keys)
+    private val mls = crypto.mls(identity)
     /** Opened words, in memory only (MSG-66). */
     private val opened = ConcurrentHashMap<Said, Opened>()
     /** The newest revision of each message looked at since the app started. */
@@ -98,8 +106,8 @@ internal class Session(val identity: Identity, private val keys: PhoneKeys,
         override fun step(chat: String, number: Long, step: NewStep) = http.step(chat, number, step)
     }
 
-    private val chatSync = ChatSync(server, store, crypto.mls(identity),
-        OwnDevice(userId, identity.deviceId, identity.devicePublic, identity.certificate), crypto.verify) { at ->
+    private val chatSync = ChatSync(server, store, mls,
+        OwnDevice(userId, identity.deviceId, identity.devicePublic, identity.certificate), crypto.verify, ::noted) { at ->
         val days = refreshDays()
         at != null && days != null && now() - at > days * DAY
     }
@@ -128,13 +136,22 @@ internal class Session(val identity: Identity, private val keys: PhoneKeys,
 
     /**
      * Catches this device up with a chat, then hands the others the keys they lack (E2E-56). [letIn]: a group's members to list as
-     * well (E2E-83).
+     * well (E2E-83). [make]: something is to be sealed (E2E-107).
      */
-    fun sync(chat: String, letIn: List<String> = emptyList()): Sync {
-        val result = chatSync.sync(chat, packages(), isGroup(chat), letIn)
+    fun sync(chat: String, letIn: List<String> = emptyList(), make: Boolean = false): Sync {
+        val result = chatSync.sync(chat, packages(), isGroup(chat), letIn, make)
+        if (!isGroup(chat)) {
+            if (result == Sync.Refused) stuck.add(chat) else if (result is Sync.Ready) stuck.remove(chat)
+        }
         if (result is Sync.Ready) {
             val news = result.changed.filter { it != userId }
-            if (news.isNotEmpty()) changed.merge(chat, news.toSet()) { a, b -> a + b }
+            if (news.isNotEmpty()) {
+                changed.merge(chat, news.toSet()) { a, b -> a + b }
+                if (isGroup(chat)) {
+                    val name = names(chat)
+                    news.forEach { lines.add(chat, KeyLine(result.number, LineKind.CHANGED, names = listOf(name(it)))) }
+                }
+            }
             // Keys the backup did not take when they were made.
             for (number in 1..result.number) backUp(chat, number)
             give(chat, result.number, result.list)
@@ -146,10 +163,59 @@ internal class Session(val identity: Identity, private val keys: PhoneKeys,
     fun standing(chat: String, letIn: List<String> = emptyList()): GroupKeys? = when (val result = sync(chat, letIn)) {
         is Sync.Ready -> GroupKeys(Standing.READY,
             waiting = people[chat].orEmpty().map { it.id }.filter { it != userId && result.list?.people?.containsKey(it) != true })
-        is Sync.Waiting -> GroupKeys(if (result.why == Sync.Why.UNLISTED) Standing.UNLISTED else Standing.DEVICES)
+        // One who only waits is offered a new start where nobody listed is left to let them in.
+        is Sync.Waiting -> if (result.why == Sync.Why.DEVICES) GroupKeys(Standing.DEVICES)
+            else GroupKeys(Standing.UNLISTED, again = chatSync.restartable(chat)?.takeIf { it == Again.TRUSTING })
         is Sync.Blocked -> GroupKeys(Standing.BLOCKED, blocked = result.people)
-        Sync.Refused -> GroupKeys(Standing.STUCK)
+        Sync.Refused -> GroupKeys(Standing.STUCK, again = chatSync.restartable(chat))
         Sync.NoAnswer -> null
+    }
+
+    /** Starts a stuck chat's keys again (E2E-89). One that is stuck no longer, or may not be from here, is left alone. */
+    fun restart(chat: String) {
+        val before = sync(chat)
+        val may = if (!isGroup(chat)) before == Sync.Refused else when (before) {
+            Sync.Refused -> true
+            is Sync.Waiting -> before.why == Sync.Why.UNLISTED && chatSync.restartable(chat) == Again.TRUSTING
+            else -> false
+        }
+        if (!may) return
+        chatSync.restart(chat, isGroup(chat))
+        sync(chat)
+    }
+
+    /** The members' names as the server has them now; "" for one it does not name, or with no answer. */
+    private fun names(chat: String): (String) -> String {
+        val answer = send("GET", "/api/conversations/${safe(chat)}/members", null)
+        val all = try {
+            if (answer.ok) JSONArray(answer.body) else JSONArray()
+        } catch (_: JSONException) {
+            JSONArray()
+        }
+        val named = (0 until all.length()).mapNotNull(all::optJSONObject).associate { it.optString("id") to it.optString("displayName") }
+        return { named[it].orEmpty() }
+    }
+
+    /** A change to who a group's keys are for, kept as its thread's lines, by name (E2E-90). */
+    private fun noted(chat: String, note: KeyNote) {
+        val name = names(chat)
+        val left = note.left
+        when {
+            left != null -> {
+                lines.add(chat, KeyLine(note.number, LineKind.RESTARTED, name(note.by)))
+                if (left.isNotEmpty()) lines.add(chat, KeyLine(note.number, LineKind.LEFT_OUT, names = left.map(name)))
+            }
+            note.first -> lines.add(chat, KeyLine(note.number, LineKind.MADE_FOR, names = note.added.map(name)))
+            else -> lines.add(chat, KeyLine(note.number, LineKind.ADDED, name(note.by), note.added.map(name)))
+        }
+    }
+
+    fun lines(chat: String) = lines.read(chat)
+
+    /** Whom a group's keys are for, beside this person, as last held here, each with what is pinned of them (E2E-105). */
+    fun members(chat: String): List<Pair<String, Safety>> {
+        val state = keys.state(chat) ?: return emptyList()
+        return mls.list(state)?.people?.keys.orEmpty().filter { it != userId }.map { it to about(it) }
     }
 
     /** The people the server has in a group that has keys; null for one without any, or with no answer. */
@@ -179,21 +245,23 @@ internal class Session(val identity: Identity, private val keys: PhoneKeys,
         }
     }
 
-    fun news(chat: String) = ChatNews(changed.remove(chat).orEmpty().toList(), given.remove(chat).orEmpty().toList())
+    fun news(chat: String) =
+        ChatNews(changed.remove(chat).orEmpty().toList(), given.remove(chat).orEmpty().toList(), chat in stuck)
 
     /** The newest keys, after catching up; else why nothing may be sealed. */
-    private fun newest(chat: String, sealWith: (Sync.Ready) -> Sealing): Sealing = when (val result = sync(chat)) {
+    private fun newest(chat: String, make: Boolean = false, sealWith: (Sync.Ready) -> Sealing): Sealing =
+        when (val result = sync(chat, make = make)) {
         is Sync.Ready -> sealWith(result)
         Sync.NoAnswer -> Sealing.Refused("network")
         is Sync.Blocked, is Sync.Waiting, Sync.Refused -> Sealing.Refused("chat_blocked")
     }
 
     /** Whether something can be sealed for [chat] now: what is [Sealing.Done] carries nothing. */
-    fun ready(chat: String): Sealing = newest(chat) { Sealing.Done(it.number, "", "") }
+    fun ready(chat: String): Sealing = newest(chat, make = true) { Sealing.Done(it.number, "", "") }
 
     /** [files] are sealed into the message's box; [revision] is how many times its words have been changed (E2E-41). */
     fun seal(chat: String, clientId: String, content: Content, replyTo: String?, files: List<FileRef> = emptyList(),
-        revision: Int = 0): Sealing = newest(chat) { ready ->
+        revision: Int = 0): Sealing = newest(chat, make = true) { ready ->
         val header = Header(chat, userId, clientId, replyTo.orEmpty(), ready.number, revision)
         val said = if (files.isEmpty() || content !is Content.Words) content
             else content.copy(box = sealFiles(ready.key, header, files))
@@ -441,13 +509,17 @@ internal class Session(val identity: Identity, private val keys: PhoneKeys,
         return Safety(numberWith(person, pin.key), pin.verified, pin.waiting?.let { numberWith(person, it) })
     }
 
-    /** Marks the other person verified, for the number that was compared; null takes the mark away (E2E-58). */
+    /** Marks the other person of a chat verified, for the number that was compared; null takes the mark away (E2E-58). */
     fun verify(chat: String, number: String?) {
-        val other = otherOf(chat) ?: return
-        val pin = store.pin(other) ?: return
-        if (number == null) store.savePin(other, pin.copy(verified = false, mark = pin.mark + 1))
-        else if (pin.waiting == null && numberWith(other, pin.key) == number) {
-            store.savePin(other, pin.copy(verified = true, mark = pin.mark + 1))
+        mark(otherOf(chat) ?: return, number)
+    }
+
+    /** The same for a person, as a group's information does (E2E-105). */
+    fun mark(person: String, number: String?) {
+        val pin = store.pin(person) ?: return
+        if (number == null) store.savePin(person, pin.copy(verified = false, mark = pin.mark + 1))
+        else if (pin.waiting == null && numberWith(person, pin.key) == number) {
+            store.savePin(person, pin.copy(verified = true, mark = pin.mark + 1))
         }
     }
 

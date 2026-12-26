@@ -1,6 +1,11 @@
 package io.github.quaint666.gom.core.thread
 
 import io.github.quaint666.gom.core.Answer
+import io.github.quaint666.gom.core.Kept
+import io.github.quaint666.gom.core.chats.Conversation
+import io.github.quaint666.gom.core.e2e.ReadableWords
+import io.github.quaint666.gom.core.e2e.beginsKeys
+import io.github.quaint666.gom.core.e2e.orSealedBy
 import io.github.quaint666.gom.core.OutboxStore
 import io.github.quaint666.gom.core.e2e.Readable
 import io.github.quaint666.gom.core.e2e.FileKind
@@ -11,10 +16,15 @@ import io.github.quaint666.gom.core.live.FakeTimers
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 /** Messages on their way. */
 class OutboxTest {
+    @get:Rule val folder = TemporaryFolder()
+
     private class Store : OutboxStore {
         val held = LinkedHashMap<String, Pair<String, String>>()
         override fun outbox() = held.values.map { it.first to JSONObject(it.second) }
@@ -277,7 +287,7 @@ class OutboxTest {
         fun sealing() = Outbox("u1", "Minh", store, timers, { chat, json ->
             posted.add("$chat $json")
             ok("")
-        }, { _, _ -> }, {}, { "k1" }, { 1_000L }, { judged }, { _, _, _, _, _ -> Sealing.Refused("chat_blocked") })
+        }, { _, _ -> }, {}, { "k1" }, { 1_000L }, { judged }, seal = { _, _, _, _, _ -> Sealing.Refused("chat_blocked") })
 
         assertEquals(Posted.IN_FIELD, sealing().postOnce("c", "on my way"))
         // The app's next start leaves it alone.
@@ -290,6 +300,83 @@ class OutboxTest {
 
     private val ref = FileRef("44444444-4444-4444-8444-444444444444", SealedPart("A".repeat(43) + "=", "B".repeat(43) + "=", 5), FileKind.Image,
         "cat.webp")
+
+    private fun sealingFirst(bodies: MutableList<String>) = Outbox("u1", "Minh", store, timers, { _, json ->
+        bodies.add(json)
+        Answer(200, "{}")
+    }, { _, _ -> }, {}, { "k${++ids}" }, { 1_000L }, { judged }, { true }) { _, _, _, _, _ ->
+        Sealing.Done(1, "c2VhbGVk", "c2ln")
+    }.also { it.resume() }
+
+    // Requirement: E2E-107
+    @Test
+    fun the_first_words_to_a_group_without_keys_go_sealed_from_a_phone_that_has_them() {
+        val bodies = mutableListOf<String>()
+
+        sealingFirst(bodies).post("c", "hello")
+
+        assertTrue(JSONObject(bodies.single()).has("sealed"))
+        assertEquals(false, "hello" in bodies.single())
+    }
+
+    /** A group whose keys the server holds at step 3, judged as the app and a notification's reply judge it. */
+    private fun keyedGroup() = ReadableWords(Kept(folder.newFolder()), { true },
+        { Conversation.of(JSONObject("""{"id":"c","kind":"group","title":"Family"}""")) }, { Answer(200, """{"number":3}""") })
+
+    // Requirement: E2E-38, E2E-53
+    @Test
+    fun a_notification_reply_into_a_group_with_keys_is_never_sent_readable() {
+        val bodies = mutableListOf<String>()
+        var sealing: Sealing = Sealing.Refused("chat_blocked")
+        val words = keyedGroup()
+        fun outbox() = Outbox("u1", "Minh", store, timers, { _, json ->
+            bodies.add(json)
+            Answer(200, "{}")
+        }, { _, _ -> }, {}, { "k${++ids}" }, { 1_000L }, words::judge, seal = { _, _, _, _, _ -> sealing })
+
+        assertEquals(Posted.IN_FIELD, outbox().postOnce("c", "on my way"))
+        assertEquals(emptyList<String>(), bodies)
+
+        sealing = Sealing.Done(3, "c2VhbGVk", "c2ln")
+        assertEquals(Posted.SENT, outbox().postOnce("c", "see you"))
+        assertTrue(JSONObject(bodies.single()).has("sealed"))
+        assertEquals(false, "see you" in bodies.single())
+    }
+
+    // Requirement: E2E-107
+    @Test
+    fun a_file_for_a_group_without_keys_goes_in_a_sealed_message_too() {
+        val bodies = mutableListOf<String>()
+
+        sealingFirst(bodies).hold("c", "", files = listOf(Attached("image", "cat.webp", ref.id, sealed = ref)))()
+
+        assertTrue(JSONObject(bodies.single()).has("sealed"))
+    }
+
+    // Requirement: E2E-107
+    @Test
+    fun only_a_group_and_only_a_phone_with_the_keys_begins_them() {
+        fun row(kind: String) = Conversation.of(JSONObject("""{"id":"c","kind":"$kind","title":"x"}"""))
+
+        assertEquals(Readable.NO, Readable.YES.orSealedBy { beginsKeys(row("group"), true) { true } })
+        assertEquals(Readable.YES, Readable.YES.orSealedBy { beginsKeys(row("group"), true) { false } })
+        assertEquals(Readable.YES, Readable.YES.orSealedBy { beginsKeys(row("group"), false) { true } })
+        assertEquals(Readable.YES, Readable.YES.orSealedBy { beginsKeys(row("announce"), true) { true } })
+        assertEquals(Readable.UNKNOWN, Readable.UNKNOWN.orSealedBy { true })
+    }
+
+    // Requirement: MSG-23
+    @Test
+    fun whom_sealed_words_mention_travels_beside_them() {
+        judged = Readable.NO
+        val bodies = mutableListOf<String>()
+
+        sealingFirst(bodies).hold("c", "@Lan and @all, look", mentions = listOf("u2"))()
+
+        val sent = JSONObject(bodies.single())
+        assertEquals("u2", sent.getJSONArray("mentions").getString(0))
+        assertEquals(true, sent.getBoolean("mentionsAll"))
+    }
 
     // Requirement: E2E-73
     @Test

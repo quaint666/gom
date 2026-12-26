@@ -117,7 +117,7 @@ class PhoneKeys(private val folder: File, private val seal: Seal) : ChatKeyStore
     @Synchronized
     fun forget(chat: String) {
         val highest = note("highest:$chat")?.toLongOrNull() ?: 0L
-        val names = (1..highest).flatMap { listOf("key:$chat:$it", "note:saved:$chat:$it") } + listOf("state:$chat", "note:highest:$chat")
+        val names = (1..highest).flatMap { listOf("key:$chat:$it", "note:saved:$chat:$it") } + listOf("state:$chat", "note:highest:$chat", "note:lines:$chat")
         for (file in names.map(::file)) if (file.exists() && !file.delete()) throw IOException("a key was not deleted")
     }
 

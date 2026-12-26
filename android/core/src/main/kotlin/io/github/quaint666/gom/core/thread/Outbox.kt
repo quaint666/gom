@@ -43,6 +43,8 @@ class Outbox(private val me: String, private val name: String, private val store
     private val send: (String, String) -> Answer, private val sent: (String, JSONObject) -> Unit, private val changed: (String) -> Unit,
     private val newId: () -> String = { UUID.randomUUID().toString() }, private val now: () -> Long = System::currentTimeMillis,
     private val readable: (String) -> Readable,
+    /** Whether words sent to this chat now make a group's first keys, though it still takes readable ones (E2E-107). */
+    private val begins: (String) -> Boolean = { false },
     /** Seals for a chat that takes nothing readable: the chat, the message's id, what it says, what it answers and its files. */
     private val seal: (String, String, Content, String?, List<FileRef>) -> Sealing =
         { _, _, _, _, _ -> Sealing.Refused("chat_encrypted") }) {
@@ -193,7 +195,9 @@ class Outbox(private val me: String, private val name: String, private val store
                 } ?: return
                 changed(chat)
                 val answer = when (readable(chat)) {
-                    Readable.YES -> send(chat, plain(next).toString())
+                    // The first thing said in a group makes its keys and goes sealed (E2E-107).
+                    Readable.YES -> if (begins(chat)) sendSealed(next)
+                        else send(chat, plain(next).toString())
                     // Readable words never leave the phone for this chat: they go sealed, or not at all (E2E-38).
                     Readable.NO -> sendSealed(next)
                     // Not known yet: it waits, as with no connection.
@@ -229,6 +233,12 @@ class Outbox(private val me: String, private val name: String, private val store
                 val words = JSONObject().put("keyNumber", out.keyNumber).put("ciphertext", out.ciphertext).put("signature", out.signature)
                 val body = JSONObject().put("clientId", next.clientId).put("sealed", words)
                 if (replyTo != null) body.put("replyTo", replyTo)
+                // Who the words mention travels beside them, as they cannot be read on the way (MSG-23).
+                if (next.item.opt("noMentions") == true) body.put("noMentions", true) else {
+                    next.item.optJSONArray("mentions")?.let { body.put("mentions", it) }
+                    val said = (content as? Content.Words)?.text.orEmpty()
+                    if (namedIn(said, mapOf(MENTION_ALL to null)).isNotEmpty()) body.put("mentionsAll", true)
+                }
                 if (files.isNotEmpty()) body.put("attachments", JSONArray(files.mapNotNull { it.id }))
                 send(next.chat, body.toString())
             }

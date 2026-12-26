@@ -45,6 +45,7 @@ import io.github.quaint666.gom.core.e2e.Opened
 import io.github.quaint666.gom.core.e2e.Readable
 import io.github.quaint666.gom.core.e2e.ReadableWords
 import io.github.quaint666.gom.core.e2e.Sealing
+import io.github.quaint666.gom.core.e2e.orSealedBy
 import io.github.quaint666.gom.core.Answer
 import io.github.quaint666.gom.core.Failure
 import io.github.quaint666.gom.core.Gom
@@ -150,11 +151,23 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
     val readable: ReadableWords = ReadableWords(gom.kept, { gom.client.kept()?.let { it.limits["encryption"] == true } },
         { id -> list.state.chats?.firstOrNull { it.id == id } ?: gom.keptRow(id) }, { gom.http.get(it) })
     val outbox: Outbox = Outbox(me.id, me.displayName, gom.chats, retries, ::post,
-        sent = ::sent, changed = ::waiting, readable = readable::judge) { chat, clientId, content, replyTo, files ->
+        sent = ::sent, changed = ::waiting, readable = readable::judge, begins = ::begins) { chat, clientId, content, replyTo, files ->
         // The announcements are never sealed, and a chat this phone does not know the kind of is not guessed at.
         val row = list.state.chats?.firstOrNull { it.id == chat }
         if (row == null || row.announcements) Sealing.Refused("chat_encrypted")
-        else gom.e2e?.seal(owner, chat, clientId, content, replyTo, files, group = row.group) ?: Sealing.Refused("chat_encrypted")
+        else {
+            val sealing = gom.e2e?.seal(owner, chat, clientId, content, replyTo, files, group = row.group)
+                ?: Sealing.Refused("chat_encrypted")
+            // A group's first keys may have just been made: nothing readable goes there from now on.
+            if (row.group && sealing is Sealing.Done) readable.sealed(chat)
+            sealing
+        }
+    }
+
+    private fun begins(chat: String): Boolean = gom.begins(owner, list.state.chats?.firstOrNull { it.id == chat } ?: gom.keptRow(chat))
+
+    /** How what is sent to [chat] now would go: one whose first send makes its keys takes nothing readable already (E2E-107). */
+    private fun way(chat: String): Readable = readable.judge(chat).orSealedBy { begins(chat) }
     }
 
     private fun post(chat: String, body: String): Answer {
@@ -208,7 +221,7 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
     private val forwarder = Forwarder(outbox, { target, from ->
         gom.http.send("POST", "/api/conversations/${target.filter { it.isLetterOrDigit() || it == '-' }}/attachments/copy",
             JSONObject().put("from", from).toString())
-    }, readable::judge, resend = ::resend)
+    }, ::way, resend = ::resend)
 
     /** A file passed on by way of this phone: fetched, opened where sealed, and sent up as one picked for [target] (E2E-97). */
     private fun resend(target: String, file: Attached): Answer {
@@ -227,7 +240,7 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
     }
 
     /** Whether [chat] takes readable things, so that what leaves an encrypted chat for it is warned about (E2E-76). Blocks. */
-    fun takesReadable(chat: String): Boolean = readable.judge(chat) != Readable.NO
+    fun takesReadable(chat: String): Boolean = way(chat) != Readable.NO
 
     /** Passes a message on to [chat], with [note] after it (MSG-49). Blocks. */
     fun forward(what: Passing, chat: String, note: String): Passed = forwarder.send(what, chat, note)

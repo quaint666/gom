@@ -119,7 +119,10 @@ fn three() -> Three {
     let list = list_of(&[ALICE, BOB, CAROL]);
     let made = create(alice(), everyone(), Some(list.clone())).unwrap();
     let joined = join(bob(), everyone(), group_info(alice(), made.clone()).unwrap(), 0, None).unwrap();
-    let alone = apply(made, everyone(), joined.commit).unwrap().state;
+    let alone = apply(made, everyone(), joined.commit).unwrap();
+    // Who made a step is told: a device adding itself is its own person's (E2E-90).
+    assert_eq!(alone.by, BOB);
+    let alone = alone.state;
     let package = new_package(carol()).unwrap();
     let added = step(alice(), alone, everyone(), vec![], vec![package.published.clone()], None).unwrap();
     let bob = apply(joined.state, everyone(), added.commit).unwrap().state;

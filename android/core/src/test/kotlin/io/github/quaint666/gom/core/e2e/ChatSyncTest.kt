@@ -41,12 +41,12 @@ class ChatSyncTest {
 
     private inner class Mls : ChatMls {
         override val suite = 16
-        override fun create(chat: MlsChat) = group(1, "me-1")
+        override fun create(chat: MlsChat, list: KeyList?) = group((list?.base ?: 0) + 1, "me-1")
         override fun join(chat: MlsChat, info: ByteArray, floor: Long, before: Held?) =
             MlsJoined(group(numberOf(info) + 1, *(devices(info) + "me-1").toTypedArray()), "join".encodeToByteArray())
         override fun welcomed(chat: MlsChat, welcome: ByteArray, held: HeldPackage, floor: Long, before: Held?): ByteArray =
             throw MlsRefused()
-        override fun apply(state: ByteArray, chat: MlsChat, commit: ByteArray) = commit
+        override fun apply(state: ByteArray, chat: MlsChat, commit: ByteArray) = MlsApplied(commit, "lan")
         override fun step(state: ByteArray, chat: MlsChat, remove: List<Long>, add: List<ByteArray>, list: KeyList?): MlsStep {
             val added = add.map { it.decodeToString().substringBefore('|') }
             if ("lan-bad" in added) throw MlsRefused()
@@ -254,5 +254,23 @@ class ChatSyncTest {
 
         assertEquals(Sync.NoAnswer, sync())
         assertTrue(store.pins.isEmpty())
+    }
+
+    // Requirement: E2E-89
+    @Test
+    fun a_stuck_one_to_one_chat_is_started_again_by_a_step_of_this_device_alone_that_carries_the_numbers_on() {
+        server.number = 4
+        server.info = group(4, "lan-1")
+
+        ChatSync(server, store, Mls(), OwnDevice("me", "me-1", "me-1".encodeToByteArray(), leaf("me-1").certificate), verify)
+            .restart("c", group = false)
+
+        val step = server.sent.single()
+        assertTrue(step.restart)
+        assertNull(step.commit)
+        assertNull(step.people)
+        assertEquals(listOf("me-1"), step.devices)
+        assertEquals(5L, server.number)
+        assertEquals("key 5", store.keys[5L])
     }
 }

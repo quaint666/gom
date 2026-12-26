@@ -46,10 +46,12 @@ class NoticeReceiver : NoticeActions() {
             sent = { chat, message ->
                 gom.chats.sent(chat, message)
                 lifetime = Expiry.lifetime(message.toString())
-            }, changed = {}, readable = readable::judge,
-            // Only a one-to-one chat is sealed by this app, as in the app.
+            }, changed = {}, readable = readable::judge, begins = { gom.begins(me.id, gom.keptRow(it)) },
+            // As in the app: a one-to-one chat's or a group's keys, never the announcements, and no chat of a kind not known.
             seal = { chat, clientId, content, replyTo, files ->
-                val sealing = if (gom.keptRow(chat)?.kind == "direct") gom.e2e?.seal(me.id, chat, clientId, content, replyTo, files) else null
+                val row = gom.keptRow(chat)?.takeUnless { it.announcements }
+                val sealing = row?.let { gom.e2e?.seal(me.id, chat, clientId, content, replyTo, files, group = it.group) }
+                if (row?.group == true && sealing is Sealing.Done) readable.sealed(chat)
                 sealing ?: Sealing.Refused("chat_encrypted")
             })
         val note = when (outbox.postOnce(conversation, words)) {

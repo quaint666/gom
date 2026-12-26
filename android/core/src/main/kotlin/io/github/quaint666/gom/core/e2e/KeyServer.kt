@@ -26,10 +26,11 @@ class ServerChat(val suite: Int?, val number: Long, val groupInfo: ByteArray?, v
 
 /**
  * A step of this device, as the server takes it. [unusable]: devices whose key package could not be used (E2E-71). [people]: who a
- * group's keys are for after it; null in a one-to-one chat.
+ * group's keys are for after it; null in a one-to-one chat. [restart]: a new start of the keys, with no commit (E2E-100).
  */
 class NewStep(val suite: Int, val commit: ByteArray?, val groupInfo: ByteArray, val devices: List<String>, val welcome: ByteArray? = null,
-    val added: List<String> = emptyList(), val unusable: List<String> = emptyList(), val people: List<String>? = null)
+    val added: List<String> = emptyList(), val unusable: List<String> = emptyList(), val people: List<String>? = null,
+    val restart: Boolean = false)
 
 /** [LOST]: another device's step got that number first. [FAILED]: no answer to judge by. */
 enum class StepAnswer { TAKEN, LOST, FAILED }
@@ -62,6 +63,7 @@ class HttpKeyServer(private val send: (method: String, path: String, json: Strin
         step.welcome?.let { body.put("welcome", encode(it)).put("added", JSONArray(step.added)) }
         if (step.unusable.isNotEmpty()) body.put("unusable", JSONArray(step.unusable))
         step.people?.let { body.put("people", JSONArray(it)) }
+        if (step.restart) body.put("restart", true)
         val answer = send("PUT", "/api/keys/chats/${safe(chat)}/steps/$number", body.toString())
         return when {
             answer.ok -> StepAnswer.TAKEN

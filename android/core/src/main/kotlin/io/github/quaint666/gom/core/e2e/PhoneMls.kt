@@ -115,8 +115,9 @@ object PhoneCrypto : E2eCrypto, DeviceCrypto by PhoneDeviceCrypto {
 class PhoneMls(private val identity: Identity) : ChatMls {
     override val suite: Int get() = mlsSuite().toInt()
 
-    /** Only a one-to-one chat's: this app does not make a group's first keys ([GroupSync]). */
-    override fun create(chat: MlsChat): ByteArray = checked { mlsCreate(me(identity), chatOf(chat), null) }
+    override fun create(chat: MlsChat, list: KeyList?): ByteArray = checked {
+        mlsCreate(me(identity), chatOf(chat), list?.let(::memberList))
+    }
 
     override fun join(chat: MlsChat, info: ByteArray, floor: Long, before: Held?): MlsJoined = checked {
         mlsJoin(me(identity), chatOf(chat), info, floor.toULong(), before?.let(::heldBefore))
@@ -127,8 +128,8 @@ class PhoneMls(private val identity: Identity) : ChatMls {
         mlsWelcomed(chatOf(chat), welcome, Package(held.published, held.secret), floor.toULong(), before?.let(::heldBefore))
     }
 
-    override fun apply(state: ByteArray, chat: MlsChat, commit: ByteArray): ByteArray =
-        checked { mlsApply(state, chatOf(chat), commit).state }
+    override fun apply(state: ByteArray, chat: MlsChat, commit: ByteArray): MlsApplied =
+        checked { mlsApply(state, chatOf(chat), commit).let { MlsApplied(it.state, it.by) } }
 
     override fun step(state: ByteArray, chat: MlsChat, remove: List<Long>, add: List<ByteArray>, list: KeyList?): MlsStep = checked {
         mlsStep(me(identity), state, chatOf(chat), remove.map { it.toUInt() }, add, list?.let(::memberList))

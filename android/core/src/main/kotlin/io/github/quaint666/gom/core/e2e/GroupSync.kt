@@ -8,16 +8,19 @@ private const val TRIES = 4
 /**
  * Brings this device up to a group's newest keys (docs/encryption.md §4; the web's `group.ts`), with what a group adds to a
  * one-to-one chat: its signed member list, who is waiting to be listed and which devices should be in it. The library checks every
- * change against the list. The first keys of a group are not made here: whoever makes them must be shown who they are for
- * (E2E-81), which this app does not do yet. [ChatSync] holds the chat's lock.
+ * change against the list. The first keys of a group are made only to seal something, and whoever makes them is told who they are
+ * for (E2E-81, E2E-107). [ChatSync] holds the chat's lock.
  */
 internal class GroupSync(private val server: KeyServer, private val store: ChatKeyStore, private val mls: ChatMls,
-    private val self: OwnDevice, private val verify: Verify, private val old: (stepAt: Long?) -> Boolean) {
+    private val self: OwnDevice, private val verify: Verify, private val old: (stepAt: Long?) -> Boolean,
+    private val note: (chat: String, KeyNote) -> Unit) {
 
-    fun run(chat: String, packages: List<HeldPackage>, letIn: List<String>): Sync {
+    fun run(chat: String, packages: List<HeldPackage>, letIn: List<String>, make: Boolean): Sync {
         val changed = mutableListOf<String>()
         val own = Leaf(self.userId, self.deviceId, self.publicKey, self.certificate)
         var notMine = 0L
+        /** Listed, and under the account key this device holds (E2E-84). */
+        fun listsMe(list: KeyList) = list.people[self.userId]?.key?.let { vouchedBy(own, listOf(it), verify) } == true
         var attempt = 0
         while (attempt < TRIES) {
             attempt++
@@ -43,22 +46,36 @@ internal class GroupSync(private val server: KeyServer, private val store: ChatK
             var lost = false
             if (state != null && mls.active(state)) {
                 for (commit in now.steps) {
-                    val next = commit?.let { taken(checkNotNull(state), facts, it) }
-                    if (next == null) {
+                    val before = mls.list(checkNotNull(state))
+                    val applied = commit?.let { taken(checkNotNull(state), facts, it) }
+                    if (applied == null) {
                         lost = true
                         break
                     }
+                    val next = applied.state
                     state = next
                     if (!mls.active(next)) break
                     keep(chat, mls, store, next)
                     last = next
+                    // Who added whom is read from the change to the list, which was checked here (E2E-90).
+                    val added = newlyListed(before, mls.list(next))
+                    if (added.isNotEmpty()) note(chat, KeyNote(mls.keyNumber(next), applied.by, added))
                 }
             }
 
             if (lost || state == null || !mls.active(state)) {
                 val reached = last?.let(mls::keyNumber) ?: 0L
                 // What was held before this person left is nothing to compare with.
-                val before = last?.takeIf { floor >= now.from - 1 }?.let { Held(mls.list(it), restartSince(now, reached)) }
+                val restart = restartSince(now, reached)
+                val before = last?.takeIf { floor >= now.from - 1 }?.let { Held(mls.list(it), restart) }
+                /** A new start come into is said, with who it left out. */
+                fun came(next: ByteArray) {
+                    val was = before?.list ?: return
+                    if (restart == null) return
+                    val list = mls.list(next) ?: return
+                    val left = was.people.keys.filter { it !in list.people && member(it) != null }
+                    note(chat, KeyNote(restart.number, restart.by.orEmpty(), left = left))
+                }
                 val offered = now.welcome
                 if (offered != null && offered.number > notMine && packages.isNotEmpty()) {
                     val joined = fromWelcome(mls, facts, offered.welcome, packages, reached, before)
@@ -66,17 +83,31 @@ internal class GroupSync(private val server: KeyServer, private val store: ChatK
                         notMine = offered.number
                     } else {
                         keep(chat, mls, store, joined)
+                        came(joined)
                         attempt--
                     }
                     continue
                 }
                 // Joining is a step of this device's own, and nothing is sealed to a key that waits.
                 if (met.blocked.isNotEmpty()) return Sync.Blocked(met.blocked)
-                val info = now.groupInfo ?: return Sync.Refused
+                val info = now.groupInfo
+                if (info == null) {
+                    // It had keys, so a server saying there are none is not believed.
+                    if (saved != null || !make) return Sync.Refused
+                    val first = KeyList(0, now.people.associate { it.id to ListEntry(met.pins[it.id]?.key, 1) })
+                    if (!listsMe(first)) return Sync.Refused
+                    val people = first.people.keys.toList()
+                    when (publish(chat, mls.create(facts, first), null, people)) {
+                        // Said before anything is sealed under them (E2E-81).
+                        StepAnswer.TAKEN -> note(chat, KeyNote(1, self.userId, people, first = true))
+                        StepAnswer.FAILED -> return Sync.NoAnswer
+                        StepAnswer.LOST -> Unit
+                    }
+                    continue
+                }
                 val list = mls.infoList(chat, info) ?: return Sync.Refused
                 // A device whose person is not listed with the key it holds sends no step (E2E-84).
-                val mine = list.people[self.userId]?.key
-                if (mine == null || !vouchedBy(own, listOf(mine), verify)) return Sync.Waiting(Sync.Why.UNLISTED)
+                if (!listsMe(list)) return Sync.Waiting(Sync.Why.UNLISTED)
                 if (member(self.userId)?.devices?.firstOrNull { it.id == self.deviceId }?.wanted == false) {
                     return Sync.Waiting(Sync.Why.DEVICES)
                 }
@@ -84,7 +115,11 @@ internal class GroupSync(private val server: KeyServer, private val store: ChatK
                 if (mls.keyNumber(joined.state) <= reached) return Sync.Refused
                 // To the server, a device already in the keys steps as a member, who lists nobody that has gone.
                 val people = list.people.keys.filter { !joined.resync || member(it) != null }
-                if (publish(chat, joined.state, joined.commit, people) == StepAnswer.FAILED) return Sync.NoAnswer
+                when (publish(chat, joined.state, joined.commit, people)) {
+                    StepAnswer.TAKEN -> came(joined.state)
+                    StepAnswer.FAILED -> return Sync.NoAnswer
+                    StepAnswer.LOST -> Unit
+                }
                 continue
             }
             // Behind still (more steps than one answer holds); with none that moved it on, the server is not to be followed.
@@ -135,6 +170,8 @@ internal class GroupSync(private val server: KeyServer, private val store: ChatK
                     StepAnswer.LOST -> continue
                     StepAnswer.FAILED -> return Sync.NoAnswer
                 }
+                val entered = newlyListed(list, wanted)
+                if (entered.isNotEmpty()) note(chat, KeyNote(mls.keyNumber(next.state), self.userId, entered))
                 // The rest go in the next step, which is not a try lost.
                 if (missing.size > batch.size && added.isNotEmpty()) {
                     attempt--
@@ -146,15 +183,18 @@ internal class GroupSync(private val server: KeyServer, private val store: ChatK
         return Sync.NoAnswer
     }
 
+    private fun newlyListed(before: KeyList?, after: KeyList?) =
+        after?.people?.keys.orEmpty().filter { before?.people?.containsKey(it) != true }
+
     /** The group the step leads to; null when this device cannot take it. */
-    private fun taken(state: ByteArray, chat: MlsChat, commit: ByteArray): ByteArray? = try {
+    private fun taken(state: ByteArray, chat: MlsChat, commit: ByteArray): MlsApplied? = try {
         mls.apply(state, chat, commit)
     } catch (_: MlsRefused) {
         null
     }
 
     /** Sends this device's step; kept only once the server has taken it. */
-    private fun publish(chat: String, next: ByteArray, commit: ByteArray, people: List<String>, welcome: ByteArray? = null,
+    private fun publish(chat: String, next: ByteArray, commit: ByteArray?, people: List<String>, welcome: ByteArray? = null,
         added: List<String> = emptyList(), unusable: List<String> = emptyList()): StepAnswer {
         val devices = mls.members(next).filter { it.leaf.userId in people }.map { it.leaf.deviceId }
         val step = NewStep(mls.suite, commit, mls.groupInfo(next), devices, welcome, if (welcome == null) emptyList() else added,

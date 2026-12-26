@@ -1,5 +1,8 @@
 package io.github.quaint666.gom.core.thread
 
+import io.github.quaint666.gom.core.e2e.Envelope64
+import io.github.quaint666.gom.core.e2e.KeyLine
+import io.github.quaint666.gom.core.e2e.LineKind
 import io.github.quaint666.gom.shared.EnWords
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
@@ -21,6 +24,7 @@ class ThreadRowsTest {
             is ThreadRow.Day -> it.label
             is ThreadRow.New -> "new ${it.count}"
             is ThreadRow.Notice -> "notice"
+            is ThreadRow.Line -> it.text
             is ThreadRow.Said -> "${it.message.seq}" + (if (it.first) " first" else "") + if (it.last) " last" else ""
         }
     }
@@ -52,5 +56,27 @@ class ThreadRowsTest {
     @Test
     fun with_nothing_unread_there_is_no_divider() {
         assertEquals(listOf("Today", "1 first last"), drawn(rows(said(1, "09:00"), lastRead = 0, unread = 0)))
+    }
+
+    // Requirement: E2E-90
+    @Test
+    fun a_line_about_the_keys_stands_before_the_first_message_sealed_under_its_number() {
+        fun sealed(seq: Long, number: Long) = said(seq, "09:0$seq").copy(envelope = Envelope64(number, "d", "c", "s", null, 0))
+        val messages = listOf(said(1, "09:01"), sealed(2, 1), sealed(3, 2))
+        val kept = listOf(KeyLine(2, LineKind.ADDED, "Lan", listOf("An", "")), KeyLine(1, LineKind.MADE_FOR, names = listOf("Lan")))
+
+        val rows = threadRows(messages, emptyList(), "u1", 0, 0, now, ZoneOffset.UTC, EnWords,
+            keyLines(kept, messages, whole = true, EnWords))
+
+        assertEquals(listOf("Today", "1 first last", EnWords.groupKeys.encryptedFromHere, EnWords.groupKeys.keysFor("Lan"), "2 first last",
+            EnWords.groupKeys.added("Lan", "An, ${EnWords.groupKeys.someone}"), "3 first last"), drawn(rows))
+    }
+
+    // no requirement: at the top of what is loaded nothing is said to start there, as the web
+    @Test
+    fun nothing_is_said_to_start_above_the_oldest_message_loaded() {
+        val messages = listOf(said(2, "09:02").copy(envelope = Envelope64(1, "d", "c", "s", null, 0)))
+
+        assertEquals(emptyMap<String, List<String>>(), keyLines(emptyList(), messages, whole = false, EnWords))
     }
 }

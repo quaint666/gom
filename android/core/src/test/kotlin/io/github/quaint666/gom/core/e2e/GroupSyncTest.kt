@@ -37,12 +37,15 @@ class GroupSyncTest {
 
     private inner class Mls : ChatMls {
         override val suite = 16
-        override fun create(chat: MlsChat): ByteArray = throw MlsRefused()
+        override fun create(chat: MlsChat, list: KeyList?): ByteArray {
+            val made = checkNotNull(list)
+            return state(made.base + 1, listOf("me-1"), made.people.mapValues { it.value.first })
+        }
         override fun join(chat: MlsChat, info: ByteArray, floor: Long, before: Held?) = MlsJoined(
             state(keyNumber(info) + 1, devices(info) + "me-1", listed(info).people.mapValues { it.value.first }), "join".encodeToByteArray())
         override fun welcomed(chat: MlsChat, welcome: ByteArray, held: HeldPackage, floor: Long, before: Held?): ByteArray =
             throw MlsRefused()
-        override fun apply(state: ByteArray, chat: MlsChat, commit: ByteArray) = commit
+        override fun apply(state: ByteArray, chat: MlsChat, commit: ByteArray) = MlsApplied(commit, "lan")
         override fun step(state: ByteArray, chat: MlsChat, remove: List<Long>, add: List<ByteArray>, list: KeyList?): MlsStep {
             val next = devices(state).filterIndexed { at, _ -> at.toLong() !in remove } + add.map { it.decodeToString() }
             val entries = (list ?: listed(state)).people.mapValues { it.value.first }
@@ -63,8 +66,11 @@ class GroupSyncTest {
         var number = 2L
         var info = state(2, listOf("lan-1"), mapOf("me" to 1L, "lan" to 1L))
         val sent = mutableListOf<NewStep>()
+        /** The commits after the one this device holds. */
+        var steps = emptyList<ByteArray?>()
 
-        override fun read(chat: String, after: Long) = ServerChat(16, number, info, emptyList(), null, people, null)
+        override fun read(chat: String, after: Long) = ServerChat(if (number == 0L) null else 16, number, info.takeIf { number > 0 },
+            steps.also { steps = emptyList() }, null, people, null)
 
         override fun step(chat: String, number: Long, step: NewStep): StepAnswer {
             sent.add(step)
@@ -88,10 +94,13 @@ class GroupSyncTest {
 
     private val server = Server()
     private val store = Store()
+    private val notes = mutableListOf<KeyNote>()
 
-    private fun sync(vararg letIn: String) =
-        ChatSync(server, store, Mls(), OwnDevice("me", "me-1", "me-1".encodeToByteArray(), leaf("me-1").certificate), verify)
-            .sync("g", emptyList(), group = true, letIn = letIn.toList())
+    private fun chats() = ChatSync(server, store, Mls(),
+        OwnDevice("me", "me-1", "me-1".encodeToByteArray(), leaf("me-1").certificate), verify, { _, note -> notes.add(note) })
+
+    private fun sync(vararg letIn: String, make: Boolean = false) =
+        chats().sync("g", emptyList(), group = true, letIn = letIn.toList(), make = make)
 
     /** This device already holds the group's newest keys. */
     private fun inGroup(list: Map<String, Long> = mapOf("me" to 1L, "lan" to 1L), devices: List<String> = listOf("me-1", "lan-1")) {
@@ -151,16 +160,85 @@ class GroupSyncTest {
         assertEquals(listOf("me-1", "lan-1"), server.sent.single().devices)
     }
 
-    // no requirement: making a group's first keys is not done by this app yet
+    // Requirement: E2E-107
     @Test
-    fun a_group_without_keys_gets_none_from_this_device() {
-        val none = object : KeyServer by server {
-            override fun read(chat: String, after: Long) = ServerChat(null, 0, null, emptyList(), null, server.people, null)
-        }
-        val result = ChatSync(none, store, Mls(), OwnDevice("me", "me-1", "me-1".encodeToByteArray(), leaf("me-1").certificate),
-            verify).sync("g", emptyList(), group = true)
+    fun asking_about_a_group_without_keys_makes_none() {
+        server.number = 0
 
-        assertEquals(Sync.Refused, result)
+        assertEquals(Sync.Refused, sync())
         assertTrue(server.sent.isEmpty())
+    }
+
+    // Requirement: E2E-81
+    @Test
+    fun sealing_in_a_group_without_keys_makes_them_and_says_whom_they_are_for() {
+        server.number = 0
+
+        assertTrue(sync(make = true) is Sync.Ready)
+
+        assertNull(server.sent.first().commit)
+        assertEquals(listOf("me", "lan"), server.sent.first().people)
+        assertTrue(notes.first().first)
+        assertEquals(listOf("me", "lan"), notes.first().added)
+        assertEquals(1L, notes.first().number)
+    }
+
+    // no requirement: a server that denies keys a device has held is not believed (docs/encryption.md §4)
+    @Test
+    fun a_group_that_had_keys_gets_no_new_first_ones() {
+        inGroup()
+        server.number = 0
+
+        assertEquals(Sync.Refused, sync(make = true))
+        assertTrue(server.sent.isEmpty())
+    }
+
+    // Requirement: E2E-90
+    @Test
+    fun a_step_that_lists_someone_is_told_with_who_made_it() {
+        inGroup()
+        server.people += person("an", device("an-1"))
+        server.number = 3
+        server.steps = listOf(state(3, listOf("me-1", "lan-1", "an-1"), mapOf("me" to 1L, "lan" to 1L, "an" to 3L)))
+
+        sync()
+
+        assertEquals("lan", notes.single().by)
+        assertEquals(listOf("an"), notes.single().added)
+        assertEquals(3L, notes.single().number)
+    }
+
+    // Requirement: E2E-89
+    @Test
+    fun a_listed_member_starts_stuck_keys_again_and_the_numbers_carry_on() {
+        inGroup()
+
+        assertEquals(Again.LISTED, chats().restartable("g"))
+        chats().restart("g", group = true)
+
+        val step = server.sent.single()
+        assertTrue(step.restart)
+        assertEquals(listOf("me", "lan"), step.people)
+        assertEquals(listOf("me-1"), step.devices)
+        assertEquals(3L, server.number)
+        assertEquals(emptyList<String>(), notes.single().left)
+    }
+
+    // Requirement: E2E-89
+    @Test
+    fun one_the_list_does_not_hold_may_not_start_the_keys_again() {
+        server.info = state(2, listOf("lan-1"), mapOf("lan" to 1L))
+
+        assertNull(chats().restartable("g"))
+        chats().restart("g", group = true)
+        assertTrue(server.sent.isEmpty())
+    }
+
+    // Requirement: E2E-89
+    @Test
+    fun with_nobody_listed_still_a_member_any_member_may_start_them_trusting_the_server() {
+        server.info = state(2, listOf("an-1"), mapOf("an" to 1L))
+
+        assertEquals(Again.TRUSTING, chats().restartable("g"))
     }
 }

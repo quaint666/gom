@@ -119,6 +119,8 @@ pub struct Applied {
     pub state: Vec<u8>,
     /// False once a step has taken this device out.
     pub active: bool,
+    /// Whose device made the step: for the line that says who added whom (E2E-90).
+    pub by: String,
 }
 
 #[derive(uniffi::Record)]
@@ -574,6 +576,12 @@ pub fn apply(state: Vec<u8>, chat: Chat, commit: Vec<u8>) -> Result<Applied> {
     // The group the step would make, worked out before it is taken.
     let gone: Vec<u32> = staged.remove_proposals().map(|p| p.remove_proposal().removed().u32()).collect();
     let path = staged.update_path_leaf_node().map(leaf).transpose()?;
+    // A member's own place, or, for a device adding itself, the one it brings.
+    let by = match (committer, &path) {
+        (Some(index), _) => before.at(index)?.user_id,
+        (None, Some(joiner)) => joiner.user_id.clone(),
+        (None, None) => return Err(invalid("not a step")),
+    };
     let mut members = before
         .members
         .iter()
@@ -594,6 +602,7 @@ pub fn apply(state: Vec<u8>, chat: Chat, commit: Vec<u8>) -> Result<Applied> {
     Ok(Applied {
         state: provider.save(Some(&group))?,
         active: group.is_active(),
+        by,
     })
 }
 

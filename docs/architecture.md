@@ -415,7 +415,11 @@ device key, joined on the server) and keeps a key package published (E2E-71); no
 read through the library, which judges every step, welcome and group by it, also a changed key that waits. A device follows,
 joins again (by the list it last held and the new start the server tells of), lists whom a member lets in or adds, takes off who
 has gone, hands earlier keys on from each person's first number, checks what former members said, and deletes a left group's
-keys. It does not yet make a group's first keys, start stuck ones again, or show the lines of who added whom.
+keys. A group's first keys are made only to seal the first thing sent from a phone with its person's keys (the outbox asks;
+opening a chat makes none), and stuck keys are started again after a confirmation (`e2e/Restart.kt`, the web's `restart.ts`). The
+lines of the thread (first keys, who added whom as the library names the step's maker, a changed key, a new start) are kept
+sealed on the phone (`e2e/KeyLines.kt`); the group's information lists whom the keys are for with their safety numbers. A sealed
+message's mentions of you or "@all" are lit only where its opened words hold them.
 
 **Sending and reading** (`e2e/E2e.kt`, `e2e/Session.kt`, the web's `session.ts`, `handing.ts` and `pins.ts`). At each start and
 each new connection the app asks whether the server still knows this device: one removed elsewhere wipes its keys, one whose keys

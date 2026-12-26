@@ -12,6 +12,7 @@ import io.github.quaint666.gom.core.e2e.Envelope64
 import io.github.quaint666.gom.core.e2e.FileKind
 import io.github.quaint666.gom.core.e2e.Opened
 import io.github.quaint666.gom.core.thread.Attached
+import io.github.quaint666.gom.core.thread.namedIn
 import io.github.quaint666.gom.core.thread.Quote
 import io.github.quaint666.gom.core.thread.Reaction
 import io.github.quaint666.gom.core.thread.SealedBy
@@ -56,6 +57,18 @@ private fun ThreadMessage.withFelt(opened: Map<Pair<String, SealedBy>, String?>)
     return copy(reactions = all.map { Reaction(it.key, it.value) })
 }
 
+/**
+ * The mentions travel beside the sealed words, where the server cannot check them against what was written: one of you, or of
+ * everyone, stands only if the opened words hold it (MSG-23; the web's `named.ts`).
+ */
+internal fun ThreadMessage.heldMentions(me: String, myName: () -> String?): ThreadMessage {
+    if (!mentionsAll && me !in mentions) return this
+    val words = body.takeUnless { sealed || sticker != null }.orEmpty()
+    fun written(name: String?) = !name.isNullOrEmpty() && namedIn(words, mapOf("@$name" to null)).isNotEmpty()
+    return copy(mentionsAll = mentionsAll && written("all"),
+        mentions = if (me in mentions && !written(myName())) mentions - me else mentions)
+}
+
 /** [chars] of [text], never half a character. */
 private fun cut(text: String, chars: Int): String =
     if (chars <= 0 || text.length <= chars) text else text.substring(0, if (text[chars - 1].isHighSurrogate()) chars - 1 else chars)
@@ -75,6 +88,8 @@ internal fun ThreadMessage.reading(said: Opened?, cannotOpen: Boolean = said == 
 class OpenedWords(private val e2e: E2e?, private val me: String, private val chat: String,
     /** Where the keys of the files drawn are held, to fetch them by. */
     private val pictures: AttachmentPictures? = null,
+    /** This person's name as a mention writes it; asked only of a message that says it mentions them. */
+    private val myName: () -> String? = { null },
     /** The six the server takes: nothing else is shown (E2E-78). */
     private val reactions: () -> List<String> = { emptyList() }) {
     /** What has been looked at: null for one that did not open. */
@@ -102,7 +117,7 @@ class OpenedWords(private val e2e: E2e?, private val me: String, private val cha
                 waiting = true
                 return@mapNotNull null
             }
-            val read = (if (locked == null) message else message.reading(said)).withFelt(felt)
+            val read = (if (locked == null) message else message.reading(said).heldMentions(me, myName)).withFelt(felt)
             pictures?.let { read.attachments.forEach(it::hold) }
             val quote = read.reply
             val quoted = quote?.locked()

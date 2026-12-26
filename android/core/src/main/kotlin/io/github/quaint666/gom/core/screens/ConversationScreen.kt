@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import io.github.quaint666.gom.core.thread.Quote
 import io.github.quaint666.gom.core.thread.MessageActions
+import io.github.quaint666.gom.core.thread.keyLines
 import io.github.quaint666.gom.core.thread.mentionedIds
 import io.github.quaint666.gom.core.thread.seen
 import io.github.quaint666.gom.shared.Colours
@@ -310,12 +311,13 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     fun catchUp(letIn: List<String> = emptyList()) {
         val news = group.refresh(letIn)
         news.given.firstOrNull()?.let { note = words.chat.keysGiven(group.name(it, words)) }
-        news.changed.firstOrNull()?.let { note = words.chat.keyChanged(group.name(it, words)) }
         open.words.again()
     }
     LaunchedEffect(chat.id, secret, offline, failed, chat.memberCount, open.keyNews) {
         if (secret && chat.group) withContext(Dispatchers.IO) { catchUp() }
     }
+    // A one-to-one chat whose keys this phone cannot follow (E2E-89).
+    var stuck by remember(chat.id) { mutableStateOf(false) }
     LaunchedEffect(chat.id, secret, sealedSeen, offline, failed) {
         val e2e = gom.e2e ?: return@LaunchedEffect
         if (!secret) return@LaunchedEffect
@@ -326,6 +328,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
             // keys until something is written.
             val news = if (sealedSeen) e2e.sync(me.id, chat.id) else null
             safety = e2e.safety(me.id, chat.id)
+            if (news != null) stuck = news.stuck
             if (news?.given?.isNotEmpty() == true) note = words.chat.keysGiven(title)
             if (news?.changed?.isNotEmpty() == true) note = words.chat.keyChanged(title)
         }
@@ -376,8 +379,9 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
                         pack = { panel.close(); pack = it },
                         callBack = { video: Boolean -> gom.calls.call(chat, video) }.takeIf { gom.calls.offers(chat) })
                     val pending = open.pending
-                    val rows = remember(messages, pending, words, now / 60_000) {
-                        threadRows(messages, pending, if (chat.announcements) "" else me.id, lastRead, unread, now, context.zone, words)
+                    val rows = remember(messages, pending, words, now / 60_000, group.lines, state.hasOlder) {
+                        threadRows(messages, pending, if (chat.announcements) "" else me.id, lastRead, unread, now, context.zone, words,
+                            keyLines(group.lines, messages, whole = !state.hasOlder, words))
                     }
                     Messages(rows, context, chat, state.hasOlder, state.loadingOlder, fetched = state.fetched,
                         sought = open.sought, found = { open.sought = null },
@@ -402,6 +406,11 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
                         gom.e2e?.take(person, number)
                         catchUp()
                     }
+                }, restart = {
+                    scope.launch(Dispatchers.IO) {
+                        gom.e2e?.restart(me.id, chat.id)
+                        catchUp()
+                    }
                 })
             }
             val writable = !((secret && !sealable) || (chat.announcements && !me.owner) ||
@@ -412,6 +421,15 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
                     scope.launch(Dispatchers.IO) {
                         gom.e2e?.approve(me.id, chat.id, waiting)
                         safety = gom.e2e?.safety(me.id, chat.id)
+                    }
+                }
+            }
+            if (stuck && chat.kind == "direct") {
+                StuckKeys {
+                    scope.launch(Dispatchers.IO) {
+                        gom.e2e?.restart(me.id, chat.id)
+                        stuck = gom.e2e?.sync(me.id, chat.id)?.stuck == true
+                        open.words.again()
                     }
                 }
             }
@@ -428,7 +446,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
                     // While a changed key waits, what was typed stays (E2E-59).
                     Composer(writing, me.id, upLast = { drawn?.lastOrNull(::editable) }, send = ::submit,
                         attach = attach, recorder = recorder, smile = panel.smile(),
-                        mentioning = mentioning, held = waiting != null || (chat.group && secret && group.stopped))
+                        mentioning = mentioning, held = waiting != null || stuck || (chat.group && secret && group.stopped))
                 }
             }
             if (writable && panel.open) PickerPanel(gom, me.id, panel, sticker = ::stick, emoji = { emoji ->
@@ -561,6 +579,18 @@ internal fun KeyChanged(name: String, number: String, approve: (() -> Unit)?) {
         BasicText(laidOut(number), style = style(look.pair.text, 16, FontWeight.SemiBold))
         if (approve != null) Button(words.safety.approve, act = approve)
         else BasicText(words.groupKeys.approveInDirect(name), style = style(look.pair.muted, 14))
+    }
+}
+
+/** Above the message field of a one-to-one chat whose keys are broken, with the way on (E2E-89). */
+@Composable
+private fun StuckKeys(restart: () -> Unit) {
+    val words = LocalWords.current
+    val look = LocalLook.current
+    Column(Modifier.fillMaxWidth().background(look.colour(look.pair.surface)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        BasicText("${words.groupKeys.chatKeysStuck} ${words.groupKeys.restartToGoOn}",
+            Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = style(look.pair.text, 14))
+        StartAgain(trusting = false, restart)
     }
 }
 
