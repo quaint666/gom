@@ -136,6 +136,26 @@ describe('noticing a new version', () => {
   });
 });
 
+describe('asked by a pull of the list', () => {
+  it('PLT-24: says whether a newer version exists, asking the server now', async () => {
+    answers = [said('"a"'), said('"a"'), said('"b"')];
+    const watcher = start();
+    await flush();
+    expect(await watcher.newer()).toBe(false);
+    expect(await watcher.newer()).toBe(true);
+  });
+
+  it('PLT-24: waits for a question already on its way instead of answering without it', async () => {
+    answers = [said('"a"'), 'wait'];
+    const watcher = start();
+    await flush();
+    tick();
+    const asked = watcher.newer();
+    released[0]!(said('"b"'));
+    expect(await asked).toBe(true);
+  });
+});
+
 describe('hearing the version over the live connection', () => {
   it('PLT-6: knows at once when the server hands out another version, and says so on a tab in view', async () => {
     answers = [said('"a"')];

@@ -37,14 +37,19 @@ export interface PullDeps {
   canStart(target: EventTarget | null): boolean;
   /** True while a reload would lose something: files waiting to be sent, a message being changed. */
   busy(): boolean;
+  /** Whether a newer version of Gom exists: only then does a pull reload. */
+  newer(): Promise<boolean>;
+  /** Fetches the list again, in the page. */
+  refresh(): Promise<void>;
   reload(): void;
   later(fn: () => void, ms: number): void;
 }
 
 /**
- * Pull down to reload: a finger that drags the list down from its top brings a circle with it; let go once it is far enough
- * (`PULL_READY`) and the page reloads, as "Tải lại" on the update bar does (typed words are kept). When that would lose something
- * it says so and stays. A finger that first moves up or sideways is scrolling, not pulling.
+ * Pull down to refresh: a finger that drags the list down from its top brings a circle with it; let go once it is far enough
+ * (`PULL_READY`) and the list is fetched again in the page, the circle spinning meanwhile. Only when a newer version exists does
+ * the page reload, as "Tải lại" on the update bar does (typed words are kept); when that would lose something it says so and stays.
+ * A finger that first moves up or sideways is scrolling, not pulling.
  */
 export function attachPull(deps: PullDeps): void {
   let start: { x: number; y: number } | null = null;
@@ -120,17 +125,24 @@ export function attachPull(deps: PullDeps): void {
       stop();
       return;
     }
-    if (deps.busy()) {
-      stop();
-      const mine = ++refusals;
-      draw('refused');
-      deps.later(() => { if (mine === refusals) draw('idle'); }, REFUSAL_MS);
-      return;
-    }
     draw('reloading');
     stop();
-    deps.reload();
+    void release(drawn);
   };
+
+  /** `mine` is the circle this pull drew: a later pull's circle is not taken away. */
+  async function release(mine: number): Promise<void> {
+    // Both at once: the list is there as soon as it can be, whatever the question about the version takes.
+    const fetched = deps.refresh().catch(() => undefined);
+    const newer = await deps.newer();
+    if (newer && !deps.busy()) { deps.reload(); return; }
+    await fetched;
+    if (newer) {
+      const refusal = ++refusals;
+      draw('refused');
+      deps.later(() => { if (refusal === refusals) draw('idle'); }, REFUSAL_MS);
+    } else if (mine === drawn) draw('idle');
+  }
   deps.area.addEventListener('touchend', () => end(false));
   deps.area.addEventListener('touchcancel', () => end(true));
 }

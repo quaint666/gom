@@ -38,6 +38,7 @@ export function errorText(failure: Failure): string {
     case 'two_step_required': return say.errors.twoStepRequired;
     case 'recovery_key': return say.keys.notPassword;
     case 'chat_blocked': return say.errors.chatBlocked;
+    case 'location_stays': return say.errors.locationStays;
     case 'invalid_key_data': return say.errors.invalidKeyData;
     case 'keys_exist': return say.errors.keysExist;
     case 'no_keys': return say.errors.noKeys;

@@ -15,7 +15,7 @@ const picture = (attachments: HeldAttachment[], body = ''): ChatMessage => ({ ..
 /** The opened pictures: `ready` says what each is shown from. */
 function opened(ready: (id: string, small: boolean) => string | null | false = (id, small) => `blob:${id}${small ? '-small' : ''}`) {
   let changed = () => {};
-  const files = { url: vi.fn((a: HeldAttachment, small: boolean) => ready(a.id, small)), keep: vi.fn<SealedFiles['keep']>(), listen: (run: () => void) => { changed = run; } };
+  const files = { url: vi.fn((a: HeldAttachment, small: boolean) => ready(a.id, small)), opened: () => undefined, open: async () => false as const, keep: vi.fn<SealedFiles['keep']>(), listen: (run: () => void) => { changed = run; } };
   return { files, came: async () => { changed(); await flush(); } };
 }
 
@@ -60,7 +60,7 @@ describe('a picture in an encrypted chat', () => {
       { id: 'b', kind: 'video', name: '', size: 32, width: null, height: null, sealed: null },
       { id: 'c', kind: 'file', name: '', size: 32, width: null, height: null, sealed: null },
     ];
-    const { root } = await page(picture(videos), { ...files, url: () => false });
+    const { root } = await page(picture(videos), { ...files, url: () => false, opened: () => false as const });
     expect(root.querySelectorAll('[data-cannot-open]')).toHaveLength(3);
     expect(addresses(root).filter((x) => x.includes('/api/attachments'))).toEqual([]);
   });

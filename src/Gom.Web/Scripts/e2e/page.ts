@@ -13,7 +13,9 @@ import { firstChars } from '../chars.js';
 import { sealBlob } from './blob.js';
 import type { FileRef, SealedPart } from './box.js';
 import { createFiles, type SealedFiles } from './files.js';
-import { canvasDraw, preparePicture, type Draw } from './pictures.js';
+import { prepareMedia, type Media } from './media.js';
+import { pictureType } from './pictureinfo.js';
+import { canvasDraw, preparePicture, type Draw, type Picture } from './pictures.js';
 import { toBase64 } from '../keys/crypto.js';
 import { searchOpened } from './search.js';
 import { createSession, type Opened, type Session } from './session.js';
@@ -121,25 +123,37 @@ export function wrap(api: Api, session: Session | null, unreadable: string, wait
     })));
   }
 
+  /** A picture, a video or a file, as what is sealed of it; a picture is known by its first bytes, whatever its name. */
+  async function ready(file: File, poster: Blob | null): Promise<(Media | Picture & { kind: 'image' }) | ErrorCode> {
+    if (pictureType(new Uint8Array(await file.slice(0, 16).arrayBuffer())) === null) return prepareMedia(file, poster, limits(), draw);
+    const picture = await preparePicture(file, limits(), draw);
+    return typeof picture === 'string' ? picture : { ...picture, kind: 'image' };
+  }
+
   /**
-   * A picture for an encrypted chat: made ready and sealed on this device, sent up as bytes nothing else reads, its small version
+   * A file for an encrypted chat: made ready and sealed on this device, sent up as bytes nothing else reads, its small version
    * after it (E2E-73). What comes back holds what opens it, to go inside the message.
    */
-  async function sendPicture(conversation: string, file: File, onProgress: (fraction: number) => void): Promise<Result<HeldAttachment>> {
-    const picture = await preparePicture(file, limits(), draw);
-    if (typeof picture === 'string') return refused(picture);
-    const [main, small] = [await sealBlob(picture.main), await sealBlob(picture.small)];
-    const up = await api.uploadSealed(conversation, 'image', new Blob([main.sealed]), onProgress);
+  async function sendFile(conversation: string, file: File, onProgress: (fraction: number) => void, poster: Blob | null): Promise<Result<HeldAttachment>> {
+    const made = await ready(file, poster);
+    if (typeof made === 'string') return refused(made);
+    const main = await sealBlob(made.main);
+    const small = made.small === undefined ? undefined : await sealBlob(made.small);
+    const up = await api.uploadSealed(conversation, made.kind, new Blob([main.sealed]), onProgress);
     if (!up.ok) return up;
-    const poster = await api.setPoster(up.data.id, new Blob([small.sealed]));
-    if (!poster.ok) return poster;
+    if (small !== undefined) {
+      const sent = await api.setPoster(up.data.id, new Blob([small.sealed]));
+      if (!sent.ok) return sent;
+    }
     const part = (blob: typeof main, n: number): SealedPart => ({ k: toBase64(blob.key), sha: toBase64(blob.sha), n });
     const ref: FileRef = {
-      id: up.data.id, kind: 'image', name: picture.name, ...part(main, picture.main.length), w: picture.width, h: picture.height,
-      ...(picture.anim ? { anim: true } : {}), t: part(small, picture.small.length),
+      id: up.data.id, kind: made.kind, name: made.name, ...part(main, made.main.length),
+      ...(made.width === undefined ? {} : { w: made.width }), ...(made.height === undefined ? {} : { h: made.height }),
+      ...('durationMs' in made && made.durationMs !== undefined ? { ms: made.durationMs } : {}), ...('anim' in made && made.anim ? { anim: true } : {}),
+      ...(small === undefined ? {} : { t: part(small, made.small!.length) }),
     };
-    files.seed(ref.id, false, picture.main);
-    files.seed(ref.id, true, picture.small);
+    files.seed(ref.id, false, made.main, made.kind);
+    if (made.small !== undefined) files.seed(ref.id, true, made.small);
     return { ok: true, data: { ...described([up.data], [ref])[0]! } };
   }
 
@@ -155,9 +169,9 @@ export function wrap(api: Api, session: Session | null, unreadable: string, wait
   const wrapped: Api = {
     ...api,
     conversations,
-    upload: async (conversation, file, onProgress) => {
+    upload: async (conversation, file, onProgress, poster) => {
       if (!await isDirect(conversation)) return api.upload(conversation, file, onProgress);
-      return session === null ? refused('chat_encrypted') : sendPicture(conversation, file as File, onProgress);
+      return session === null ? refused('chat_encrypted') : sendFile(conversation, file as File, onProgress, poster ?? null);
     },
     media: async (conversation, kind, before, to) => map(await api.media(conversation, kind, before, to), async (d) => {
       const opened = new Map((await Promise.all((d.messages ?? []).map(async (m) => {

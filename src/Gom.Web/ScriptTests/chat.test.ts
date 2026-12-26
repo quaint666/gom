@@ -1064,6 +1064,9 @@ describe('chat: scrolling', () => {
 });
 
 
+/** The page draws, then the second it gives a lost connection to come back runs out. */
+const secondPasses = async (h: Harness): Promise<void> => { await flush(); h.timers.filter((t) => t.ms === 1000 && t.live).forEach((t) => t.fn()); await flush(); };
+
 describe('chat: the connection banner', () => {
   const chats = [chat(C1, 'Minh')];
 
@@ -1073,7 +1076,7 @@ describe('chat: the connection banner', () => {
     expect(root.querySelector('.warn')).toBeNull();
 
     h.handlers().state(false);
-    await flush();
+    await secondPasses(h);
     expect(text(root.querySelector('.warn')!)).toContain('Mất kết nối');
     expect(root.querySelector('.warn')!.getAttribute('role')).toBe('status');
 
@@ -1082,11 +1085,41 @@ describe('chat: the connection banner', () => {
     expect(root.querySelector('.warn')).toBeNull();
   });
 
+  it('PLT-5: says nothing when the connection is back within 1 second', async () => {
+    const h = start({ path: `/c/${C1}`, chats, history: { [C1]: [msg(1, 'minh')] } });
+    await flush();
+
+    h.handlers().state(false);
+    await flush();
+    expect(root.querySelector('.warn')).toBeNull();
+    const second = h.timers.find((t) => t.ms === 1000 && t.live)!;
+
+    h.handlers().state(true);
+    await flush();
+    second.fn();
+    await flush();
+    expect(root.querySelector('.warn')).toBeNull();
+  });
+
+  it('PLT-5: counts the second again when the page comes back into view, so a bar raised while away does not show at once', async () => {
+    const h = start({ path: `/c/${C1}`, chats, history: { [C1]: [msg(1, 'minh')] } });
+    await flush();
+    h.handlers().state(false);
+    await secondPasses(h);
+    expect(root.querySelector('.warn')).not.toBeNull();
+
+    document.dispatchEvent(new Event('visibilitychange'));
+    await flush();
+    expect(root.querySelector('.warn')).toBeNull();
+    await secondPasses(h);
+    expect(root.querySelector('.warn')).not.toBeNull();
+  });
+
   it('PLT-5: is one bar across the whole window, above both panes, not one in each pane', async () => {
     const h = start({ path: `/c/${C1}`, chats, history: { [C1]: [msg(1, 'minh')] } });
     await flush();
     h.handlers().state(false);
-    await flush();
+    await secondPasses(h);
     expect(root.querySelectorAll('.warn')).toHaveLength(1);
     expect(root.querySelector('.chat > .warn')).not.toBeNull();
     expect(root.querySelector('.list-pane .warn, .thread-pane .warn')).toBeNull();
@@ -1096,7 +1129,7 @@ describe('chat: the connection banner', () => {
     const h = start({ chats });
     await flush();
     h.handlers().state(false);
-    await flush();
+    await secondPasses(h);
     expect(root.querySelectorAll('.chat > .warn')).toHaveLength(1);
   });
 
@@ -1104,13 +1137,13 @@ describe('chat: the connection banner', () => {
     const h = start({ chats });
     await flush();
     h.handlers().state(false);
-    await flush();
+    await secondPasses(h);
     h.live.retryNow.mockClear();
     (root.querySelector('.warn [data-retry]') as HTMLElement).click();
     expect(h.live.retryNow).toHaveBeenCalledOnce();
   });
 
-  it('PLT-5: shows at once when the browser says it is offline, before the socket has noticed, and goes when it is back', async () => {
+  it('PLT-5: shows when the browser says it has been offline for a second, before the socket has noticed, and goes when it is back', async () => {
     const online = vi.spyOn(navigator, 'onLine', 'get');
     try {
       const h = start({ chats });
@@ -1118,7 +1151,7 @@ describe('chat: the connection banner', () => {
       expect(root.querySelector('.warn')).toBeNull();
       online.mockReturnValue(false);
       dispatchEvent(new Event('offline'));
-      await flush();
+      await secondPasses(h);
       expect(root.querySelector('.warn')).not.toBeNull();
       online.mockReturnValue(true);
       dispatchEvent(new Event('online'));
@@ -1310,7 +1343,7 @@ describe('chat: sending while the connection is bad', () => {
     const h = open();
     await flush();
     h.handlers().state(false);
-    await flush();
+    await secondPasses(h);
     expect(root.querySelector('.warn')).not.toBeNull();
     h.handlers().tooOld!();
     await flush();
@@ -8963,5 +8996,33 @@ describe('chat: reporting to the owner', () => {
     await menuOf('id2');
     expect(root.querySelector('button[data-hide]')).not.toBeNull();
     expect(root.querySelector('button[data-report]')).toBeNull();
+  });
+});
+
+describe('chat: pulled down', () => {
+  it('PLT-24: fetches the list again, in the page', async () => {
+    let pulled: () => Promise<void> = async () => { throw new Error('not handed over'); };
+    const chats = [chat(C1, 'Minh')];
+    const h = start({ chats, pullFetch: (f) => { pulled = f; } });
+    await flush();
+    chats.push(chat(C2, 'Lan'));
+
+    await pulled();
+    await flush();
+    expect(rows()).toHaveLength(2);
+    expect(h.live.retryNow).toHaveBeenCalled();
+  });
+
+  it('PLT-24: starts the page over when it could not be loaded at first', async () => {
+    let pulled: () => Promise<void> = async () => { throw new Error('not handed over'); };
+    const reachable = { value: false };
+    start({ chats: [chat(C1, 'Minh')], pullFetch: (f) => { pulled = f; }, api: { me: vi.fn(async () => reachable.value ? ok(me) : fail('network', 0)) } });
+    await flush();
+    expect(rows()).toHaveLength(0);
+    reachable.value = true;
+
+    await pulled();
+    await flush();
+    expect(rows()).toHaveLength(1);
   });
 });

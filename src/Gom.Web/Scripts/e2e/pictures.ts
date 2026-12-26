@@ -40,12 +40,12 @@ export type PictureLimits = Pick<Limits, 'imageBytes' | 'animatedBytes' | 'image
 const named = (name: string, extension: string): string => `${name.replace(/\.[^./\\]*$/, '') || 'image'}.${extension}`;
 
 /**
- * The picture, or why it is not sent. A file that is not a picture by its first bytes is refused with "chat_encrypted": only pictures
- * go into an encrypted chat so far. The limits are the server's, never past what a receiving device shows.
+ * The picture, or why it is not sent. A file that is not a picture by its first bytes is media.ts's (refused here). The limits are the
+ * server's, never past what a receiving device shows.
  */
 export async function preparePicture(file: File, limits: PictureLimits, draw: Draw = canvasDraw): Promise<Picture | ErrorCode> {
   // The first bytes say what it is, before the whole of it is read.
-  if (pictureType(new Uint8Array(await file.slice(0, 16).arrayBuffer())) === null) return 'chat_encrypted';
+  if (pictureType(new Uint8Array(await file.slice(0, 16).arrayBuffer())) === null) return 'invalid_image';
   if (file.size > Math.min(limits.imageBytes, CEILING.bytes)) return 'too_large';
   const bytes = new Uint8Array(await file.arrayBuffer());
   const info = pictureInfo(bytes);

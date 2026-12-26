@@ -65,7 +65,14 @@ suite at step 1, and hands both members each other's public account keys and dev
 a step adds is really that person's is checked by the members' devices against the account key. Each step also says which devices
 are in the group; once one of them is removed or retired the keys are **out of date** until a step leaves it out.
 
-**Which group it is.** A group's id is its chat's: a welcome or group information made for another chat is refused.
+**Which group it is.** A group's id is its chat's: a welcome or group information made for another chat is refused. A one-to-one
+chat's group has nothing in its context, and a step or group that puts something there is refused (E2E-101).
+
+**Never backwards.** The libraries cannot tell an old welcome or old group information from a new one, so a device joins only at a
+key number past the last it held (E2E-102).
+
+**Joining again.** A device that is in the tree already, as when its welcome has been deleted, adds itself in its old place (an
+external commit with resync).
 
 **Who is in it (2026-12-25).** A device takes the server's list only when it is two people, itself and the one first seen for that
 chat; otherwise nothing is added, pinned, handed or sealed. Who was first seen travels with that person's sealed pin, so the
@@ -289,7 +296,7 @@ a message, a reaction, a key step or a handover leaves their public keys behind,
 write before the pages can give it keys. From then the server refuses there readable words, stickers, reactions (taking one away is
 still allowed), edits, readable files and copies.
 
-**A group's keys on the server (2026-12-26; no client makes them yet).** A step says who it is for (`people`); the server cannot read
+**A group's keys on the server (2026-12-26; no page makes them yet).** A step says who it is for (`people`); the server cannot read
 the signed list inside the group, so it holds what the step's maker says. It takes a group's step only from a member the step before
 listed (anyone for the first). A device in the keys may list any current members and their devices; a device joining by itself (one not
 in them) lists the same people and no device but those already there and its own. No step holds more than
@@ -300,6 +307,29 @@ welcomes made after they joined. Each of their devices is marked `wanted`: in us
 `Encryption__UnusedDeviceDays` (30), at most 5 a person, those in the keys first and then the latest used; a key package is given only
 for a wanted device not yet in the keys. `stepAt` is when the newest step was made, for the refresh after 7 days. A sealed message's
 mentions and "@all" travel beside it, and its notification offers no Reply.
+
+**A group's keys on a device (web, 2026-12-26; no page calls it yet).** `Scripts/e2e/group.ts` brings a device up to a group's
+keys. It is left out of the page until people who come in can also be let in: a group given keys refuses readable things, and
+someone not yet listed could neither read nor write there.
+
+- **The member list** (`list.ts`) is group context extension `0xF0A0` (private use). Data: `0x01`, base (u32), count (u16), then for
+  each person by ascending id: id (16 bytes, its hex digits in order), key length (1 byte, 0 or 32), account key, first key number
+  (u32), all big-endian. The group's `required_capabilities` is exactly `[0xF0A0]` (no proposal or credential types), every
+  device's key package says it has it, and the context holds nothing else. `key number = base + epoch + 1`; base 0 for a chat's
+  first group. `tests/vectors/group-keys.json` holds the list's bytes and group information to take and to refuse.
+- **Checks** (`rules.ts`), before a step or an offered group is kept, also for a step that takes the checking device out: a
+  member's commit only adds, removes and replaces the list; a device joining by itself changes no extension and takes out at most a
+  place of its own person; every device is of a listed person and certified under the listed key (one already there also under an
+  earlier key); the base and an entry's first number never change, a new entry's is the step's; a member's key in the list changes
+  only to one the server gives or this device has pinned, never to none.
+- **Catching up.** The first device to need keys lists every member the server names and is told who they are. A person with no
+  keys yet is listed without one, and the next step of a member's device writes it. A step is made when the server calls the keys
+  out of date, when a wanted device of a listed person is missing (25 adds a step), or when the list must change: someone gone is
+  taken off with their devices in the same step. A device whose person is not listed with the key it holds sends nothing and is
+  told it waits, as is one past the limit of 5. A verified person's changed key: the step is applied, and nothing is made or
+  sealed. A device from before its person left drops what it held and joins anew.
+- Not built here: letting someone in, the lines in the chat, approving from a group, the 7-day refresh, handover, joining again
+  when a device cannot follow, and taking a new start (a restart is refused).
 
 **Starting the keys again (server, 2026-12-26; no client does yet).** One bad step (junk from a member's device) would otherwise
 stop a chat for good: nobody can follow it, and the server cannot tell. A step with `restart: true` is a new MLS group of the
@@ -328,7 +358,7 @@ take it is each device's to check. Two at once: the server takes one.
 - **Welcomes** are deleted `Encryption__WelcomeDays` (83) after their step, hourly. A device that missed one joins by itself from the
   group information.
 
-**Sealed files (server built 2026-12-26; the page seals pictures).** An upload says `sealed=true` and its kind, and is streamed to disk:
+**Sealed files (2026-12-26).** An upload says `sealed=true` and its kind, and is streamed to disk:
 no name, type, shape or length is kept, and the size may be the kind's limit plus one 16-byte tag for each 64 KiB begun. A sealed
 picture or video takes one sealed small version, stored unread. A sealed message names its sealed uploads, and its sealed words may be
 1,200 bytes longer for each file a message may carry, for the list of their keys, names and shapes. The media list carries the messages
@@ -358,13 +388,21 @@ key made from the content key that the message's own key does not give, so a rep
 (100 files, 256 MiB each) rather than the server's sending limits, which may be lowered later). A
 message still waiting to be sent keeps its file keys in the browser's outbox, and goes only sealed. Both clients make the same
 bytes: `tests/vectors/encrypted-files.json`.
-**Pictures (2026-12-26).** In an encrypted chat the plus button offers pictures. The device makes one ready as the server does a
+**Pictures (2026-12-26).** The device makes one ready as the server does a
 readable one: a still picture is drawn again on a canvas (turned upright, scaled, WebP or JPEG), a moving one keeps its frames with
 everything else taken out, as the server takes it out (`Scripts/e2e/pictures.ts`, `strip.ts`, `tests/vectors/moving-pictures.json`).
-What is not a picture by its first bytes is not sent. A received one is fetched sealed, checked, opened, and refused if it is over
+A received one is fetched sealed, checked, opened, and refused if it is over
 60 million pixels, 1,000 frames or 150 million pixels over all frames, then shown from a `blob:` address held in the page's memory only,
 and let go when no message on the page holds it (`Scripts/e2e/files.ts`). The server cannot check any of this.
-**Not built yet:** video, voice and files in an encrypted chat; forwarding a sealed picture; opening a message for its notification
+**Video, voice and files (2026-12-26).** A video is converted as in any chat, then an MP4 is cleaned on the device as the server
+cleans one it can read, with the times it was made and changed zeroed too (`Scripts/e2e/mp4.ts`, `tests/vectors/mp4-location.json`).
+One that cannot be cleaned is not sent: a video that stayed WebM, Matroska or another format, an MP4 the cleaning cannot walk, a
+file that says it is an MP4 video and cannot be read as one, and HEIC, AVIF or TIFF photos. Anything else is a file as it is
+(`media.ts`); its still picture is drawn again small and sealed beside it. Nothing of a received video or file is fetched until it
+is asked for; it is then opened whole, held in memory under a `blob:` address whose type comes from its first bytes alone (MP4,
+a sound of the list, else bytes to save: `sniff.ts`), and played or saved from there (`Scripts/chat/sealedmedia.tsx`). It is let
+go as a picture is, also when the person is no longer in the chat; a new page holds nothing.
+**Not built yet:** forwarding a sealed file; opening a message for its notification
 in the Android app.
 
 ## 8. What changes
@@ -372,8 +410,8 @@ in the Android app.
 - **Server:** tables for account keys, devices, key packages, MLS steps and group information, and wrapped backups; messages gain
   ciphertext, key number, device and signature, with an empty body; link requests are held in memory; answers to new-sign-in notices are kept. Search, previews and push words
   are left to earlier messages only.
-- **Page:** the MLS library, loaded as a separate file, `e2e.js` (the main script is about 193 KB compressed against the build's limit
-  of 194,000 bytes, `build.mjs` **[verified 2026-12-26, local build]**); keys in IndexedDB; drawing and scanning QR codes (`qr`);
+- **Page:** the MLS library, loaded as a separate file, `e2e.js` (the main script is about 194 KB compressed against the build's limit
+  of 195,000 bytes, `build.mjs` **[verified 2026-12-26, local build]**); keys in IndexedDB; drawing and scanning QR codes (`qr`);
   the camera (the content policy and `Permissions-Policy` already allow Gom's own pages); no `'wasm-unsafe-eval'`, since the library
   chosen is not WebAssembly (section 10); `/privacy` says what the server keeps.
 - **Android:** the web view lets Gom's own pages use the camera (the app already has the permission, for calls; **built**, video only,

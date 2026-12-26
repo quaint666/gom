@@ -185,6 +185,7 @@ export const vi = {
     linkGone: 'Mã này đã hết hạn hoặc đã được dùng. Hãy tạo mã mới trên thiết bị kia.',
     keysStale: 'Khóa của trò chuyện vừa đổi. Hãy thử lại.',
     chatBlocked: 'Chưa gửi: một khóa hoặc thiết bị trong trò chuyện này không được xác nhận.',
+    locationStays: 'Thiết bị này không gỡ được vị trí và thời gian khỏi video, nên chưa gửi.',
     chatEncrypted: 'Trò chuyện này được mã hóa: chưa gửi được thứ này ở đây.',
     revisionTaken: 'Tin nhắn vừa được sửa trên thiết bị khác. Hãy thử lại.',
     stepTaken: 'Thiết bị khác vừa làm trước. Hãy thử lại.',

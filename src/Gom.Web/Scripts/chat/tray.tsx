@@ -1,6 +1,6 @@
 import type { Attachment } from '../api.js';
 import * as icons from '../view/icons.js';
-import { pictureProps, pictureSrc } from './picture.js';
+import { isSealed, pictureProps, pictureSrc } from './picture.js';
 import { limits } from '../limits.js';
 import { say } from '../say.js';
 import { errorText, tooManyAttachments } from '../text.js';
@@ -32,7 +32,7 @@ const mp4Name = (name: string): string => `${(name || 'video').replace(/\.[^./]*
 /** What the tray needs from the page around it. */
 export interface TrayContext {
   openId(): string | null;
-  /** An encrypted conversation: pictures are sealed on this device. */
+  /** An encrypted conversation: what is chosen is sealed on this device. */
   sealed(conversation: string): boolean;
   thread(conversation: string): Thread;
   note(words: string): void;
@@ -119,17 +119,17 @@ export function createTray(page: Page, chat: TrayContext) {
 
   async function uploadOne(id: string, t: Thread, key: number): Promise<void> {
     const chosen = held(t, key)!;
-    // A video is not sent into an encrypted chat: it is refused as it is, not made smaller first.
-    if (!chosen.prepared && isVideoFile(chosen.file!) && !chat.sealed(id)) {
+    if (!chosen.prepared && isVideoFile(chosen.file!)) {
       if (!await prepare(t, key)) { pumpTray(id); return; }
       if (held(t, key) === undefined) { pumpTray(id); return; }
     }
     change(t, key, { state: 'uploading', progress: 0 });
-    const result = await api.upload(id, held(t, key)!.file!, progressOf(t, key));
+    const { file, poster } = held(t, key)!;
+    const result = await api.upload(id, file!, progressOf(t, key), poster);
     const item = held(t, key);
     if (item === undefined) { pumpTray(id); return; }   // taken out while it was going up
-    // A video's still picture follows it; without one it still plays (it shows nothing until then).
-    if (result.ok && result.data.kind === 'video' && item.poster) await api.setPoster(result.data.id, item.poster);
+    // A video's still picture follows it; without one it still plays (it shows nothing until then). A sealed one went with its video.
+    if (result.ok && result.data.kind === 'video' && item.poster && !isSealed(result.data)) await api.setPoster(result.data.id, item.poster);
     if (result.ok && item.voice) {
       t.tray = t.tray.filter((x) => x.key !== key);
       pumpTray(id);
