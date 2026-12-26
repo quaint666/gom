@@ -1,5 +1,15 @@
 package io.github.quaint666.gom.core.screens
 
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.ActivityResultRegistryOwner
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.core.app.ActivityOptionsCompat
+import org.junit.Assert.assertEquals
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -46,9 +56,12 @@ class VideoTest {
     @After
     fun stop() = phone.close()
 
-    private fun open() {
+    private fun open(answers: ActivityResultRegistryOwner? = null) {
         val gom = phone.gom()
-        screen.setContent { GomScreens(gom, browse = {}, update = {}) }
+        screen.setContent {
+            val app = @Composable { GomScreens(gom, browse = {}, update = {}) }
+            if (answers == null) app() else CompositionLocalProvider(LocalActivityResultRegistryOwner provides answers) { app() }
+        }
         screen.await("the last one")
         screen.onNode(hasText("Lan") and hasClickAction()).performClick()
         screen.waitUntil(10_000) { there(TILE) }
@@ -67,6 +80,26 @@ class VideoTest {
 
         screen.await("Cannot play on this device. Download it to watch.")
         screen.waitUntil(10_000) { there("Save to device") }
+    }
+
+    // Requirement: MED-28
+    @Test
+    fun the_picture_chooser_offers_every_picture_and_video() {
+        val asked = mutableListOf<Any?>()
+        open(object : ActivityResultRegistryOwner {
+            override val activityResultRegistry = object : ActivityResultRegistry() {
+                override fun <I, O> onLaunch(requestCode: Int, contract: ActivityResultContract<I, O>, input: I,
+                    options: ActivityOptionsCompat?) {
+                    asked.add(input)
+                }
+            }
+        })
+
+        press("Attach a file")
+        screen.tap("Send pictures or videos")
+
+        screen.waitUntil(10_000) { asked.isNotEmpty() }
+        assertEquals(ActivityResultContracts.PickVisualMedia.ImageAndVideo, (asked.single() as PickVisualMediaRequest).mediaType)
     }
 
     // Requirement: MED-37

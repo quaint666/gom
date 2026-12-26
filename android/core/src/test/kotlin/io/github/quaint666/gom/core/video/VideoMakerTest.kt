@@ -1,6 +1,8 @@
 package io.github.quaint666.gom.core.video
 
 import java.io.File
+import java.util.Base64
+import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -80,6 +82,22 @@ class VideoMakerTest {
 
         codec.facts = VideoFacts(1920, 1080, 600.0, true)
         assertEquals(Ready.Refused("video_too_large"), make(source(mp4(200_000)), most = 100_000))
+    }
+
+    // Requirement: SEC-26
+    @Test
+    fun a_picked_mp4_that_goes_as_it_is_loses_its_location_and_one_that_keeps_it_is_refused() {
+        codec.made = null
+        val cases = JSONObject(File("../../tests/vectors/mp4-location.json").readText()).getJSONArray("cases")
+        for (index in 0 until cases.length()) {
+            val case = cases.getJSONObject(index)
+            val says = case.getString("says")
+
+            val ready = make(source(Base64.getDecoder().decode(case.getString("given"))))
+
+            if (case.isNull("client")) assertEquals(says, Ready.Refused("location_stays"), ready)
+            else assertArrayEquals(says, Base64.getDecoder().decode(case.getString("client")), out.readBytes())
+        }
     }
 
     // Requirement: SEC-30
