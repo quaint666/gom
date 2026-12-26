@@ -36,7 +36,8 @@ class StreamedVideo(private val attachments: AttachmentPictures, private val id:
 
     @Synchronized
     override fun getSize(): Long {
-        if (total < 0) pieces[0L] ?: ask(0)
+        // The first piece tells the size.
+        if (total < 0 && pieces[0L] == null) ask(0)
         return total
     }
 
