@@ -142,7 +142,7 @@ public class EncryptedMessageTests(EncryptionAppFixture app) : IClassFixture<Enc
 
     [Fact]
     [Trait("Requirement", "E2E-41")]
-    public async Task No_message_of_an_encrypted_chat_is_edited_and_taking_one_back_erases_it()
+    public async Task Readable_words_never_edit_a_message_of_an_encrypted_chat_and_taking_one_back_erases_it()
     {
         var (a, b, chat) = await Keyed.Pair(app);
         var older = await Older(a, chat);

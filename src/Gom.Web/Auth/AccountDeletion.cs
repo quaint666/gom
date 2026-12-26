@@ -103,8 +103,13 @@ public static class AccountDeletion
             await db.Attachments.Where(a => a.UploaderId == me && a.MessageId == null).ExecuteDeleteAsync(ct);
             await db.Links.Where(l => (l.CreatedBy == me || l.TargetUserId == me) && l.ConsumedAt == null && l.RevokedAt == null)
                 .ExecuteUpdateAsync(s => s.SetProperty(l => l.RevokedAt, (DateTimeOffset?)now), ct);
-            // Someone whose encrypted messages stay keeps the public halves, retired, so those can still be checked; else they go too.
-            var signed = await db.Messages.AnyAsync(m => m.SenderId == me && m.KeyNumber != null, ct);
+            // Someone who signed anything others still keep (a message or reaction, a key step, a handover) keeps the public halves,
+            // retired, so it can still be checked; else they go too.
+            var devices = db.Devices.Where(d => d.UserId == me).Select(d => d.Id);
+            var signed = await db.Messages.AnyAsync(m => m.SenderId == me && m.KeyNumber != null, ct)
+                || await db.SealedReactions.AnyAsync(r => r.UserId == me, ct)
+                || await db.KeySteps.AnyAsync(s => devices.Contains(s.DeviceId), ct)
+                || await db.KeyHandovers.AnyAsync(h => h.UserId != me && devices.Contains(h.DeviceId), ct);
             if (signed)
             {
                 await db.Database.ExecuteSqlAsync($"INSERT INTO retired_account_keys (user_id, generation, public_key, created_at, retired_at) SELECT user_id, generation, public_key, created_at, {now} FROM account_keys WHERE user_id = {me}", ct);

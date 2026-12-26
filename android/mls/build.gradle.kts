@@ -1,7 +1,8 @@
 import com.android.build.api.dsl.ManagedVirtualDevice
 import javax.inject.Inject
 
-// Gom's MLS library: the Rust crate in rust/, built for the phones' processor (arm64) and the emulator's (x86_64), with the Kotlin
+// Gom's MLS library: the Rust crate in rust/, built for the phones' processors (arm64, and 32-bit
+// ARM) and the emulator's (x86_64), with the Kotlin
 // that UniFFI writes for it. Needs rustup (rust/rust-toolchain.toml says which Rust) and the NDK named in libs.versions.toml.
 plugins {
     alias(libs.plugins.android.library)
@@ -79,11 +80,16 @@ abstract class CargoLibraries : CargoTask {
     @TaskAction
     fun build() {
         val clang = ndk.get().asFile.resolve("toolchains/llvm/prebuilt/linux-x86_64/bin")
-        for ((abi, target) in listOf("arm64-v8a" to "aarch64-linux-android", "x86_64" to "x86_64-linux-android")) {
+        // Android's name for the processor, Rust's, and the NDK's clang, which spells 32-bit ARM its own way.
+        for ((abi, target, compiler) in listOf(
+            Triple("arm64-v8a", "aarch64-linux-android", "aarch64-linux-android"),
+            Triple("armeabi-v7a", "armv7-linux-androideabi", "armv7a-linux-androideabi"),
+            Triple("x86_64", "x86_64-linux-android", "x86_64-linux-android"),
+        )) {
             val linker = "CARGO_TARGET_${target.uppercase().replace('-', '_')}_LINKER"
             cargo(
                 "build", "--release", "--locked", "--lib", "--target", target,
-                environment = mapOf(linker to clang.resolve("$target${minSdk.get()}-clang").path),
+                environment = mapOf(linker to clang.resolve("$compiler${minSdk.get()}-clang").path),
             )
             built("$target/release/libgom_mls.so").copyTo(out.get().asFile.resolve("$abi/libgom_mls.so"), overwrite = true)
         }

@@ -1,4 +1,4 @@
-import type { Attachment, ChatEvent, Failure, User } from '../api.js';
+import type { Attachment, ChatEvent, Failure, HeldAttachment, User } from '../api.js';
 import type { ChatDeps, OutboxItem } from '../pages/chat.js';
 import type { Page } from './page.js';
 import type { Shown } from './model.js';
@@ -74,7 +74,10 @@ export function createOutbox(page: Page, chat: OutboxContext) {
         if (p === undefined) return;
         setPending(t, p.clientId, 'sending');
         const files = p.attachments?.map((a) => a.id) ?? [];
-        const result = p.sticker ? await api.sendSticker(id, p.clientId, p.sticker, p.reply?.id)
+        // Files of an encrypted chat carry their keys, which go sealed inside the message and never as they are.
+        const sealed = (p.attachments as HeldAttachment[] | undefined)?.flatMap((a) => (a.sealed ? [a.sealed] : [])) ?? [];
+        const result = sealed.length > 0 ? await api.sendFiles(id, p.clientId, p.body, sealed, p.reply?.id)
+          : p.sticker ? await api.sendSticker(id, p.clientId, p.sticker, p.reply?.id)
           : p.noMentions ? await api.send(id, p.clientId, p.body, p.reply?.id, files.length > 0 ? files : undefined, undefined, true)
           : p.mentions && p.mentions.length > 0 ? await api.send(id, p.clientId, p.body, p.reply?.id, files.length > 0 ? files : undefined, p.mentions)
           : files.length > 0 ? await api.send(id, p.clientId, p.body, p.reply?.id, files) : await api.send(id, p.clientId, p.body, p.reply?.id);

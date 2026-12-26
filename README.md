@@ -82,7 +82,7 @@ Then open http://127.0.0.1:5080 and sign in. Uploads, notifications, calls and e
 | Running it on a server (proxies, limits, backups) | [`docs/operations.md`](docs/operations.md) |
 | Building the Android app | [`docs/android.md`](docs/android.md) |
 | Getting, building and understanding the Linux app | [`docs/desktop.md`](docs/desktop.md) |
-| How end-to-end encryption is planned (not built yet) | [`docs/encryption.md`](docs/encryption.md) |
+| How end-to-end encryption works, and how much of it is built (off unless `Encryption__Enabled`) | [`docs/encryption.md`](docs/encryption.md) |
 | What a tester should try on the current release | [`docs/testing.md`](docs/testing.md) |
 | How voice calls work, and why | [`docs/voice-calls.md`](docs/voice-calls.md) |
 | The version number, how a release is made, what each brought | [`docs/releases.md`](docs/releases.md) |
