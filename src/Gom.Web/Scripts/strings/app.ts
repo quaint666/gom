@@ -12,6 +12,10 @@ export const vi = {
     phoneFailed: 'Không bật được thông báo. Hãy thử lại.',
     replyWaits: 'chưa gửi, Gom sẽ gửi khi bạn mở lại',
   },
+  settings: {
+    /** Under an owner's row of the Android app's Settings whose part is the web's. */
+    opensInBrowser: 'Mở trong trình duyệt',
+  },
 };
 
 export const en: typeof vi = {
@@ -23,5 +27,9 @@ export const en: typeof vi = {
     phoneSettings: 'Open Android’s settings',
     phoneFailed: 'Could not turn notifications on. Try again.',
     replyWaits: 'not sent, Gom sends it when you open the app',
+  },
+  settings: {
+    /** Under an owner's row of the Android app's Settings whose part is the web's. */
+    opensInBrowser: 'Opens in the browser',
   },
 };

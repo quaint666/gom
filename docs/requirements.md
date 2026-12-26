@@ -75,8 +75,8 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - INV-6  Everyone who joins by a link or an approval MUST be a friend of the owner. (D 2026-11-24, D 2026-11-25)
 - INV-7  A person MAY ask to join only while the owner has opened requests (closed by default). The request MUST carry a note of 1 to 200 characters. At most 20 requests MUST wait at once, and requests MUST be slowed per address. (D 2026-11-25)
 - INV-8  A waiting request MUST NOT be found by Gom ID, appear on the member list or receive a reset link. (D 2026-11-25)
-- INV-9  The owner MUST be able to approve (the person becomes a member and the owner's friend), refuse (the person can still sign in and is told) or delete a request (the Gom ID is free again). The owner's devices MUST be told of a request, and MUST NOT be sent its note. The owner MUST see who waits, with their note, and the refused apart. (D 2026-11-25, H 2026-12-18)
-- INV-10  An invite, or an approval, MAY add the new person to one of the owner's groups (one they lead or are a deputy of), as an addition by the owner; the account MUST still be made when the group step cannot be (full, banned, no longer theirs). (D 2026-11-28)
+- INV-9  [on: web, android] The owner MUST be able to approve (the person becomes a member and the owner's friend), refuse (the person can still sign in and is told) or delete a request (the Gom ID is free again). The owner's devices MUST be told of a request, and MUST NOT be sent its note. The owner MUST see who waits, with their note, and the refused apart. (D 2026-11-25, H 2026-12-18)
+- INV-10  [on: web, android] An invite, or an approval, MAY add the new person to one of the owner's groups (one they lead or are a deputy of), as an addition by the owner; the account MUST still be made when the group step cannot be (full, banned, no longer theirs). (D 2026-11-28)
 - INV-11  A new account MUST see the welcome page once, after joining by invite or when the waiting page finds the request approved; it MUST say invite only, history on its own server, the group it was put in, and the way in. The welcome page MUST lead to the chats and to their picture; with no group named, it shows the only one they are in. (D 2026-11-28, H 2026-12-18)
 - INV-12  [on: server, web, android] An invite or reset link that no longer works MUST show a page saying so, with a way to sign in. (H 2026-12-17)
 - INV-13  [on: server, web, android] A live invite link MUST say who invited. (H 2026-12-18)
@@ -393,7 +393,11 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - OWN-8  The owner's pages MUST be parts of Settings, each with a count under its row: invites, requests to join, members, sticker packs, contact messages, storage. Refusing a request MUST ask first, and past invite links MUST be kept (they show who came through which). The members list MUST be searchable by name without accents and narrowable to locked ones. (D 2026-11-28, H 2026-12-18)
 - OWN-9  Clearing everywhere MUST leave the announcement channel alone unless a tick (off by default) is set; the preview and the confirmation MUST follow the same tick. (D 2026-12-05)
 - OWN-10  Stored files that no database row names MUST be deleted at start and daily once a day old, but MUST NOT be deleted when they are more than 20 and more than half of all files (a wrong or empty database). (D 2026-12-03)
-- OWN-11  The owner's actions MUST be refused until the owner has two-step sign-in on, and Settings MUST say so. Posting, editing and pinning in the announcement channel are the owner's actions. Chatting MUST NOT be affected. (H 2026-12-24)
+- OWN-11  [on: web, android] The owner's actions MUST be refused until the owner has two-step sign-in on, and Settings MUST say so. Posting, editing and pinning in the announcement channel are the owner's actions. Chatting MUST NOT be affected. (H 2026-12-24)
+- OWN-12  [on: android] The app MUST give the owner the join requests (waiting, then refused): name, ID, note and time, the open or closed switch, approve (also into a group), refuse after asking, and delete. (H 2026-12-26)
+- OWN-13  [on: android] The app MUST show the owner contact messages, newest first, each with its way to answer, and delete one after asking. (H 2026-12-26)
+- OWN-14  [on: android] Notes and contact messages MUST NOT be written to the phone's disk. (H 2026-12-26)
+- OWN-15  [on: android] The owner's other parts MUST be listed in Settings as opening in the browser. (H 2026-12-26)
 
 ## CAL — Calls (voice, video and screen sharing; rooms are planned, under THR)
 
