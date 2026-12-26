@@ -49,14 +49,16 @@ export const NO_PUSH_SERVICE = say.app.noPushService;
 /** How long a browser's push service gets to hand out a subscription. One with none never answers at all. */
 export const SUBSCRIBE_WAIT_MS = 20_000;
 
+/** An iPhone or iPad (iPadOS says it is a Mac, but has a touch screen). */
+export const isApple = (nav: Navigator): boolean => /iPhone|iPad|iPod/.test(nav.userAgent) || (nav.platform === 'MacIntel' && nav.maxTouchPoints > 1);
+
 /** The real one, on the page's own `window`. */
 export function createPusher(w: Window & typeof globalThis = window): Pusher {
   const nav = w.navigator;
   const registration = async (): Promise<ServiceWorkerRegistration | undefined> => ('serviceWorker' in nav ? nav.serviceWorker.getRegistration() : undefined);
   return {
     support() {
-      // An iPhone or iPad (iPadOS says it is a Mac, but has a touch screen) gets push only for an app opened from the Home Screen.
-      const apple = /iPhone|iPad|iPod/.test(nav.userAgent) || (nav.platform === 'MacIntel' && nav.maxTouchPoints > 1);
+      const apple = isApple(nav);   // one gets push only for an app opened from the Home Screen
       const standalone = w.matchMedia?.('(display-mode: standalone)').matches || (nav as Navigator & { standalone?: boolean }).standalone === true;
       if (apple && !standalone) return 'needs-home-screen';
       return 'serviceWorker' in nav && 'PushManager' in w && 'Notification' in w ? 'ok' : 'unsupported';

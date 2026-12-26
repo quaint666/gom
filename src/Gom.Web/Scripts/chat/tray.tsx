@@ -1,4 +1,4 @@
-import type { Attachment } from '../api.js';
+import type { Attachment, ErrorCode } from '../api.js';
 import * as icons from '../view/icons.js';
 import { isSealed, pictureProps, pictureSrc } from './picture.js';
 import { limits } from '../limits.js';
@@ -17,6 +17,9 @@ export interface PreparedVideo { video: Blob; poster: Blob | null }
 
 /** Whether a picked file is a video, by its type or, when the device gives none, its name. */
 export const isVideoFile = (file: File): boolean => file.type.startsWith('video/') || /\.(mp4|m4v|mov|webm|mkv|3gp)$/i.test(file.name);
+
+/** A picture that is drawn again here before it goes: one nothing else can take the location out of. */
+const isRedrawnPicture = (file: File): boolean => /^image\/(avif|hei|tiff)/.test(file.type) || /\.(avif|hei[cf]|tiff?)$/i.test(file.name);
 
 /** A small picture made on this device, as an address the page may show (the page's policy allows data: pictures). */
 const asDataUrl = (blob: Blob): Promise<string> => new Promise((resolve, reject) => {
@@ -119,8 +122,9 @@ export function createTray(page: Page, chat: TrayContext) {
 
   async function uploadOne(id: string, t: Thread, key: number): Promise<void> {
     const chosen = held(t, key)!;
-    if (!chosen.prepared && isVideoFile(chosen.file!)) {
-      if (!await prepare(t, key)) { pumpTray(id); return; }
+    if (!chosen.prepared && (isVideoFile(chosen.file!) || isRedrawnPicture(chosen.file!))) {
+      change(t, key, { state: 'converting', progress: 0 });
+      if (!await (isVideoFile(chosen.file!) ? prepare(t, key) : pass(t, key, chosen.file!, 'invalid_image'))) { pumpTray(id); return; }
       if (held(t, key) === undefined) { pumpTray(id); return; }
     }
     change(t, key, { state: 'uploading', progress: 0 });
@@ -142,22 +146,38 @@ export function createTray(page: Page, chat: TrayContext) {
     pumpTray(id);
   }
 
+  const refuse = (t: Thread, key: number, error: ErrorCode, changes: Partial<TrayItem> = {}): false => {
+    change(t, key, { state: 'failed', error: { ok: false, status: 422, error }, ...changes });
+    return false;
+  };
+
+  /** The file as it may go (asSent). False when it failed. */
+  async function pass(t: Thread, key: number, file: File, refusal: ErrorCode): Promise<boolean> {
+    let clean: File | null;
+    try { clean = deps.asSent ? await deps.asSent(file) : file; } catch { return refuse(t, key, 'network'); }
+    if (clean === null) return refuse(t, key, refusal);
+    change(t, key, { prepared: true, file: clean });
+    return true;
+  }
+
   /**
    * Makes a picked video smaller on this device, once, to fit the limit. When this device cannot, or the video is too long to fit, it
    * goes as it is if it is within the limit (the server keeps it as a video when it is an MP4, as a file when not); over the limit it
-   * fails here, before any upload, saying which of the two it was.
+   * fails here, before any upload, saying which of the two it was. One that is not an MP4 goes only as a clean copy (SEC-30).
    * False when it failed.
    */
   async function prepare(t: Thread, key: number): Promise<boolean> {
     const original = held(t, key)!.file!;
-    change(t, key, { state: 'converting', progress: 0 });
     let ready: PreparedVideo | 'too_long' | null = null;
     try { ready = await deps.prepareVideo?.(original, progressOf(t, key), limits().videoBytes) ?? null; } catch { ready = null; }
     const tooLong = ready === 'too_long';
     if (ready === 'too_long') ready = null;
     let file = ready === null ? original : new File([ready.video], mp4Name(original.name), { type: 'video/mp4' });
     // Encoding can make a small video bigger: one that only fits as it was goes as it was.
-    if (file.size > limits().videoBytes && original.size <= limits().videoBytes) file = original;
+    if ((ready === null || file.size > limits().videoBytes) && original.size <= limits().videoBytes) {
+      if (!await pass(t, key, original, 'location_stays')) return false;
+      file = held(t, key)?.file ?? original;
+    }
     const preview = ready?.poster ? await asDataUrl(ready.poster) : undefined;
     if (file.size > limits().videoBytes) {
       // A retry tries the device again.

@@ -173,12 +173,9 @@ const pusher: Pusher = desktop !== undefined ? desktop.pusher : port === undefin
  * The video converter, fetched the first time a video is picked: its address is on the page (`data-video-script`, the server's
  * fingerprinted name), so a new version is a new name. Typed from the module itself; nothing of it is bundled here.
  */
-const prepareVideo: ChatDeps['prepareVideo'] = async (file, onProgress, maxBytes) => {
-  const address = document.body.dataset['videoScript'];
-  if (!address) return null;
-  const converter = await import(address) as typeof import('./video.js');
-  return converter.prepareVideo(file, onProgress, maxBytes);
-};
+const converter = async () => await import(document.body.dataset['videoScript']!) as typeof import('./video.js');
+const prepareVideo: ChatDeps['prepareVideo'] = async (file, onProgress, maxBytes) => (await converter()).prepareVideo(file, onProgress, maxBytes);
+const asSent: ChatDeps['asSent'] = async (file) => (await converter()).asSent(file, limits());
 
 /** The screens few people open (reporting, the owner's reports): their own file, fetched the first time one is asked for. */
 const legal = async (): Promise<typeof import('./legal/index.js')> => await import(document.body.dataset['legalScript']!) as typeof import('./legal/index.js');
@@ -264,6 +261,7 @@ const chatDeps = (): ChatDeps => ({
   ...(appPusher === undefined ? {} : (({ viewing }) => ({ viewing }))(appPusher)),
   ...(appPusher === undefined ? {} : (({ onKeyboardImage, shares }) => ({ keyboardImages: onKeyboardImage, shares }))(appPusher)),
   prepareVideo,
+  asSent,
   report: (target) => void legal().then((l) => l.openReport(api, target)),
   // Voice messages, where this browser (or the app's web view) can record.
   ...(typeof MediaRecorder === 'function' && navigator.mediaDevices?.getUserMedia !== undefined ? { recordVoice } : {}),

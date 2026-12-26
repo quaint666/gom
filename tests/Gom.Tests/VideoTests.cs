@@ -390,4 +390,43 @@ public class VideoTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal("invalid_attachment", await ErrorOf(refused));
         Assert.Equal(before, Directory.EnumerateFiles(app.UploadsDir, "*", SearchOption.AllDirectories).Count());
     }
+
+    public static TheoryData<string, string> NotMp4 => new()
+    {
+        { "WebM", "1A45DFA39F428681" },
+        { "AVI", "524946460000000041564920" },
+        { "FLV", "464C5601050000" },
+        { "WMV", "3026B2758E66CF11A6D9" },
+        { "MPEG", "000001BA4400040004" },
+        { "Theora", "4F676753000200000000000000000000000000000000000000000001" + "807468656F7261" },
+        { "QuickTime without ftyp", "000000087769646500000000" + "6D646174" },
+        { "transport stream", "47" + new string('0', 374) + "47" + new string('0', 374) + "4700" },
+    };
+
+    [Theory]
+    [MemberData(nameof(NotMp4))]
+    [Trait("Requirement", "SEC-30")]
+    public async Task A_video_that_is_not_an_mp4_is_refused_and_not_kept(string what, string hex)
+    {
+        var (cookie, chat, _) = await Chat();
+        var before = Directory.EnumerateFiles(app.UploadsDir, "*", SearchOption.AllDirectories).Count();
+
+        using var refused = await Upload(chat, cookie, Convert.FromHexString(hex), "clip.bin");
+
+        Assert.True(HttpStatusCode.UnprocessableEntity == refused.StatusCode, what);
+        Assert.Equal("location_stays", await ErrorOf(refused));
+        Assert.Equal(before, Directory.EnumerateFiles(app.UploadsDir, "*", SearchOption.AllDirectories).Count());
+    }
+
+    [Theory]
+    [InlineData("The free software moved on, mdat and all.")]
+    [InlineData("OggS and then sound, not pictures")]
+    [InlineData("GIF? no: just words that begin with a G")]
+    [Trait("Requirement", "MED-3")]
+    public async Task A_file_that_only_looks_a_little_like_a_video_is_kept(string words)
+    {
+        var (cookie, chat, _) = await Chat();
+        var json = await Uploaded(chat, cookie, Encoding.ASCII.GetBytes(words), "notes.txt");
+        Assert.Equal("file", json.GetProperty("kind").GetString());
+    }
 }
