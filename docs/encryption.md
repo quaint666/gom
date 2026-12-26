@@ -186,7 +186,7 @@ study of 109 websites' QR sign-in found flaws in 43%, most often a code not tied
 
 **Replacing the keys (H, 2026-12-25; E2E-64 to E2E-69).** `POST /api/keys/replace`, one request taken whole or not at all, so there
 is never half a replacement, and a thief with the old password cannot sign back in between steps. Under the person's lock and their
-one-to-one chats' locks (a handover to them takes the chat's lock too) the server checks the password, the two-step code and
+chats' and groups' locks (a handover to them takes the chat's lock too) the server checks the password, the two-step code and
 `replaces`, retires the old account key, stores the new keys as the next generation, ends every other session as ended by the person,
 removes every other device (this browser's old one is retired), changes the password, forgets the other known browsers, and tells the
 friends' pages. The new device and its key package are in the request, so there is never a moment without a device of theirs to add.
@@ -299,10 +299,36 @@ anyone coming or going since the last step; a device or person missing from them
 welcomes made after they joined. Each of their devices is marked `wanted`: in use, its session used within
 `Encryption__UnusedDeviceDays` (30), at most 5 a person, those in the keys first and then the latest used; a key package is given only
 for a wanted device not yet in the keys. `stepAt` is when the newest step was made, for the refresh after 7 days. A sealed message's
-mentions and "@all" travel beside it, and its notification offers no Reply. Handing earlier keys over, former members' public keys,
-pages of key data and starting a stuck group again are not built yet.
+mentions and "@all" travel beside it, and its notification offers no Reply.
 
-**Sealed files (server built 2026-12-26; no client seals one yet).** An upload says `sealed=true` and its kind, and is streamed to disk:
+**Starting the keys again (server, 2026-12-26; no client does yet).** One bad step (junk from a member's device) would otherwise
+stop a chat for good: nobody can follow it, and the server cannot tell. A step with `restart: true` is a new MLS group of the
+restarting device alone: the next number, no commit, no welcome, `devices` that one device; numbers carry on, so earlier messages
+stay readable. In a one-to-one chat either friend may send it. In a group, a current member whom the newest step lists, or whom a
+step has listed since they joined (`conversation_members.listed`), so that a bad step dropping everyone from the list does not lock
+them out; with no such member left, any current member. `people` names only those. A read gives `restart` (`{number, device}`, the
+newest after the caller joined) and marks the step; a welcome from before it is not given. The suite may change with it. Whether to
+take it is each device's to check. Two at once: the server takes one.
+
+**A group's history on the server (2026-12-26; no client uses it yet).**
+
+- **Handing over.** `POST /api/keys/handover/{id}` in a group takes keys from one listed member for another, friends or not, and only
+  numbers after the receiver joined. Each device's row is kept apart (`group_handovers`), so a wrong key from one does not stand in
+  the way of another's; the receiver is given all of them and tries each. A group's `lacks` is ranges, `[[first, last]]`: what
+  neither the person's backup nor **the asking person's** handovers have. A one-to-one chat's stays a list of numbers.
+  `GET /api/keys/handover` never ends a page between two rows of one number, so `?after=&number=` still names the next page.
+- **Former members.** `GET /api/keys/chats/{id}/former` gives the public account keys, and the devices that signed, of those no longer
+  in the chat whose sealed messages or reactions the caller can see. Only for checking them. It is a read of its own because it goes
+  through the chat's history, and is needed only when a sender is not among the members.
+- **Pins** may be kept about anyone who shares a one-to-one chat or group with the person, and stay writable for one already kept
+  about. Replacing keys (section 6) holds the person's group locks too, counts group handovers among the keys that must not be left
+  out, and tells every group's members.
+- **Pages.** A read of a chat's keys gives at most 200 steps and 4 MiB of commits (at least one step), and `more` when there are
+  further ones: the device asks again from the last it has.
+- **Welcomes** are deleted `Encryption__WelcomeDays` (83) after their step, hourly. A device that missed one joins by itself from the
+  group information.
+
+**Sealed files (server built 2026-12-26; the page seals pictures).** An upload says `sealed=true` and its kind, and is streamed to disk:
 no name, type, shape or length is kept, and the size may be the kind's limit plus one 16-byte tag for each 64 KiB begun. A sealed
 picture or video takes one sealed small version, stored unread. A sealed message names its sealed uploads, and its sealed words may be
 1,200 bytes longer for each file a message may carry, for the list of their keys, names and shapes. The media list carries the messages
@@ -324,21 +350,29 @@ away. A QR code for the number is not built.
 server's search does, stopping at 30 matches or when the field is closed. The server's search is not asked. A message that cannot be
 opened is found by nothing; nothing opened is kept. Going to a result uses the same jump as before, which reaches 2,000 messages
 back (MSG-29).
-**A sealed file (the formats, 2026-12-26; no screen sends or shows one yet).** A blob is the file in 64 KiB chunks, each AES-256-GCM
+**A sealed file (the formats, 2026-12-26).** A blob is the file in 64 KiB chunks, each AES-256-GCM
 under a key of that blob alone, with no header; the chunk's place and whether it is the last are its nonce, so one cut, moved or
 added fails (`Scripts/e2e/blob.ts`). What opens a message's files travels inside its signed words as a second sealed list, under a
 key made from the content key that the message's own key does not give, so a report opens the words and no file
-(`Scripts/e2e/box.ts`; the reader drops what it does not know, holds each file to the server's limits and cleans its name). A
+(`Scripts/e2e/box.ts`; the reader drops what it does not know and cleans names, and holds each file to the format's own ceiling
+(100 files, 256 MiB each) rather than the server's sending limits, which may be lowered later). A
 message still waiting to be sent keeps its file keys in the browser's outbox, and goes only sealed. Both clients make the same
 bytes: `tests/vectors/encrypted-files.json`.
-**Not built yet:** preparing, showing and saving files in an encrypted chat; opening a message for its notification in the Android app.
+**Pictures (2026-12-26).** In an encrypted chat the plus button offers pictures. The device makes one ready as the server does a
+readable one: a still picture is drawn again on a canvas (turned upright, scaled, WebP or JPEG), a moving one keeps its frames with
+everything else taken out, as the server takes it out (`Scripts/e2e/pictures.ts`, `strip.ts`, `tests/vectors/moving-pictures.json`).
+What is not a picture by its first bytes is not sent. A received one is fetched sealed, checked, opened, and refused if it is over
+60 million pixels, 1,000 frames or 150 million pixels over all frames, then shown from a `blob:` address held in the page's memory only,
+and let go when no message on the page holds it (`Scripts/e2e/files.ts`). The server cannot check any of this.
+**Not built yet:** video, voice and files in an encrypted chat; forwarding a sealed picture; opening a message for its notification
+in the Android app.
 
 ## 8. What changes
 
 - **Server:** tables for account keys, devices, key packages, MLS steps and group information, and wrapped backups; messages gain
   ciphertext, key number, device and signature, with an empty body; link requests are held in memory; answers to new-sign-in notices are kept. Search, previews and push words
   are left to earlier messages only.
-- **Page:** the MLS library, loaded as a separate file, `e2e.js` (the main script is about 191 KB compressed against the build's limit
+- **Page:** the MLS library, loaded as a separate file, `e2e.js` (the main script is about 193 KB compressed against the build's limit
   of 194,000 bytes, `build.mjs` **[verified 2026-12-26, local build]**); keys in IndexedDB; drawing and scanning QR codes (`qr`);
   the camera (the content policy and `Permissions-Policy` already allow Gom's own pages); no `'wasm-unsafe-eval'`, since the library
   chosen is not WebAssembly (section 10); `/privacy` says what the server keeps.

@@ -8,6 +8,14 @@ export interface Limits {
   fileBytes: number;
   /** A moving picture (GIF), kept as sent. */
   animatedBytes: number;
+  /** How a picture is made smaller, and the most pixels, frames and pixels over all frames of one: a device does it for an encrypted chat. */
+  imagePixels: number;
+  animatedFrames: number;
+  animatedPixels: number;
+  imageEdge: number;
+  thumbEdge: number;
+  imageQuality: number;
+  thumbQuality: number;
   /** A moving profile or group picture. */
   avatarAnimatedBytes: number;
   /** A video, kept as sent (after the sender's browser made it smaller), and its still picture. */

@@ -55,8 +55,9 @@ public static class ReplaceEndpoints
         {
             var account = await db.AccountKeys.SingleOrDefaultAsync(k => k.UserId == me, ct);
             if (account is null || !account.PublicKey.SequenceEqual(fresh.Replaces)) return Refuse(Error(StatusCodes.Status409Conflict, "keys_changed"));
-            // The chats are held, so a key another member hands over now is seen here or refused there (E2E-67).
-            chats = await db.Members.Where(m => m.UserId == me && db.Conversations.Any(c => c.Id == m.ConversationId && c.Kind == ConversationKind.Direct))
+            // The chats and groups are held, in the order an account deletion takes them, so a key another member hands over now is
+            // seen here or refused there (E2E-67).
+            chats = await db.Members.Where(m => m.UserId == me && db.Conversations.Any(c => c.Id == m.ConversationId && c.Kind != ConversationKind.Announce))
                 .Select(m => m.ConversationId).OrderBy(id => id).ToListAsync(ct);
             foreach (var chat in chats) await Locks.Conversation(db, chat, ct);
             if (await Check(db, me, account.Generation, fresh, ct) is { } wrong) return Refuse(wrong);
@@ -99,6 +100,7 @@ public static class ReplaceEndpoints
     {
         var held = (await db.ContentKeys.Where(k => k.UserId == me && k.Generation == generation).Select(k => new { k.ConversationId, k.Number })
                 .Union(db.KeyHandovers.Where(k => k.UserId == me && k.Generation == generation).Select(k => new { k.ConversationId, k.Number }))
+                .Union(db.GroupHandovers.Where(k => k.UserId == me && k.Generation == generation).Select(k => new { k.ConversationId, k.Number }))
                 .ToListAsync(ct))
             .Select(k => (k.ConversationId, k.Number)).ToHashSet();
         var sent = fresh.Conversations.Zip(fresh.Numbers).ToArray();
@@ -108,11 +110,7 @@ public static class ReplaceEndpoints
         // Keys only of chats they are in, or of ones something of theirs is already held for.
         var mine = (await db.Members.Where(m => m.UserId == me).Select(m => m.ConversationId).ToListAsync(ct)).ToHashSet();
         if (sent.Any(k => !mine.Contains(k.First) && !held.Contains(k))) return Results.NotFound();
-        var about = fresh.Pins.Select(p => p.About).Where(a => a != me).ToArray();
-        var known = await db.Members.Where(m => about.Contains(m.UserId) && db.Conversations.Any(c => c.Id == m.ConversationId && c.Kind == ConversationKind.Direct)
-                && db.Members.Any(o => o.ConversationId == m.ConversationId && o.UserId == me))
-            .Select(m => m.UserId).Distinct().CountAsync(ct);
-        if (known != about.Length) return Results.NotFound();
+        if (!await PinEndpoints.MayKeep(db, me, [.. fresh.Pins.Select(p => p.About)], ct)) return Results.NotFound();
         return await db.Devices.AnyAsync(d => d.Id == fresh.DeviceId, ct) ? Results.NotFound() : null;
     }
 

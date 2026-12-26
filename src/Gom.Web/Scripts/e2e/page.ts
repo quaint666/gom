@@ -3,14 +3,18 @@
  * sealed opened on the way in and what goes into a one-to-one chat sealed on the way out, so that the rest of the page draws and
  * sends words as it always has (docs/encryption.md §7).
  */
-import type { Api, Attachment, ChatEvent, ChatMessage, Conversation, Failure, HeldAttachment, Result } from '../api.js';
+import type { Api, Attachment, ChatEvent, ChatMessage, Conversation, ErrorCode, Failure, HeldAttachment, Result } from '../api.js';
 import type { LiveHandlers } from '../chat/live.js';
 import type { Shown } from '../chat/model.js';
 import type { SafetyKeeper } from '../chat/safety.js';
 import { limits } from '../limits.js';
 import type { ChatBoxes, KeyStore } from '../keys/store.js';
 import { firstChars } from '../chars.js';
-import type { FileRef } from './box.js';
+import { sealBlob } from './blob.js';
+import type { FileRef, SealedPart } from './box.js';
+import { createFiles, type SealedFiles } from './files.js';
+import { canvasDraw, preparePicture, type Draw } from './pictures.js';
+import { toBase64 } from '../keys/crypto.js';
 import { searchOpened } from './search.js';
 import { createSession, type Opened, type Session } from './session.js';
 
@@ -28,6 +32,8 @@ export interface Hooks {
 }
 export interface Encrypted {
   api: Api; live(handlers: LiveHandlers): LiveHandlers;
+  /** The opened pictures, for the page to show. */
+  files: SealedFiles;
   /** Absent while the person is without their keys. */
   safety?: SafetyKeeper;
 }
@@ -51,21 +57,22 @@ export async function open(api: Api, store: KeyStore & ChatBoxes, hooks: Hooks):
 /** What a notification may show of it (E2E-62): a sticker's kind is the list's line; null: only that there is a new message. */
 const noteWords = (said: Opened | null): string | null =>
   said === null || said.unchecked ? null : 'sticker' in said ? '' : firstChars(said.text, limits().quoteChars);
-const refused = (error: 'chat_encrypted' | 'chat_blocked'): Failure => ({ ok: false, status: 409, error });
+const refused = (error: ErrorCode): Failure => ({ ok: false, status: 409, error });
 const map = <T, U>(result: Result<T>, to: (data: T) => Promise<U>): Promise<Result<U>> =>
   result.ok ? to(result.data).then((data) => ({ ok: true as const, data })) : Promise.resolve(result);
 
 /**
  * What the server lists of a sealed message's files, filled in from what the message says of them: the server holds no name or
- * shape. One the message does not describe stays without them, and nothing opens it.
+ * shape. One the message does not describe is marked as one nothing opens (E2E-98).
  */
 const described = (listed: Attachment[], files: FileRef[] | null | undefined): HeldAttachment[] => listed.map((a) => {
   const file = files?.find((f) => f.id === a.id && f.kind === a.kind);
-  return file === undefined ? a
+  return file === undefined ? { ...a, sealed: null }
     : { ...a, name: file.name, size: file.n, width: file.w ?? null, height: file.h ?? null, durationMs: file.ms ?? null, animated: file.anim === true, sealed: file };
 });
 
-export function wrap(api: Api, session: Session | null, unreadable: string, waits: (conversation: string) => void = () => undefined): Encrypted {
+export function wrap(api: Api, session: Session | null, unreadable: string, waits: (conversation: string) => void = () => undefined, draw: Draw = canvasDraw): Encrypted {
+  const files = createFiles({ fetch: (id, small) => api.sealedBytes(id, small) });
   /** Whether each conversation is one-to-one, as the list last said. */
   const direct = new Map<string, boolean>();
   /** The sealed messages shown, for reporting one. */
@@ -114,6 +121,28 @@ export function wrap(api: Api, session: Session | null, unreadable: string, wait
     })));
   }
 
+  /**
+   * A picture for an encrypted chat: made ready and sealed on this device, sent up as bytes nothing else reads, its small version
+   * after it (E2E-73). What comes back holds what opens it, to go inside the message.
+   */
+  async function sendPicture(conversation: string, file: File, onProgress: (fraction: number) => void): Promise<Result<HeldAttachment>> {
+    const picture = await preparePicture(file, limits(), draw);
+    if (typeof picture === 'string') return refused(picture);
+    const [main, small] = [await sealBlob(picture.main), await sealBlob(picture.small)];
+    const up = await api.uploadSealed(conversation, 'image', new Blob([main.sealed]), onProgress);
+    if (!up.ok) return up;
+    const poster = await api.setPoster(up.data.id, new Blob([small.sealed]));
+    if (!poster.ok) return poster;
+    const part = (blob: typeof main, n: number): SealedPart => ({ k: toBase64(blob.key), sha: toBase64(blob.sha), n });
+    const ref: FileRef = {
+      id: up.data.id, kind: 'image', name: picture.name, ...part(main, picture.main.length), w: picture.width, h: picture.height,
+      ...(picture.anim ? { anim: true } : {}), t: part(small, picture.small.length),
+    };
+    files.seed(ref.id, false, picture.main);
+    files.seed(ref.id, true, picture.small);
+    return { ok: true, data: { ...described([up.data], [ref])[0]! } };
+  }
+
   async function sealed(conversation: string, clientId: string, said: { text: string } | { sticker: string }, replyTo?: string, files?: FileRef[]): Promise<Result<ChatMessage>> {
     if (session === null) return refused('chat_encrypted');
     const out = await session.seal(conversation, clientId, said, replyTo, files);
@@ -126,6 +155,21 @@ export function wrap(api: Api, session: Session | null, unreadable: string, wait
   const wrapped: Api = {
     ...api,
     conversations,
+    upload: async (conversation, file, onProgress) => {
+      if (!await isDirect(conversation)) return api.upload(conversation, file, onProgress);
+      return session === null ? refused('chat_encrypted') : sendPicture(conversation, file as File, onProgress);
+    },
+    media: async (conversation, kind, before, to) => map(await api.media(conversation, kind, before, to), async (d) => {
+      const opened = new Map((await Promise.all((d.messages ?? []).map(async (m) => {
+        const from = d.items.find((i) => i.messageId === m.id);
+        return from === undefined ? undefined : [m.id, await content(conversation, from.sender.id, m.clientId, m.sealed)] as const;
+      }))).filter((x) => x !== undefined));
+      return { ...d, items: d.items.map((i) => {
+        if (!opened.has(i.messageId)) return i;
+        const said = opened.get(i.messageId) ?? null;
+        return { ...i, body: said !== null && 'text' in said ? said.text : unreadable, attachment: described([i.attachment], said?.files)[0]! };
+      }) };
+    }),
     history: async (conversation, before, to) => map(await api.history(conversation, before, to), async (d) => {
       const opened = await messages(d.messages);
       // Opening the chat is a chance to hand the other person what they lack (E2E-56); the thread does not wait for it.
@@ -164,6 +208,7 @@ export function wrap(api: Api, session: Session | null, unreadable: string, wait
 
   return {
     api: wrapped,
+    files,
     live(handlers) {
       /** Opening takes a while: what changes a thread is handed on in the order it came. */
       let turn: Promise<unknown> = Promise.resolve();

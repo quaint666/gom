@@ -36,6 +36,12 @@ describe('what the app answers itself', () => {
     for (const part of ["worker-src 'none'", "frame-src 'none'", "object-src 'none'"]) expect(policy).toContain(part);
     expect(policy).not.toContain('unsafe');
   });
+
+  // A picture of an encrypted chat is opened on this device and shown from an address the page made (blob:).
+  it('E2E-77: lets a page show and play what it opened itself, and nothing from elsewhere', () => {
+    const policy = policyFor('https://gom.example', []);
+    expect(policy).toContain("img-src 'self' data: blob:; media-src 'self' blob:;");
+  });
 });
 
 describe('the pages and addresses, which the server has too', () => {

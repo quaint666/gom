@@ -1,5 +1,6 @@
 import type { Attachment } from '../api.js';
 import * as icons from '../view/icons.js';
+import { pictureProps, pictureSrc } from './picture.js';
 import { limits } from '../limits.js';
 import { say } from '../say.js';
 import { errorText, tooManyAttachments } from '../text.js';
@@ -31,6 +32,8 @@ const mp4Name = (name: string): string => `${(name || 'video').replace(/\.[^./]*
 /** What the tray needs from the page around it. */
 export interface TrayContext {
   openId(): string | null;
+  /** An encrypted conversation: pictures are sealed on this device. */
+  sealed(conversation: string): boolean;
   thread(conversation: string): Thread;
   note(words: string): void;
   post(conversation: string, what: { body: string; attachments: Attachment[] }): Promise<void>;
@@ -42,14 +45,22 @@ export function createTray(page: Page, chat: TrayContext) {
   const { api, deps } = page;
   let trayKey = 0;
 
+  const preview = (a: Attachment, name: string) => {
+    const src = pictureSrc(deps.files, a, true);
+    return src === false ? <div class="tray-file">{icons.file()}<span>{name}</span></div> : <img {...pictureProps(src, name)} />;
+  };
+  /** Whether what goes up now is sealed here first. */
+  const sealing = (): boolean => { const id = chat.openId(); return id !== null && chat.sealed(id); };
+
   /** What is chosen for the next message, above the box where it is written. */
   const trayView = (t: Thread) => t.tray.length === 0 ? null : (
     <div class="atray" role="group" aria-label={say.chat.tray} data-tray="">
       {t.tray.map((i) => (
         <div key={i.key} class={`tray-item ${i.state}`} data-tray-item={i.key}>
-          {i.state === 'done' && i.attachment?.kind === 'image' ? <img src={`/api/attachments/${i.attachment.id}/thumb`} alt={i.name} />
+          {i.state === 'done' && i.attachment?.kind === 'image' ? preview(i.attachment, i.name)
             : i.preview !== undefined ? <><img src={i.preview} alt={i.name} /><span class="tray-play" aria-hidden="true">{icons.play()}</span></>
             : <div class="tray-file">{icons.file()}<span>{i.name}</span></div>}
+          {i.state === 'uploading' && i.progress === 0 && sealing() ? <span class="tray-sealing">{say.chat.sealing}</span> : null}
           {i.state === 'converting' ? <progress max={1} value={i.progress} aria-label={say.chat.preparingVideo(i.name)} data-tray-converting="" /> : null}
           {i.state === 'uploading' || i.state === 'waiting' ? <progress max={1} value={i.state === 'waiting' ? 0 : i.progress} aria-label={say.chat.uploading(i.name)} /> : null}
           {i.state === 'failed' ? <div class="tray-err" role="alert">{i.error ? errorText(i.error) : say.chat.uploadFailed}
@@ -108,7 +119,8 @@ export function createTray(page: Page, chat: TrayContext) {
 
   async function uploadOne(id: string, t: Thread, key: number): Promise<void> {
     const chosen = held(t, key)!;
-    if (!chosen.prepared && isVideoFile(chosen.file!)) {
+    // A video is not sent into an encrypted chat: it is refused as it is, not made smaller first.
+    if (!chosen.prepared && isVideoFile(chosen.file!) && !chat.sealed(id)) {
       if (!await prepare(t, key)) { pumpTray(id); return; }
       if (held(t, key) === undefined) { pumpTray(id); return; }
     }
