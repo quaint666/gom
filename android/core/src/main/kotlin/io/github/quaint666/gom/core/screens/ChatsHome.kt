@@ -15,8 +15,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -48,6 +46,7 @@ import io.github.quaint666.gom.core.live.watchNetwork
 import io.github.quaint666.gom.core.number
 import io.github.quaint666.gom.core.say
 import io.github.quaint666.gom.core.thread.Outbox
+import io.github.quaint666.gom.core.thread.Quote
 import io.github.quaint666.gom.core.thread.Reporting
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -105,9 +104,9 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
         { chat, body -> gom.http.send("POST", "/api/conversations/${chat.filter { it.isLetterOrDigit() || it == '-' }}/messages", body) },
         sent = ::sent, changed = ::waiting)
 
-    fun send(chat: String, body: String) {
+    fun send(chat: String, body: String, reply: Quote?) {
         work.launch(kept) {
-            val flush = outbox.hold(chat, body)
+            val flush = outbox.hold(chat, body, reply)
             work.launch { flush() }
         }
     }
@@ -242,22 +241,16 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
 
     val offline = lasting(state.offline)
     // What was typed and not sent, and what it answers, for each chat: kept while the app is, also when Android ends it (MSG-67).
-    val typed = rememberSaveableStateHolder()
+    val writings = rememberSaveable(saver = Writing.SAVER) { mutableMapOf<String, Writing>() }
     val chat = open?.let { id -> state.chats?.firstOrNull { it.id == id } }
     val look = LocalLook.current
     Box(Modifier.fillMaxSize().background(look.colour(look.pair.bg))) {
-        Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-            if (chat != null) {
-                val shown = remember(chats, chat.id) { chats.show(chat.id) }
-                ConversationScreen(gom, me, chat, shown, chats.reporting, offline, now, back = { open = null },
-                    retry = chats::retry, discard = chats::discard) {
-                    typed.SaveableStateProvider(chat.id) {
-                        val draft = rememberTextFieldState()
-                        Composer(draft) { chats.send(chat.id, it) }
-                    }
-                }
-                return@Column
-            }
+        // A conversation pads itself, so that its menu's shade reaches the edges.
+        if (chat != null) {
+            val shown = remember(chats, chat.id) { chats.show(chat.id) }
+            ConversationScreen(gom, me, chat, shown, chats.reporting, offline, now, writings.getOrPut(chat.id) { Writing() },
+                back = { open = null }, retry = chats::retry, discard = chats::discard) { body, reply -> chats.send(chat.id, body, reply) }
+        } else Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (settings) {
                     BackHandler { settings = false }
