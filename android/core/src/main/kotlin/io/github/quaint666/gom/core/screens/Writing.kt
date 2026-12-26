@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.TextRange
 import io.github.quaint666.gom.core.thread.Quote
 import io.github.quaint666.gom.core.thread.ThreadMessage
 
@@ -52,6 +53,18 @@ class Writing(text: String = "", reply: Quote? = null, editing: String? = null, 
     /** The words have gone, with what they answered. */
     fun sent() {
         draft.setTextAndPlaceCursorAtEnd("")
+        reply = null
+    }
+
+    /** Puts [emoji] where the cursor was, in place of what was selected (MED-24). */
+    fun insert(emoji: String) = draft.edit {
+        val at = selection.min
+        replace(at, selection.max, emoji)
+        selection = TextRange(at + emoji.length)
+    }
+
+    /** A sticker has gone as the answer: what was typed stays. */
+    fun answered() {
         reply = null
     }
 

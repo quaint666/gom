@@ -128,6 +128,14 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
         }
     }
 
+    /** A sticker goes at once, by itself, behind what is still on its way (MED-11). */
+    fun sendSticker(chat: String, code: String, reply: Quote?) {
+        work.launch(kept) {
+            val flush = outbox.hold(chat, "", reply, sticker = code)
+            work.launch { flush() }
+        }
+    }
+
     private var voices: AutoCloseable? = null
 
     /**
@@ -303,7 +311,8 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
         if (chat != null) {
             val shown = remember(chats, chat.id) { chats.show(chat.id) }
             ConversationScreen(gom, me, chat, shown, chats.reporting, offline, now, writings.getOrPut(chat.id) { Writing() },
-                back = { open = null }, retry = chats::retry, discard = chats::discard, reconnect = chats::reconnect) { body, reply -> chats.send(chat.id, body, reply) }
+                back = { open = null }, retry = chats::retry, discard = chats::discard, reconnect = chats::reconnect,
+                sticker = { code, reply -> chats.sendSticker(chat.id, code, reply) }) { body, reply -> chats.send(chat.id, body, reply) }
         } else Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (settings) {

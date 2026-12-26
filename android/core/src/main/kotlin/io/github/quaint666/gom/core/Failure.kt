@@ -63,6 +63,7 @@ fun Words.say(failure: Failure, limits: Map<String, Any> = emptyMap()): String =
     "invalid_message" -> errors.invalidMessage
     "too_many_messages" -> errors.tooManyMessages
     "invalid_reply" -> errors.invalidReply
+    "invalid_sticker" -> errors.invalidSticker
     else -> errors.other
 }
 

@@ -10,17 +10,17 @@ const ALL = new Set(EMOJI_GROUPS.flatMap((g) => g.list.split(' ')));
 
 /** The emoji this device put in a message last, newest first, kept in this browser's storage. */
 const RECENT_KEY = 'gom-emoji-recent';
-const RECENT_MAX = 24;
+export const RECENT_EMOJI_MAX = 24;
 
 export function recentEmoji(): string[] {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]');
-    return Array.isArray(saved) ? saved.filter((e): e is string => typeof e === 'string' && ALL.has(e)).slice(0, RECENT_MAX) : [];
+    return Array.isArray(saved) ? saved.filter((e): e is string => typeof e === 'string' && ALL.has(e)).slice(0, RECENT_EMOJI_MAX) : [];
   } catch { return []; }
 }
 
 export function rememberEmoji(emoji: string): void {
-  try { localStorage.setItem(RECENT_KEY, JSON.stringify([emoji, ...recentEmoji().filter((e) => e !== emoji)].slice(0, RECENT_MAX))); } catch { /* just not remembered */ }
+  try { localStorage.setItem(RECENT_KEY, JSON.stringify([emoji, ...recentEmoji().filter((e) => e !== emoji)].slice(0, RECENT_EMOJI_MAX))); } catch { /* just not remembered */ }
 }
 
 /** A message this many emoji or fewer, and nothing else, is drawn large without a bubble. */

@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.semantics.Role
@@ -63,7 +64,7 @@ private fun sends(event: KeyEvent): Boolean = event.keyCode in listOf(KeyEvent.K
 /** What answers or changes a message, the field and the send button. The button takes no focus, so that the keyboard stays up. */
 @Composable
 fun Composer(writing: Writing, me: String, upLast: () -> ThreadMessage?, send: (String) -> Unit, attach: Attach? = null,
-    recorder: Recorder? = null) {
+    recorder: Recorder? = null, smile: Smile? = null) {
     val words = LocalWords.current
     val look = LocalLook.current
     val draft = writing.draft
@@ -104,9 +105,11 @@ fun Composer(writing: Writing, me: String, upLast: () -> ThreadMessage?, send: (
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
         val shape = RoundedCornerShape(24.dp)
         if (writing.editing == null && attach != null) AddPictures(attach.pick)
+        if (smile != null) SmileButton(smile)
         BasicTextField(
             draft,
-            Modifier.weight(1f).heightIn(min = 44.dp).clip(shape).background(look.colour(look.pair.bg))
+            Modifier.weight(1f).heightIn(min = 44.dp).onFocusChanged { if (it.isFocused) smile?.typing?.invoke() }
+                .clip(shape).background(look.colour(look.pair.bg))
                 .border(1.dp, look.colour(look.pair.edge), shape)
                 .onPreviewKeyEvent { pressed ->
                     val event = pressed.nativeKeyEvent

@@ -22,10 +22,12 @@ on:
       - "src/Gom.Web/Styles/00-tokens.css"
       - "src/Gom.Web/Scripts/theme.ts"
       - "src/Gom.Web/Scripts/keys/recovery.ts"
+      - "src/Gom.Web/Scripts/emoji.ts"
       - "src/Gom.Web/Scripts/emoji-data.ts"
       - "src/Gom.Web/Scripts/stickers.ts"
       - "src/Gom.Web/Scripts/strings/**"
       - "src/Gom.Web/wwwroot/patterns/**"
+      - "src/Gom.Web/wwwroot/stickers/**"
   push:
     branches: [main]
     paths:
@@ -44,10 +46,12 @@ on:
       - "src/Gom.Web/Styles/00-tokens.css"
       - "src/Gom.Web/Scripts/theme.ts"
       - "src/Gom.Web/Scripts/keys/recovery.ts"
+      - "src/Gom.Web/Scripts/emoji.ts"
       - "src/Gom.Web/Scripts/emoji-data.ts"
       - "src/Gom.Web/Scripts/stickers.ts"
       - "src/Gom.Web/Scripts/strings/**"
       - "src/Gom.Web/wwwroot/patterns/**"
+      - "src/Gom.Web/wwwroot/stickers/**"
 
 permissions:
   contents: read

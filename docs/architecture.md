@@ -405,6 +405,13 @@ whole app (`android/core/src/main/kotlin/io/github/quaint666/gom/core/sound/Play
 screen or the app, or a call, stops the microphone and keeps it. Its Send puts it in the tray, and the chats' screen moves it to
 the outbox once it is up, without waiting for the words being typed.
 
+**Stickers in the app** (unencrypted chats; `android/core/src/main/kotlin/io/github/quaint666/gom/core/stickers/`,
+`android/core/src/main/kotlin/io/github/quaint666/gom/core/screens/StickerPanel.kt` and `PackSheet.kt`). Gom's own are
+the pages' SVG files, copied into the app's assets by its build and drawn by AndroidSVG, so they need no connection; the library
+only ever reads these. Anyone else's picture (WebP or GIF) is asked of the server and kept in private storage that is never backed
+up, so that one once shown still draws with no connection; once a run the app asks again, and drops one whose pack was removed.
+What was used lately is a small file beside it. Both go at sign-out. Making and editing packs is not in the app.
+
 **Live delivery in the app** (`core/live/`). `Live` holds the socket while the app is in front and closes it on leaving; it replaces it after a minute of silence or on another network, tries again after 1, 2, 4 … 30 seconds, and stops for good on 4401 or 4426. On every connect the list is asked for again, and `CatchUp` asks, one chat at a time, for what the phone's copies of messages have missed; an event that skips a number is not kept but asked for. Events that arrive while the list is being fetched are laid over the answer, so an older answer cannot undo them.
 
 **The shared Kotlin** (`android/shared/`, a Gradle module the released app does not use yet; the core does). A native app has no page to take words, colours

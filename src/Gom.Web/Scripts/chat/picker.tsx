@@ -3,7 +3,7 @@ import type { CustomPack } from '../api.js';
 import { EMOJI_GROUPS, emojiOf, recentEmoji, rememberEmoji } from '../emoji.js';
 import * as icons from '../view/icons.js';
 import { say } from '../say.js';
-import { STICKER_PACKS, recentStickers, stickerName, stickerUrl } from '../stickers.js';
+import { PACK_UNDO_MS, STICKER_PACKS, recentStickers, stickerName, stickerUrl } from '../stickers.js';
 import type { Page } from './page.js';
 
 /** What the panel needs from the composer around it. */
@@ -32,7 +32,6 @@ export function createPicker(page: Page, chat: PickerContext) {
   }
   /** A pack taken out of the panel a moment ago (unsaved or hidden), with its undo; the server is told when the moment passes. */
   const taken$ = page.held<{ pack: CustomPack; how: 'unsave' | 'hide'; timer: number } | null>(null);
-  const UNDO_MS = 5000;
   function settle(): void {
     if (taken$.value === null) return;
     const t = taken$.value; taken$.value = null;
@@ -42,7 +41,7 @@ export function createPicker(page: Page, chat: PickerContext) {
   }
   function take(pack: CustomPack, how: 'unsave' | 'hide'): void {
     settle();
-    taken$.value = { pack, how, timer: deps.timer.set(() => settle(), UNDO_MS) };
+    taken$.value = { pack, how, timer: deps.timer.set(() => settle(), PACK_UNDO_MS) };
   }
   function undo(): void {
     if (taken$.value === null) return;

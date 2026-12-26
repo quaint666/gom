@@ -22,6 +22,9 @@ okhttp = "5.5.1"
 coroutines = "1.11.0"
 # Google publishes no Android build of WebRTC; this one (BSD) builds Chromium's, and GetStream's last release was September 2025.
 webrtc = "150.7871.10"
+# Draws Gom's own stickers, which are SVG files (Apache 2.0, about 200 KB; no dependencies). Its last release was 2019; it only
+# ever reads the pictures built into the app, never a file from the server.
+androidsvg = "1.4"
 # Compose 1.13 needs compileSdk 37.1 (set in app/build.gradle.kts).
 composeBom = "2026.12.00"
 # The Compose compiler is Kotlin's own: its version is the Kotlin that AGP brings (./gradlew buildEnvironment).
@@ -31,6 +34,7 @@ kotlin = "2.5.0"
 playPublisher = "4.1.2"
 
 [libraries]
+androidsvg = { module = "com.caverock:androidsvg-aar", version.ref = "androidsvg" }
 androidx-activity = { module = "androidx.activity:activity", version.ref = "activity" }
 androidx-core = { module = "androidx.core:core-ktx", version.ref = "core" }
 androidx-webkit = { module = "androidx.webkit:webkit", version.ref = "webkit" }

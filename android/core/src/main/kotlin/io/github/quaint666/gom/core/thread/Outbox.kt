@@ -66,11 +66,13 @@ class Outbox(private val me: String, private val name: String, private val store
      * Keeps a message of yours for [chat], as the answer to [reply] where one is being written. What it gives back sends it: kept
      * in one step and sent in another, so that a slow send does not hold back the next one written.
      */
-    fun hold(chat: String, body: String, reply: Quote? = null, files: List<Attached> = emptyList()): () -> Unit {
+    fun hold(chat: String, body: String, reply: Quote? = null, files: List<Attached> = emptyList(), sticker: String? = null): () -> Unit {
         val item = JSONObject().put("clientId", newId()).put("body", body).put("createdAt", now())
         // Already uploaded: the message names them, in the order chosen (MED-22).
         if (files.isNotEmpty()) item.put("attachments", JSONArray(files.map(Attached::json)))
         if (reply != null) item.put("reply", quoteJson(reply))
+        // A sticker is the whole message: it has no words and no files (MED-11).
+        if (sticker != null) item.put("sticker", sticker)
         synchronized(this) {
             store.hold(chat, item.getString("clientId"), item)
             waiting.add(Waiting(chat, item))
@@ -135,6 +137,7 @@ class Outbox(private val me: String, private val name: String, private val store
                 changed(chat)
                 val body = JSONObject().put("clientId", next.clientId).put("body", next.item.text("body").orEmpty())
                 next.item.optJSONObject("reply")?.let { body.put("replyTo", it.text("id")) }
+                next.item.text("sticker")?.let { body.put("sticker", it) }
                 val files = attachedOf(next.item)
                 if (files.isNotEmpty()) body.put("attachments", JSONArray(files.mapNotNull { it.id }))
                 if (!settle(next, send(chat, body.toString()))) return
@@ -202,7 +205,8 @@ class Outbox(private val me: String, private val name: String, private val store
         val item = waiting.item
         return ThreadMessage(id = waiting.clientId, seq = 0, clientId = waiting.clientId, senderId = me, senderName = name,
             body = item.text("body").orEmpty(), createdAt = item.optLong("createdAt"), reply = item.optJSONObject("reply")?.let(::quoteOf),
-            attachments = attachedOf(item), state = waiting.state, error = waiting.error)
+            attachments = attachedOf(item), state = waiting.state, error = waiting.error,
+            sticker = item.text("sticker"))
     }
 
     private fun attachedOf(item: JSONObject): List<Attached> =
