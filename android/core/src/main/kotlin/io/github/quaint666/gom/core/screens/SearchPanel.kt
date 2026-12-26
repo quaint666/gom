@@ -113,7 +113,7 @@ fun SearchPanel(http: GomHttp, chat: String, me: String, now: Long, limits: Map<
             if (query.codePointCount(0, query.length) < AS_TYPED) return@LaunchedEffect
             delay(WAIT_MS)
         }
-        withContext(Dispatchers.IO) {
+        withContext<Unit>(Dispatchers.IO) {
             when (val searched = where()) {
                 SearchIn.Server -> answered = ask(http, chat, query)
                 is SearchIn.Nowhere -> answered = Answered(query, emptyList(), searched.why)
@@ -129,7 +129,6 @@ fun SearchPanel(http: GomHttp, chat: String, me: String, now: Long, limits: Map<
                     if (job.isActive) answered = Answered(query, sofar.messages, failure, device = true, reached = sofar.reached)
                 }
             }
-            Unit
         }
     }
     val focus = remember { FocusRequester() }
