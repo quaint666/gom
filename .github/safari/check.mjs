@@ -159,6 +159,7 @@ const element = async (css) => Object.values(await until(css, () => at('POST', '
 /** Clicked by the driver; where its click does not arrive, clicked by script, and said in the log. */
 async function click(css) {
   const id = await element(css);
+  if (!byDriver) { await run('document.querySelector(arguments[0]).click()', css); return; }
   await run(`window.__unclicked = true; document.querySelector(arguments[0]).addEventListener('click', () => { window.__unclicked = false; }, { once: true, capture: true });`, css);
   await at('POST', `/element/${id}/click`, {});
   // A click that loads another page takes the mark with it: that one arrived too.
@@ -167,12 +168,17 @@ async function click(css) {
   console.log(`the driver's click did not arrive at ${css}: clicked by script`);
   await run('document.querySelector(arguments[0])?.click()', css);
 }
+// On the simulator safaridriver's own input is no use (seen on macos-26, iOS 26.5): keys do not arrive, and a tap is held long
+// enough to select text or open a row's menu. So there, fields are filled and buttons clicked by script.
+const byDriver = target === 'macos';
 /** Typed key by key; where the driver's keys do not arrive, set as a script can, and said in the log. */
 async function type(css, text) {
   const id = await element(css);
-  await at('POST', `/element/${id}/value`, { text, value: [...text] });
-  if (await run('return document.querySelector(arguments[0]).value === arguments[1]', css, text)) return;
-  console.log(`keys did not arrive in ${css}: its value is set by script`);
+  if (byDriver) {
+    await at('POST', `/element/${id}/value`, { text, value: [...text] });
+    if (await run('return document.querySelector(arguments[0]).value === arguments[1]', css, text)) return;
+    console.log(`keys did not arrive in ${css}: its value is set by script`);
+  }
   await run(`const [css, text] = arguments;
     const field = document.querySelector(css);
     Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value').set.call(field, text);
@@ -302,11 +308,14 @@ async function checks() {
         new MutationObserver(() => { if (document.querySelector('[data-pull]')) window.__circle = true; }).observe(document.body, { childList: true, subtree: true });
         performance.clearResourceTimings();`);
       const box = await run('const r = document.querySelector(".list-pane .items").getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + 20) }');
-      await run(`window.__touched = false; addEventListener('touchstart', () => { window.__touched = true; }, { once: true, capture: true });`);
+      await run(`window.__lifted = false; addEventListener('touchend', () => { window.__lifted = true; }, { once: true, capture: true });`);
       const move = (y, duration) => ({ type: 'pointerMove', duration, x: box.x, y, origin: 'viewport' });
       await at('POST', '/actions', { actions: [{ type: 'pointer', id: 'finger', parameters: { pointerType: 'touch' },
         actions: [move(box.y, 0), { type: 'pointerDown', button: 0 }, move(box.y + 80, 200), move(box.y + 180, 200), move(box.y + 300, 200), { type: 'pointerUp', button: 0 }] }] });
-      if (!(await until('a touch', () => run('return window.__touched === true'), 3000).catch(() => false))) throw new Impossible('the driver\'s touches do not arrive in this simulator: pull by hand on a phone');
+      if (!(await until('the finger lifted', () => run('return window.__lifted === true'), 5000).catch(() => false))) {
+        await at('DELETE', '/actions').catch(() => undefined);
+        throw new Impossible('the driver\'s finger is never lifted in this simulator: pull by hand on a phone');
+      }
       await until('the list is fetched again', () => run('return performance.getEntriesByType("resource").some((e) => new URL(e.name).pathname === "/api/conversations")'), 20_000);
       await until('the circle goes', () => run('return document.querySelector("[data-pull]") === null'), 20_000);
       if (!(await run('return window.__circle === true'))) throw new Error('no circle followed the pull');
