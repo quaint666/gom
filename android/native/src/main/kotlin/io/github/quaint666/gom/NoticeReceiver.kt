@@ -49,7 +49,7 @@ class NoticeReceiver : NoticeActions() {
             }, changed = {}, readable = readable::judge,
             // Only a one-to-one chat is sealed by this app, as in the app.
             seal = { chat, clientId, content, replyTo, files ->
-                val sealing = if (keptRow(gom, chat)?.kind == "direct") gom.e2e?.seal(me.id, chat, clientId, content, replyTo, files) else null
+                val sealing = if (gom.keptRow(chat)?.kind == "direct") gom.e2e?.seal(me.id, chat, clientId, content, replyTo, files) else null
                 sealing ?: Sealing.Refused("chat_encrypted")
             })
         val note = when (outbox.postOnce(conversation, words)) {
