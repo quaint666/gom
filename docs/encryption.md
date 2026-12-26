@@ -186,7 +186,7 @@ study of 109 websites' QR sign-in found flaws in 43%, most often a code not tied
 
 **Replacing the keys (H, 2026-12-25; E2E-64 to E2E-69).** `POST /api/keys/replace`, one request taken whole or not at all, so there
 is never half a replacement, and a thief with the old password cannot sign back in between steps. Under the person's lock and their
-one-to-one chats' locks (a handover to them takes the chat's lock too) the server checks the password, the two-step code and
+chats' and groups' locks (a handover to them takes the chat's lock too) the server checks the password, the two-step code and
 `replaces`, retires the old account key, stores the new keys as the next generation, ends every other session as ended by the person,
 removes every other device (this browser's old one is retired), changes the password, forgets the other known browsers, and tells the
 friends' pages. The new device and its key package are in the request, so there is never a moment without a device of theirs to add.
@@ -299,8 +299,25 @@ anyone coming or going since the last step; a device or person missing from them
 welcomes made after they joined. Each of their devices is marked `wanted`: in use, its session used within
 `Encryption__UnusedDeviceDays` (30), at most 5 a person, those in the keys first and then the latest used; a key package is given only
 for a wanted device not yet in the keys. `stepAt` is when the newest step was made, for the refresh after 7 days. A sealed message's
-mentions and "@all" travel beside it, and its notification offers no Reply. Handing earlier keys over, former members' public keys,
-pages of key data and starting a stuck group again are not built yet.
+mentions and "@all" travel beside it, and its notification offers no Reply. Starting a stuck group again is not built yet.
+
+**A group's history on the server (2026-12-26; no client uses it yet).**
+
+- **Handing over.** `POST /api/keys/handover/{id}` in a group takes keys from one listed member for another, friends or not, and only
+  numbers after the receiver joined. Each device's row is kept apart (`group_handovers`), so a wrong key from one does not stand in
+  the way of another's; the receiver is given all of them and tries each. A group's `lacks` is ranges, `[[first, last]]`: what
+  neither the person's backup nor **the asking person's** handovers have. A one-to-one chat's stays a list of numbers.
+  `GET /api/keys/handover` never ends a page between two rows of one number, so `?after=&number=` still names the next page.
+- **Former members.** `GET /api/keys/chats/{id}/former` gives the public account keys, and the devices that signed, of those no longer
+  in the chat whose sealed messages or reactions the caller can see. Only for checking them. It is a read of its own because it goes
+  through the chat's history, and is needed only when a sender is not among the members.
+- **Pins** may be kept about anyone who shares a one-to-one chat or group with the person, and stay writable for one already kept
+  about. Replacing keys (section 6) holds the person's group locks too, counts group handovers among the keys that must not be left
+  out, and tells every group's members.
+- **Pages.** A read of a chat's keys gives at most 200 steps and 4 MiB of commits (at least one step), and `more` when there are
+  further ones: the device asks again from the last it has.
+- **Welcomes** are deleted `Encryption__WelcomeDays` (83) after their step, hourly. A device that missed one joins by itself from the
+  group information.
 
 **Sealed files (server built 2026-12-26; the page seals pictures).** An upload says `sealed=true` and its kind, and is streamed to disk:
 no name, type, shape or length is kept, and the size may be the kind's limit plus one 16-byte tag for each 64 KiB begun. A sealed

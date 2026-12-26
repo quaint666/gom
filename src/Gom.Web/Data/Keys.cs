@@ -58,6 +58,23 @@ public class KeyHandover
 }
 
 /// <summary>
+/// The same in a group, one for each device that handed it (E2E-86): a member who hands a wrong key does not take the place of
+/// another's right one. The receiver tries each.
+/// </summary>
+public class GroupHandover
+{
+    public Guid UserId { get; set; }
+    /// <summary>The <see cref="AccountKey.Generation"/> it was sealed for.</summary>
+    public int Generation { get; set; }
+    public Guid ConversationId { get; set; }
+    public int Number { get; set; }
+    /// <summary>The device that sealed and signed it.</summary>
+    public Guid DeviceId { get; set; }
+    public byte[] Sealed { get; set; } = [];
+    public byte[] Signature { get; set; } = [];
+}
+
+/// <summary>
 /// What a person's devices keep about one other person's account key, sealed under their backup key (E2E-60). The newest replaces
 /// the one before: the devices merge, so an older row does no harm.
 /// </summary>
