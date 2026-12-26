@@ -13,8 +13,8 @@ mod trust;
 
 use ed25519_dalek::{Signer, SigningKey};
 pub use handover::{hpke_open, hpke_public_key, hpke_seal};
-use list::LIST;
 pub use link::{LinkPair, link_open, link_pair, link_seal};
+use list::LIST;
 pub use list::{Listed, MemberList, decode_list, encode_list};
 use openmls::group::LeafNodeLifetimePolicy;
 use openmls::prelude::tls_codec::{Deserialize as _, Serialize as _};

@@ -9,7 +9,7 @@ use openmls_traits::types::{HpkeAeadType, HpkeCiphertext, HpkeConfig, HpkeKdfTyp
 /// The encapsulated key in front of what is sealed.
 const ENCAPSULATED: usize = 32;
 
-fn config() -> HpkeConfig {
+pub(crate) fn config() -> HpkeConfig {
     HpkeConfig(HpkeKemType::DhKem25519, HpkeKdfType::HkdfSha256, HpkeAeadType::AesGcm256)
 }
 
@@ -33,8 +33,12 @@ pub fn hpke_seal(recipient: Vec<u8>, info: Vec<u8>, plain: Vec<u8>) -> Result<Ve
 /// What was sealed to the key pair of `seed` under `info`; an error when it was not.
 #[uniffi::export]
 pub fn hpke_open(seed: Vec<u8>, info: Vec<u8>, sealed: Vec<u8>) -> Result<Vec<u8>> {
-    let crypto = RustCrypto::default();
-    let pair = crypto.derive_hpke_keypair(config(), &seed).map_err(invalid)?;
+    let pair = RustCrypto::default().derive_hpke_keypair(config(), &seed).map_err(invalid)?;
+    open(&pair.private, &info, &sealed)
+}
+
+/// The same with the secret half itself.
+pub(crate) fn open(secret_key: &[u8], info: &[u8], sealed: &[u8]) -> Result<Vec<u8>> {
     let Some((encapsulated, ciphertext)) = sealed.split_at_checked(ENCAPSULATED) else {
         return Err(invalid("too short"));
     };
@@ -42,5 +46,7 @@ pub fn hpke_open(seed: Vec<u8>, info: Vec<u8>, sealed: Vec<u8>) -> Result<Vec<u8
         kem_output: encapsulated.to_vec().into(),
         ciphertext: ciphertext.to_vec().into(),
     };
-    crypto.hpke_open(config(), &input, &pair.private, &info, &[]).map_err(invalid)
+    RustCrypto::default()
+        .hpke_open(config(), &input, secret_key, info, &[])
+        .map_err(invalid)
 }
