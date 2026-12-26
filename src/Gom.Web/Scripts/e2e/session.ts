@@ -7,7 +7,7 @@ import { fromBase64, toBase64, type Bytes, type Identity } from '../keys/crypto.
 import { certify } from '../keys/crypto.js';
 import type { Box } from '../keys/store.js';
 import { otherPerson, syncChat, Unanswered, type ChatStore, type Sync } from './chat.js';
-import { newPackage, type Package } from './mls.js';
+import { fitsGroups, newPackage, type Package } from './mls.js';
 import { encryptionKey, givable, openKey, sealKey } from './handover.js';
 import { openBox, sealBox, type FileRef } from './box.js';
 import { messageKey, sealMessage, type Content } from './envelope.js';
@@ -108,7 +108,8 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
       const name = packageName(identity.deviceId);
       let mine = await box.get<Package>(name);
       const now = Date.now();
-      if (mine === undefined || now - (mine.made ?? 0) > RENEW) {
+      // One made before groups cannot be added to one, so it is replaced at once.
+      if (mine === undefined || now - (mine.made ?? 0) > RENEW || !fitsGroups(mine.published)) {
         const older = mine === undefined ? [] : [{ published: mine.published, secret: mine.secret, made: mine.made ?? now }, ...mine.older ?? []];
         await box.put(name, mine = { ...await newPackage(self), made: now, older: older.filter((p) => now - p.made! < USABLE) });
       }
