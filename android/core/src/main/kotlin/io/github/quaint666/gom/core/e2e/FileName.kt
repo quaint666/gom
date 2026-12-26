@@ -23,7 +23,7 @@ private fun points(text: String): Int = text.codePointCount(0, text.length)
 
 /** The spaces left once the controls and separators are out, as a browser's `trim` takes them. */
 private fun trimSpaces(text: String): String =
-    text.trim { Character.getType(it) == Character.SPACE_SEPARATOR.toInt() }.toString()
+    text.trim { Character.getType(it) == Character.SPACE_SEPARATOR.toInt() }
 
 /** The start of the text in at most this many code points, never ending inside a letter. */
 private fun cut(text: String, most: Int): String {

@@ -355,7 +355,7 @@ answered `app_update_required`, `GomHttp` sends only `GET /api/client` and the s
 `UpdateScreen` in place of everything: Compose without Material, its words (`:shared`) in the account's language (ACC-14) and its
 colours in the account's pair.
 
-**The core's sealed formats** (`android/core/.../e2e/`, no screen uses them yet) read and write an encrypted chat's bytes as
+**The core's sealed formats** (`android/core/src/main/kotlin/io/github/quaint666/gom/core/e2e/`, no screen uses them yet) read and write an encrypted chat's bytes as
 the web does (`docs/encryption.md` §7): sealed files, messages, the list of a message's files with its strict reader and name
 cleaning, and reactions, checked against the web's own `tests/vectors/encrypted-files.json`. The JSON inside them has its own
 small reader and writer, so a unit test and a phone judge it alike. The device's Ed25519 signature is passed in, as Android
