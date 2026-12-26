@@ -144,7 +144,7 @@ class DoorsTest {
         assertEquals("v1", sent("POST /api/join").getString("termsVersion"))
         assertEquals("minh_tam", sent("POST /api/join").getString("gomId"))
         screen.tap("Open Family")
-        screen.await("@minh_tam")
+        screen.awaitSignedIn()
     }
 
     // Requirement: TRM-5, UX-13
@@ -301,7 +301,7 @@ class DoorsTest {
 
         screen.tap("Save password")
 
-        screen.await("@minh_tam")
+        screen.awaitSignedIn()
         assertEquals("another long password", sent("POST /api/reset").getString("password"))
         val (address, header) = server.addresses("POST /api/reset", "Gom-Link").single()
         assertEquals("reset-secret", header)
@@ -358,7 +358,7 @@ class DoorsTest {
         screen.await("Request sent to @lan.")
         assertEquals("lan", sent("POST /api/friends/requests").getString("gomId"))
         screen.tap("Return to Gom")
-        screen.await("@minh_tam")
+        screen.awaitSignedIn()
     }
 
     // Requirement: UX-17

@@ -65,7 +65,7 @@ class SignInTest {
         type()
 
         screen.tap("Sign in")
-        screen.await("@minh_tam")
+        screen.awaitSignedIn()
 
         assertEquals("minh_tam", body(0).getString("gomId"))
         assertEquals("a long secret password", body(0).getString("password"))
@@ -124,7 +124,7 @@ class SignInTest {
 
         // Twice in the same instant, before the screen is drawn again.
         screen.onNode(hasText("Sign in") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick) { tap -> assertEquals(2, listOf(tap(), tap()).size) }
-        screen.await("@minh_tam")
+        screen.awaitSignedIn()
 
         assertEquals(1, server.sent("POST /api/session").size)
     }
@@ -144,7 +144,7 @@ class SignInTest {
         assertEquals("", field.holds())
         field.performTextInput("123456")
         screen.tap("Continue")
-        screen.await("@minh_tam")
+        screen.awaitSignedIn()
 
         assertEquals("123456", body(1).getString("code"))
         assertEquals("a long secret password", body(1).getString("password"))
@@ -170,7 +170,7 @@ class SignInTest {
         screen.tap("Use a backup code")
         screen.field("Backup code").performTextInput("ABCD1234")
         screen.tap("Continue")
-        screen.await("@minh_tam")
+        screen.awaitSignedIn()
         assertEquals("ABCD1234", body(2).getString("code"))
     }
 
@@ -208,7 +208,7 @@ class SignInTest {
         assertEquals("12", screen.field("Verification code").holds())
         screen.field("Verification code").performTextInput("3456")
         screen.tap("Continue")
-        screen.await("@minh_tam")
+        screen.awaitSignedIn()
         assertEquals("a long secret password", body(1).getString("password"))
     }
 
@@ -278,7 +278,7 @@ class SignInTest {
         screen.await("ABCD EFGH JKMN PQRS TVWX YZ0")
         screen.tap("Done")
 
-        screen.await("@minh_tam")
+        screen.awaitSignedIn()
         screen.words("ABCD EFGH JKMN PQRS TVWX YZ0").assertDoesNotExist()
     }
 
@@ -309,7 +309,7 @@ class SignInTest {
 
         screen.tap("Try again")
 
-        screen.await("@minh_tam")
+        screen.awaitSignedIn()
     }
 
     // Requirement: PLT-38
