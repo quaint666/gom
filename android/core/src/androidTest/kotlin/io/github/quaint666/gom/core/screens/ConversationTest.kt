@@ -100,6 +100,20 @@ class ConversationTest {
         screen.await("kept from before")
     }
 
+    // Requirement: MSG-65, DLV-12
+    @Test
+    fun a_conversation_that_could_not_be_fetched_is_fetched_when_the_connection_returns() {
+        server.route(MESSAGES, 503)
+        server.route(MESSAGES, 200, history(message(1, "fetched later")))
+        open(last = 1)
+        screen.waitUntil(10_000) { screen.onAllNodes(hasText("Lan")).fetchSemanticsNodes().isNotEmpty() && sockets.isNotEmpty() }
+        screen.waitUntil(10_000) { server.addresses(MESSAGES, "Origin").isNotEmpty() }
+
+        sockets.take().close(1012, "restarting")
+
+        screen.await("fetched later")
+    }
+
     // Requirement: MSG-55
     @Test
     fun messages_stand_oldest_first_under_a_day_and_each_is_read_as_one_item() {
