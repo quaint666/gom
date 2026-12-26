@@ -1,5 +1,5 @@
-# Gom's MLS library (android/mls/): the Rust rules and the interop vectors on this machine, then the library built for both
-# processors, its 16 KB page alignment checked, and its Kotlin tests run on an emulator with 16 KB pages. The app does not use it
+# Gom's MLS library (android/mls/): the Rust rules and the interop vectors on this machine, then the library built for each
+# processor, its 16 KB page alignment checked, and its Kotlin tests run on an emulator with 16 KB pages. The app does not use it
 # yet. No secrets.
 
 name: mls
@@ -61,7 +61,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Build for both processors and test on an emulator with 16 KB pages
+      - name: Build for each processor and test on an emulator with 16 KB pages
         run: >
           ./gradlew --no-daemon :mls:assembleRelease :mls:pages16kDebugAndroidTest
           -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect

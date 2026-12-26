@@ -82,11 +82,17 @@ names has run. Roll forward instead. What breaks if it is put back (read from th
   person is signed in answers an error; so can changing the password, turning two-step sign-in on or off, and making or using a
   reset link. The cards about the account do not load. The hourly clean-up stops at them, so old known devices and sign-in counts
   stay.
-- **Encryption, if it was turned on.** It shows an encrypted message as empty. Editing one fails. Recalling one leaves its sealed
+- **Encryption, if it was turned on.** It shows an encrypted message as empty. Editing one fails. It takes readable words into an
+  encrypted chat (and files, read from the code), and they stay readable. Recalling an encrypted message leaves its sealed
   bytes stored. It deletes replaced keys and devices where newer builds retire them, and it starts without the check that
   encryption was not turned off.
+- **Keys started over while it runs cannot be repaired by rolling forward.** The new account key gets the first key's number
+  again. The newer build then gives the person the chat keys sealed under the replaced keys, silently stores none of the new
+  ones under those numbers, and answers "not found" to their next start-over (for a person who had started over before).
 
-The upgrade test skips only the signing-in step, only while `PROD_TAG` names this build (`.github/upgrade-test.sh`).
+The upgrade test skips only the signing-in step, only while `PROD_TAG` names this build (`.github/upgrade-test.sh`). With
+encryption switched on it checks what is listed here instead of expecting that build to read encrypted messages
+(`.github/upgrade-encryption-test.sh`).
 
 ## What's new
 

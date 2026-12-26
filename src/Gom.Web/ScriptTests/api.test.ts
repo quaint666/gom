@@ -21,6 +21,13 @@ describe('api', () => {
     expect(result).toEqual({ ok: true, data: { gomId: 'me', displayName: 'Me', isOwner: false } });
   });
 
+  it('E2E-38: without the code of encrypted chats, a message with sealed files is sent nowhere', async () => {
+    const fetchFn = vi.fn(async () => json({}));
+    const sealed = { id: 'f', k: 'k', sha: 's', n: 1, kind: 'file' as const, name: 'a' };
+    expect(await createApi(fetchFn).sendFiles('c', 'k1', 'chữ', [sealed])).toMatchObject({ ok: false, error: 'chat_encrypted' });
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
   it('PLT-6: says which page code it runs with every request, and tells the page when the server wants a newer one', async () => {
     const fetchFn = vi.fn(async () => json({ error: 'update_required' }, 409));
     const onTooOld = vi.fn();

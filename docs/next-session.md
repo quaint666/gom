@@ -1,7 +1,8 @@
 # Next session: where things stand and what comes next
 
-Last checked 2026-12-24. `VERSION` says 3.7.0, the newest published on GitHub. Partly built: encryption (`docs/encryption.md`; keys, devices and
-the recovery screen are merged, off behind `Encryption__Enabled`; no message is encrypted yet). Designed and not built: threads and audio rooms
+Last checked 2026-12-26 (the encryption lines; the rest 2026-12-24). `VERSION` says 3.7.0, the newest published on GitHub. Partly built: encryption (`docs/encryption.md`, section 9;
+keys, linking by QR code, encrypted one-to-one text, the safety number, search and browser notifications are on `main`, off behind
+`Encryption__Enabled`; files, groups and the Android app's notification words are not built). Designed and not built: threads and audio rooms
 (`docs/threads-and-rooms.md`). They go together in one later round (H, 2026-12-18). What each release brought is in
 `docs/releases.md`, and the reasons are in `docs/decisions.md`. This file is only the present: where things stand, what is next, what is limited and what nobody
 has seen yet. Claims are marked **[verified]** (seen in the code or real output), **[stated]** (someone said so; who is given), or **[inferred]** (reasoned, not tried).
@@ -95,9 +96,10 @@ shortcut per chat, `BubbleMetadata` on the message notification (`Notices.kt` al
    edit, the app's recovery after FCM drops messages, the 5-second wait; not seen: the window-focus rule in Firefox and Safari, and the closed-at-once notification
    in Safari on an iPhone. Contacts and Settings are still built when the page is idle and fetch then (about 20 requests on opening); H has not said to change it.
 3. **The encryption session** (H, 2026-12-06): `docs/encryption.md` phases 3 to 8 at once, part of the big round above (H, 2026-12-18; its number chosen then).
-   Built so far: the keys, devices, backup, recovery screen and settings (#609 to #614), off behind a setting. Phase 3 also holds the QR scan (or its typed-code alternative), the new-sign-in notice, QR codes for friend and invite
-   links, and the device keys, backup and recovery key. Library: ts-mls 2.0.0 pinned (section 10). Unmeasured: a real phone's camera,
-   the app's web view, Firefox 125 and Safari 17.5.
+   Built so far, behind a setting: phases 3 and 4 (`docs/encryption.md`, section 9). Not built: files, groups, the native Android app,
+   the Linux app's own pages, our review, and QR codes for friend and invite links. Calls tied to chat keys are not in this release
+   (H, 2026-12-26). Library: ts-mls pinned to one exact version (section 10). Unmeasured: a real phone's camera, the app's web view,
+   Firefox 125 and Safari 17.5.
 4. **Going public on Play** is on hold (H, 2026-12-01). If it resumes: 12 testers for 14 days on the closed track (`docs/testers.md`),
    then the production application.
 5. **The Linux desktop app**, in this order (H, 2026-12-15), each part discussed first and shown as a diff. (a) Done: the page's side, the rules, the

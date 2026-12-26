@@ -90,6 +90,8 @@ publishes another at its next start.
 - Group state is saved only after the server has taken the step, under one Web Lock per chat.
 
 - The server orders MLS steps: exactly one is accepted for each step number. A message under an old key is refused.
+- A step is a commit. A device refuses a proposal sent on its own and keeps nothing of it: a library would hold it for that
+  device's next commit, which a device that never saw the proposal cannot follow (E2E-95).
 - A new **device** of a member is accepted when its certificate chains to the account key already known for that person.
 - A new **person** is added only by a member's device, after that member's own action, and every member sees a notice. An invite or a
   join approval cannot put someone into an encrypted group: they are added after they have set up.
@@ -273,9 +275,21 @@ message is read by a strict reader that drops what it does not know.
 **The server could still** hold back, reorder or delete messages, or show an older edit. Signatures stop it writing or altering them.
 
 **What the server refuses in an encrypted chat (H, 2026-12-24).** A chat is encrypted from the first step of its keys. From then:
-readable words, stickers and every file (until files are encrypted, phase 5), and every edit, of an older readable message too.
+readable words, stickers, reactions and every readable file, and every readable edit, of an older readable message too.
 A send names the key number it was sealed under; it is refused unless that is the newest, the sending device is in the keys and no
-listed device has since been removed or retired (the page then moves the keys on and sends again). Reactions stay readable for now.
+listed device has since been removed or retired (the page then moves the keys on and sends again).
+
+**Edits and reactions (server built 2026-12-26; the page still sends neither).** An edit is sealed and signed again under the newest key
+with the next revision number, which is part of what is sealed and signed; the server takes only that number, keeps only the newest,
+and refuses an edit of a message sent readable. A reaction is 44 sealed bytes, whichever emoji, with a signature; it replaces that
+person's readable one. Both are refused under old keys as a message is. A report opens with the stored revision. Someone who signed
+a message, a reaction, a key step or a handover leaves their public keys behind, retired, when their account is deleted.
+
+**Sealed files (server built 2026-12-26; no client seals one yet).** An upload says `sealed=true` and its kind, and is streamed to disk:
+no name, type, shape or length is kept, and the size may be the kind's limit plus one 16-byte tag for each 64 KiB begun. A sealed
+picture or video takes one sealed small version, stored unread. A sealed message names its sealed uploads, and its sealed words may be
+1,200 bytes longer for each file a message may carry, for the list of their keys, names and shapes. The media list carries the messages
+those files belong to, for a device to open. A sealed upload is never copied: a forward seals it again.
 
 **What the page does (2026-12-25).** `e2e.js`, loaded only with encryption on, stands between the page and the server: the same
 calls and live events, opened on the way in and sealed on the way out, so lists, quotes, pins and forwarding work on words as
@@ -293,39 +307,45 @@ away. A QR code for the number is not built.
 server's search does, stopping at 30 matches or when the field is closed. The server's search is not asked. A message that cannot be
 opened is found by nothing; nothing opened is kept. Going to a result uses the same jump as before, which reaches 2,000 messages
 back (MSG-29).
-**Not built yet:** opening a message for its notification in the Android app.
+**A sealed file (the formats, 2026-12-26; no screen sends or shows one yet).** A blob is the file in 64 KiB chunks, each AES-256-GCM
+under a key of that blob alone, with no header; the chunk's place and whether it is the last are its nonce, so one cut, moved or
+added fails (`Scripts/e2e/blob.ts`). What opens a message's files travels inside its signed words as a second sealed list, under a
+key made from the content key that the message's own key does not give, so a report opens the words and no file
+(`Scripts/e2e/box.ts`; the reader drops what it does not know, holds each file to the server's limits and cleans its name). A
+message still waiting to be sent keeps its file keys in the browser's outbox, and goes only sealed. Both clients make the same
+bytes: `tests/vectors/encrypted-files.json`.
+**Not built yet:** preparing, showing and saving files in an encrypted chat; opening a message for its notification in the Android app.
 
 ## 8. What changes
 
 - **Server:** tables for account keys, devices, key packages, MLS steps and group information, and wrapped backups; messages gain
   ciphertext, key number, device and signature, with an empty body; link requests are held in memory; answers to new-sign-in notices are kept. Search, previews and push words
   are left to earlier messages only.
-- **Page:** the MLS library, loaded as a separate file (the main script is about 173 KB compressed against the build's limit of 175,000
-  bytes **[verified 2026-12-23, local build]**); keys in IndexedDB, as non-extractable Web Crypto keys where the library allows **[open]**; scanning and
-  drawing QR codes (`qr` library lean **[open: not tried]**); the camera (the content policy and `Permissions-Policy` already allow Gom's own pages); `'wasm-unsafe-eval'` in the content
-  policy if the library is WebAssembly **[inferred]**; `/privacy` rewritten.
+- **Page:** the MLS library, loaded as a separate file, `e2e.js` (the main script is about 191 KB compressed against the build's limit
+  of 194,000 bytes, `build.mjs` **[verified 2026-12-26, local build]**); keys in IndexedDB; drawing and scanning QR codes (`qr`);
+  the camera (the content policy and `Permissions-Policy` already allow Gom's own pages); no `'wasm-unsafe-eval'`, since the library
+  chosen is not WebAssembly (section 10); `/privacy` says what the server keeps.
 - **Android:** the web view lets Gom's own pages use the camera (the app already has the permission, for calls; **built**, video only,
-  Gom's origin only); content keys from the page, and
-  opening a message for its notification.
+  Gom's origin only). Opening a message for its notification is left to the native app (section 9).
 - **Later:** a QR code for the friend link and for invites.
 - **Browser floor:** Gom supports Chrome and WebView 123, but Web Crypto's X25519 arrives in 133 and Ed25519 in 137
   **[verified: browser-compat-data]**. The library brings its own: see section 10.
 
 ## 9. Phases
 
-| # | What | Done when |
-|---|---|---|
-| 1 | this document | agreed |
-| 2 | throwaway prototype: OpenMLS and ts-mls; QR scanning | **done 2026-12-06**: ts-mls chosen (section 10). Not yet measured on a real phone or in the app's own web view |
-| 3 | device keys, backup and the recovery-key screen (**built 2026-12-23**); the new-sign-in notice; then linking by QR code (**built 2026-12-24**; no real camera or phone tried) | a new device gets back its keys by both ways; the server's database holds no usable key |
-| 4 | encrypted one-to-one text, safety number, search on the device, notifications | two browsers talk; the database shows no words; a server-added device is refused |
-| 5 | files, voice, video, reactions, edits | the untrusted-content rules have tests |
-| 6 | groups | adds, removals and removed devices change the key |
-| 7 | the Android and Linux apps carry their own pages; calls tied to chat keys | both apps run without page code from the server |
-| 8 | our own review, written as an attacker | its findings answered |
+| # | What | Done when | State, 2026-12-26 |
+|---|---|---|---|
+| 1 | this document | agreed | done |
+| 2 | throwaway prototype: OpenMLS and ts-mls; QR scanning | **done 2026-12-06**: ts-mls chosen (section 10). Not yet measured on a real phone or in the app's own web view | done |
+| 3 | device keys, backup and the recovery-key screen (**built 2026-12-23**); the new-sign-in notice; then linking by QR code (**built 2026-12-24**; no real camera or phone tried) | a new device gets back its keys by both ways; the server's database holds no usable key | built |
+| 4 | encrypted one-to-one text, safety number, search on the device, notifications | two browsers talk; the database shows no words; a server-added device is refused | built in the browser; the Android app's notification words are not |
+| 5 | files, voice, video, reactions, edits | the untrusted-content rules have tests | not built: encrypted chats refuse files and edits, and reactions are readable |
+| 6 | groups | adds, removals and removed devices change the key | not built: groups are not encrypted |
+| 7 | the Android app becomes a native app, the Linux app carries its own pages | both apps run without page code from the server | not built; the native app's MLS library and foundations are started (`android/mls/`, `android/core/`) |
+| 8 | our own review, written as an attacker | its findings answered | not done |
 
 Phases 3 to 8 are one release (H, 2026-12-06), whose number is chosen then (`docs/releases.md`: a minor if nobody must act, a major
-if someone must). Threads are built after it.
+if someone must). Threads are built after it. **Calls tied to chat keys are not in this release** (H, 2026-12-26).
 
 **Merged before it is released (H, 2026-12-23).** Small pull requests go into `main` behind one server setting, off by default. Staging
 turns it on; production stays off until the release, so a bug fix can still be released meanwhile.
@@ -335,13 +355,10 @@ turns it on; production stays off until the release, so a bug fix can still be r
 - Turning it on is one-way: the server does not start with it off once an encrypted message exists.
 - It is removed after the release, since encryption has no switch.
 
-**Phase 7** covers the Android and Linux apps (H, 2026-12-23); a browser always takes its pages from the server. Both ways of answering
-the app's own page requests from inside it, keeping sign-in and notifications, are tried in a throwaway build first **[open: not
-tried]**. Its design then says:
-
-- how the server keeps serving older app versions, since bundled pages change only when the app is updated (a Linux package may wait
-  weeks);
-- how the Android app's own call screen, which runs outside the web view, checks the other side's keys.
+**Phase 7** covers the Android and Linux apps (H, 2026-12-23); a browser always takes its pages from the server. The Android app
+becomes a native Kotlin app (H, 2026-12-25), so only the Linux app carries pages. How it answers its own page requests from inside,
+keeping sign-in and notifications, is tried in a throwaway build first **[open: not tried]**. The design then says how the server
+keeps serving older app versions, since what is in an app changes only when it is updated (a Linux package may wait weeks).
 
 Trust then rests on what builds and signs the apps: the repository, Google Play's signing and the package signing key.
 
@@ -400,6 +417,6 @@ review it. MLS stays.
 It does not cover history kept on the server (we keep old content keys), protecting a browser from a changed page, or hiding who is
 in a group (not a goal, section 1).
 
-**Calls [open]:** one-to-one calls and rooms are peer to peer, encrypted in transit, and the server cannot hear them but carries
+**Calls [open; not in this release, H, 2026-12-26]:** one-to-one calls and rooms are peer to peer, encrypted in transit, and the server cannot hear them but carries
 their set-up. Signing each call's fingerprint with the device key would stop it standing in the middle. Android's WebRTC library
 says it turns post-quantum key exchange on by default **[stated in its release notes]**; no call has been measured.

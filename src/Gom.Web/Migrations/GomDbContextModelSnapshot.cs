@@ -166,6 +166,12 @@ namespace Gom.Web.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("removed_at");
 
+                    b.Property<bool>("Sealed")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("sealed");
+
                     b.Property<long>("Size")
                         .HasColumnType("bigint")
                         .HasColumnName("size");
@@ -1234,6 +1240,12 @@ namespace Gom.Web.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("reply_to_id");
 
+                    b.Property<int>("Revision")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("revision");
+
                     b.Property<Guid>("SenderId")
                         .HasColumnType("uuid")
                         .HasColumnName("sender_id");
@@ -1689,6 +1701,50 @@ namespace Gom.Web.Migrations
                     b.ToTable("retired_account_keys", null, t =>
                         {
                             t.HasCheckConstraint("ck_retired_account_keys_key", "length(public_key) = 32");
+                        });
+                });
+
+            modelBuilder.Entity("Gom.Web.Data.SealedReaction", b =>
+                {
+                    b.Property<Guid>("MessageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("message_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("device_id");
+
+                    b.Property<int>("KeyNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("key_number");
+
+                    b.Property<byte[]>("Sealed")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("sealed");
+
+                    b.Property<byte[]>("Signature")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("signature");
+
+                    b.HasKey("MessageId", "UserId")
+                        .HasName("pk_sealed_reactions");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_sealed_reactions_user_id");
+
+                    b.ToTable("sealed_reactions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_sealed_reactions_sizes", "length(sealed) = 44 AND length(signature) = 64 AND key_number > 0");
                         });
                 });
 
@@ -2558,6 +2614,23 @@ namespace Gom.Web.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_retired_account_keys_user_id");
+                });
+
+            modelBuilder.Entity("Gom.Web.Data.SealedReaction", b =>
+                {
+                    b.HasOne("Gom.Web.Data.Message", null)
+                        .WithMany()
+                        .HasForeignKey("MessageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_sealed_reactions_message_id");
+
+                    b.HasOne("Gom.Web.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_sealed_reactions_user_id");
                 });
 
             modelBuilder.Entity("Gom.Web.Data.Session", b =>

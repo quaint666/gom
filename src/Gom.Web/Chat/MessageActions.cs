@@ -12,8 +12,11 @@ namespace Gom.Web.Chat;
 /// <summary>What can be done to a message that is already there: taking it back, removing it, changing it, reactions, pins, and "delete for me".</summary>
 public static class MessageActions
 {
-    public sealed record ReactRequest(string? Emoji);
-    public sealed record EditRequest(string? Body, List<Guid>? Mentions = null);
+    /// <summary>An emoji, or in an encrypted chat the sealed one with its signature and key number.</summary>
+    public sealed record ReactRequest(string? Emoji = null, int? KeyNumber = null, string? Sealed = null, string? Signature = null);
+    public sealed record EditRequest(string? Body = null, List<Guid>? Mentions = null, SealedEditRequest? Sealed = null);
+    /// <summary>The new sealed words of an encrypted message: sealed under the newest key, as the revision after the one stored.</summary>
+    public sealed record SealedEditRequest(int KeyNumber, string? Ciphertext, string? Signature, int Revision);
 
     public static void MapMessageActions(this IEndpointRouteBuilder app)
     {
@@ -158,7 +161,7 @@ public static class MessageActions
     /// message shows that it was edited. The old words are not kept. Writing the same words again changes nothing.
     /// </summary>
     private static async Task<IResult> Edit(Guid id, Guid messageId, EditRequest request, HttpContext http, GomDbContext db, TimeProvider clock,
-        SendLimiter limiter, LiveDelivery live, Push.PushQueue push, IOptions<ChatOptions> options, IOptions<Keys.EncryptionOptions> encryption, CancellationToken ct)
+        SendLimiter limiter, LiveDelivery live, Push.PushQueue push, IOptions<ChatOptions> options, IOptions<UploadOptions> uploads, IOptions<Keys.EncryptionOptions> encryption, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
         var access = await Access.Of(db, id, me, ct);
@@ -169,8 +172,12 @@ public static class MessageActions
         // New words in the announcements are a new post.
         if (Announcements.PostRefusal(access.Kind, http.User) is { } refusal) return Error(StatusCodes.Status403Forbidden, refusal);
         if (found.Sticker is not null) return Error(StatusCodes.Status400BadRequest, "not_editable");   // a sticker has no words to change
-        // No edits in an encrypted chat, of an older readable message either: the new words would reach the server.
-        if (await Keys.ChatKeyEndpoints.Encrypted(db, encryption.Value, id, ct)) return Error(StatusCodes.Status400BadRequest, "not_editable");
+        // In an encrypted chat only a message that was sent sealed is edited, and only sealed: readable new words would reach the server.
+        if (await Keys.ChatKeyEndpoints.Encrypted(db, encryption.Value, id, ct))
+            return found.Ciphertext is null || request.Sealed is null
+                ? Error(StatusCodes.Status400BadRequest, "not_editable")
+                : await EditSealed(found, request, http, db, clock, limiter, live, uploads.Value, ct);
+        if (request.Sealed is not null) return Error(StatusCodes.Status400BadRequest, "invalid_message");
         var (body, problem) = MessageEndpoints.Clean(request.Body, options.Value.MaxChars);
         if (body is null) return Error(StatusCodes.Status400BadRequest, problem!);
         if (access.Kind == ConversationKind.Direct && !await Friendships.StillFriends(db, id, me, ct)) return Error(StatusCodes.Status403Forbidden, "not_friends");
@@ -207,15 +214,69 @@ public static class MessageActions
         return Results.NoContent();
     }
 
+    /// <summary>
+    /// The new sealed words replace the old, under the newest key and the next revision number, from whichever of the sender's devices
+    /// edits. The same edit again is taken as done (its answer was lost).
+    /// </summary>
+    private static async Task<IResult> EditSealed(Message found, EditRequest request, HttpContext http, GomDbContext db, TimeProvider clock,
+        SendLimiter limiter, LiveDelivery live, UploadOptions uploads, CancellationToken ct)
+    {
+        var me = GomClaims.User(http.User);
+        var (id, messageId, edit) = (found.ConversationId, found.Id, request.Sealed!);
+        var (ciphertext, signature) = MessageEndpoints.SealedBytes(edit.Ciphertext, edit.Signature, uploads);
+        if (ciphertext is null || signature is null || !string.IsNullOrEmpty(request.Body) || request.Mentions is { Count: > 0 })
+            return Error(StatusCodes.Status400BadRequest, "invalid_message");
+        if (!await Friendships.StillFriends(db, id, me, ct)) return Error(StatusCodes.Status403Forbidden, "not_friends");
+        if (limiter.TryTake(me) is { } wait)
+        {
+            http.Response.Headers.RetryAfter = ((int)Math.Ceiling(wait.TotalSeconds)).ToString();
+            return Error(StatusCodes.Status429TooManyRequests, "too_many_messages");
+        }
+
+        var now = clock.GetUtcNow();
+        long seq;
+        await using (var tx = await db.Database.BeginTransactionAsync(ct))
+        {
+            await Conversations.Lock(db, id, ct);
+            // As it is now: a recall or another of the sender's edits may have come while this waited for the lock.
+            var current = await db.Messages.AsNoTracking().Where(m => m.Id == messageId && m.DeletedAt == null)
+                .Select(m => new { m.Revision, m.Ciphertext, m.Signature }).SingleOrDefaultAsync(ct);
+            if (current?.Ciphertext is null) return Results.NotFound();
+            if (current.Revision == edit.Revision && current.Ciphertext.SequenceEqual(ciphertext) && current.Signature!.SequenceEqual(signature)) return Results.NoContent();
+            if (await Keys.ChatKeyEndpoints.MaySeal(db, id, me, GomClaims.Session(http.User), edit.KeyNumber, ct) is not { } device)
+                return Error(StatusCodes.Status409Conflict, "keys_stale");
+            if (edit.Revision != current.Revision + 1) return Error(StatusCodes.Status409Conflict, "revision_taken");
+            await db.Messages.Where(m => m.Id == messageId).ExecuteUpdateAsync(s => s.SetProperty(m => m.Ciphertext, ciphertext).SetProperty(m => m.Signature, signature)
+                .SetProperty(m => m.KeyNumber, edit.KeyNumber).SetProperty(m => m.DeviceId, device).SetProperty(m => m.Revision, edit.Revision)
+                .SetProperty(m => m.EditedAt, (DateTimeOffset?)now), ct);
+            seq = await NextUpdate(db, id, messageId, now, ct);
+            await tx.CommitAsync(ct);
+        }
+        await PublishUpdate(db, found, seq, me, ct, live);
+        return Results.NoContent();
+    }
+
     // ---- reactions
 
     /// <summary>Gives a message this person's reaction (one each; choosing another replaces it). Everyone in the conversation is told, through the stream.</summary>
-    private static async Task<IResult> React(Guid id, Guid messageId, ReactRequest request, HttpContext http, GomDbContext db, TimeProvider clock, LiveDelivery live, CancellationToken ct)
+    private static async Task<IResult> React(Guid id, Guid messageId, ReactRequest request, HttpContext http, GomDbContext db, TimeProvider clock, LiveDelivery live,
+        IOptions<Keys.EncryptionOptions> encryption, CancellationToken ct)
     {
-        if (request.Emoji is null || !Reactions.Allowed.Contains(request.Emoji)) return Error(StatusCodes.Status400BadRequest, "invalid_reaction");
+        byte[]? sealedEmoji = null, signature = null;
+        if (request.Sealed is not null)
+        {
+            sealedEmoji = Keys.KeyEndpoints.Bytes(request.Sealed, Reactions.SealedBytes);
+            signature = Keys.KeyEndpoints.Bytes(request.Signature, Reactions.SignatureBytes);
+            if (request.Emoji is not null || request.KeyNumber is null || sealedEmoji is null || signature is null)
+                return Error(StatusCodes.Status400BadRequest, "invalid_reaction");
+        }
+        else if (request.Emoji is null || !Reactions.Allowed.Contains(request.Emoji)) return Error(StatusCodes.Status400BadRequest, "invalid_reaction");
         var me = GomClaims.User(http.User);
         var (error, found) = await ReactionTarget(db, id, messageId, me, ct);
         if (error is not null) return error;
+        var encrypted = await Keys.ChatKeyEndpoints.Encrypted(db, encryption.Value, id, ct);
+        if (encrypted && sealedEmoji is null) return Error(StatusCodes.Status409Conflict, "chat_encrypted");
+        if (!encrypted && sealedEmoji is not null) return Error(StatusCodes.Status400BadRequest, "invalid_reaction");
 
         var now = clock.GetUtcNow();
         long seq;
@@ -224,10 +285,24 @@ public static class MessageActions
             // The conversation row is locked: reactions of one person on one message cannot race, and the number comes in order.
             await Conversations.Lock(db, id, ct);
             if (!await db.Messages.AnyAsync(m => m.Id == messageId && m.DeletedAt == null, ct)) return Results.NotFound();
-            var current = await db.Reactions.Where(r => r.MessageId == messageId && r.UserId == me).Select(r => r.Emoji).SingleOrDefaultAsync(ct);
-            if (current == request.Emoji) return Results.NoContent();
-            if (current is null) db.Reactions.Add(new MessageReaction { MessageId = messageId, UserId = me, Emoji = request.Emoji, CreatedAt = now });
-            else await db.Reactions.Where(r => r.MessageId == messageId && r.UserId == me).ExecuteUpdateAsync(s => s.SetProperty(r => r.Emoji, request.Emoji).SetProperty(r => r.CreatedAt, now), ct);
+            if (sealedEmoji is not null)
+            {
+                var current = await db.SealedReactions.AsNoTracking().Where(r => r.MessageId == messageId && r.UserId == me).Select(r => r.Sealed).SingleOrDefaultAsync(ct);
+                if (current is not null && current.SequenceEqual(sealedEmoji)) return Results.NoContent();
+                if (await Keys.ChatKeyEndpoints.MaySeal(db, id, me, GomClaims.Session(http.User), request.KeyNumber!.Value, ct) is not { } device)
+                    return Error(StatusCodes.Status409Conflict, "keys_stale");
+                // Never beside a readable one of the same person (MSG-13).
+                await db.Reactions.Where(r => r.MessageId == messageId && r.UserId == me).ExecuteDeleteAsync(ct);
+                await db.SealedReactions.Where(r => r.MessageId == messageId && r.UserId == me).ExecuteDeleteAsync(ct);
+                db.SealedReactions.Add(new SealedReaction { MessageId = messageId, UserId = me, DeviceId = device, KeyNumber = request.KeyNumber.Value, Sealed = sealedEmoji, Signature = signature!, CreatedAt = now });
+            }
+            else
+            {
+                var current = await db.Reactions.Where(r => r.MessageId == messageId && r.UserId == me).Select(r => r.Emoji).SingleOrDefaultAsync(ct);
+                if (current == request.Emoji) return Results.NoContent();
+                if (current is null) db.Reactions.Add(new MessageReaction { MessageId = messageId, UserId = me, Emoji = request.Emoji!, CreatedAt = now });
+                else await db.Reactions.Where(r => r.MessageId == messageId && r.UserId == me).ExecuteUpdateAsync(s => s.SetProperty(r => r.Emoji, request.Emoji).SetProperty(r => r.CreatedAt, now), ct);
+            }
             seq = await NextUpdate(db, id, messageId, now, ct);
             await tx.CommitAsync(ct);
         }
@@ -246,7 +321,8 @@ public static class MessageActions
         await using (var tx = await db.Database.BeginTransactionAsync(ct))
         {
             await Conversations.Lock(db, id, ct);
-            if (await db.Reactions.Where(r => r.MessageId == messageId && r.UserId == me).ExecuteDeleteAsync(ct) == 0) return Results.NoContent();
+            if (await db.Reactions.Where(r => r.MessageId == messageId && r.UserId == me).ExecuteDeleteAsync(ct)
+                + await db.SealedReactions.Where(r => r.MessageId == messageId && r.UserId == me).ExecuteDeleteAsync(ct) == 0) return Results.NoContent();
             seq = await NextUpdate(db, id, messageId, clock.GetUtcNow(), ct);
             await tx.CommitAsync(ct);
         }

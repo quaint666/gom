@@ -184,6 +184,7 @@ export const vi = {
     keysStale: 'Khóa của trò chuyện vừa đổi. Hãy thử lại.',
     chatBlocked: 'Chưa gửi: một khóa hoặc thiết bị trong trò chuyện này không được xác nhận.',
     chatEncrypted: 'Trò chuyện này được mã hóa: chưa gửi được thứ này ở đây.',
+    revisionTaken: 'Tin nhắn vừa được sửa trên thiết bị khác. Hãy thử lại.',
     stepTaken: 'Thiết bị khác vừa làm trước. Hãy thử lại.',
     keysExist: 'Tài khoản này đã có khóa mã hóa. Hãy nhập khóa khôi phục.',
     noKeys: 'Tài khoản này chưa có khóa mã hóa.',
@@ -1042,6 +1043,8 @@ export const vi = {
     pinned: 'Tin đã ghim',
     pinCount: (n: number) => `${n} tin`,
     // forwarding
+    forwardReadableQ: 'Chuyển tiếp ra ngoài mã hóa?',
+    forwardReadable: (n: number) => `${n === 1 ? 'Cuộc' : 'Các cuộc'} trò chuyện đó không mã hóa: máy chủ sẽ đọc được.`,
     forwardMax: (n: number) => `Chọn tối đa ${n} cuộc trò chuyện mỗi lần.`,
     forwardNote: 'Lời nhắn kèm theo',
     forwardNotePlaceholder: 'Nhập lời nhắn (không bắt buộc)',

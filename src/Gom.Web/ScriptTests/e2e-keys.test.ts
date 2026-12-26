@@ -1,5 +1,7 @@
+import { createProposal, decode, defaultProposalTypes, encode, mlsMessageDecoder, mlsMessageEncoder, privateKeyPackageDecoder, proposeAddExternal, wireformats } from 'ts-mls';
 import { describe, expect, it } from 'vitest';
 import { toBase64 } from '../Scripts/keys/crypto.js';
+import * as mls from '../Scripts/e2e/mls.js';
 import { approve } from '../Scripts/e2e/trust.js';
 import { device, Server, type Device } from './e2e-harness.js';
 
@@ -22,7 +24,64 @@ async function pair() {
   return { server, alice, bob, a, b };
 }
 
+const anyone = () => true;
+const context = async () => ({ cipherSuite: await mls.cipherSuite(), authService: { batchSize: 1, validateCredentialBatch: async () => ({ kind: 'ok' as const }) } });
+
+/** A group of Alice's phone and laptop and Bob's phone, as each of them holds it. */
+async function group() {
+  const server = new Server();
+  const [alice, bob] = [server.person('alice'), server.person('bob')];
+  const [phone, laptop, other] = [device(server, alice).self, device(server, alice).self, device(server, bob).self];
+  const newcomer = device(server, bob).self;
+  const first = await mls.create(phone, 'chat-1', anyone);
+  const second = await mls.join(laptop, 'chat-1', await mls.groupInfo(first), anyone);
+  const two = await mls.apply(first, second.commit, anyone);
+  const third = await mls.join(other, 'chat-1', await mls.groupInfo(two), anyone);
+  return { a: await mls.apply(two, third.commit, anyone), laptop: await mls.apply(second.state, third.commit, anyone), b: third.state, newcomer };
+}
+type Group = Awaited<ReturnType<typeof group>>;
+
+/** A member's device proposes taking out the device at `removed`, and commits nothing. */
+async function removal(from: Group['b'], removed: number): Promise<Uint8Array<ArrayBuffer>> {
+  const { message } = await createProposal({
+    context: await context(), state: from, wireAsPublicMessage: true, proposal: { proposalType: defaultProposalTypes.remove, remove: { removed } },
+  });
+  return encode(mlsMessageEncoder, message) as Uint8Array<ArrayBuffer>;
+}
+const byAMember = ({ a, b }: Group) => removal(b, mls.members(a)[1]!.index);
+
+/** A device outside the group proposes being added. */
+async function byANewcomer({ a, newcomer }: Group): Promise<Uint8Array<ArrayBuffer>> {
+  const mine = await mls.newPackage(newcomer);
+  const published = decode(mlsMessageDecoder, mine.published);
+  const info = decode(mlsMessageDecoder, await mls.groupInfo(a));
+  if (published?.wireformat !== wireformats.mls_key_package || info?.wireformat !== wireformats.mls_group_info) throw new Error('not made');
+  const message = await proposeAddExternal(info.groupInfo, published.keyPackage, decode(privateKeyPackageDecoder, mine.secret)!, await mls.cipherSuite());
+  return encode(mlsMessageEncoder, message) as Uint8Array<ArrayBuffer>;
+}
+
 describe('a chat’s keys', () => {
+  it.each([['a member’s device', byAMember], ['a device outside the group', byANewcomer]])(
+    'E2E-95: a proposal from %s is refused, and leaves nothing for the next step to carry', async (_who, propose) => {
+      const made = await group();
+      const proposal = await propose(made);
+      // Whatever came of the proposal, a device that never saw it follows this one's next step.
+      const held = await mls.apply(made.a, proposal, anyone).catch(() => made.a);
+      const next = await mls.step(held, [], [], anyone);
+      expect(mls.members(await mls.apply(made.laptop, next.commit, anyone))).toHaveLength(3);
+      await expect(mls.apply(made.a, proposal, anyone)).rejects.toThrow();
+    });
+
+  it('E2E-95: a proposal the server offers as a step is refused by a device bringing itself up to date', async () => {
+    const { server, a, b } = await pair();
+    const proposal = await removal(mls.loadState(b.held.states.get('chat-1')!), mls.members(mls.loadState(a.held.states.get('chat-1')!))[0]!.index);
+    server.steps.push({ ...server.steps.at(-1)!, number: server.steps.length + 1, commit: toBase64(proposal) });
+    const before = a.held.states.get('chat-1');
+
+    expect((await a.sync()).state).toBe('refused');
+    expect(a.held.states.get('chat-1')).toBe(before);
+  });
+
   it('E2E-2: two people’s devices agree on the same key, which the server is never sent', async () => {
     const { server, a, b } = await pair();
     const [one, other] = [await ready(a), await ready(b)];
