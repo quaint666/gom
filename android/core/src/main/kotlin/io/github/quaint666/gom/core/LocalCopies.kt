@@ -5,8 +5,6 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import androidx.core.database.sqlite.transaction
-import java.time.Instant
-import java.time.format.DateTimeParseException
 import org.json.JSONObject
 
 /** What the app keeps of the chats it has read. It is one person's at a time. */
@@ -15,6 +13,33 @@ interface Copies {
     fun belongTo(user: String)
 
     fun wipe()
+
+    /** Keeps who is signed in, as `GET /api/me` answered, so that the app can show them their chats before it can ask (MSG-62). */
+    fun keepMe(body: String) {}
+
+    /** The last [keepMe] of the person these copies belong to. */
+    fun keptMe(): String? = null
+}
+
+/** The copies the chat list reads and keeps. */
+interface ChatStore : Copies {
+    /** Keeps [user]'s chat list; nothing is kept once the copies are no longer theirs. */
+    fun keepList(user: String, json: String)
+
+    /** [user]'s chat list as last kept. */
+    fun keptList(user: String): String?
+
+    /** For each chat the phone holds messages of, the number of the last event taken. */
+    fun cursors(): Map<String, Long>
+
+    /** Takes a chat's numbered events. */
+    fun apply(chat: String, events: List<JSONObject>)
+
+    /** A message the person deleted for themself. */
+    fun remove(chat: String, message: String)
+
+    /** A chat the person is no longer in, or deleted for themself. */
+    fun forget(chat: String)
 }
 
 /**
@@ -24,7 +49,7 @@ interface Copies {
  * Blocks: never on the main thread.
  */
 class LocalCopies(context: Context, name: String = "chats.db", private val now: () -> Long = System::currentTimeMillis) :
-    SQLiteOpenHelper(context, context.noBackupFilesDir.resolve(name).path, null, 1), Copies {
+    SQLiteOpenHelper(context, context.noBackupFilesDir.resolve(name).path, null, 2), ChatStore {
 
     override fun onConfigure(db: SQLiteDatabase) {
         // No second file that keeps old pages.
@@ -38,28 +63,47 @@ class LocalCopies(context: Context, name: String = "chats.db", private val now: 
         db.execSQL("CREATE TABLE messages (chat TEXT NOT NULL, id TEXT NOT NULL, seq INTEGER NOT NULL, event INTEGER NOT NULL, " +
             "expires INTEGER, json TEXT NOT NULL, PRIMARY KEY (chat, id))")
         db.execSQL("CREATE TABLE cursors (chat TEXT PRIMARY KEY, seq INTEGER NOT NULL)")
+        createHome(db)
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = createHome(db)
+
+    /** What the first screen shows: who is signed in, and their list of chats. */
+    private fun createHome(db: SQLiteDatabase) = db.execSQL("CREATE TABLE home (name TEXT PRIMARY KEY, json TEXT NOT NULL)")
 
     override fun belongTo(user: String) = write { db ->
-        val owner = db.rawQuery("SELECT id FROM owner", null).use { if (it.moveToFirst()) it.getString(0) else null }
-        if (owner == user) return@write
+        if (owner(db) == user) return@write
         empty(db)
         db.execSQL("INSERT INTO owner (id) VALUES (?)", arrayOf(user))
     }
 
     override fun wipe() = write(::empty)
 
+    override fun keepMe(body: String) = write { db -> if (owner(db) != null) keepHome(db, "me", body) }
+
+    override fun keptMe(): String? = home("me")
+
+    override fun keepList(user: String, json: String) = write { db -> if (owner(db) == user) keepHome(db, "list", json) }
+
+    override fun keptList(user: String): String? = if (owner(readableDatabase) == user) home("list") else null
+
+    private fun owner(db: SQLiteDatabase): String? = db.rawQuery("SELECT id FROM owner", null).use { if (it.moveToFirst()) it.getString(0) else null }
+
+    private fun keepHome(db: SQLiteDatabase, name: String, json: String) =
+        db.execSQL("INSERT OR REPLACE INTO home (name, json) VALUES (?, ?)", arrayOf(name, json))
+
+    private fun home(name: String): String? = readableDatabase.rawQuery("SELECT json FROM home WHERE name = ?", arrayOf(name))
+        .use { if (it.moveToFirst()) it.getString(0) else null }
+
     private fun empty(db: SQLiteDatabase) {
-        for (table in listOf("owner", "messages", "cursors")) db.delete(table, null, null)
+        for (table in listOf("owner", "messages", "cursors", "home")) db.delete(table, null, null)
     }
 
     /**
      * Takes [chat]'s events (`{seq, kind, message}`), as the socket or a catch-up gives them. A kind the app does not know still
      * counts, so that its number is never taken for a gap (PLT-41).
      */
-    fun apply(chat: String, events: List<JSONObject>) = write { db ->
+    override fun apply(chat: String, events: List<JSONObject>) = write { db ->
         for (event in events) {
             val number = event.number("seq") ?: continue
             keepCursor(db, chat, number)
@@ -95,8 +139,16 @@ class LocalCopies(context: Context, name: String = "chats.db", private val now: 
     fun cursor(chat: String): Long = readableDatabase.rawQuery("SELECT seq FROM cursors WHERE chat = ?", arrayOf(chat))
         .use { if (it.moveToFirst()) it.getLong(0) else 0 }
 
-    /** A chat the person is no longer in. */
-    fun forget(chat: String) = write { db ->
+    override fun cursors(): Map<String, Long> = readableDatabase.rawQuery("SELECT chat, seq FROM cursors", null).use { rows ->
+        buildMap { while (rows.moveToNext()) put(rows.getString(0), rows.getLong(1)) }
+    }
+
+    override fun remove(chat: String, message: String) = write { db ->
+        db.delete("messages", "chat = ? AND id = ?", arrayOf(chat, message))
+        unquote(db, chat, setOf(message))
+    }
+
+    override fun forget(chat: String) = write { db ->
         db.delete("messages", "chat = ?", arrayOf(chat))
         db.delete("cursors", "chat = ?", arrayOf(chat))
     }
@@ -141,12 +193,6 @@ class LocalCopies(context: Context, name: String = "chats.db", private val now: 
 
         fun tombstone(message: JSONObject): JSONObject = JSONObject().also { left ->
             for (name in LEFT) if (message.has(name)) left.put(name, message.get(name))
-        }
-
-        fun millis(time: String): Long? = try {
-            Instant.parse(time).toEpochMilli()
-        } catch (_: DateTimeParseException) {
-            try { java.time.OffsetDateTime.parse(time).toInstant().toEpochMilli() } catch (_: DateTimeParseException) { null }
         }
     }
 }
