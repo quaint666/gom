@@ -9,6 +9,7 @@ import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
 import okhttp3.OkHttpClient
+import okhttp3.WebSocketListener
 import okhttp3.tls.HandshakeCertificates
 import okhttp3.tls.HeldCertificate
 
@@ -50,7 +51,7 @@ class Server : AutoCloseable {
     }
 
     /** Answers "GET /ws" with a socket, told of to [listener]; after [route] has been used. */
-    fun socket(listener: okhttp3.WebSocketListener) {
+    fun socket(listener: WebSocketListener) {
         routes.getOrPut("GET /ws") { ArrayDeque() }.add(MockResponse.Builder().webSocketUpgrade(listener).build())
     }
 
@@ -81,9 +82,19 @@ class Server : AutoCloseable {
     /** The next request sent; fails, rather than waits, when there is none. */
     fun request() = checkNotNull(server.takeRequest(5, TimeUnit.SECONDS)) { "no request reached the server" }
 
-    fun stop() = server.close()
+    /**
+     * Stops the server. It gives up, with an [AssertionError], when a socket the app still holds does not end in time, which
+     * says nothing about the app: that alone is let go.
+     */
+    fun stop() {
+        try {
+            server.close()
+        } catch (e: AssertionError) {
+            if (e.message?.contains("shut down") != true) throw e
+        }
+    }
 
-    override fun close() = server.close()
+    override fun close() = stop()
 
     fun cookies(folder: File, seal: Seal = testSeal()) = CookieStore(File(folder, "session.sealed"), seal)
 

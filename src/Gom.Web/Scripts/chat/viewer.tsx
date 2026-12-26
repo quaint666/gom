@@ -199,7 +199,7 @@ export function createViewer(page: Page, chat: ViewerContext) {
           {typeof save === 'string' ? <a class="ib" href={save} download={current.attachment.name} aria-label={say.chat.save} data-viewer-download="">{icons.download()}</a> : null}
           {current.sent ? (
             <>
-              {isSealed(current.attachment) ? null : <button class="ib" type="button" data-viewer-forward="" aria-label={say.chat.forwardPicture} onClick={() => { closeViewer(); chat.forward(current.attachment); }}>{icons.forward()}</button>}
+              <button class="ib" type="button" data-viewer-forward="" aria-label={say.chat.forwardPicture} onClick={() => { closeViewer(); chat.forward(current.attachment); }}>{icons.forward()}</button>
               <button class="ib" type="button" data-viewer-goto="" aria-label={say.chat.goToMessage} onClick={() => { closeViewer(); chat.reveal(current.messageId, v.conversation); }}>{icons.reply()}</button>
             </>) : null}
           <button class="ib" type="button" data-viewer-close="" aria-label={say.common.close} onClick={closeViewer}>{icons.close()}</button>

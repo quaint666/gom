@@ -19,8 +19,15 @@ export interface Kept { key: Bytes; saved: boolean }
 export const contentName = (chat: string, number: number) => `key:${chat}:${number}`;
 export const pinName = (person: string) => `pin:${person}`;
 
-export const header = (chat: string, meta: Meta, replyTo: string | null | undefined, keyNumber: number): Header =>
-  ({ chat, sender: meta.sender, clientId: meta.clientId, replyTo: replyTo ?? '', keyNumber, revision: 0 });
+export const header = (chat: string, meta: Meta, replyTo: string | null | undefined, keyNumber: number, revision = 0): Header =>
+  ({ chat, sender: meta.sender, clientId: meta.clientId, replyTo: replyTo ?? '', keyNumber, revision });
+
+/** The newest revision of a message this device has opened, and whether it was a sticker. */
+export interface Seen { n: number; sticker?: true }
+export const seenName = (chat: string, meta: Meta) => `rev:${chat}:${meta.sender}:${meta.clientId}`;
+/** A revision lower than one seen is an old edit offered again (E2E-41); a sticker is never edited, nor edited into (MED-11). */
+export const current = (said: Content, revision: number, seen: Seen | undefined): boolean =>
+  revision >= (seen?.n ?? 0) && !(revision > 0 && ('sticker' in said || seen?.sticker === true));
 
 export interface Signer { key: Bytes; unchecked: boolean }
 
@@ -39,7 +46,7 @@ export function signerOf(person: Person, device: string, pin: Pin | undefined, o
 
 /** Null when it is not what that device signed, or does not open. */
 export async function openSealed(contentKey: Bytes, signer: Signer, chat: string, meta: Meta, sealed: Sealed): Promise<Opened | null> {
-  const content = await openMessage(contentKey, header(chat, meta, sealed.replyTo, sealed.keyNumber),
+  const content = await openMessage(contentKey, header(chat, meta, sealed.replyTo, sealed.keyNumber, sealed.revision),
     { ciphertext: fromBase64(sealed.ciphertext), signature: fromBase64(sealed.signature) }, signer.key);
   return content !== null && signer.unchecked ? { ...content, unchecked: true } : content;
 }

@@ -42,7 +42,7 @@ function ReportDialog({ api, target, done }: { api: Api; target: ReportTarget; d
       ) : (
         <form onSubmit={onSubmit}>
           <p class="hint">{words.report.note}</p>
-          {target.messageId === undefined ? null : <p class="hint">{words.report.copyNote}</p>}
+          {target.messageId === undefined ? null : <p class="hint">{target.sealed ? words.report.wordsOnly : words.report.copyNote}</p>}
           <div class="field">
             <label for="report-note">{words.report.what}</label>
             <div class="input"><textarea id="report-note" rows={3} maxlength={limits().reportNoteChars} value={note} onInput={(e) => setNote(e.currentTarget.value)} /></div>

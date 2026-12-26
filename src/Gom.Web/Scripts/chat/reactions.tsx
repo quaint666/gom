@@ -1,12 +1,12 @@
 import type { Conversation, Failure, User } from '../api.js';
 import { leave } from '../motion.js';
+import { EMOJI } from '../reactionset.js';
 import { say } from '../say.js';
 import { Avatar } from '../view/ui.js';
 import type { Shown } from './model.js';
 import type { Page } from './page.js';
 
-/** The reactions the server accepts, in the order they are offered. */
-export const EMOJI = ['👍', '❤️', '😆', '😮', '😢', '😡'] as const;
+export { EMOJI };
 /** What a double tap on a message chooses. */
 export const HEART = EMOJI[1];
 
