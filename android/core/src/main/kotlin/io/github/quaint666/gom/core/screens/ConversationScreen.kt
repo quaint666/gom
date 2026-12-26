@@ -321,6 +321,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
                         searching = false
                         asks.quote(it)
                     }
+                }
             }
             note?.let { Toast(it) }
             val writable = !(state.messages?.any { it.sealed } == true || (chat.announcements && !me.owner) ||
