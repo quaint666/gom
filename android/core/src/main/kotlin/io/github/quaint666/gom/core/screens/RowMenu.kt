@@ -81,7 +81,7 @@ fun RowMenu(chat: Conversation, pins: List<String>, now: Long, zone: ZoneId, act
                 }
                 // A leader with others in the group hands over first: there is nothing to confirm.
                 Shows.LEAVE -> if (chat.role == "leader" && chat.memberCount > 1) {
-                    Hint(words.common.leaderMustHandOver)
+                    Hint(words.chat.leaderMustHandOver)
                     Choice(words.common.close, close)
                 } else {
                     Question(words.chat.leaveQ, if (chat.role == "leader") words.chat.lastOneDeletes else words.group.leaveNote,
