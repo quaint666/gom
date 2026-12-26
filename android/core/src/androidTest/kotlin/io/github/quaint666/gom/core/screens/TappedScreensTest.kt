@@ -15,7 +15,8 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
-private const val FRIENDS = """{"friends":[],"incoming":[{"id":"u7","gomId":"hoa_le","displayName":"Hoa","avatar":null,""" +
+private const val FRIENDS = """{"friends":[{"id":"u8","gomId":"lan_le","displayName":"Lan","avatar":null,"createdAt":"2026-01-02T03:04:05Z"}],""" +
+    """"incoming":[{"id":"u7","gomId":"hoa_le","displayName":"Hoa","avatar":null,""" +
     """"createdAt":"2026-01-02T03:04:05Z"}],"outgoing":[]}"""
 
 /** What a tapped notification opens beside a conversation, and what Contacts opens of the group screens. */
