@@ -37,6 +37,8 @@ data class Conversation(
     val joinApproval: Boolean = false,
     /** The colour and background everyone in it sees, and this person's own in their place (SET-7); null where none is chosen. */
     val sharedPalette: String? = null, val sharedPattern: String? = null, val ownPalette: String? = null, val ownPattern: String? = null,
+    /** The first unread message that mentions this person (MSG-26). */
+    val firstMentionId: String? = null,
 ) {
     val announcements: Boolean get() = kind == "announce"
     val group: Boolean get() = kind == "group"
@@ -60,6 +62,7 @@ data class Conversation(
                 peer?.takeIf { it.opt("deleted") != true }?.text("id"), row.text("role"), (row.number("memberCount") ?: 0).toInt(),
                 row.number("deliveredSeq"), row.number("disappearSeconds"), row.opt("joinApproval") == true,
                 row.text("palette"), row.text("pattern"), row.text("myPalette"), row.text("myPattern"),
+                row.text("firstMentionId"),
             )
         }
 

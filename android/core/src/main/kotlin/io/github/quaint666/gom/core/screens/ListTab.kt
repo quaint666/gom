@@ -64,7 +64,7 @@ fun rememberListTab(): ListTabState {
 /** The Chats tab: the list, its search and filter. [open] opens a conversation. */
 @Composable
 fun ListTab(tab: ListTabState, gom: Gom, me: Me, list: ChatList, state: ChatList.State, now: Long, retry: () -> Unit,
-    addFriend: () -> Unit, open: (String) -> Unit) {
+    addFriend: () -> Unit, unsent: (String) -> String = { "" }, open: (String) -> Unit) {
     val words = LocalWords.current
     val query = tab.typed.text.toString()
     val searching = query.isNotBlank()
@@ -97,7 +97,7 @@ fun ListTab(tab: ListTabState, gom: Gom, me: Me, list: ChatList, state: ChatList
         // A hidden conversation comes back when opened (MSG-47).
         if (chat.hidden) tab.scope.launch(Dispatchers.IO) { if (ChatActions(gom.http).hide(chat.id, false) == null) list.refresh() }
         open(chat.id)
-    }, menu = { tab.menu = it.id })
+    }, menu = { tab.menu = it.id }, unsent = unsent)
 
     LaunchedEffect(tab.hidden) {
         if (tab.hidden != null) {

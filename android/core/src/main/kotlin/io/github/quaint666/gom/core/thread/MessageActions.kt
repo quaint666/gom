@@ -2,6 +2,7 @@ package io.github.quaint666.gom.core.thread
 
 import io.github.quaint666.gom.core.Answer
 import io.github.quaint666.gom.core.Failure
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -25,7 +26,9 @@ class MessageActions(private val chat: String, private val send: (String, String
     /** Removes someone else's, as a group's leader or the owner may (MSG-60). */
     fun remove(message: String) = ask("POST", message, "/remove")
 
-    fun edit(message: String, body: String) = ask("PATCH", message, "", JSONObject().put("body", body))
+    /** Changes the words of one of your own, naming [mentions] as a new message would (MSG-11, 23). */
+    fun edit(message: String, body: String, mentions: List<String> = emptyList()) = ask("PATCH", message, "",
+        JSONObject().put("body", body).apply { if (mentions.isNotEmpty()) put("mentions", JSONArray(mentions)) })
 
     private fun ask(method: String, message: String, what: String, body: JSONObject? = null): Failure? {
         val answer = send(method, "/api/conversations/${safe(chat)}/messages/${safe(message)}$what", body?.toString())

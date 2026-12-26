@@ -36,6 +36,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,7 +71,27 @@ private val MEGAPHONE = arrayOf("M4 10v4h3l7 4V6L7 10z", "M17.5 9a4 4 0 0 1 0 6"
 
 /** What a row needs beside its conversation. */
 class RowContext(val me: String, val now: Long, val zone: ZoneId, val pictures: Pictures, val open: (Conversation) -> Unit,
-    val menu: (Conversation) -> Unit)
+    val menu: (Conversation) -> Unit,
+    /** What is typed and not sent in a chat, by its id (MSG-50). */
+    val unsent: (String) -> String = { "" })
+
+/** What is typed and not sent there: not said where the words are hidden. */
+private fun draftOf(chat: Conversation, context: RowContext): String =
+    if (chat.wordsHidden && !chat.announcements) "" else context.unsent(chat.id).trim()
+
+/** The line under a chat's name: the words typed and not sent, in place of the last message (MSG-50). */
+@Composable
+private fun line(chat: Conversation, context: RowContext): AnnotatedString {
+    val words = LocalWords.current
+    val typed = draftOf(chat, context)
+    return buildAnnotatedString {
+        if (typed.isEmpty()) append(preview(chat, context.me, words))
+        else {
+            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(words.chat.draft) }
+            append(" $typed")
+        }
+    }
+}
 
 /** A conversation's name: the announcements have none of their own, each language names them (GRP-16). */
 @Composable
@@ -207,7 +231,7 @@ fun PinnedCard(chat: Conversation, context: RowContext, modifier: Modifier) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Avatar(chat, context.pictures, 40.dp, square = chat.group, onSurface = true)
             BasicText(titleOf(chat), style = style(look.pair.text, 16, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            BasicText(preview(chat, context.me, words), style = style(if (unread) look.pair.text else look.pair.muted, 14, weight),
+            BasicText(line(chat, context), style = style(if (unread) look.pair.text else look.pair.muted, 14, weight),
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Row(Modifier.align(Alignment.TopEnd).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -225,7 +249,8 @@ fun ChatRow(chat: Conversation, context: RowContext) {
     val muted = chat.isMuted(context.now)
     val unread = chat.unread > 0 || chat.markedUnread
     val weight = if (unread) FontWeight.SemiBold else FontWeight.Normal
-    val call = chat.lastMessage?.takeUnless { it.deleted }?.call?.takeUnless { chat.wordsHidden }
+    val typed = draftOf(chat, context)
+    val call = chat.lastMessage?.takeUnless { it.deleted }?.call?.takeUnless { chat.wordsHidden || typed.isNotEmpty() }
     Row(
         Modifier.fillMaxWidth().presses(chat, context).heightIn(min = 72.dp).padding(horizontal = 14.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
@@ -246,7 +271,7 @@ fun ChatRow(chat: Conversation, context: RowContext) {
                         *(if (call.callerId == context.me) CALL_OUT else CALL_IN), size = 16.dp)
                 }
                 val tone = if (call != null && missedBy(context.me, call)) Colours.errText else if (unread) look.pair.text else look.pair.muted
-                BasicText(preview(chat, context.me, words), Modifier.weight(1f), style = style(tone, 14, weight), maxLines = 1,
+                BasicText(line(chat, context), Modifier.weight(1f), style = style(tone, 14, weight), maxLines = 1,
                     overflow = TextOverflow.Ellipsis)
                 if (muted) Mark(words.chat.mutedMark, 16.dp, *BELL_OFF)
                 if (chat.mentioned) Badge("@", words.chat.mentionedYou, look.colour(Colours.gold), Colours.viewerBar)

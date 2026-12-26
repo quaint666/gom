@@ -150,12 +150,17 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
         return answer
     }
 
-    fun send(chat: String, body: String, reply: Quote?) {
+    /** Says that this person is typing in [chat] (MSG-22). */
+    fun typing(chat: String) {
+        work.launch { live.send(JSONObject().put("t", "typing").put("c", chat).toString()) }
+    }
+
+    fun send(chat: String, body: String, reply: Quote?, mentions: List<String>) {
         work.launch(kept) {
             // The pictures that are up go with it; a second tap finds the tray empty.
             val files = gom.tray.ready(owner, chat).orEmpty()
             if (body.isEmpty() && files.isEmpty()) return@launch
-            val flush = outbox.hold(chat, body, reply, files)
+            val flush = outbox.hold(chat, body, reply, files, mentions = mentions)
             gom.tray.sent(files)
             work.launch { flush() }
         }
@@ -490,7 +495,9 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
                         info = { info = true }, myStickers = { packs = it.orEmpty() }, person = contacts::openCard, report = { said ->
                             val friend = contacts.lists?.friends?.any { it.id == said.senderId } == true
                             contacts.report = ReportTarget(said.senderName, friend, conversationId = chat.id, messageId = said.id)
-                        }, forwards = Forwards(state.chats.orEmpty(), chats::forward)) { body, reply -> chats.send(chat.id, body, reply) }
+                        }, forwards = Forwards(state.chats.orEmpty(), chats::forward), typing = { chats.typing(chat.id) }) { body, reply, mentions ->
+                            chats.send(chat.id, body, reply, mentions)
+                        }
                 }
             }
         } else Column(Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -508,7 +515,8 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
                         AccountNotices(gom, chats.news) { notMe = true; settings = true }
                         PushOffer(gom)
                         ListTab(tab, gom, me, list, state.copy(offline = offline), now, chats::reconnect,
-                            addFriend = { contactsAt(ContactsPages.ADD) }) { open = it }
+                            addFriend = { contactsAt(ContactsPages.ADD) },
+                            unsent = { id -> writings[id]?.takeIf { it.editing == null }?.draft?.text?.toString().orEmpty() }) { open = it }
                     }
                 }
             }
