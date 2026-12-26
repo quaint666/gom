@@ -2,7 +2,7 @@ package io.github.quaint666.gom.core.screens
 
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -85,10 +85,8 @@ fun GomScreens(gom: Gom, browse: (Uri) -> Unit, update: () -> Unit) {
                             kept.removeState("sign-in")
                             scope.launch { refresh() }
                         },
-                    ) {
-                        LanguageChoice(LocalLanguage.current) { gom.kept.language = it; language = it }
-                        PublicLinks { page = it }
-                    }
+                        foot = { LanguageChoice(LocalLanguage.current) { gom.kept.language = it; language = it } },
+                    ) { PublicLinks { page = it } }
                 }
                 is Account.State.Unreachable -> Door(centred = true) {
                     ErrorBox(words.say(state.failure))
@@ -113,7 +111,8 @@ fun GomScreens(gom: Gom, browse: (Uri) -> Unit, update: () -> Unit) {
 @Composable
 private fun PublicLinks(open: (String) -> Unit) {
     val words = LocalWords.current
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+    // As the pages': a link that does not fit goes to the next line whole.
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
         LinkWords(words.help.link) { open("help") }
         LinkWords(words.account.policy) { open("privacy") }
         LinkWords(words.terms.link) { open("terms") }

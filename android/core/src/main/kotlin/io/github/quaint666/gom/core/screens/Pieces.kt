@@ -117,7 +117,7 @@ private fun Brand() {
     }
 }
 
-/** An icon of the pages: strokes in a 24-unit square. */
+/** An icon of the pages: strokes in a 24-unit square. An arc's two flags are written apart: Compose does not read them run together. */
 @Composable
 fun Icon(tint: Color, vararg strokes: String, size: Dp = 22.dp) {
     val paths = remember(strokes.toList()) { strokes.map { PathParser().parsePathString(it).toPath() } }
@@ -159,7 +159,7 @@ fun ErrorBox(text: String?) {
             .padding(horizontal = 12.dp, vertical = 10.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Icon(look.colour(Colours.errText), "M12 3a9 9 0 100 18 9 9 0 000-18z", "M12 7.5v5.5M12 16.5h.01", size = 20.dp)
+        Icon(look.colour(Colours.errText), "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", "M12 7.5v5.5M12 16.5h.01", size = 20.dp)
         BasicText(text, style = style(Colours.errText, 14))
     }
 }

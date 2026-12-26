@@ -131,7 +131,7 @@ fun PasswordField(
             ) {
                 Icon(
                     look.colour(if (shown) look.pair.link else look.pair.muted),
-                    "M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z", "M12 9a3 3 0 100 6 3 3 0 000-6z",
+                    "M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z", "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
                 )
             }
         },
