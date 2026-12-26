@@ -148,6 +148,7 @@ public static class GroupEndpoints
         }
 
         await db.Members.Where(m => m.ConversationId == id && m.UserId == me).ExecuteDeleteAsync(ct);
+        await Keys.ChatKeyEndpoints.Renew(db, id, ct);
         var notice = await Notices.Write(db, id, me, NoticeKind.Left, null, "", clock.GetUtcNow(), ct);
         await tx.CommitAsync(ct);
         live.ConversationsChanged(everyone);
@@ -176,6 +177,7 @@ public static class GroupEndpoints
 
         var everyone = await db.Members.Where(m => m.ConversationId == id).Select(m => m.UserId).ToListAsync(ct);
         await db.Members.Where(m => m.ConversationId == id && m.UserId == userId).ExecuteDeleteAsync(ct);
+        await Keys.ChatKeyEndpoints.Renew(db, id, ct);
         // "And do not let them back": nobody can add them until the leader lifts it.
         if (ban == true) await db.Database.ExecuteSqlAsync($"INSERT INTO group_bans (conversation_id, user_id, banned_by, created_at) VALUES ({id}, {userId}, {me}, {clock.GetUtcNow()}) ON CONFLICT DO NOTHING", ct);
         var notice = await Notices.Write(db, id, me, NoticeKind.Removed, userId, "", clock.GetUtcNow(), ct);

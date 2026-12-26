@@ -14,7 +14,7 @@ public static class MessageActions
 {
     /// <summary>An emoji, or in an encrypted chat the sealed one with its signature and key number.</summary>
     public sealed record ReactRequest(string? Emoji = null, int? KeyNumber = null, string? Sealed = null, string? Signature = null);
-    public sealed record EditRequest(string? Body = null, List<Guid>? Mentions = null, SealedEditRequest? Sealed = null);
+    public sealed record EditRequest(string? Body = null, List<Guid>? Mentions = null, SealedEditRequest? Sealed = null, bool MentionsAll = false);
     /// <summary>The new sealed words of an encrypted message: sealed under the newest key, as the revision after the one stored.</summary>
     public sealed record SealedEditRequest(int KeyNumber, string? Ciphertext, string? Signature, int Revision);
 
@@ -176,7 +176,7 @@ public static class MessageActions
         if (await Keys.ChatKeyEndpoints.Encrypted(db, encryption.Value, id, ct))
             return found.Ciphertext is null || request.Sealed is null
                 ? Error(StatusCodes.Status400BadRequest, "not_editable")
-                : await EditSealed(found, request, http, db, clock, limiter, live, uploads.Value, ct);
+                : await EditSealed(found, access.Kind, request, http, db, clock, limiter, live, push, uploads.Value, ct);
         if (request.Sealed is not null) return Error(StatusCodes.Status400BadRequest, "invalid_message");
         var (body, problem) = MessageEndpoints.Clean(request.Body, options.Value.MaxChars);
         if (body is null) return Error(StatusCodes.Status400BadRequest, problem!);
@@ -218,21 +218,22 @@ public static class MessageActions
     /// The new sealed words replace the old, under the newest key and the next revision number, from whichever of the sender's devices
     /// edits. The same edit again is taken as done (its answer was lost).
     /// </summary>
-    private static async Task<IResult> EditSealed(Message found, EditRequest request, HttpContext http, GomDbContext db, TimeProvider clock,
-        SendLimiter limiter, LiveDelivery live, UploadOptions uploads, CancellationToken ct)
+    private static async Task<IResult> EditSealed(Message found, ConversationKind kind, EditRequest request, HttpContext http, GomDbContext db, TimeProvider clock,
+        SendLimiter limiter, LiveDelivery live, Push.PushQueue push, UploadOptions uploads, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
         var (id, messageId, edit) = (found.ConversationId, found.Id, request.Sealed!);
         var (ciphertext, signature) = MessageEndpoints.SealedBytes(edit.Ciphertext, edit.Signature, uploads);
-        if (ciphertext is null || signature is null || !string.IsNullOrEmpty(request.Body) || request.Mentions is { Count: > 0 })
+        if (ciphertext is null || signature is null || !string.IsNullOrEmpty(request.Body))
             return Error(StatusCodes.Status400BadRequest, "invalid_message");
-        if (!await Friendships.StillFriends(db, id, me, ct)) return Error(StatusCodes.Status403Forbidden, "not_friends");
+        if (kind == ConversationKind.Direct && !await Friendships.StillFriends(db, id, me, ct)) return Error(StatusCodes.Status403Forbidden, "not_friends");
         if (limiter.TryTake(me) is { } wait)
         {
             http.Response.Headers.RetryAfter = ((int)Math.Ceiling(wait.TotalSeconds)).ToString();
             return Error(StatusCodes.Status429TooManyRequests, "too_many_messages");
         }
 
+        var (mentioned, mentionsAll) = await Mentions.Beside(db, id, kind, me, request.Mentions, request.MentionsAll, ct);
         var now = clock.GetUtcNow();
         long seq;
         await using (var tx = await db.Database.BeginTransactionAsync(ct))
@@ -248,11 +249,17 @@ public static class MessageActions
             if (edit.Revision != current.Revision + 1) return Error(StatusCodes.Status409Conflict, "revision_taken");
             await db.Messages.Where(m => m.Id == messageId).ExecuteUpdateAsync(s => s.SetProperty(m => m.Ciphertext, ciphertext).SetProperty(m => m.Signature, signature)
                 .SetProperty(m => m.KeyNumber, edit.KeyNumber).SetProperty(m => m.DeviceId, device).SetProperty(m => m.Revision, edit.Revision)
-                .SetProperty(m => m.EditedAt, (DateTimeOffset?)now), ct);
+                .SetProperty(m => m.EditedAt, (DateTimeOffset?)now)
+                .SetProperty(m => m.Mentions, mentioned).SetProperty(m => m.MentionsAll, mentionsAll), ct);
             seq = await NextUpdate(db, id, messageId, now, ct);
             await tx.CommitAsync(ct);
         }
         await PublishUpdate(db, found, seq, me, ct, live);
+        // As for readable words: only a person newly mentioned is told, and the push has none of the words.
+        var added = mentioned.Except(found.Mentions).ToArray();
+        if (added.Length > 0)
+            push.Enqueue(new Push.PushJob(id, found.Seq, me, http.User.FindFirst(GomClaims.DisplayName)!.Value, 0, 0, MessageId: messageId,
+                Mentioned: added, OnlyMentioned: true, Sealed: true));
         return Results.NoContent();
     }
 

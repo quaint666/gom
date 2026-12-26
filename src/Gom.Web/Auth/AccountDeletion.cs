@@ -77,6 +77,7 @@ public static class AccountDeletion
                 var members = await db.Members.Where(m => m.ConversationId == group).Select(m => new { m.UserId, m.Role, m.JoinedAt }).ToListAsync(ct);
                 var others = members.Where(m => m.UserId != me).OrderBy(m => m.JoinedAt).ThenBy(m => m.UserId).ToList();
                 await db.Members.Where(m => m.ConversationId == group && m.UserId == me).ExecuteDeleteAsync(ct);
+                await Keys.ChatKeyEndpoints.Renew(db, group, ct);
                 if (others.Count == 0) continue;
                 if (members.Single(m => m.UserId == me).Role == GroupRole.Leader)
                 {

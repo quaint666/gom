@@ -41,13 +41,27 @@ public static class Mentions
         string body, IEnumerable<Guid>? asked, CancellationToken ct)
     {
         if (kind != ConversationKind.Group) return ([], false);
-        var everyone = Has(body, All);
+        var named = await Named(db, conversation, sender, asked, ct);
+        return (named.Where(p => Has(body, p.Name)).Select(p => p.Id).ToArray(), Has(body, All));
+    }
+
+    /// <summary>
+    /// What an encrypted message mentions, told beside it: the members named who are real, and "@all" as said. Whether the words
+    /// hold them is for the receiving device to check.
+    /// </summary>
+    public static async Task<(Guid[] People, bool Everyone)> Beside(GomDbContext db, Guid conversation, ConversationKind kind, Guid sender,
+        IEnumerable<Guid>? asked, bool everyone, CancellationToken ct) =>
+        kind == ConversationKind.Group ? ((await Named(db, conversation, sender, asked, ct)).Select(p => p.Id).ToArray(), everyone) : ([], false);
+
+    /// <summary>Those asked for who are current members, not locked and not the sender.</summary>
+    private static async Task<List<(Guid Id, string Name)>> Named(GomDbContext db, Guid conversation, Guid sender, IEnumerable<Guid>? asked, CancellationToken ct)
+    {
         var wanted = (asked ?? []).Where(id => id != sender).Distinct().Take(MostAsked).ToList();
-        if (wanted.Count == 0) return ([], everyone);
+        if (wanted.Count == 0) return [];
         var members = await (from m in db.Members.AsNoTracking()
                              where m.ConversationId == conversation && wanted.Contains(m.UserId)
                              join u in db.Users.Unlocked() on m.UserId equals u.Id
                              select new { u.Id, u.DisplayName }).ToListAsync(ct);
-        return (members.Where(p => Has(body, p.DisplayName)).Select(p => p.Id).ToArray(), everyone);
+        return members.Select(p => (p.Id, p.DisplayName)).ToList();
     }
 }
