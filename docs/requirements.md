@@ -524,8 +524,6 @@ These are decided but not built; no test is expected until they are, and the che
 - E2E-48 A message MUST open only when the signature of its sending device covers everything about it: chat, sender, client id, the message answered, key number, revision and ciphertext. (H 2026-12-24, encryption.md §3)
 - E2E-49 From a decrypted message only the words, the sticker or the sealed list of files MUST be read, within their limits, and anything else dropped. (H 2026-12-25)
 - E2E-50 Before sealing, a device MUST add to the chat's keys every device that has published what it needs to be added (in a group: of listed people, within E2E-87), in as many steps as it takes, so that one which has not opened the chat can read what is sealed from then on. (H 2026-12-25, encryption.md §4)
-- E2E-51 In an encrypted chat the page MUST offer no file, voice message or edit. (H 2026-12-25)
-- E2E-50 Before sealing, a device MUST add to the chat's keys every device of both people that has published what it needs to be added, so that one which has not opened the chat can read what is sealed from then on. (H 2026-12-25, encryption.md §4)
 - E2E-51 In an encrypted chat the page MUST offer no edit. (H 2026-12-25; files and voice messages are offered there since 2026-12-26)
 - E2E-52 A report of an encrypted message MUST carry the key of that message alone; the server MUST refuse the report without a key that opens it, show the owner that message's words, and mark the others as encrypted. (H 2026-12-24, reporting)
 - E2E-53 [on: android] The Android app MUST offer no Reply on a notification of an encrypted chat. (H 2026-12-24)
