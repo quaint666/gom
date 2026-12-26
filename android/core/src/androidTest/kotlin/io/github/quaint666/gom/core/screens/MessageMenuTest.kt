@@ -112,7 +112,8 @@ class MessageMenuTest {
     fun dragging_someone_elses_message_right_starts_a_reply() {
         open()
 
-        screen.onNode(hasText("their words")).performTouchInput { swipeRight(startX = centerX, endX = centerX + 500f) }
+        // The words themselves: the row is one item to TalkBack, as wide as the screen, and the finger must land on the bubble.
+        screen.onNode(hasText("their words"), useUnmergedTree = true).performTouchInput { swipeRight(startX = centerX, endX = centerX + 500f) }
 
         screen.await("Replying to Lan")
     }
