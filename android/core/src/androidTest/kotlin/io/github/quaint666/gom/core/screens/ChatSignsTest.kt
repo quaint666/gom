@@ -69,7 +69,8 @@ class ChatSignsTest {
         server.route("GET /api/conversations/c/reads", 200, """{"enabled":$shares,"reads":$reads,"delivered":[]}""")
         val gom = phone.gom()
         screen.setContent { GomScreens(gom, browse = {}, update = {}) }
-        screen.await("the last one")
+        // A group's line in the list starts with who wrote it.
+        screen.waitUntil(10_000) { screen.onAllNodes(hasText("the last one", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         screen.onNode(hasText("Lan", substring = true) and hasClickAction()).performClick()
         screen.waitUntil(10_000) { screen.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
     }
