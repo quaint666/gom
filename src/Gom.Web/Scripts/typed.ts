@@ -63,6 +63,17 @@ export function draftStore(gomId: string): { load(conversation: string): string;
 
 export const unsentCount = (gomId: string): number => outboxStore(gomId).load().length;
 
+/** Everyone this browser holds unsent messages or drafts for, for a sign-out that cannot ask who is signed in (PLT-45). */
+export function typedOwners(): string[] {
+  try {
+    const found = [
+      ...Object.keys(localStorage).filter((k) => k.startsWith(outboxKey(''))).map((k) => k.slice(outboxKey('').length)),
+      ...Object.keys(sessionStorage).filter((k) => k.startsWith('gom-draft:')).map((k) => k.split(':')[1]!),
+    ];
+    return [...new Set(found)];
+  } catch { return []; }
+}
+
 function dropDrafts(gomId: string): void {
   try {
     for (const key of Object.keys(sessionStorage)) if (key.startsWith(draftPrefix(gomId))) sessionStorage.removeItem(key);

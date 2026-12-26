@@ -51,6 +51,10 @@ Play takes time, so a number raised earlier locks people out of an app they cann
 A server that takes a new field in a request must be out before the app that sends it: some addresses refuse a field they
 do not know, so after a rollback (OPS-10) a newer app would be refused.
 
+`AppReleases.LowestLinuxServed` is the same for the Linux app (PLT-43), raised only after that release is in the package
+repository. A Linux app that carries its own pages updates when its computer does, maybe weeks later, and `Pages.PageVersion`
+does not stop it: an API change it cannot work with keeps the old way or raises this number.
+
 ## Which versions are current
 
 The web (the server and its pages) is always the newest release: production runs it, and every open page moves to it. The

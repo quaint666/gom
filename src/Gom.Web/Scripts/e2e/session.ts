@@ -9,7 +9,9 @@ import type { Box } from '../keys/store.js';
 import { otherPerson, syncChat, Unanswered, type ChatStore, type Sync } from './chat.js';
 import { newPackage, type Package } from './mls.js';
 import { encryptionKey, givable, openKey, sealKey } from './handover.js';
+import { openBox, sealBox, type FileRef } from './box.js';
 import { messageKey, sealMessage, type Content } from './envelope.js';
+import { limits } from '../limits.js';
 import { contentName, header, openSealed, signerOf, type Kept, type Meta, type Opened, type Signer } from './opening.js';
 import { createPins } from './pins.js';
 import { openRow, sealRow } from './rows.js';
@@ -19,6 +21,8 @@ import { approve, look, type Person, type Pin } from './trust.js';
 export type SessionApi = Pick<Api, 'chatKeys' | 'chatStep' | 'contentKeys' | 'addContentKeys' | 'setKeyPackage'
   | 'setEncryptionKey' | 'handKeys' | 'handovers' | 'keptPins' | 'keepPin'>;
 export type { Meta, Opened } from './opening.js';
+/** A message opened, with its files when it carries a list of them: null when that list does not open. */
+export type Read = Opened & { files?: FileRef[] | null };
 export type Sealing =
   | { ok: true; sealed: { keyNumber: number; ciphertext: string; signature: string } }
   | { ok: false; why: 'blocked' | 'refused' };
@@ -262,11 +266,13 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
     },
 
     /** A Failure: the server or the network, to be tried again. */
-    async seal(chat: string, clientId: string, content: Content, replyTo?: string): Promise<Sealing | Failure> {
+    async seal(chat: string, clientId: string, content: Content, replyTo?: string, files?: FileRef[]): Promise<Sealing | Failure> {
       try {
         const now = await sync(chat);
         if (now.state !== 'ready') return { ok: false, why: now.state };
-        const sealed = await sealMessage(now.key, header(chat, { sender: userId, clientId }, replyTo, now.number), content, identity.deviceSecret);
+        const head = header(chat, { sender: userId, clientId }, replyTo, now.number);
+        const whole = files === undefined || 'sticker' in content ? content : { ...content, box: await sealBox(now.key, head, files) };
+        const sealed = await sealMessage(now.key, head, whole, identity.deviceSecret);
         return { ok: true, sealed: { keyNumber: now.number, ciphertext: toBase64(sealed.ciphertext), signature: toBase64(sealed.signature) } };
       } catch (e) {
         if (e instanceof Unreachable) return e.failure;
@@ -275,11 +281,14 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
     },
 
     /** Null when it cannot be opened: no key for it here, or it is not what its sender signed. */
-    async open(chat: string, meta: Meta, sealed: Sealed): Promise<Opened | null> {
+    async open(chat: string, meta: Meta, sealed: Sealed): Promise<Read | null> {
       try {
         const device = await deviceKey(chat, meta.sender, sealed.device);
         const key = device === null ? null : await contentKeyFor(chat, sealed.keyNumber);
-        return device === null || key === null ? null : await openSealed(key, device, chat, meta, sealed);
+        if (device === null || key === null) return null;
+        const said = await openSealed(key, device, chat, meta, sealed);
+        if (said === null || !('text' in said) || said.box === undefined) return said;
+        return { ...said, files: await openBox(key, header(chat, meta, sealed.replyTo, sealed.keyNumber), said.box, limits()) };
       } catch {
         return null;
       }
