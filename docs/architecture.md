@@ -105,7 +105,10 @@ flowchart TB
   for all of them, plus a video converter that a page loads only when a video is picked (`Pages.cs`, `Assets.cs`,
   `Scripts/main.ts`, `build.mjs`). The converter also copies a video it cannot convert into a clean MP4 and draws an AVIF, HEIC or
   TIFF again as JPEG (`Scripts/video.ts`); its workers come from a file of their own (`video-worker.js`), as the content policy
-  runs none from `blob:` (the Linux app runs none at all, so a transparent video is copied there, not converted). A service worker (`wwwroot/sw.js`) keeps the static files, shows
+  runs none from `blob:` (the Linux app does not run this one, so a transparent video is copied there, not converted). A HEIC the
+  browser cannot read is decoded by libheif-js in `heic-worker.js` (`Scripts/heic/`), about 2 MB, fetched only then. A worker runs
+  under the policy of its own script, so `'wasm-unsafe-eval'` is given to that file alone (`SecurityHeaders.cs`, and the Linux app's
+  `bundle.ts`); it may make no request and load nothing. A service worker (`wwwroot/sw.js`) keeps the static files, shows
   the "no connection" page (`offline.html`, in the language the pages' own rule picks, with a button for the other, and trying again
   after 1, 5, 15 and then every 60 s) when a page cannot be fetched or the server answers 502, 503, 504 or 530, and shows
   notifications (to show an encrypted message's words it loads `notice.js` and reads `/api`, section 5.3); its cache never takes `/api`,

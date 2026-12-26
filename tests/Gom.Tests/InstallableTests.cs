@@ -100,6 +100,30 @@ public class InstallableTests(WebApplicationFactory<Program> factory) : IClassFi
         Assert.Contains("worker-src 'self'", csp);
     }
 
+    [Theory]
+    [InlineData("/js/heic-worker.js", true)]
+    [InlineData("/js/heic-worker.0123456789.js", true)]
+    [InlineData("/js/video-worker.js", false)]
+    [InlineData("/js/heic-worker.js/x", false)]
+    [InlineData("/", false)]
+    [Trait("Requirement", "MED-30")]
+    public async Task Only_the_heic_decoders_worker_may_run_webassembly_and_it_may_do_nothing_else(string path, bool decoder)
+    {
+        using var response = await factory.CreateClient().GetAsync(path, cancellationToken: TestContext.Current.CancellationToken);
+        var csp = response.Headers.GetValues("Content-Security-Policy").Single();
+        if (decoder) Assert.Equal("default-src 'none'; script-src 'wasm-unsafe-eval'", csp);
+        else Assert.DoesNotContain("unsafe", csp);
+    }
+
+    [Fact]
+    [Trait("Requirement", "MED-30")]
+    public async Task The_heic_decoders_licence_is_served_with_it()
+    {
+        var text = await factory.CreateClient().GetStringAsync("/licenses/libheif.txt", TestContext.Current.CancellationToken);
+        Assert.Contains("GNU LESSER GENERAL PUBLIC LICENSE", text);
+        Assert.Contains("github.com/strukturag/libheif", text);
+    }
+
     [Fact]
     [Trait("Requirement", "PLT-4")]
     public async Task The_service_worker_is_always_checked_with_the_server_and_leaves_the_api_and_the_socket_alone()

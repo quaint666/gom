@@ -1,9 +1,10 @@
 // A picked picture or video in a format nothing later can take the location out of: what is uploaded, or what the person is told.
 import { BufferTarget, EncodedPacket, EncodedVideoPacketSource, Output, WebMOutputFormat } from 'mediabunny';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { Attachment } from '../Scripts/api.js';
+import type { Pixels } from '../Scripts/heic/decode.js';
 import { asSent } from '../Scripts/video.js';
-import type { Draw } from '../Scripts/e2e/pictures.js';
+import type { canvasDraw } from '../Scripts/e2e/pictures.js';
 import { C1, chat, startChat } from './chat-harness.js';
 import { flush, ok } from './helpers.js';
 
@@ -12,8 +13,8 @@ let root: HTMLElement;
 beforeEach(() => { root = document.createElement('div'); document.body.append(root); });
 afterEach(() => { root.remove(); localStorage.clear(); vi.restoreAllMocks(); });
 
-const reads: Draw = async () => ({ bytes: new Uint8Array([0xff, 0xd8, 0xff, 1]), type: 'image/jpeg', width: 4, height: 3 });
-const cannotRead: Draw = async () => null;
+const reads: typeof canvasDraw = async () => ({ bytes: new Uint8Array([0xff, 0xd8, 0xff, 1]), type: 'image/jpeg', width: 4, height: 3 });
+const cannotRead: typeof canvasDraw = async () => null;
 
 /** A WebM that says in its title, and in its track's name, where it was taken. */
 async function recorded(): Promise<File> {
@@ -30,10 +31,10 @@ async function recorded(): Promise<File> {
 const latin = async (file: Blob): Promise<string> => new TextDecoder('latin1').decode(await file.arrayBuffer());
 
 /** Picks a file in the chat, on a device that cannot convert videos and whose pictures `draw` reads. */
-async function pick(file: File, draw: Draw = reads) {
+async function pick(file: File, draw: typeof canvasDraw = reads, heic: (file: File) => Promise<Pixels | null> = async () => null) {
   const upload = vi.fn(async (_c: string, sent: File) => ok<Attachment>({ id: 'a1', kind: 'file', name: sent.name, size: sent.size, width: null, height: null }));
   const drawn = vi.fn(draw);
-  startChat(root, { path: `/c/${C1}`, chats: [chat(C1, 'Minh')], api: { upload }, prepareVideo: vi.fn(async () => null), asSent: (f) => asSent(f, { imageEdge: 1600, imageQuality: 80 }, drawn) });
+  startChat(root, { path: `/c/${C1}`, chats: [chat(C1, 'Minh')], api: { upload }, prepareVideo: vi.fn(async () => null), asSent: (f) => asSent(f, { imageEdge: 1600, imageQuality: 80, imagePixels: 60_000_000, fileBytes: 25 * 1024 * 1024 }, drawn, heic) });
   await flush();
   const input = root.querySelector<HTMLInputElement>('input[name="files"]')!;
   Object.defineProperty(input, 'files', { value: [file], configurable: true });
@@ -49,13 +50,23 @@ describe('a picture only this device can clean', () => {
     expect(p.drawn.mock.calls[0]!.slice(1)).toEqual([1600, 'image/jpeg', 0.8]);
   });
 
-  it.each([['IMG.heic', 'image/heic'], ['scan.tif', 'image/tiff']])('MED-27: sends %s as it is where the device cannot read it', async (name, type) => {
-    const original = new File(['original'], name, { type });
+  it('MED-27: sends a TIFF as it is where the device cannot read it', async () => {
+    const original = new File(['original'], 'scan.tif', { type: 'image/tiff' });
     expect((await pick(original, cannotRead)).sent()).toBe(original);
   });
 
-  it('MED-27: refuses an AVIF the device cannot read', async () => {
-    const p = await pick(new File(['original'], 'IMG.avif', { type: 'image/avif' }), cannotRead);
+  it('MED-27: sends a HEIC the browser cannot read as a JPEG of what the decoder made of it', async () => {
+    vi.stubGlobal('ImageData', class { constructor(public data: Uint8ClampedArray, public width: number, public height: number) {} });
+    onTestFinished(() => { vi.unstubAllGlobals(); });
+    const seen: unknown[] = [];
+    const onlyPixels: typeof canvasDraw = async (source) => { seen.push(source); return source instanceof Blob ? null : reads(source, 0, 'image/jpeg', 1); };
+    const p = await pick(new File(['original'], 'IMG.heic', { type: 'image/heic' }), onlyPixels, async () => ({ width: 1, height: 2, data: new Uint8ClampedArray(8) }));
+    expect([p.sent().name, p.sent().type]).toEqual(['IMG.jpg', 'image/jpeg']);
+    expect(seen[1]).toMatchObject({ width: 1, height: 2 });
+  });
+
+  it.each([['IMG.avif', 'image/avif'], ['IMG.heic', 'image/heic']])('MED-27: refuses %s where nothing here can read it', async (name, type) => {
+    const p = await pick(new File(['original'], name, { type }), cannotRead);
     expect(p.upload).not.toHaveBeenCalled();
     expect(p.words()).toContain('Không đọc được ảnh này');
   });

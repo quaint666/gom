@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const WEB = fileURLToPath(new URL('../src/Gom.Web/', import.meta.url));
 
 /** What the server has for a browser that the app does not carry: the worker and its offline page, source maps, fingerprinted copies. */
-const LEFT_OUT = [/\.map$/, /\.[0-9a-f]{10}\.(js|css)$/, /^\/sw\.js$/, /^\/offline\.(html|js)$/, /^\/js\/notice\.js$/, /^\/assets\.json$/, /^\/terms-words\.json$/, /\.txt$/];
+const LEFT_OUT = [/\.map$/, /\.[0-9a-f]{10}\.(js|css)$/, /^\/sw\.js$/, /^\/offline\.(html|js)$/, /^\/js\/notice\.js$/, /^\/assets\.json$/, /^\/terms-words\.json$/, /^(?!\/licenses\/).*\.txt$/];
 
 /** The version of the terms whose words these pages show, from where the server has it. */
 export function termsVersion() {

@@ -16,6 +16,7 @@ obj/
 *.tsbuildinfo
 # The TypeScript build output (from M1)
 src/Gom.Web/wwwroot/js/
+src/Gom.Web/wwwroot/licenses/
 
 # Logs and editor/OS files
 *.log
