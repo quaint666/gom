@@ -644,3 +644,4 @@ One line each: the decision, then the reason.
 - 2026-12-27: the native app replaces keys as the web does; where the pins kept on the server cannot be read it sends nothing, rather than leave verified marks behind.
 - 2026-12-27: the native app judges at each upload whether a chat takes readable bytes, and until it can tell, the picture waits; for now it seals pictures only, and refuses any other file into an encrypted chat.
 - 2026-12-27: in an encrypted group the native app follows, joins, lets in and hands keys on, but makes no group's first keys until it can show whom they are for (E2E-81); its words are `strings/groups.ts`, read by the generator as `groupKeys`.
+- 2026-12-27: the native app sends videos, voice messages and files into encrypted chats, one-to-one and group, which ends "pictures only" above; unlike the web it seals a file chunk by chunk from disk, as a phone cannot hold a video twice in memory.

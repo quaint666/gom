@@ -134,7 +134,7 @@ class E2eTest {
 
     private val asked = mutableListOf<String>()
 
-    private fun changes(e2e: E2e) = Changes("me", "c", true,
+    private fun changes(e2e: E2e) = Changes("me", "c", false,
         MessageActions("c") { method, path, body -> Answer(200, "{}").also { asked.add("$method $path $body") } },
         ReadableWords(Kept(folder.newFolder()).also { it.keepSealed("c") }, { true }, { null }, { Answer(0, "") }), e2e)
 

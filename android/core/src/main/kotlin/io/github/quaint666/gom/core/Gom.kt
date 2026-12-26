@@ -18,6 +18,7 @@ import io.github.quaint666.gom.core.share.NoShortcuts
 import io.github.quaint666.gom.core.share.PhoneShortcuts
 import io.github.quaint666.gom.core.share.Sharing
 import io.github.quaint666.gom.core.share.ShortcutPlace
+import io.github.quaint666.gom.core.send.prepareMedia
 import io.github.quaint666.gom.core.send.preparePicture
 import io.github.quaint666.gom.core.sound.AndroidMic
 import io.github.quaint666.gom.core.sound.AndroidSpeaker
@@ -39,7 +40,8 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
     val doors = Doors(http, account)
     val pictures = Pictures(http)
     val attachments = AttachmentPictures(http)
-    val tray = Tray(http, File(kept.folder, "tray"), VideoMaker(AndroidVideoCodec()))
+    private val videos = VideoMaker(AndroidVideoCodec())
+    val tray = Tray(http, File(kept.folder, "tray"), videos)
     val player = Player()
     val stickers = StickerArt(http, File(kept.folder, "stickers"))
     val recents = Recents(File(kept.folder, "recents.json"))
@@ -79,6 +81,17 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
         // Nothing readable goes up to an encrypted chat (E2E-38): each upload asks first.
         tray.judge = ReadableWords(kept, { client.kept()?.let { it.limits["encryption"] == true } }, ::keptRow, { http.get(it) })::judge
         tray.picture = { bytes, name -> preparePicture(bytes, name, client.kept()?.limits.orEmpty()) }
+        tray.media = { file, name, still -> prepareMedia(file, name, still, client.kept()?.limits.orEmpty(), videos::facts) }
+        // The server takes a sealed file only where there are keys: a group's are made now, if this is the first thing said.
+        tray.seals = { owner, chat ->
+            val row = keptRow(chat)
+            val phone = e2e
+            when {
+                row == null -> "network"
+                phone == null -> "chat_encrypted"
+                else -> phone.ready(owner, chat, row.group)
+            }
+        }
         // With the rest of what the person had here go their keys (E2E-15).
         account.onWiped = {
             pictures.forget()

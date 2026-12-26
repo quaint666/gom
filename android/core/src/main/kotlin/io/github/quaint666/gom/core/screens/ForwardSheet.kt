@@ -28,6 +28,8 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -51,9 +53,14 @@ import io.github.quaint666.gom.core.thread.FORWARD_MOST
 import io.github.quaint666.gom.core.thread.Passed
 import io.github.quaint666.gom.core.thread.Passing
 import io.github.quaint666.gom.shared.Words
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** What a conversation needs to pass a message on: the list's chats, and the sending, which blocks. */
-class Forwards(val chats: List<Conversation>, val send: (Passing, String, String) -> Passed)
+class Forwards(val chats: List<Conversation>, val send: (Passing, String, String) -> Passed,
+    /** Whether a chat takes readable things, so that the server can read what goes into it. Blocks. */
+    val readable: (String) -> Boolean)
 
 /** How much of the words is shown as what is being passed on (`CLIP.forward`). */
 private const val CLIP = 120
@@ -75,16 +82,21 @@ internal fun forwardReport(results: List<Pair<String, Passed>>, words: Words, li
 
 /**
  * Where to pass a message on (MSG-49): the conversations, newest first and searchable, hidden ones only once searched or ticked, up
- * to [FORWARD_MOST] ticked, and a note sent after it. [send] gets the ticked ids with their names, and the note.
+ * to [FORWARD_MOST] ticked, and a note sent after it. [send] gets the ticked ids with their names, and the note. Out of an
+ * encrypted chat ([readable] is given), the ticked ones that are not encrypted are named and asked about first (E2E-76).
  */
 @Composable
 internal fun ForwardSheet(gom: Gom, what: Passing, chats: List<Conversation>, owner: Boolean, limits: Map<String, Any>, busy: Boolean,
-    close: () -> Unit, send: (List<Pair<String, String>>, String) -> Unit) {
+    close: () -> Unit, readable: ((String) -> Boolean)? = null, send: (List<Pair<String, String>>, String) -> Unit) {
     val words = LocalWords.current
     val look = LocalLook.current
     val typed = rememberTextFieldState()
     val note = rememberTextFieldState()
     var picked by rememberSaveable { mutableStateOf(listOf<String>()) }
+    val scope = rememberCoroutineScope()
+    var judging by remember { mutableStateOf(false) }
+    /** The names to warn of, and what sends once the person says so. */
+    var asking by remember { mutableStateOf<Pair<List<String>, () -> Unit>?>(null) }
     BackHandler { if (!busy) close() }
 
     val announcements = words.chat.announcements
@@ -148,12 +160,30 @@ internal fun ForwardSheet(gom: Gom, what: Passing, chats: List<Conversation>, ow
                 },
             )
             val label = if (picked.isEmpty()) words.chat.forward else "${words.chat.forward} (${picked.size})"
-            Button(label, enabled = !busy && picked.isNotEmpty()) {
+            Button(label, enabled = !busy && !judging && picked.isNotEmpty()) {
                 // In the order they were ticked; one that has left the list meanwhile is passed over.
                 val to = picked.mapNotNull { id -> chats.firstOrNull { it.id == id }?.let { id to name(it) } }
-                send(to, note.text.toString().trim())
+                val added = note.text.toString().trim()
+                if (readable == null) send(to, added)
+                else {
+                    judging = true
+                    scope.launch {
+                        val unsealed = withContext(Dispatchers.IO) { to.filter { readable(it.first) } }
+                        judging = false
+                        if (unsealed.isEmpty()) send(to, added) else asking = unsealed.map { it.second } to { send(to, added) }
+                    }
+                }
             }
             if (busy) Hint(words.chat.forwarding)
+        }
+    }
+    asking?.let { (names, go) ->
+        Sheet(words.chat.forwardReadableQ, { asking = null }) {
+            Question(words.chat.forwardReadableQ, names.joinToString(", ") + "\n" + words.chat.forwardReadable(names.size),
+                words.chat.forward, words.common.cancel, { asking = null }) {
+                asking = null
+                go()
+            }
         }
     }
 }

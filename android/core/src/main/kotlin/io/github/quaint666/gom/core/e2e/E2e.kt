@@ -85,8 +85,17 @@ class E2e(private val keys: PhoneKeys, private val send: (method: String, path: 
             it.seal(chat, clientId, content, replyTo, files, revision)
         }
 
-    fun sealReaction(userId: String, chat: String, messageId: String, emoji: String): Sealing =
-        sealing(userId) { it.sealReaction(chat, messageId, emoji) }
+    fun sealReaction(userId: String, chat: String, messageId: String, emoji: String, group: Boolean = false): Sealing =
+        sealing(userId) {
+            if (group) it.group(chat)
+            it.sealReaction(chat, messageId, emoji)
+        }
+
+    /** Catches up with a chat before a file is sealed for it (a group's keys are made if it has none): null, or why nothing may be. */
+    fun ready(userId: String, chat: String, group: Boolean): String? = (sealing(userId) {
+        if (group) it.group(chat)
+        it.ready(chat)
+    } as? Sealing.Refused)?.code
 
     fun openReaction(userId: String, chat: String, messageId: String, reactor: String, keyNumber: Long, device: String,
         sealed: String, signature: String, allowed: List<String>): String? = attempt(null) {

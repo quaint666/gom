@@ -4,6 +4,9 @@ import io.github.quaint666.gom.core.Answer
 import io.github.quaint666.gom.core.Failure
 import io.github.quaint666.gom.core.OutboxStore
 import io.github.quaint666.gom.core.e2e.Envelope64
+import io.github.quaint666.gom.core.e2e.FileKind
+import io.github.quaint666.gom.core.e2e.FileRef
+import io.github.quaint666.gom.core.e2e.SealedPart
 import io.github.quaint666.gom.core.e2e.Readable
 import io.github.quaint666.gom.core.live.FakeTimers
 import org.json.JSONObject
@@ -27,6 +30,8 @@ class ForwardTest {
     private val copied = mutableListOf<String>()
     private var copy = Answer(201, """{"id":"new","kind":"image","name":"a.webp"}""")
     private var ids = 0
+    private val resent = mutableListOf<String>()
+    private var again = Answer(201, """{"id":"sealedagain","kind":"file","name":"a.txt"}""")
     private val outbox = Outbox("u1", "Minh", store, FakeTimers(), { _, json ->
         posted.add(JSONObject(json))
         answer
@@ -35,27 +40,46 @@ class ForwardTest {
     private val forwarder = Forwarder(outbox, { target, from ->
         copied.add("$target $from")
         copy
-    }, { if (it == "secret") Readable.NO else Readable.YES }, { "f${++ids}" })
+    }, { if (it == "secret") Readable.NO else Readable.YES }, { "f${++ids}" }, { target, file ->
+        resent.add("$target ${file.id}")
+        again
+    })
 
     private val picture = Attached("image", "a.webp", "old")
 
-    // Requirement: E2E-38
+    // Requirement: E2E-97
     @Test
-    fun a_picture_is_not_copied_into_a_chat_that_takes_nothing_readable() {
-        assertEquals(Passed.Failed(Failure("chat_encrypted")), forwarder.send(Passing("look", listOf(picture), null), "secret", ""))
+    fun a_picture_is_sent_up_again_and_not_copied_into_a_chat_that_takes_nothing_readable() {
+        again = Answer(400, """{"error":"chat_blocked"}""")
 
+        assertEquals(Passed.Failed(Failure("chat_blocked")), forwarder.send(Passing("look", listOf(picture), null), "secret", ""))
+
+        assertEquals(listOf("secret old"), resent)
         assertEquals(emptyList<String>(), copied)
         assertEquals(0, posted.size)
     }
 
-    // no requirement: E2E-76's warning is not in the app, so what came sealed is not offered for passing on
+    // Requirement: E2E-97
     @Test
-    fun a_message_that_came_sealed_is_not_passed_on_opened_or_not() {
+    fun a_sealed_file_leaving_its_chat_is_sent_up_again_as_the_server_cannot_copy_it() {
+        val ref = FileRef("44444444-4444-4444-8444-444444444444", SealedPart("A".repeat(43) + "=", "B".repeat(43) + "=", 5),
+            FileKind.File, "a.txt")
+
+        forwarder.send(Passing("", listOf(Attached("file", "a.txt", ref.id, sealed = ref)), null), "d", "")
+
+        assertEquals(listOf("d ${ref.id}"), resent)
+        assertEquals(emptyList<String>(), copied)
+        assertEquals("sealedagain", posted.single().getJSONArray("attachments").getString(0))
+    }
+
+    // Requirement: E2E-76
+    @Test
+    fun a_message_that_came_sealed_is_passed_on_only_once_it_has_opened() {
         val said = ThreadMessage("m", 1, "c", "u2", "Lan", "secret words", 1_000L)
         val envelope = Envelope64(1, "d", "c2VhbGVk", "c2ln", null, 0)
 
         assertEquals(true, forwardable(said))
-        assertEquals(false, forwardable(said.copy(envelope = envelope)))
+        assertEquals(true, forwardable(said.copy(envelope = envelope)))
         assertEquals(false, forwardable(said.copy(sealed = true)))
     }
 
