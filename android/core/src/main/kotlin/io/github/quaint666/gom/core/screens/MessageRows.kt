@@ -56,6 +56,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.quaint666.gom.core.AttachmentPictures
 import io.github.quaint666.gom.core.Pictures
+import io.github.quaint666.gom.core.stickers.StickerArt
+import io.github.quaint666.gom.core.stickers.stickerName
 import io.github.quaint666.gom.core.thread.Quote
 import io.github.quaint666.gom.core.thread.SendState
 import io.github.quaint666.gom.core.thread.ThreadMessage
@@ -76,7 +78,7 @@ enum class Tick { SENT, DELIVERED }
 class RowsContext(val me: String, val group: Boolean, val zone: ZoneId, val pictures: Pictures, val attached: AttachmentPictures,
     val avatarOf: (String) -> String?,
     val tick: (ThreadMessage) -> Tick?, val retry: (String) -> Unit, val discard: (String) -> Unit, val why: (String) -> String,
-    val asks: MessageAsks, val files: Files)
+    val asks: MessageAsks, val files: Files, val stickers: StickerArt, val pack: (String) -> Unit)
 
 /** What a message on screen can ask of the conversation; [answerable] where messages can be answered here. */
 class MessageAsks(val answerable: Boolean, val menu: (ThreadMessage) -> Unit, val reply: (ThreadMessage) -> Unit,
@@ -118,13 +120,13 @@ private fun Modifier.gestures(message: ThreadMessage, mine: Boolean, asks: Messa
         .offset { IntOffset(dragged.roundToInt(), 0) }
 }
 
-private val CHECK = arrayOf("M5 12.5l4.5 4.5L19 7.5")
-private val CHECKS = arrayOf("M2 12.5l4.5 4.5L16 7.5", "M12.5 16.5l.5.5 9.5-9.5")
-private val CLOCK = arrayOf("M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", "M12 7v5l3 2")
+internal val CHECK = arrayOf("M5 12.5l4.5 4.5L19 7.5")
+internal val CHECKS = arrayOf("M2 12.5l4.5 4.5L16 7.5", "M12.5 16.5l.5.5 9.5-9.5")
+internal val CLOCK = arrayOf("M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", "M12 7v5l3 2")
 
 /** What a message carried that this app does not show yet, in words. */
 private fun carried(message: ThreadMessage, words: Words): List<String> = buildList {
-    if (message.sticker != null) add(words.common.sticker)
+    message.sticker?.let { add(words.common.stickerNamed(stickerName(it))) }
     for (attached in message.attachments) {
         add(when (attached.kind) {
             "image" -> if (attached.removed) words.chat.pictureGone else words.common.picture
@@ -225,7 +227,10 @@ private fun Said(row: ThreadRow.Said, context: RowsContext) {
             }
             Column(Modifier.widthIn(max = most), horizontalAlignment = if (row.mine) Alignment.End else Alignment.Start) {
                 CompositionLocalProvider(LocalViewConfiguration provides held) {
-                    Box(if (live) Modifier.gestures(message, row.mine, context.asks) else Modifier) { Bubble(row, context, tick) }
+                    Box(if (live) Modifier.gestures(message, row.mine, context.asks) else Modifier) {
+                        val sticker = message.sticker?.takeUnless { message.deleted || message.sealed }
+                        if (sticker != null) StickerMessage(row, sticker, context, tick) else Bubble(row, context, tick)
+                    }
                 }
                 if (message.reactions.isNotEmpty()) Reactions(message, context)
                 Waiting(message, context)
@@ -285,7 +290,7 @@ private fun Bubble(row: ThreadRow.Said, context: RowsContext, tick: Tick?) {
 }
 
 @Composable
-private fun QuoteBox(quote: Quote, mine: Boolean, me: String, go: (String) -> Unit) {
+internal fun QuoteBox(quote: Quote, mine: Boolean, me: String, go: (String) -> Unit) {
     val words = LocalWords.current
     val look = LocalLook.current
     val ink = if (mine) Colours.onBtn else look.pair.text

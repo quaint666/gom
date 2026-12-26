@@ -50,24 +50,28 @@ export const STICKER_PACKS: readonly StickerPack[] = EMOJI_GROUPS.map((g) => ({
 export const STICKERS: readonly string[] = STICKER_PACKS.flatMap((p) => p.codes);
 
 /** One of the owner's stickers (Chat/StickerPacks.cs): "c-" and its id, its picture from the server. */
-export const isCustomSticker = (code: string): boolean => /^c-[0-9a-f]{32}$/.test(code);
+export const CUSTOM_STICKER = /^c-[0-9a-f]{32}$/;
+export const isCustomSticker = (code: string): boolean => CUSTOM_STICKER.test(code);
 
 export const stickerUrl = (code: string): string => isCustomSticker(code) ? `/api/stickers/${code.slice(2)}` : `/stickers/${code}.svg`;
 
 /** The emoji a sticker shows, for a screen reader ("Gửi nhãn dán 😂"). */
 export const stickerName = (code: string): string => isCustomSticker(code) ? '' : String.fromCodePoint(...code.split('_').map((p) => parseInt(p, 16)));
 
+/** How long a pack taken out of the panel can be brought back, before the server is told. */
+export const PACK_UNDO_MS = 5000;
+
 /** The stickers this device sent last, newest first, kept in this browser's storage. */
 const RECENT_KEY = 'gom-stickers-recent';
-const RECENT_MAX = 8;
+export const RECENT_STICKERS_MAX = 8;
 
 export function recentStickers(): string[] {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]');
-    return Array.isArray(saved) ? saved.filter((c): c is string => typeof c === 'string' && (STICKERS.includes(c) || isCustomSticker(c))).slice(0, RECENT_MAX) : [];
+    return Array.isArray(saved) ? saved.filter((c): c is string => typeof c === 'string' && (STICKERS.includes(c) || isCustomSticker(c))).slice(0, RECENT_STICKERS_MAX) : [];
   } catch { return []; }
 }
 
 export function rememberSticker(code: string): void {
-  try { localStorage.setItem(RECENT_KEY, JSON.stringify([code, ...recentStickers().filter((c) => c !== code)].slice(0, RECENT_MAX))); } catch { /* just not remembered */ }
+  try { localStorage.setItem(RECENT_KEY, JSON.stringify([code, ...recentStickers().filter((c) => c !== code)].slice(0, RECENT_STICKERS_MAX))); } catch { /* just not remembered */ }
 }

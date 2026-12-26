@@ -94,7 +94,7 @@ private const val NOTE_MS = 4_000L
 fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, readableWords: ReadableWords,
     reporting: Reporting, offline: Boolean, now: Long,
     writing: Writing, back: () -> Unit, retry: (String) -> Unit, discard: (String) -> Unit, reconnect: () -> Unit,
-    send: (String, Quote?) -> Unit) {
+    sticker: (String, Quote?) -> Unit, send: (String, Quote?) -> Unit) {
     val words = LocalWords.current
     val scope = rememberCoroutineScope()
     val state = open.state
@@ -141,6 +141,17 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
         reactors = { named = it.id },
         view = { viewing = it },
     )
+    val panel = rememberPanel(gom, me.id, chat.id)
+    // The custom sticker whose pack is open.
+    var pack by rememberSaveable(chat.id) { mutableStateOf<String?>(null) }
+    /** Sends a sticker at once, as the answer where one is being written, and remembers it (MED-24, 41). */
+    fun stick(code: String) {
+        note = null
+        gom.recents.usedSticker(me.id, code)
+        panel.used++
+        sticker(code, if (writing.editing == null) writing.reply else null)
+        if (writing.editing == null) writing.answered()
+    }
     val device = LocalContext.current
     val files = rememberFiles(gom.player, gom.attachments) { note = it }
     val recorder = rememberRecorder(gom, me.id, chat.id, limits.number("fileBytes").toLong()) { note = it }
@@ -227,19 +238,21 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     }
 
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-        Header(chat, gom, back)
+        // A press on the messages or the name puts the panel away (MED-24).
+        Box(Modifier.closing(panel)) { Header(chat, gom, back) }
         if (offline) Offline(words.chat.offline, reconnect)
         val messages = state.messages
         Column(Modifier.padding(horizontal = 12.dp)) {
             ErrorBox(state.failure?.takeIf { messages.isNullOrEmpty() }?.let { words.say(it) })
         }
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+        Box(Modifier.weight(1f).fillMaxWidth().closing(panel)) {
             // Composed once there is something to show, so that a redrawn screen finds the place it was reading (MSG-67).
             if (messages != null) {
                 val context = RowsContext(me.id, chat.group, ZoneId.systemDefault(), gom.pictures, gom.attachments,
                     avatarOf = { id -> if (id == chat.peerId) chat.avatar else open.avatars[id] },
                     tick = tickOf(open, chat, me.id), retry = retry, discard = discard,
-                    why = { words.saySettings(Failure(it), limits) }, asks = asks, files = files)
+                    why = { words.saySettings(Failure(it), limits) }, asks = asks, files = files, stickers = gom.stickers,
+                    pack = { panel.close(); pack = it })
                 val pending = open.pending
                 val rows = remember(messages, pending, words, now / 60_000) {
                     threadRows(messages, pending, if (chat.announcements) "" else me.id, lastRead, unread, now, context.zone, words)
@@ -251,14 +264,20 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
             }
         }
         note?.let { Toast(it) }
+        val writable = !(state.messages?.any { it.sealed } == true || (chat.announcements && !me.owner) ||
+            (chat.kind == "direct" && chat.peerId == null) || state.gone)
         when {
             // Encrypted chats are not written into by this app yet (E2E-38).
             sealedSeen || readable == Readable.NO -> NoComposer(words.say(Failure("chat_encrypted")))
             chat.announcements && !me.owner -> NoComposer(words.chat.ownerOnlyPost)
             chat.kind == "direct" && chat.peerId == null -> NoComposer(words.chat.peerDeletedNote)
             !state.gone -> Composer(writing, me.id, upLast = { state.messages?.lastOrNull(::editable) }, send = ::submit, attach = attach,
-                recorder = recorder)
+                recorder = recorder, smile = panel.smile())
         }
+        if (writable && panel.open) PickerPanel(gom, me.id, panel, sticker = ::stick, emoji = { emoji ->
+            writing.insert(emoji)
+            gom.recents.usedEmoji(me.id, emoji)
+        })
     }
 
     fun message(id: String?) = state.messages?.firstOrNull { it.id == id && !it.deleted }
@@ -287,6 +306,9 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     if (adding) Sheet(words.chat.attach, { adding = false }) {
         Choice(words.stickers.addPictures) { adding = false; pickPictures() }
         Choice(words.common.file) { adding = false; pickFiles() }
+    }
+    pack?.let { code ->
+        PackSheet(gom, code, limits, canSend = !chat.announcements || me.owner, send = { stick(it); pack = null }, close = { pack = null })
     }
     message(named)?.takeIf { it.reactions.isNotEmpty() }?.let { message ->
         Reactors(message, me.id, remove = { named = null; ask { actions.react(message.id, null) } }, close = { named = null })

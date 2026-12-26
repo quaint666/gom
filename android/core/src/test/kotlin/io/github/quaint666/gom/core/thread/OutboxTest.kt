@@ -140,7 +140,7 @@ class OutboxTest {
         val sends = Outbox("u1", "Minh", store, timers, { _, json ->
             named.add(JSONObject(json).getJSONArray("attachments").toString())
             Answer(0, "")
-        }, { _, _ -> }, {}, { "k1" }, { 1_000L })
+        }, { _, _ -> }, {}, { "k1" }, { 1_000L }, { Readable.YES })
         sends.hold("c", "", files = listOf(Attached("image", "b.webp", "a2"), Attached("image", "a.webp", "a1")))
         val again = outbox()
         again.restore()
@@ -188,5 +188,26 @@ class OutboxTest {
         judged = Readable.YES
         timers.pass(1_000)
         assertEquals(listOf("c hello k1"), posted)
+    }
+
+    // Requirement: MED-11
+    @Test
+    fun a_sticker_is_sent_as_the_whole_message_also_after_the_app_was_ended() {
+        val sent = mutableListOf<JSONObject>()
+        var away = true
+        fun sending() = Outbox("u1", "Minh", store, timers, { _, json ->
+            sent.add(JSONObject(json))
+            if (away) Answer(0, "") else Answer(200, "{}")
+        }, { _, _ -> }, {}, { "k1" }, { 1_000L }, { Readable.YES })
+        val first = sending().also { it.resume() }
+        first.hold("c", "", sticker = "1f600")()
+        first.pause()
+        away = false
+
+        sending().also { it.restore(); it.resume() }
+
+        assertEquals("1f600", sent.last().getString("sticker"))
+        assertEquals("", sent.last().getString("body"))
+        assertEquals(0, store.held.size)
     }
 }

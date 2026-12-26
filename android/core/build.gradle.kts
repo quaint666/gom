@@ -1,6 +1,8 @@
 // The native app's core: its sealed sign-in (its requests are :net's), the carry-over from the web-view app, what it reads of the
 // server's answers and the update screen. The released app does not use it yet (docs/android.md). Its words and colours come from
 // :shared, so building it needs Node and `npm ci` in src/Gom.Web. Its encrypted chats are :mls's, so it needs rustup and the NDK too.
+import javax.inject.Inject
+
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.kotlin.compose)
@@ -50,6 +52,41 @@ android {
             }
         }
     }
+}
+
+/** Gom's own stickers as WebP, with their licences, for the app's assets: drawn from the pages' SVG files, so that there is no second
+ * copy of them and the app needs no SVG library. Needs Node and `npm ci` in src/Gom.Web. */
+abstract class DrawStickers @Inject constructor(private val exec: ExecOperations) : DefaultTask() {
+    @get:Internal
+    abstract val web: DirectoryProperty
+
+    @get:InputDirectory
+    abstract val pictures: DirectoryProperty
+
+    /** The script, and the versions of what it draws with: drawn again only when one of these changes. */
+    @get:InputFiles
+    abstract val made: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val out: DirectoryProperty
+
+    @TaskAction
+    fun draw() {
+        exec.exec {
+            workingDir = web.get().asFile
+            commandLine("node", "kotlin/stickers.mjs", out.get().asFile.path)
+        }
+    }
+}
+
+val drawStickers = tasks.register<DrawStickers>("drawStickers") {
+    web = rootProject.layout.projectDirectory.dir("../src/Gom.Web")
+    pictures = web.dir("wwwroot/stickers")
+    made.from(web.file("kotlin/stickers.mjs"), web.file("package-lock.json"))
+}
+
+androidComponents {
+    onVariants { variant -> variant.sources.assets?.addGeneratedSourceDirectory(drawStickers, DrawStickers::out) }
 }
 
 kotlin {

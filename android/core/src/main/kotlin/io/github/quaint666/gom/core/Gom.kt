@@ -9,6 +9,8 @@ import io.github.quaint666.gom.core.sound.AndroidMic
 import io.github.quaint666.gom.core.sound.AndroidSpeaker
 import io.github.quaint666.gom.core.sound.Player
 import io.github.quaint666.gom.core.sound.Voice
+import io.github.quaint666.gom.core.stickers.Recents
+import io.github.quaint666.gom.core.stickers.StickerArt
 import io.github.quaint666.gom.shared.Lists
 import java.io.File
 
@@ -21,6 +23,8 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
     val attachments = AttachmentPictures(http)
     val tray = Tray(http, File(kept.folder, "tray"))
     val player = Player()
+    val stickers = StickerArt(http, File(kept.folder, "stickers"))
+    val recents = Recents(File(kept.folder, "recents.json"))
     val voice = Voice(File(kept.folder, "voice"), Lists.VOICE_RATE, Lists.VOICE_SECONDS)
 
     init {
@@ -31,6 +35,8 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
             tray.clear()
             player.stop()
             voice.clear()
+            stickers.forget()
+            recents.forget()
             keys?.wipe()
         }
     }
@@ -46,6 +52,7 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
             val gom = Gom(origin.removeSuffix("/"), http, kept, account, chats, phoneKeys(context))
             val app = context.applicationContext
             gom.tray.kick = { scheduleUploads(app) }
+            gom.stickers.bundled = { code -> app.assets.open("stickers/$code.webp") }
             gom.player.speaker = { AndroidSpeaker(app) }
             gom.voice.mic = AndroidMic(app, Lists.VOICE_RATE)
             return gom

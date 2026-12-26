@@ -326,7 +326,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - MED-21  A refused upload (empty or broken) MUST leave nothing on disk or in the database. (H 2026-12-18)
 - MED-22  "+" MUST offer pictures and videos, or files; picked, pasted or keyboard-given ones MUST wait in a tray, go up two at a time and send in the order chosen once all are up; a failure MUST be retried or removed. Once sent, pictures MUST show as thumbnails and files as cards. (H 2026-12-18)
 - MED-23  The viewer MUST step through a conversation's pictures, older to the left, with who sent each, when and its words; it MUST offer save, pass on and go to the message, and close by button, Escape or Back, and when its picture is taken back or deleted. (H 2026-12-18)
-- MED-24  The smiley MUST open a panel of emoji and sticker packs with those used lately; a sticker sends at once, an emoji goes where the cursor is; Escape or a press outside MUST close it. The row of packs or groups MUST stay in view while theirs are scrolled, and another one chosen MUST show from its start. (H 2026-12-18)
+- MED-24  [on: web, android] The smiley MUST open a panel of emoji and sticker packs with those used lately; a sticker sends at once, an emoji goes where the cursor is; Escape, Back or a press outside MUST close it. The row of packs or groups MUST stay in view while theirs are scrolled, and another one chosen MUST show from its start. (H 2026-12-18)
 - MED-25  Stickers MUST follow Unicode's emoji groups, without skin tones, each once, no two with the same picture. (H 2026-12-18)
 - MED-27 An AVIF, a HEIC, and a TIFF the device can read, MUST be drawn again as a JPEG on the sender's device before it is sent, a HEIC the browser cannot read being decoded by Gom's own decoder. An AVIF or HEIC that cannot be read MUST NOT be sent; a TIFF that cannot MUST go as a file in a plain chat and MUST NOT be sent in an encrypted one. (H 2026-12-26)
 - MED-28 On an iPhone or iPad the picture chooser MUST NOT ask for HEIC, so that the phone hands over JPEG; elsewhere, the Android app included, it MUST offer every picture and video. (H 2026-12-26)
@@ -340,6 +340,9 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - MED-35  [on: android] Leaving the app or a call ringing MUST stop the microphone and keep the recording, unsent; this is the exception to MSG-48's sending of a stopped recording. (H 2026-12-26)
 - MED-36  [on: android] A sound or video playing MUST pause when a call rings, another app takes the sound or headphones are pulled out. (H 2026-12-26)
 - MED-38  [on: android] In the viewer a swipe MUST step to the next picture, and turning the screen MUST keep the picture open. (H 2026-12-26)
+- MED-40  [on: android] A sticker once shown, and Gom's own, MUST be drawn with no connection. (H 2026-12-26)
+- MED-41  [on: android] The stickers and emoji lately used MUST be kept per person on the phone, newest first. (H 2026-12-26)
+- MED-42  [on: android] With animations turned off in Android, a moving sticker or picture MUST start still. (H 2026-12-26)
 
 ## SET — Settings and look
 
