@@ -111,6 +111,7 @@ export const en: Strings = {
     /** The Kotlin app's own screen (PLT-38); no page shows it. */
     note: 'This version of Gom is too old. Update it from Google Play to go on. Unsent messages are kept.',
     webViewNote: 'This version of Gom is too old. Update it from Google Play to go on. Unsent messages and drafts in this version will be lost.',
+    linuxNote: 'This version of Gom is too old. Update it with your computer\'s software updates to go on. Unsent messages and drafts are kept.',
     update: 'Update',
   },
   common: {
@@ -273,6 +274,7 @@ export const en: Strings = {
     invalidPalette: 'Gom does not have this colour.',
     invalidPattern: 'Gom does not have this background.',
     updateRequired: 'Gom has been updated. Reload the page to carry on.',
+    appUpdateRequired: 'This version of Gom is too old. Update it to go on.',
     tooManyAttachments: (max: number) => `A message can carry at most ${count(max, 'file', 'files')}.`,
     cannotTakeCalls: "They don't have Gom open, so they can't take a call now. Try again later.",
     inCall: "You're already in another call.",

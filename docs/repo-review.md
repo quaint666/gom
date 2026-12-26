@@ -121,7 +121,7 @@ the owner approves. Then fix in small batches, one branch and pull request each,
     hidden characters are refused in names, notes and "Giới thiệu" but the joiner between emoji (`PlainText.cs`); a moving
     picture asked for as one (`?moving=1`) is sent on only to those who may see it; the zoom
     (buttons, wheel, pinch, drag, keys) on real phones, and under reduced motion nothing moves that was not asked to.
-31. **The Linux app and the offline screens.** The window loads only the server's own origin (and the ones `GOM_ALSO_ALLOW` names); the bridge
+31. **The Linux app and the offline screens.** The window shows only the server's own origin, with the app's own copy of the pages (only `/api` and the socket reach the server); the bridge
     answers only the server's own page and only for the messages `protocol.ts` knows, each checked again; a command-line word
     (`--toggle-mute`) counts only as the exact word; a pasted invite keeps only `/join/<43 characters>`; the log and the report never hold
     message words, names or addresses; the packages install and run in clean Debian, Ubuntu, Fedora and Arch; the release job alone may write
