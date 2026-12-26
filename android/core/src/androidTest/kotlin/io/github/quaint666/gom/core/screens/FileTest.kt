@@ -109,7 +109,9 @@ class FileTest {
 
         press("Save to device")
         screen.await("Download anyway")
-        screen.tap("Cancel")
+        // A touch, not the button's action: the question has to be on top of the thread to hear it.
+        screen.onNode(hasText("Cancel") and hasClickAction()).performClick()
+        screen.waitUntil(10_000) { screen.onAllNodes(hasText("Download anyway")).fetchSemanticsNodes().isEmpty() }
 
         assertTrue(server.sent("GET /api/attachments/f1").isEmpty())
     }
