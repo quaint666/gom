@@ -149,9 +149,11 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
         { id -> list.state.chats?.firstOrNull { it.id == id } ?: gom.keptRow(id) }, { gom.http.get(it) })
     val outbox: Outbox = Outbox(me.id, me.displayName, gom.chats, retries, ::post,
         sent = ::sent, changed = ::waiting, readable = readable::judge) { chat, clientId, content, replyTo, files ->
-        // Only a one-to-one chat is sealed by this app; a group's keys are judged otherwise.
-        if (list.state.chats?.firstOrNull { it.id == chat }?.kind != "direct") Sealing.Refused("chat_encrypted")
-        else gom.e2e?.seal(owner, chat, clientId, content, replyTo, files) ?: Sealing.Refused("chat_encrypted")
+        // The announcements are never sealed, and a chat this phone does not know the kind of is not guessed at. A group's files
+        // are not sealed by this app yet: a message with any is not sent.
+        val row = list.state.chats?.firstOrNull { it.id == chat }
+        if (row == null || row.announcements || (row.group && files.isNotEmpty())) Sealing.Refused("chat_encrypted")
+        else gom.e2e?.seal(owner, chat, clientId, content, replyTo, files, group = row.group) ?: Sealing.Refused("chat_encrypted")
     }
 
     private fun post(chat: String, body: String): Answer {
@@ -318,7 +320,10 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
     val unopened = remember(list, state.offline) { ConcurrentHashMap.newKeySet<Envelope64>() }
     LaunchedEffect(state.chats) {
         val all = state.chats ?: return@LaunchedEffect
-        lines = withContext(Dispatchers.IO) { previews(gom.e2e, me.id, all, unopened) }
+        lines = withContext(Dispatchers.IO) {
+            gom.e2e?.listed(me.id, all.map { it.id }.toSet())
+            previews(gom.e2e, me.id, all, unopened)
+        }
     }
     // A picture chosen before its chat was in the list could not be judged, and waited (E2E-38).
     LaunchedEffect(state.chats) { if (state.chats != null) withContext(Dispatchers.IO) { gom.tray.wake() } }

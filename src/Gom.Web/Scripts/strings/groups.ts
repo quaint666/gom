@@ -1,8 +1,8 @@
 /**
  * The words of an encrypted group's keys (docs/encryption.md §4), in their own file so that they come with e2e.js and not with every
- * page: the language is the page's.
+ * page: the language is the page's. The Android app has them as `groupKeys` (kotlin/words.ts).
  */
-const vi = {
+export const vi = {
   waitingToBeLetIn: (name: string) => `${name} đang chờ được cho vào.`,
   letIn: 'Cho vào',
   youAreWaiting: 'Bạn đang chờ một thành viên cho vào. Tin nhắn mới chưa mở được.',
@@ -22,23 +22,23 @@ const vi = {
   someone: 'Ai đó',
 };
 
-const en: typeof vi = {
-  waitingToBeLetIn: (name) => `${name} is waiting to be let in.`,
+export const en: typeof vi = {
+  waitingToBeLetIn: (name: string) => `${name} is waiting to be let in.`,
   letIn: 'Let in',
   youAreWaiting: 'Waiting for a member to let you in. New messages can’t be opened yet.',
-  keysFor: (names) => `The group’s keys were made for: ${names}.`,
-  added: (by, names) => `${by} added ${names} to the group’s keys.`,
-  tooManyDevices: (most) => `You already use ${most} devices, so this one can’t read new group messages. Sign one out in Settings.`,
+  keysFor: (names: string) => `The group’s keys were made for: ${names}.`,
+  added: (by: string, names: string) => `${by} added ${names} to the group’s keys.`,
+  tooManyDevices: (most: number) => `You already use ${most} devices, so this one can’t read new group messages. Sign one out in Settings.`,
   keysStuck: 'This group’s encryption keys are broken, so nothing can be sent.',
   chatKeysStuck: 'This chat’s encryption keys are broken, so nothing can be sent.',
   restartToGoOn: 'Start them again to keep chatting.',
   restartTrusts: 'Nobody on the list is still in the group. Starting the keys again trusts the server’s list of members.',
   restartKeys: 'Start the keys again',
   restartSure: 'Start the keys again for everyone? This can’t be undone.',
-  keysRestarted: (name) => `${name} started the group’s keys again.`,
-  keysLeftOut: (names) => `No longer in the group’s keys: ${names}.`,
+  keysRestarted: (name: string) => `${name} started the group’s keys again.`,
+  keysLeftOut: (names: string) => `No longer in the group’s keys: ${names}.`,
   encryptedFromHere: 'Messages from here on are end-to-end encrypted.',
-  approveInDirect: (name) => `Accept the new key in your chat with ${name}.`,
+  approveInDirect: (name: string) => `Accept the new key in your chat with ${name}.`,
   someone: 'Someone',
 };
 

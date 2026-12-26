@@ -107,10 +107,19 @@ class PhoneKeys(private val folder: File, private val seal: Seal) : ChatKeyStore
     @Synchronized
     override fun keep(chat: String, number: Long, key: ByteArray) {
         if (!file("key:$chat:$number").exists()) put("key:$chat:$number", key)
+        if (number > (note("highest:$chat")?.toLongOrNull() ?: 0L)) saveNote("highest:$chat", number.toString())
     }
 
     @Synchronized
     fun contentKey(chat: String, number: Long): ByteArray? = get("key:$chat:$number")
+
+    /** A group this person is no longer in: its keys leave this device (E2E-106). */
+    @Synchronized
+    fun forget(chat: String) {
+        val highest = note("highest:$chat")?.toLongOrNull() ?: 0L
+        val names = (1..highest).flatMap { listOf("key:$chat:$it", "note:saved:$chat:$it") } + listOf("state:$chat", "note:highest:$chat")
+        for (file in names.map(::file)) if (file.exists() && !file.delete()) throw IOException("a key was not deleted")
+    }
 
     /** Small things beside the keys (a key backed up, a revision seen), sealed as they are. */
     @Synchronized

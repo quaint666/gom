@@ -278,17 +278,19 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     val drawn = open.words.draw(state.messages, words.chat.cannotOpen, limits.number("quoteChars"))
     LaunchedEffect(state.messages, open.words.tries) {
         val all = state.messages ?: return@LaunchedEffect
-        withContext(Dispatchers.IO) { open.words.open(all) }
+        withContext(Dispatchers.IO) { open.words.open(all, chat.group) }
     }
     val secret = readable == Readable.NO || sealedSeen
-    // This app seals one-to-one chats, and only with this person's keys on the phone; other encrypted chats it only reads.
+    // Encrypted chats are written to only with this person's keys on the phone; without them they are only read.
     var holds by remember(chat.id) { mutableStateOf(false) }
     var safety by remember(chat.id) { mutableStateOf<Safety?>(null) }
-    val sealable = secret && holds && chat.kind == "direct" && chat.peerId != null
+    val group = remember(chat.id) { GroupChat(gom, me.id, chat.id) }
+    val sealable = secret && if (chat.group) group.holds else holds && chat.kind == "direct" && chat.peerId != null
     // One sent sealed is changed only where this app seals, and one sent readable only where the chat takes readable words.
     fun editable(message: ThreadMessage) = message.senderId == me.id && message.state == null && !message.deleted &&
         message.notice == null && message.sticker == null && message.body.isNotEmpty() && (!chat.announcements || me.owner) &&
-        (if (message.envelope == null) readable != Readable.NO else sealable && !message.sealed && message.attachments.none { it.shut })
+        (if (message.envelope == null) readable != Readable.NO
+        else sealable && chat.kind == "direct" && !message.sealed && message.attachments.none { it.shut })
     // What opens a sealed file is held only while its message is on screen or waiting to go (E2E-80).
     for (waits in open.pending) waits.attachments.forEach(gom.attachments::hold)
     val held = if (state.gone) emptySet() else drawn?.let { all ->
@@ -298,6 +300,16 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     val failed = open.pending.count { it.state == SendState.FAILED }
     // Read here: what is launched cannot read the words.
     val title = titleOf(chat)
+    // A group's keys are brought up to date where it has any, which makes none (E2E-107).
+    fun catchUp(letIn: List<String> = emptyList()) {
+        val news = group.refresh(letIn)
+        news.given.firstOrNull()?.let { note = words.chat.keysGiven(group.name(it, words)) }
+        news.changed.firstOrNull()?.let { note = words.chat.keyChanged(group.name(it, words)) }
+        open.words.again()
+    }
+    LaunchedEffect(chat.id, secret, offline, failed, chat.memberCount, open.keyNews) {
+        if (secret && chat.group) withContext(Dispatchers.IO) { catchUp() }
+    }
     LaunchedEffect(chat.id, secret, sealedSeen, offline, failed) {
         val e2e = gom.e2e ?: return@LaunchedEffect
         if (!secret) return@LaunchedEffect
@@ -377,6 +389,14 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
                 }
             }
             note?.let { Toast(it) }
+            if (chat.group && secret) {
+                GroupKeysBar(group, limits, letIn = { scope.launch(Dispatchers.IO) { catchUp(listOf(it)) } }, approve = { person, number ->
+                    scope.launch(Dispatchers.IO) {
+                        gom.e2e?.take(person, number)
+                        catchUp()
+                    }
+                })
+            }
             val writable = !((secret && !sealable) || (chat.announcements && !me.owner) ||
                 (chat.kind == "direct" && chat.peerId == null) || state.gone)
             val waiting = safety?.waiting?.takeIf { sealable }
@@ -400,8 +420,9 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
                     mentioning?.let { MentionList(it, gom.pictures) }
                     // Voice is not sealed by this app yet; while a changed key waits, what was typed stays (E2E-59).
                     Composer(writing, me.id, upLast = { drawn?.lastOrNull(::editable) }, send = ::submit,
-                        attach = attach, recorder = recorder.takeUnless { secret }, smile = panel.smile(),
-                        mentioning = mentioning, held = waiting != null)
+                        // A group's files are not sealed by this app yet.
+                        attach = attach.takeUnless { secret && chat.group }, recorder = recorder.takeUnless { secret }, smile = panel.smile(),
+                        mentioning = mentioning, held = waiting != null || (chat.group && secret && group.stopped))
                 }
             }
             if (writable && panel.open) PickerPanel(gom, me.id, panel, sticker = ::stick, emoji = { emoji ->
@@ -526,15 +547,16 @@ private fun searchIn(gom: Gom, me: String, chat: String, sealedSeen: Boolean, re
         }
     }
 
-/** A verified person's changed key: the number with the new one, and the way to take it (E2E-59). */
+/** A verified person's changed key: the number with the new one, and the way to take it where that is here (E2E-59). */
 @Composable
-private fun KeyChanged(name: String, number: String, approve: () -> Unit) {
+internal fun KeyChanged(name: String, number: String, approve: (() -> Unit)?) {
     val words = LocalWords.current
     val look = LocalLook.current
     Column(Modifier.fillMaxWidth().background(look.colour(look.pair.surface)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         BasicText(words.safety.waiting(name), Modifier.semantics { liveRegion = LiveRegionMode.Assertive }, style = style(look.pair.text, 14))
         BasicText(laidOut(number), style = style(look.pair.text, 16, FontWeight.SemiBold))
-        Button(words.safety.approve, act = approve)
+        if (approve != null) Button(words.safety.approve, act = approve)
+        else BasicText(words.groupKeys.approveInDirect(name), style = style(look.pair.muted, 14))
     }
 }
 

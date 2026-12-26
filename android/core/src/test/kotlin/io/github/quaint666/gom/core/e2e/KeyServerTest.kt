@@ -23,13 +23,31 @@ class KeyServerTest {
 
         assertEquals("GET /api/keys/chats/c?after=2 ", sent.single())
         assertEquals(3L, chat.number)
-        assertEquals("c", chat.steps.single().decodeToString())
+        assertEquals("c", chat.steps.single()?.decodeToString())
         assertEquals(2L, chat.welcome?.number)
         val person = chat.people.single()
         assertEquals("aw==", person.accountKey)
         assertEquals(listOf("b2xk"), person.retiredKeys)
         assertEquals("d2", person.devices.single().id)
         assertNull(person.devices.single().keyPackage)
+    }
+
+    // no requirement: what a group's answer adds (src/Gom.Web/Keys/ChatKeyEndpoints.cs)
+    @Test
+    fun a_groups_keys_say_where_the_callers_begin_and_what_a_member_lacks() {
+        answer = Answer(200, """{"suite":16,"number":5,"groupInfo":"Zw==","from":3,"stale":true,
+            "steps":[{"number":4,"commit":null,"restart":true}],"restart":{"number":4,"device":"d2"},
+            "people":[{"id":"u2","accountKey":null,"lacks":[[1,2],[5,5]],
+            "devices":[{"id":"d2","publicKey":"cA==","certificate":"cw==","live":true,"wanted":false}]}]}""")
+
+        val chat = checkNotNull(server.read("c", 0))
+
+        assertEquals(3L, chat.from)
+        assertEquals(true, chat.stale)
+        assertEquals(listOf<ByteArray?>(null), chat.steps)
+        assertEquals("d2", chat.restart?.device)
+        assertEquals(listOf(1L..2L, 5L..5L), chat.people.single().lacks)
+        assertEquals(false, chat.people.single().devices.single().wanted)
     }
 
     // no requirement: the shape of the server's request (src/Gom.Web/Keys/ChatKeyEndpoints.cs)

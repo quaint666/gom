@@ -1,6 +1,7 @@
 package io.github.quaint666.gom.core.screens
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.quaint666.gom.core.Gom
@@ -31,6 +32,9 @@ class OpenThread(private val gom: Gom, val chat: String, me: String) {
     var pending by mutableStateOf(emptyList<ThreadMessage>())
     /** A group's members. */
     var members by mutableStateOf(emptyList<Member>())
+    /** How often the server has said that this chat's keys changed. */
+    var keyNews by mutableIntStateOf(0)
+        private set
         private set
     /** Who is typing here, in the order they began (MSG-22). */
     var typers by mutableStateOf(emptyList<Typer>())
@@ -82,6 +86,7 @@ class OpenThread(private val gom: Gom, val chat: String, me: String) {
         // A message of theirs has come: they are not typing it any more.
         val events = frame.optJSONArray("events")?.items()?.filterIsInstance<JSONObject>() ?: listOfNotNull(frame.optJSONObject("event"))
         val wrote = events.filter { it.text("kind") == "created" }.mapNotNull { it.optJSONObject("message")?.optJSONObject("sender")?.text("id") }
+        if (frame.text("t") == "keys") keyNews++
         synchronized(this) {
             typers = typers.filterNot { it.id in wrote }
             reads = reads.take(frame)

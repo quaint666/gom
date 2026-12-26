@@ -58,12 +58,15 @@ class E2eTest {
         private fun state(number: Long, people: List<String>) = "$number;${people.joinToString(",")}".encodeToByteArray()
         private fun people(state: ByteArray) = state.decodeToString().substringAfter(';').split(',')
         override fun create(chat: MlsChat) = state(1, listOf("me"))
-        override fun join(chat: MlsChat, info: ByteArray, floor: Long): MlsJoined = throw MlsRefused()
-        override fun welcomed(chat: MlsChat, welcome: ByteArray, held: HeldPackage, floor: Long): ByteArray = throw MlsRefused()
+        override fun join(chat: MlsChat, info: ByteArray, floor: Long, before: Held?): MlsJoined = throw MlsRefused()
+        override fun welcomed(chat: MlsChat, welcome: ByteArray, held: HeldPackage, floor: Long, before: Held?): ByteArray =
+            throw MlsRefused()
         override fun apply(state: ByteArray, chat: MlsChat, commit: ByteArray) = commit
-        override fun step(state: ByteArray, chat: MlsChat, remove: List<Long>, add: List<ByteArray>) = MlsStep(
+        override fun step(state: ByteArray, chat: MlsChat, remove: List<Long>, add: List<ByteArray>, list: KeyList?) = MlsStep(
             state(keyNumber(state) + 1, people(state) + add.map { it.decodeToString() }), "step".encodeToByteArray(),
             "welcome".encodeToByteArray())
+        override fun list(state: ByteArray): KeyList? = null
+        override fun infoList(chat: String, info: ByteArray): KeyList? = null
         override fun active(state: ByteArray) = true
         override fun keyNumber(state: ByteArray) = state.decodeToString().substringBefore(';').toLong()
         override fun contentKey(state: ByteArray) = sha256("key ${keyNumber(state)}".encodeToByteArray())
