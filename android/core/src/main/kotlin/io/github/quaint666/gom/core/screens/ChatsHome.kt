@@ -124,7 +124,7 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
     private fun sent(chat: String, message: JSONObject) {
         gom.chats.sent(chat, message)
         val number = message.opt("seq") ?: return
-        frame(JSONObject().put("t", "event").put("c", chat)
+        take(JSONObject().put("t", "event").put("c", chat)
             .put("event", JSONObject().put("seq", number).put("kind", "created").put("message", message)).toString())
     }
 
@@ -134,7 +134,7 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
         open.pending = outbox.pending(chat)
     }
 
-    private fun frame(text: String) {
+    private fun take(text: String) {
         list.frame(text)
         thread?.frame(text)
         heard(text)
@@ -160,7 +160,7 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
             work.launch { outbox.resume() }
         }
 
-        override fun frame(text: String) = this@Chats.frame(text)
+        override fun frame(text: String) = take(text)
 
         override fun lost() = list.lost()
 
