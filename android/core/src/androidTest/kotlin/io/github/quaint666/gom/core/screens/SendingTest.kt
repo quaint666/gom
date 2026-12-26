@@ -152,6 +152,8 @@ class SendingTest {
         screen.onNode(hasContentDescription("Back")).performClick()
         screen.onNode(hasText("Settings") and hasClickAction()).performClick()
 
+        // Settings draws after the tap on its tab; a slow machine is not there yet.
+        screen.await("Sign out")
         screen.tap("Sign out")
 
         screen.await("1 unsent message will be deleted.")
