@@ -156,6 +156,10 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
             list.connected()
             // What the others have read and received may have moved while there was no connection.
             thread?.loadReads()
+            // A conversation that could not be fetched when it was opened is fetched now.
+            thread?.takeIf { it.thread.state.failure != null && !it.thread.state.fetched }?.let { open ->
+                open.thread.load(list.state.chats?.firstOrNull { it.id == open.chat }?.lastSeq ?: 0)
+            }
             // What was written with no connection goes out now, while the app is in front (DLV-14).
             work.launch { outbox.resume() }
         }
