@@ -24,8 +24,9 @@ pages. Encryption stays off in production until then; the order of the release i
 
 **Left to build:**
 
-- Android: the app neither joins again after a step it cannot follow nor starts keys again **[inferred: read, not tried]**. Its MLS
-  library judges both as the web does **[verified: `cargo test`]**; the app passes it nothing held yet (`PhoneMls.kt`).
+- Android: the app joins again after a step it cannot follow, but does not start stuck keys again. In groups it sends, reads, lets in
+  and hands keys on; it makes no group's first keys, shows no lines (who added whom, who was let out) and no member's safety
+  number, seals no mention, and marks no member verified **[inferred: written, not compiled or run]**.
 - Native app: encrypted chats, contacts, groups, media, stickers, QR and recovery-key screens, notifications with Reply, calls, sharing
   into the app, the owner's two screens, the upgrade from the web-view app. The requirement lines for these are approved (H, 2026-12-26)
   and join `docs/requirements.md` as each screen is built.

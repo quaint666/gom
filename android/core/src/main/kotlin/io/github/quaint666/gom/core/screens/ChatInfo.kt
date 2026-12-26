@@ -133,6 +133,9 @@ fun ChatInfo(gom: Gom, chat: Conversation, news: Int, now: Long, reload: () -> U
             then(it.body)
         }
 
+    // In a group with keys, whoever this person adds or approves is listed in the same act (E2E-83).
+    fun letIn(request: () -> Doors.Answered): Doors.Answered = gom.e2e?.adding(chat.id, request) ?: request()
+
     fun back() {
         sending.failure = null
         if (view != null) view = null else close()
@@ -163,7 +166,9 @@ fun ChatInfo(gom: Gom, chat: Conversation, news: Int, now: Long, reload: () -> U
                         for (one in waiting) {
                             Named(one.name, words.group.wantsToAdd(one.askedBy))
                             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                LinkWords("${words.group.approve} ${one.name}", strong = true) { change({ api.approve(chat.id, one.id) }) }
+                                LinkWords("${words.group.approve} ${one.name}", strong = true) {
+                                    change({ letIn { api.approve(chat.id, one.id) } })
+                                }
                                 LinkWords("${words.group.decline} ${one.name}") { change({ api.decline(chat.id, one.id) }) }
                             }
                         }
@@ -233,14 +238,16 @@ fun ChatInfo(gom: Gom, chat: Conversation, news: Int, now: Long, reload: () -> U
                 asked = false
                 var pending = false
                 change({
-                    var last: Doors.Answered = Doors.Answered.Ok(JSONObject())
-                    for (gomId in picked) {
-                        val answer = api.add(chat.id, gomId)
-                        last = answer
-                        if (answer !is Doors.Answered.Ok) break
-                        if (answer.body.text("status") == "pending") pending = true
+                    letIn {
+                        var last: Doors.Answered = Doors.Answered.Ok(JSONObject())
+                        for (gomId in picked) {
+                            val answer = api.add(chat.id, gomId)
+                            last = answer
+                            if (answer !is Doors.Answered.Ok) break
+                            if (answer.body.text("status") == "pending") pending = true
+                        }
+                        last
                     }
-                    last
                 }) {
                     asked = pending
                     dialog = null

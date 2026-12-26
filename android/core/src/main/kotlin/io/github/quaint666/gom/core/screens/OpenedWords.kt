@@ -75,12 +75,12 @@ class OpenedWords(private val e2e: E2e?, private val me: String, private val cha
         return drawn.takeUnless { waiting && !settled }
     }
 
-    /** Opens what [messages] hold and quote, the newest first. Blocks. */
-    fun open(messages: List<ThreadMessage>) {
+    /** Opens what [messages] hold and quote, the newest first; [group]: the chat is one. Blocks. */
+    fun open(messages: List<ThreadMessage>, group: Boolean) {
         for (message in messages.asReversed()) {
             for (locked in listOfNotNull(message.locked(), message.reply?.locked())) {
                 if (known(locked) != null || locked in looked) continue
-                val said = e2e?.open(me, chat, locked.sender, locked.clientId, locked.envelope)
+                val said = e2e?.open(me, chat, locked.sender, locked.clientId, locked.envelope, group)
                 synchronized(this) { looked = looked + (locked to said) }
             }
         }
@@ -95,7 +95,7 @@ class OpenedWords(private val e2e: E2e?, private val me: String, private val cha
     }
 }
 
-/** The chat list's last lines as they read, for those of [chats] that are encrypted one-to-one. Blocks. */
+/** The chat list's last lines as they read, for those of [chats] that are encrypted. Blocks. */
 internal fun previews(e2e: E2e?, me: String, chats: List<Conversation>,
     /** Those that did not open, not to be asked about at every change of the list. */
     unopened: MutableSet<Envelope64>): Map<String, Pair<Envelope64, Opened>> =
@@ -104,9 +104,9 @@ internal fun previews(e2e: E2e?, me: String, chats: List<Conversation>,
         val sealed = last.envelope ?: return@mapNotNull null
         val sender = last.senderId
         val id = last.clientId
-        if (chat.kind != "direct" || last.deleted || last.withheld || sender == null || id == null) return@mapNotNull null
+        if ((chat.kind != "direct" && !chat.group) || last.deleted || last.withheld || sender == null || id == null) return@mapNotNull null
         if (sealed in unopened) return@mapNotNull null
-        val opened = e2e.open(me, chat.id, sender, id, sealed)
+        val opened = e2e.open(me, chat.id, sender, id, sealed, chat.group)
         if (opened == null) unopened.add(sealed)
         opened?.let { chat.id to (sealed to it) }
     }.toMap()

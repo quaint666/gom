@@ -15,6 +15,15 @@ private const val AT_ONCE = 100
 /** What is shown of the other person's key; [waiting]: a verified person's changed key, not yet approved (E2E-59). */
 data class Safety(val number: String?, val verified: Boolean, val waiting: String?)
 
+/** The keys made for chats of groups this device has seen, by name, so that they can be deleted once it is out of one. */
+private const val GROUPS = "groups"
+
+/** Where this device stands with a group's keys. [STUCK]: what the server offers is not taken. */
+enum class Standing { READY, UNLISTED, DEVICES, BLOCKED, STUCK }
+
+/** [waiting]: members the keys do not list, who wait to be let in (E2E-83); [blocked]: whose changed key waits for approval. */
+data class GroupKeys(val standing: Standing, val waiting: List<String> = emptyList(), val blocked: List<String> = emptyList())
+
 /** Whose key changed (E2E-45), and who was handed earlier keys (E2E-11), since this was last asked. */
 data class ChatNews(val changed: List<String>, val given: List<String>)
 
@@ -27,9 +36,9 @@ sealed interface Sealing {
 private data class Said(val chat: String, val sender: String, val clientId: String, val sealed: Envelope64)
 
 /**
- * One device's encrypted one-to-one chats (the web's `session.ts`, `handing.ts` and `pins.ts`): seal a message under the newest
- * keys, open one with whatever key it needs (kept here, in the person's backup, handed over, or by catching up), and keep the
- * backup and the pins up to date. Blocks: never on the main thread. Never log what passes through here.
+ * One device's encrypted chats, one-to-one and groups (the web's `session.ts`, `handing.ts`, `former.ts` and `pins.ts`): seal a
+ * message under the newest keys, open one with whatever key it needs (kept here, in the person's backup, handed over, or by
+ * catching up), and keep the backup and the pins up to date. Blocks: never on the main thread. Never log what passes through here.
  */
 internal class Session(val identity: Identity, private val keys: PhoneKeys,
     private val send: (method: String, path: String, json: String?) -> Answer, private val crypto: E2eCrypto,
@@ -38,11 +47,13 @@ internal class Session(val identity: Identity, private val keys: PhoneKeys,
     private val userId = identity.userId
     private val accountKey = base64(crypto.publicKey(identity.accountSecret))
     private val deviceKeys = DeviceKeys(keys, crypto, send, now)
-    /** Each chat's people as last read, to check a message's sender against. Only a list this chat can have (E2E-70). */
+    /** Each chat's people as last read, to check a message's sender against. A one-to-one chat's only as it can be (E2E-70). */
     private val people = ConcurrentHashMap<String, List<ChatPerson>>()
     /** Each pin as the server last had it, as far as this device knows. */
     private val there = ConcurrentHashMap<String, String>()
     private var followed = false
+    /** Those who have left each group, for checking what they said there and nothing else (E2E-36). */
+    private val former = ConcurrentHashMap<String, List<ChatPerson>>()
     private val changed = ConcurrentHashMap<String, Set<String>>()
     private val given = ConcurrentHashMap<String, Set<String>>()
     /** Opened words, in memory only (MSG-66). */
@@ -77,11 +88,11 @@ internal class Session(val identity: Identity, private val keys: PhoneKeys,
         override fun savePeer(chat: String, userId: String) = keys.savePeer(chat, userId)
     }
 
-    private val server = object : KeyServer {
-        private val http = HttpKeyServer(send)
+    private val http = HttpKeyServer(send)
 
+    private val server = object : KeyServer {
         override fun read(chat: String, after: Long): ServerChat? = http.read(chat, after)?.also {
-            if (otherPerson(store, chat, userId, it.people) == null) people.remove(chat) else people[chat] = it.people
+            if (!isGroup(chat) && otherPerson(store, chat, userId, it.people) == null) people.remove(chat) else people[chat] = it.people
         }
 
         override fun step(chat: String, number: Long, step: NewStep) = http.step(chat, number, step)
@@ -105,16 +116,67 @@ internal class Session(val identity: Identity, private val keys: PhoneKeys,
     @Synchronized
     private fun packages() = deviceKeys.publishPackage(identity).held
 
-    /** Catches this device up with a chat, then hands the other person the keys they lack (E2E-56). */
-    fun sync(chat: String): Sync {
-        val result = chatSync.sync(chat, packages())
+    fun isGroup(chat: String) = keys.note(GROUPS)?.split(' ')?.contains(chat) == true
+
+    private fun groups() = keys.note(GROUPS)?.split(' ')?.filter { it.isNotEmpty() }.orEmpty()
+
+    /** [chat] is a group: remembered, as its messages are opened where only its id is known. */
+    @Synchronized
+    fun group(chat: String) {
+        if (!isGroup(chat)) keys.saveNote(GROUPS, (groups() + chat).joinToString(" "))
+    }
+
+    /**
+     * Catches this device up with a chat, then hands the others the keys they lack (E2E-56). [letIn]: a group's members to list as
+     * well (E2E-83).
+     */
+    fun sync(chat: String, letIn: List<String> = emptyList()): Sync {
+        val result = chatSync.sync(chat, packages(), isGroup(chat), letIn)
         if (result is Sync.Ready) {
-            if (result.changed.isNotEmpty()) changed.merge(chat, result.changed.toSet()) { a, b -> a + b }
+            val news = result.changed.filter { it != userId }
+            if (news.isNotEmpty()) changed.merge(chat, news.toSet()) { a, b -> a + b }
             // Keys the backup did not take when they were made.
             for (number in 1..result.number) backUp(chat, number)
-            give(chat)
+            give(chat, result.number, result.list)
         }
         return result
+    }
+
+    /** A group's keys as its screen shows them, after catching up; null when there is no answer to judge by. */
+    fun standing(chat: String, letIn: List<String> = emptyList()): GroupKeys? = when (val result = sync(chat, letIn)) {
+        is Sync.Ready -> GroupKeys(Standing.READY,
+            waiting = people[chat].orEmpty().map { it.id }.filter { it != userId && result.list?.people?.containsKey(it) != true })
+        is Sync.Waiting -> GroupKeys(if (result.why == Sync.Why.UNLISTED) Standing.UNLISTED else Standing.DEVICES)
+        is Sync.Blocked -> GroupKeys(Standing.BLOCKED, blocked = result.people)
+        Sync.Refused -> GroupKeys(Standing.STUCK)
+        Sync.NoAnswer -> null
+    }
+
+    /** The people the server has in a group that has keys; null for one without any, or with no answer. */
+    private fun keyed(chat: String): List<String>? = server.read(chat, NO_STEPS)?.takeIf { it.number > 0 }?.people?.map { it.id }
+
+    /** A member's own act of adding or approving someone lists them at once; a step that fails leaves them waiting (E2E-83). */
+    fun <T> adding(chat: String, act: () -> T): T {
+        val before = if (isGroup(chat)) keyed(chat) else null
+        val done = act()
+        if (before != null) {
+            val fresh = keyed(chat).orEmpty().filter { it !in before }
+            if (fresh.isNotEmpty()) sync(chat, fresh)
+        }
+        return done
+    }
+
+    /** The keys of a group missing from the conversation list are deleted once the server says it is not ours (E2E-106). */
+    @Synchronized
+    fun left(present: Set<String>) {
+        for (chat in groups().filter { it !in present }) {
+            if (send("GET", "/api/keys/chats/${safe(chat)}?after=$NO_STEPS", null).status != 404) continue
+            keys.forget(chat)
+            people.remove(chat)
+            former.remove(chat)
+            opened.keys.removeAll { it.chat == chat }
+            keys.saveNote(GROUPS, (groups() - chat).joinToString(" "))
+        }
     }
 
     fun news(chat: String) = ChatNews(changed.remove(chat).orEmpty().toList(), given.remove(chat).orEmpty().toList())
@@ -123,7 +185,7 @@ internal class Session(val identity: Identity, private val keys: PhoneKeys,
         val ready = when (val result = sync(chat)) {
             is Sync.Ready -> result
             Sync.NoAnswer -> return Sealing.Refused("network")
-            is Sync.Blocked, Sync.Refused -> return Sealing.Refused("chat_blocked")
+            is Sync.Blocked, is Sync.Waiting, Sync.Refused -> return Sealing.Refused("chat_blocked")
         }
         val header = Header(chat, userId, clientId, replyTo.orEmpty(), ready.number, 0)
         val sealed = sealMessage(ready.key, header, content, crypto.sign(identity.deviceSecret))
@@ -175,18 +237,26 @@ internal class Session(val identity: Identity, private val keys: PhoneKeys,
         }
     }
 
-    /** The sending device's key, as [signerOf] judges it, once the person has been read and met. */
-    private fun deviceKey(chat: String, sender: String, device: String): Signer? {
-        // Someone never met here is pinned first, by catching up.
-        if (store.pin(sender) == null) sync(chat)
+    /**
+     * The sending device's key, as [signerOf] judges it, once the person has been read and met. [left]: a person who has left a
+     * group is looked for too, to check what they said there.
+     */
+    private fun deviceKey(chat: String, sender: String, device: String, left: Boolean = true): Signer? {
+        val own = accountKey.takeIf { sender == userId }
+        fun member() = people[chat]?.firstOrNull { it.id == sender }
+        fun gone() = former[chat]?.firstOrNull { it.id == sender }
+        // Someone never met here is pinned first, by catching up; one who has left never is.
+        if (store.pin(sender) == null && gone() == null) sync(chat)
         for (look in 0 until 2) {
-            val person = people[chat]?.firstOrNull { it.id == sender }
+            val person = member()
             if (person != null && person.devices.any { it.id == device }) {
-                return signerOf(person, device, store.pin(sender), accountKey.takeIf { sender == userId }, crypto.verify)
+                return signerOf(person, device, store.pin(sender), own, crypto.verify)
             }
             if (look == 0) server.read(chat, NO_STEPS)
         }
-        return null
+        if (!left || member() != null || !isGroup(chat)) return null
+        if (gone()?.devices?.none { it.id == device } != false) http.former(chat)?.let { former[chat] = it }
+        return gone()?.let { signerOf(it, device, store.pin(sender), own, crypto.verify) }
     }
 
     /** [fits]: whether a key opens what it is wanted for, which one handed over must do before it is kept (E2E-86). */
@@ -223,21 +293,36 @@ internal class Session(val identity: Identity, private val keys: PhoneKeys,
         }
     }
 
-    /** Seals to the other person the keys they have no copy of. What is not sent is tried again next time. */
-    private fun give(chat: String) {
-        val person = people[chat]?.firstOrNull { it.id != userId } ?: return
+    /**
+     * Seals to each of the others the keys they have no copy of. In a group only to those its list names, under the key it holds,
+     * and from their first number on (E2E-82, E2E-86). What is not sent is tried again next time.
+     */
+    private fun give(chat: String, newest: Long, list: KeyList?) {
+        val everyone = people[chat].orEmpty()
+        for (person in everyone.filter { it.id != userId }) {
+            val entry = list?.people?.get(person.id)
+            if (isGroup(chat) && entry == null) continue
+            giveTo(chat, newest, person, entry)
+        }
+    }
+
+    private fun giveTo(chat: String, newest: Long, person: ChatPerson, entry: ListEntry?) {
         val absent = "absent:$chat:${person.id}"
         // Remembered, to say so once they have come and been given the keys.
         if (person.accountKey == null) {
             keys.saveNote(absent, "1")
             return
         }
-        if (person.lacks.isEmpty()) return
-        val recipient = givable(person, store.pin(person.id), crypto.verify) ?: return
+        // Never past the newest there is, whatever range the server says.
+        val lacks = person.lacks.asSequence().flatMap { maxOf(it.first, entry?.first ?: 1L)..minOf(it.last, newest) }
+        if (lacks.none()) return
+        val pin = store.pin(person.id)
+        if (entry != null && entry.key != pin?.key) return
+        val recipient = givable(person, pin, crypto.verify) ?: return
         // A device that joined since holds only the newer ones itself: the rest are in the person's backup.
-        if (person.lacks.any { keys.contentKey(chat, it) == null }) fromBackup(chat)
+        if (lacks.any { keys.contentKey(chat, it) == null }) fromBackup(chat)
         val handed = JSONArray()
-        for (number in person.lacks) {
+        for (number in lacks) {
             if (handed.length() == AT_ONCE) break
             val key = keys.contentKey(chat, number) ?: continue
             val out = sealKey(crypto.hpke, recipient, HandedRow(chat, person.id, number), key, crypto.sign(identity.deviceSecret))
@@ -259,7 +344,8 @@ internal class Session(val identity: Identity, private val keys: PhoneKeys,
             val device = row.opt("device") as? String ?: continue
             val sealed = (row.opt("sealed") as? String)?.let(::unbase64) ?: continue
             val signature = (row.opt("signature") as? String)?.let(::unbase64) ?: continue
-            val signer = deviceKey(chat, from, device) ?: continue
+            // What one who has left handed over is not taken.
+            val signer = deviceKey(chat, from, device, left = false) ?: continue
             val key = openKey(crypto.hpke, identity.accountSecret, HandedRow(chat, userId, number), HandedKey(sealed, signature),
                 signer.key, crypto.verify)
             if (key == null || !fits(key)) continue
@@ -313,18 +399,24 @@ internal class Session(val identity: Identity, private val keys: PhoneKeys,
 
     private fun numberWith(id: String, key: String) = safetyNumber(Side(userId, accountKey), Side(id, key))
 
-    fun safety(chat: String): Safety? {
-        val other = otherOf(chat) ?: return null
-        val pin = store.pin(other) ?: return Safety(null, false, null)
-        return Safety(numberWith(other, pin.key), pin.verified, pin.waiting?.let { numberWith(other, it) })
+    fun safety(chat: String): Safety? = otherOf(chat)?.let(::about)
+
+    /** What this device has of a person's key, met or not. */
+    fun about(person: String): Safety {
+        val pin = store.pin(person) ?: return Safety(null, false, null)
+        return Safety(numberWith(person, pin.key), pin.verified, pin.waiting?.let { numberWith(person, it) })
     }
 
     /** Takes a verified person's changed key, the one whose number was shown (E2E-59). */
-    fun approve(chat: String, number: String) {
-        val other = otherOf(chat) ?: return
-        val pin = store.pin(other) ?: return
+    fun take(person: String, number: String) {
+        val pin = store.pin(person) ?: return
         val waiting = pin.waiting ?: return
-        if (numberWith(other, waiting) == number) store.savePin(other, approve(pin))
+        if (numberWith(person, waiting) == number) store.savePin(person, approve(pin))
+    }
+
+    /** The same, for the other one of a one-to-one chat. */
+    fun approve(chat: String, number: String) {
+        take(otherOf(chat) ?: return, number)
     }
 
     private fun rows(answer: Answer, name: String): List<JSONObject> {

@@ -400,6 +400,12 @@ device's keys, group states, content keys and pins, one file each, sealed with i
 backup reaches (E2E-113); signing out wipes them. `e2e/DeviceKeys.kt` takes the person's keys onto the phone (its own certified
 device key, joined on the server) and keeps a key package published (E2E-71); no screen gives the phone keys yet.
 
+**A group's keys in the app** (`e2e/GroupSync.kt`, the web's `group.ts`; `screens/GroupKeysBar.kt`). The signed member list is
+read through the library, which judges every step, welcome and group by it, also a changed key that waits. A device follows,
+joins again (by the list it last held and the new start the server tells of), lists whom a member lets in or adds, takes off who
+has gone, hands earlier keys on from each person's first number, checks what former members said, and deletes a left group's
+keys. It does not yet make a group's first keys, start stuck ones again, or show the lines of who added whom.
+
 **Sending and reading** (`e2e/E2e.kt`, `e2e/Session.kt`, the web's `session.ts`, `handing.ts` and `pins.ts`). At each start and
 each new connection the app asks whether the server still knows this device: one removed elsewhere wipes its keys, one whose keys
 no longer match keeps them unused. The outbox seals what goes into a one-to-one chat, stickers too; a group, a file or a voice

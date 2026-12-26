@@ -76,9 +76,10 @@ class E2e(private val keys: PhoneKeys, private val send: (method: String, path: 
     }
 
     /** [code] is the failure to show or to wait on. */
-    fun seal(userId: String, chat: String, clientId: String, content: Content, replyTo: String?): Sealing =
+    fun seal(userId: String, chat: String, clientId: String, content: Content, replyTo: String?, group: Boolean = false): Sealing =
         attempt<Sealing>(Sealing.Refused("chat_blocked")) {
             val ready = session(userId) ?: return@attempt Sealing.Refused(if (holds(userId)) "network" else "chat_encrypted")
+            if (group) ready.group(chat)
             ready.seal(chat, clientId, content, replyTo)
         }
 
@@ -86,8 +87,12 @@ class E2e(private val keys: PhoneKeys, private val send: (method: String, path: 
     fun peek(userId: String, chat: String, sender: String, clientId: String, sealed: Envelope64): Opened? =
         session?.takeIf { it.identity.userId == userId }?.peek(chat, sender, clientId, sealed)
 
-    fun open(userId: String, chat: String, sender: String, clientId: String, sealed: Envelope64): Opened? =
-        attempt(null) { session(userId)?.open(chat, sender, clientId, sealed) }
+    fun open(userId: String, chat: String, sender: String, clientId: String, sealed: Envelope64, group: Boolean = false): Opened? =
+        attempt(null) {
+            val ready = session(userId)
+            if (group) ready?.group(chat)
+            ready?.open(chat, sender, clientId, sealed)
+        }
 
     /** Catches up with a chat and hands over what the other lacks; what there is to tell of it. */
     fun sync(userId: String, chat: String): ChatNews = attempt(ChatNews(emptyList(), emptyList())) {
@@ -95,6 +100,36 @@ class E2e(private val keys: PhoneKeys, private val send: (method: String, path: 
         ready.sync(chat)
         ready.news(chat)
     }
+
+    /**
+     * A group's keys, brought up to date, and where this device stands with them; [letIn]: members to list (E2E-83). Null when it
+     * cannot be told. Asked only of a group known to have keys: this makes none (E2E-107).
+     */
+    fun group(userId: String, chat: String, letIn: List<String> = emptyList()): GroupKeys? = attempt(null) {
+        val ready = session(userId) ?: return@attempt null
+        ready.group(chat)
+        ready.standing(chat, letIn)
+    }
+
+    /** What [sync] has found to tell of a chat, taken. */
+    fun news(chat: String): ChatNews = session?.news(chat) ?: ChatNews(emptyList(), emptyList())
+
+    /** A member adds or approves someone: in a group with keys they are listed in the same act (E2E-83). */
+    fun <T> adding(chat: String, act: () -> T): T {
+        var done: Result<T>? = null
+        val once = { (done ?: runCatching(act).also { done = it }).getOrThrow() }
+        return attempt(null) { session?.adding(chat, once) } ?: once()
+    }
+
+    /** The conversation list as it now is: what was kept of a group that has left it goes (E2E-106). */
+    fun listed(userId: String, chats: Set<String>) = attempt(Unit) {
+        session?.takeIf { it.identity.userId == userId }?.left(chats) ?: Unit
+    }
+
+    /** What was verified or waits of a person in a group. */
+    fun about(person: String): Safety? = attempt(null) { session?.about(person) }
+
+    fun take(person: String, number: String) = attempt(Unit) { session?.take(person, number) ?: Unit }
 
     fun safety(userId: String, chat: String): Safety? = attempt(null) { session(userId)?.safety(chat) }
 

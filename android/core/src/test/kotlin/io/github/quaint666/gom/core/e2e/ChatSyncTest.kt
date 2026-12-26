@@ -42,17 +42,20 @@ class ChatSyncTest {
     private inner class Mls : ChatMls {
         override val suite = 16
         override fun create(chat: MlsChat) = group(1, "me-1")
-        override fun join(chat: MlsChat, info: ByteArray, floor: Long) =
+        override fun join(chat: MlsChat, info: ByteArray, floor: Long, before: Held?) =
             MlsJoined(group(numberOf(info) + 1, *(devices(info) + "me-1").toTypedArray()), "join".encodeToByteArray())
-        override fun welcomed(chat: MlsChat, welcome: ByteArray, held: HeldPackage, floor: Long): ByteArray = throw MlsRefused()
+        override fun welcomed(chat: MlsChat, welcome: ByteArray, held: HeldPackage, floor: Long, before: Held?): ByteArray =
+            throw MlsRefused()
         override fun apply(state: ByteArray, chat: MlsChat, commit: ByteArray) = commit
-        override fun step(state: ByteArray, chat: MlsChat, remove: List<Long>, add: List<ByteArray>): MlsStep {
+        override fun step(state: ByteArray, chat: MlsChat, remove: List<Long>, add: List<ByteArray>, list: KeyList?): MlsStep {
             val added = add.map { it.decodeToString().substringBefore('|') }
             if ("lan-bad" in added) throw MlsRefused()
             val next = devices(state).filterIndexed { at, _ -> at.toLong() !in remove } + added
             return MlsStep(group(numberOf(state) + 1, *next.toTypedArray()), "step".encodeToByteArray(),
                 if (added.isEmpty()) null else "welcome".encodeToByteArray())
         }
+        override fun list(state: ByteArray): KeyList? = null
+        override fun infoList(chat: String, info: ByteArray): KeyList? = null
         override fun active(state: ByteArray) = parts(state)[2] == "true"
         override fun keyNumber(state: ByteArray) = numberOf(state)
         override fun contentKey(state: ByteArray) = "key ${numberOf(state)}".encodeToByteArray()

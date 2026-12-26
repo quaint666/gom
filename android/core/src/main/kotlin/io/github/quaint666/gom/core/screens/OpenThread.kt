@@ -1,6 +1,7 @@
 package io.github.quaint666.gom.core.screens
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.quaint666.gom.core.Gom
@@ -25,6 +26,9 @@ class OpenThread(private val gom: Gom, val chat: String, me: String) {
         private set
     /** What you wrote here that the server does not have yet. */
     var pending by mutableStateOf(emptyList<ThreadMessage>())
+    /** How often the server has said that this chat's keys changed. */
+    var keyNews by mutableIntStateOf(0)
+        private set
     /** A group's members' pictures, by their id. */
     var avatars by mutableStateOf(emptyMap<String, String>())
         private set
@@ -52,6 +56,7 @@ class OpenThread(private val gom: Gom, val chat: String, me: String) {
     fun frame(text: String) {
         val frame = try { JSONObject(text) } catch (_: JSONException) { return }
         if (frame.text("c") != chat) return
+        if (frame.text("t") == "keys") keyNews++
         synchronized(this) { reads = reads.take(frame) }
         thread.reread()
     }

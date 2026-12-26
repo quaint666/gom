@@ -635,3 +635,4 @@ One line each: the decision, then the reason.
 - 2026-12-27: the native app's HPKE (X25519), for handing earlier keys on, is the MLS library's: Android has its own only from API 33.
 - 2026-12-27: the native app keeps opened words in memory only, and seals what waits to be sent, in every chat, under the chats' keys' Keystore key.
 - 2026-12-27: the MLS library judges keys taken in place of held ones by the member list and last number the app passes (`Before`, `floor`), not by a saved state, so a device can go by them after dropping a state, and the web and the library share the cases (`tests/vectors/group-keys.json`).
+- 2026-12-27: in an encrypted group the native app follows, joins, lets in and hands keys on, but makes no group's first keys until it can show whom they are for (E2E-81); its words are `strings/groups.ts`, read by the generator as `groupKeys`.

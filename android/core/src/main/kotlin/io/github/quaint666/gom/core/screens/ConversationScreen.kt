@@ -232,14 +232,25 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     val drawn = open.words.draw(state.messages, words.chat.cannotOpen, limits.number("quoteChars"))
     LaunchedEffect(state.messages, open.words.tries) {
         val all = state.messages ?: return@LaunchedEffect
-        withContext(Dispatchers.IO) { open.words.open(all) }
+        withContext(Dispatchers.IO) { open.words.open(all, chat.group) }
     }
     val secret = readable == Readable.NO || sealedSeen
-    // This app seals one-to-one chats, and only with this person's keys on the phone; other encrypted chats it only reads.
+    // Encrypted chats are written to only with this person's keys on the phone; without them they are only read.
     var holds by remember(chat.id) { mutableStateOf(false) }
     var safety by remember(chat.id) { mutableStateOf<Safety?>(null) }
-    val sealable = secret && holds && chat.kind == "direct" && chat.peerId != null
+    val group = remember(chat.id) { GroupChat(gom, me.id, chat.id) }
+    val sealable = secret && if (chat.group) group.holds else holds && chat.kind == "direct" && chat.peerId != null
     val failed = open.pending.count { it.state == SendState.FAILED }
+    // A group's keys are brought up to date where it has any, which makes none (E2E-107).
+    fun catchUp(letIn: List<String> = emptyList()) {
+        val news = group.refresh(letIn)
+        news.given.firstOrNull()?.let { note = words.chat.keysGiven(group.name(it, words)) }
+        news.changed.firstOrNull()?.let { note = words.chat.keyChanged(group.name(it, words)) }
+        open.words.again()
+    }
+    LaunchedEffect(chat.id, secret, offline, failed, chat.memberCount, open.keyNews) {
+        if (secret && chat.group) withContext(Dispatchers.IO) { catchUp() }
+    }
     LaunchedEffect(chat.id, secret, sealedSeen, offline, failed) {
         val e2e = gom.e2e ?: return@LaunchedEffect
         if (!secret || chat.kind != "direct") return@LaunchedEffect
@@ -297,6 +308,14 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
             }
         }
         note?.let { Toast(it) }
+        if (chat.group && secret) {
+            GroupKeysBar(group, limits, letIn = { scope.launch(Dispatchers.IO) { catchUp(listOf(it)) } }, approve = { person, number ->
+                scope.launch(Dispatchers.IO) {
+                    gom.e2e?.take(person, number)
+                    catchUp()
+                }
+            })
+        }
         val writable = !((secret && !sealable) || (chat.announcements && !me.owner) ||
             (chat.kind == "direct" && chat.peerId == null) || state.gone)
         val waiting = safety?.waiting?.takeIf { sealable }
@@ -318,7 +337,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
                 // Files and voice are not sealed by this app yet; while a changed key waits, what was typed stays (E2E-59).
                 Composer(writing, me.id, upLast = { state.messages?.lastOrNull(::editable) }, send = ::submit,
                     attach = attach.takeUnless { secret }, recorder = recorder.takeUnless { secret }, smile = panel.smile(),
-                    held = waiting != null)
+                    held = waiting != null || (chat.group && secret && group.stopped))
             }
         }
         if (writable && panel.open) PickerPanel(gom, me.id, panel, sticker = ::stick, emoji = { emoji ->
@@ -377,15 +396,16 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     }
 }
 
-/** A verified person's changed key: the number with the new one, and the way to take it (E2E-59). */
+/** A verified person's changed key: the number with the new one, and the way to take it where that is here (E2E-59). */
 @Composable
-private fun KeyChanged(name: String, number: String, approve: () -> Unit) {
+internal fun KeyChanged(name: String, number: String, approve: (() -> Unit)?) {
     val words = LocalWords.current
     val look = LocalLook.current
     Column(Modifier.fillMaxWidth().background(look.colour(look.pair.surface)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         BasicText(words.safety.waiting(name), Modifier.semantics { liveRegion = LiveRegionMode.Assertive }, style = style(look.pair.text, 14))
         BasicText(number, style = style(look.pair.text, 16, FontWeight.SemiBold))
-        Button(words.safety.approve, act = approve)
+        if (approve != null) Button(words.safety.approve, act = approve)
+        else BasicText(words.groupKeys.approveInDirect(name), style = style(look.pair.muted, 14))
     }
 }
 

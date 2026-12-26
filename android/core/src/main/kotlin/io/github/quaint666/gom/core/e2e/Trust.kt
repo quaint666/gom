@@ -8,15 +8,17 @@ import java.util.Base64
 // already been replaced waits for approval for anybody (E2E-69). Keys are base64, as the server writes them.
 
 /** A device as the server describes it; [keyPackage] is what others add it with while it is away. */
-class PublicDevice(val id: String, val publicKey: ByteArray, val certificate: ByteArray, val live: Boolean, val keyPackage: ByteArray?)
+class PublicDevice(val id: String, val publicKey: ByteArray, val certificate: ByteArray, val live: Boolean, val keyPackage: ByteArray?,
+    /** Whether a group's keys should hold it (E2E-87). */
+    val wanted: Boolean = true)
 
 /**
  * A member of a chat as the server describes them; [accountKey] is null while they have set up none. [encryptionKey] is what
  * earlier keys are sealed to, with the account key's signature over it (E2E-54); [lacks]: the chat's key numbers neither their
- * backup nor a handover has for them.
+ * backup nor a handover has for them, as ranges.
  */
 class ChatPerson(val id: String, val accountKey: String?, val retiredKeys: List<String>, val devices: List<PublicDevice>,
-    val encryptionKey: String? = null, val encryptionCertificate: String? = null, val lacks: List<Long> = emptyList())
+    val encryptionKey: String? = null, val encryptionCertificate: String? = null, val lacks: List<LongRange> = emptyList())
 
 /**
  * What this device remembers of a person's account keys. [waiting]: a changed key not yet approved. [mark] counts the person's own
