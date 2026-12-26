@@ -78,6 +78,22 @@ class LiveChatListTest {
         assert(top("Hoa") < top("Lan"))
     }
 
+    // Requirement: PLT-5
+    @Test
+    fun the_no_connection_bar_has_a_retry_that_connects_again() {
+        server.forget("GET /ws")
+        val gom = phone.gom()
+        screen.setContent { GomScreens(gom, browse = {}, update = {}) }
+        screen.await("see you")
+        screen.await("Retry")
+        server.socket(listener)
+
+        screen.tap("Retry")
+
+        socket()
+        screen.waitUntil(10_000) { screen.onAllNodes(hasText("Retry")).fetchSemanticsNodes().isEmpty() }
+    }
+
     // Requirement: DLV-12
     @Test
     fun the_socket_is_closed_on_leaving_the_app_and_opened_again_on_coming_back() {
