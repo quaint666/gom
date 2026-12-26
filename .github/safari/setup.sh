@@ -5,10 +5,20 @@ set -euo pipefail
 work=$RUNNER_TEMP/safari
 mkdir -p "$work/uploads"
 
-# macOS runners have no Docker: Homebrew's build of the same major as the image in .github/pins.
+# macOS runners have no Docker: Homebrew's build of the same major as the image in .github/pins. Homebrew has none for Intel,
+# so there its first release is built from PostgreSQL's source.
 major=$(.github/pin.sh postgres | sed -n 's/^postgres:\([0-9]*\)@.*/\1/p')
-brew install --quiet "postgresql@$major"
-bin=$(brew --prefix "postgresql@$major")/bin
+if [ "$(uname -m)" = arm64 ]; then
+  brew install --quiet "postgresql@$major"
+  bin=$(brew --prefix "postgresql@$major")/bin
+else
+  source=postgresql-$major.0.tar.bz2
+  url=https://ftp.postgresql.org/pub/source/v$major.0/$source
+  (cd "$work" && curl -fsSLO "$url" && curl -fsSLO "$url.sha256" && shasum -a 256 -c "$source.sha256" && tar -xjf "$source")
+  (cd "$work/postgresql-$major.0" && ./configure --prefix="$work/pgsql" --without-icu --without-readline >/dev/null \
+    && make -s -j"$(sysctl -n hw.ncpu)" >/dev/null && make -s install >/dev/null)
+  bin=$work/pgsql/bin
+fi
 "$bin/initdb" -D "$work/pg" -U postgres --auth=trust --encoding=UTF8 --locale=C >/dev/null
 "$bin/pg_ctl" -D "$work/pg" -l "$work/pg.log" -o "-p 5432 -c listen_addresses=localhost -k $work" -w start
 connection="Host=localhost;Port=5432;Username=postgres;Database=postgres"

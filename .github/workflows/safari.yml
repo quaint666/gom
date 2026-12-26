@@ -27,12 +27,15 @@ concurrency:
 
 jobs:
   safari:
-    runs-on: macos-26
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        target: [macos, ios]
+        include:
+          # Intel: on the arm64 images Safari 27.2 draws no page and reads back no canvas (actions/runner-images#15474).
+          - { target: macos, runner: macos-15-intel }
+          - { target: ios, runner: macos-26 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: echo "NODE_VERSION=$(.github/pin.sh node)" >> "$GITHUB_ENV"

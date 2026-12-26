@@ -255,6 +255,7 @@ async function checks() {
   await serve(false);
   const { an, binh, chat } = await people();
   console.log(await open());
+  try {
   // TEMPORARY probe: what this machine's Safari can draw.
   await go(`${HERE}/sign-in`);
   await sleep(3000);
@@ -273,6 +274,7 @@ async function checks() {
   if (target === 'macos') spawn('screencapture', ['-x', join(shots, '00-probe-screen.png')], { stdio: 'inherit' });
   else spawn('xcrun', ['simctl', 'io', 'booted', 'screenshot', join(shots, '00-probe-screen.png')], { stdio: 'inherit' });
   await sleep(3000);
+  } catch (error) { console.log('PROBE failed', error.message); }
   const first = await at('GET', '/window');
   let second = first;
 
