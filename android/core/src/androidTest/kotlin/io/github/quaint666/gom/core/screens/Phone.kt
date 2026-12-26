@@ -8,7 +8,6 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
@@ -104,7 +103,8 @@ fun ComposeContentTestRule.await(words: String) {
 fun ComposeContentTestRule.awaitSignedIn() {
     val settings = hasText("Settings") and hasClickAction()
     waitUntil(10_000) { onAllNodes(settings).fetchSemanticsNodes().isNotEmpty() }
-    onNode(settings).performClick()
+    // Its click, not a touch at a place: the keyboard of the form just sent may still be moving the tabs.
+    onNode(settings).performSemanticsAction(SemanticsActions.OnClick)
     await("@minh_tam")
 }
 

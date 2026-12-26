@@ -8,9 +8,11 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
 import io.github.quaint666.gom.core.chats.chat
 import io.github.quaint666.gom.core.chats.last
 import io.github.quaint666.gom.core.chats.list
@@ -158,7 +160,8 @@ class ChatMenuTest {
         screen.onNode(hasSetTextAction()).performTextInput("hoa")
         screen.await("@hoa_le")
         screen.words("see you").assertDoesNotExist()
-        row("Hoa").performClick()
+        // The keyboard is up: its click, not a touch at a place.
+        row("Hoa").performSemanticsAction(SemanticsActions.OnClick)
 
         assertEquals("hoa_le", sent("POST /api/conversations/direct").getString("gomId"))
     }
