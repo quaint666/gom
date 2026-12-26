@@ -15,8 +15,8 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -74,14 +74,14 @@ private fun Entries(entries: List<Entry>, context: RowContext, scroll: LazyListS
     // A conversation that moves up must not take the person along: the list otherwise follows its first row, wherever that goes.
     val before = remember { arrayOf<List<String>>(emptyList()) }
     val keys = entries.map { it.key }
-    if (before[0] != keys) {
-        Snapshot.withoutReadObservation {
-            val first = scroll.firstVisibleItemIndex
-            val offset = scroll.firstVisibleItemScrollOffset
-            val held = before[0].getOrNull(first)
-            if (held != null && ((first == 0 && offset == 0) || keys.indexOf(held) in 0 until first)) {
-                scroll.requestScrollToItem(first, offset)
-            }
+    // After composing and before measuring, where reading the place does not compose again each time it changes.
+    SideEffect {
+        if (before[0] == keys) return@SideEffect
+        val first = scroll.firstVisibleItemIndex
+        val offset = scroll.firstVisibleItemScrollOffset
+        val held = before[0].getOrNull(first)
+        if (held != null && ((first == 0 && offset == 0) || keys.indexOf(held) in 0 until first)) {
+            scroll.requestScrollToItem(first, offset)
         }
         before[0] = keys
     }

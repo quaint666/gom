@@ -71,7 +71,7 @@ fun Door(foot: (@Composable ColumnScope.() -> Unit)? = null, centred: Boolean = 
             Column(Modifier.widthIn(max = 440.dp).fillMaxWidth().heightIn(min = room), verticalArrangement = Arrangement.SpaceBetween) {
                 if (!centred) Gate() else Spacer(Modifier.height(0.dp))
                 Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Brand()
+                    Brand(Modifier.fillMaxWidth())
                     content()
                 }
                 if (foot == null) Spacer(Modifier.height(if (centred) 24.dp else 0.dp))
@@ -107,7 +107,7 @@ internal const val LOGO = "M24 18h52a12 12 0 0 1 12 12v32a12 12 0 0 1-12 12H46L3
     "zM46.5 48a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0-15 0zM65 49a6 6 0 1 0 12 0a6 6 0 1 0-12 0z"
 
 @Composable
-internal fun Brand(modifier: Modifier = Modifier.fillMaxWidth(), mark: Dp = 34.dp) {
+internal fun Brand(modifier: Modifier = Modifier, mark: Dp = 34.dp) {
     val look = LocalLook.current
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
         Filled(look.colour(look.pair.link), LOGO, box = 100f, size = mark)
