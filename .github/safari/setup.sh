@@ -25,9 +25,10 @@ fi
 connection="Host=localhost;Port=5432;Username=postgres;Database=postgres"
 
 # Safari keeps no Secure cookie over plain http, so the site is served over https by a certificate authority of this run's own.
-openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=Gom Safari check CA" \
-  -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign" \
-  -keyout "$work/ca.key" -out "$work/ca.pem" 2>/dev/null
+# The extensions come from a file of its own: with -addext, the openssl of some runner images (LibreSSL) writes basicConstraints a
+# second time beside its default one, and Node then trusts nothing the authority signed.
+printf '[req]\ndistinguished_name=name\nx509_extensions=ca\nprompt=no\n[name]\nCN=Gom Safari check CA\n[ca]\nbasicConstraints=critical,CA:TRUE\nkeyUsage=critical,keyCertSign\nsubjectKeyIdentifier=hash\n' > "$work/ca.cnf"
+openssl req -x509 -newkey rsa:2048 -nodes -days 2 -config "$work/ca.cnf" -keyout "$work/ca.key" -out "$work/ca.pem" 2>/dev/null
 openssl req -newkey rsa:2048 -nodes -subj "/CN=localhost" -keyout "$work/site.key" -out "$work/site.csr" 2>/dev/null
 printf 'subjectAltName=DNS:localhost,IP:127.0.0.1\nextendedKeyUsage=serverAuth\nbasicConstraints=CA:FALSE\n' > "$work/site.ext"
 openssl x509 -req -in "$work/site.csr" -CA "$work/ca.pem" -CAkey "$work/ca.key" -CAcreateserial -days 2 \
