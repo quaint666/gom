@@ -17,8 +17,8 @@ pub struct Person {
     pub earlier_keys: Vec<Vec<u8>>,
     /// Their devices the server lists as neither removed nor retired.
     pub live_devices: Vec<String>,
-    /// A verified person's changed key is waiting for approval.
-    pub waiting: bool,
+    /// A verified person's changed key, waiting for approval.
+    pub waiting_key: Option<Vec<u8>>,
 }
 
 /// What a device's credential says of it.
@@ -71,7 +71,7 @@ pub(crate) fn leaf_of(credential: &Credential, public_key: &[u8]) -> Option<Leaf
     })
 }
 
-fn certified(account_key: &[u8], leaf: &Leaf) -> bool {
+pub(crate) fn certified(account_key: &[u8], leaf: &Leaf) -> bool {
     let check = || -> Option<()> {
         let account = VerifyingKey::from_bytes(account_key.try_into().ok()?).ok()?;
         let certificate = Signature::from_slice(&leaf.certificate).ok()?;
@@ -90,8 +90,8 @@ fn live(person: &Person, leaf: &Leaf) -> bool {
     person.live_devices.contains(&leaf.device_id)
 }
 
-/// Whether a device may be in a group (E2E-44). `present`: it was in it before the step.
-fn accepted(leaf: &Leaf, people: &[Person], present: bool) -> bool {
+/// Whether a device may be in a one-to-one chat's keys (E2E-44). `present`: it was in them before the step.
+pub(crate) fn accepted(leaf: &Leaf, people: &[Person], present: bool) -> bool {
     person(people, leaf).is_some_and(|p| {
         // One already there, or since removed or replaced, may be under an earlier key: it is taken out before anything is sealed.
         certified(&p.account_key, leaf) || ((present || !live(p, leaf)) && p.earlier_keys.iter().any(|key| certified(key, leaf)))
@@ -105,7 +105,7 @@ fn current(leaf: &Leaf, people: &[Person]) -> bool {
 
 /// Nothing is sent while a changed key waits for approval (E2E-45).
 pub(crate) fn unblocked(people: &[Person]) -> Result<(), MlsError> {
-    if people.iter().any(|p| p.waiting) {
+    if people.iter().any(|p| p.waiting_key.is_some()) {
         Err(MlsError::Blocked)
     } else {
         Ok(())
@@ -122,18 +122,6 @@ pub(crate) fn members(group: &MlsGroup) -> Vec<Member> {
             })
         })
         .collect()
-}
-
-pub(crate) fn leaves(group: &MlsGroup) -> Vec<Leaf> {
-    members(group).into_iter().map(|m| m.leaf).collect()
-}
-
-/// Every device of the group as it now stands must be accepted; `before` is who was in it.
-pub(crate) fn check(group: &MlsGroup, people: &[Person], before: &[Leaf]) -> Result<(), MlsError> {
-    let all = group
-        .members()
-        .all(|m| leaf_of(&m.credential, &m.signature_key).is_some_and(|leaf| accepted(&leaf, people, before.contains(&leaf))));
-    if all { Ok(()) } else { Err(MlsError::Refused) }
 }
 
 pub(crate) fn all_current(group: &MlsGroup, people: &[Person]) -> bool {
