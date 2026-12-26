@@ -29,6 +29,8 @@ internal class GroupSync(private val server: KeyServer, private val store: ChatK
             val floor = saved?.let(mls::keyNumber) ?: 0L
             var last = saved
             val now = server.read(chat, floor) ?: return Sync.NoAnswer
+            // A server that says there are no keys where this device has held some is not believed (docs/encryption.md §4).
+            if (saved != null && now.number == 0L) return Sync.Refused
             val met = meet(store, self, now.people, null, verify) ?: return Sync.Refused
             changed += met.changed
             val member = { id: String -> now.people.firstOrNull { it.id == id } }
