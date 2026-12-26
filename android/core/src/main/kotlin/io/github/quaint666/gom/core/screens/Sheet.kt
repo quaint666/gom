@@ -62,7 +62,7 @@ internal fun Question(question: String, note: String?, yes: String, no: String, 
     Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         BasicText(question, style = style(LocalLook.current.pair.text, 16, FontWeight.SemiBold))
         note?.let { Hint(it) }
-        Button(yes, act = confirmed)
+        DangerButton(yes, solid = true, act = confirmed)
         Button(no, secondary = true, act = close)
     }
 }

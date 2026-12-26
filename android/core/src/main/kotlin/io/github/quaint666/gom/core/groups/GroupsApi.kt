@@ -43,6 +43,12 @@ class GroupsApi(private val http: GomHttp) {
         Waiting(id, row.text("displayName").orEmpty(), row.optJSONObject("by")?.text("displayName").orEmpty())
     }
 
+    /** The people you asked to add who still wait (GRP-8), which a plain member may ask too. */
+    fun mine(chat: String): List<Waiting>? = list("${of(chat)}/requests?mine=true", "requests") { row ->
+        val id = row.text("id") ?: return@list null
+        Waiting(id, row.text("displayName").orEmpty(), "")
+    }
+
     fun banned(chat: String): List<Banned>? = list("${of(chat)}/bans", "bans") { row ->
         row.text("id")?.let { Banned(it, row.text("displayName").orEmpty()) }
     }

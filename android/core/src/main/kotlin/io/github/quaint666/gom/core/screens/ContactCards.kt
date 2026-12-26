@@ -125,7 +125,7 @@ private fun RequestSheet(gom: Gom, contacts: ContactsHolder, from: Request) {
         } else {
             Button(words.friends.accept) { contacts.accept(from) }
             Button(words.friends.decline, secondary = true) { contacts.decline(from) }
-            Button(words.common.block, secondary = true) { asking = true }
+            DangerButton(words.common.block, solid = false) { asking = true }
         }
         Choice(words.common.close, close)
     }
@@ -189,8 +189,8 @@ private fun CardSheet(gom: Gom, contacts: ContactsHolder, userId: String, versio
                             }
                         }
                     }
-                    if (friends && shown.gomId != null) Button(words.common.unfriend, secondary = true) { asks = CardAsks.UNFRIEND }
-                    if (!shown.blocked) Button(words.common.block, secondary = true) { asks = CardAsks.BLOCK }
+                    if (friends && shown.gomId != null) DangerButton(words.common.unfriend, solid = false) { asks = CardAsks.UNFRIEND }
+                    if (!shown.blocked) DangerButton(words.common.block, solid = false) { asks = CardAsks.BLOCK }
                 }
             }
             if (!shown.deleted) LinkWords(words.common.report) {

@@ -126,7 +126,7 @@ fun WaitingScreen(
 
 /** Shown once, right after an account is made or a request approved: what Gom is, and the way in (INV-11). */
 @Composable
-fun WelcomeScreen(gom: Gom, name: String, group: String, help: () -> Unit, start: () -> Unit) {
+fun WelcomeScreen(gom: Gom, name: String, group: String, help: () -> Unit, picture: () -> Unit, start: () -> Unit) {
     val words = LocalWords.current
     var into by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(group) {
@@ -141,6 +141,7 @@ fun WelcomeScreen(gom: Gom, name: String, group: String, help: () -> Unit, start
         Note(words.welcome.ownServer, words.welcome.ownServerNote)
         into?.let { Note(words.welcome.inGroup(it), words.welcome.inGroupNote) }
         Button(into?.let { words.welcome.openGroup(it) } ?: words.welcome.start, act = start)
+        Button(words.welcome.picture, secondary = true, act = picture)
         Button(words.help.link, secondary = true, act = help)
     }
 }

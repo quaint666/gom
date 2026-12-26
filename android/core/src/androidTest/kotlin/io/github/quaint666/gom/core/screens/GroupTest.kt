@@ -119,18 +119,22 @@ class GroupTest {
         assertEquals("""["gom_u2"]""", body.getJSONArray("members").toString())
     }
 
-    // Requirement: GRP-2
+    // Requirement: GRP-2, CON-10
     // Requirement: GRP-19
     @Test
     fun a_member_sees_who_is_in_it_the_id_of_friends_only_and_may_ask_the_others_to_be_friends() {
         server.route("POST /api/conversations/g/members/u3/friend-request", 200, """{"status":"pending"}""")
+        server.route("GET /api/people/u3", 200, """{"id":"u3","displayName":"Binh","gomId":null,"friend":"none","blocked":false,""" +
+            """"deleted":false,"commonGroups":[{"id":"g","title":"Family","memberCount":3}]}""")
         information("member")
 
         screen.words("Deputy · @gom_u2").assertExists()
         screen.words("@gom_u3").assertDoesNotExist()
         screen.words("Rename the group").assertDoesNotExist()
         screen.words("Manage group").assertDoesNotExist()
+        screen.onNodeWithContentDescription("Manage Binh").assertDoesNotExist()
         tap("Binh")
+        screen.await("Add friend")
         screen.words("Remove from group").assertDoesNotExist()
         tap("Add friend")
 
@@ -144,10 +148,8 @@ class GroupTest {
         server.route("DELETE /api/conversations/g/members/u3", 204)
         information("deputy")
 
-        tap("Lan")
-        screen.words("Remove from group").assertDoesNotExist()
-        tap("Close")
-        tap("Binh")
+        screen.onNodeWithContentDescription("Manage Lan").assertDoesNotExist()
+        screen.onNodeWithContentDescription("Manage Binh").performSemanticsAction(SemanticsActions.OnClick)
         screen.words("Make deputy").assertDoesNotExist()
         tap("Remove from group")
         screen.await("Remove Binh from the group?")
@@ -175,6 +177,20 @@ class GroupTest {
 
         assertEquals("gom_u9", sent("POST /api/conversations/g/members").getString("gomId"))
         screen.await("Request sent; waiting for the leader or a deputy to approve.")
+    }
+
+    // Requirement: GRP-8
+    @Test
+    fun a_member_takes_back_their_own_request_to_add_someone() {
+        server.route("DELETE /api/conversations/g/requests/u9", 204)
+        information("member")
+        server.forget("GET /api/conversations/g/requests")
+        server.route("GET /api/conversations/g/requests", 200, """{"requests":[{"id":"u9","displayName":"Hoa","by":{"id":"u1","displayName":"Minh"}}]}""")
+        socket!!.send("""{"t":"conversations"}""")
+
+        tap("Cancel request Hoa")
+
+        screen.waitUntil(10_000) { server.sent("DELETE /api/conversations/g/requests/u9").size == 1 }
     }
 
     // Requirement: GRP-7

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
@@ -103,10 +104,14 @@ private fun Pictured(gom: Gom, data: SettingsData, profile: Profile, sending: Se
     val cover by produceState<android.graphics.Bitmap?>(null, profile.cover) {
         value = profile.cover?.let { withContext(Dispatchers.IO) { gom.pictures.load(it, "covers") } }
     }
-    Box(Modifier.fillMaxWidth().aspectRatio(3f).clip(RoundedCornerShape(12.dp)).background(look.colour(look.pair.tint))) {
+    Box(Modifier.fillMaxWidth().aspectRatio(3f).clip(RoundedCornerShape(12.dp)).background(look.colour(look.pair.tint))
+        .opensLarge(profile.cover?.let { LargePicture(it, profile.displayName, cover = true) }, words.chat.viewCover)) {
         cover?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
     }
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Avatar(profile.displayName, profile.avatar, gom.pictures, 96.dp) }
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val large = profile.avatar?.let { LargePicture(it, profile.displayName) }
+        Box(Modifier.clip(CircleShape).opensLarge(large, words.chat.viewAvatar)) { Avatar(profile.displayName, profile.avatar, gom.pictures, 96.dp) }
+    }
     Title(profile.displayName)
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
         LinkWords(if (profile.avatar == null) words.settings.choosePicture else words.settings.changePicture) { avatarPicker.launch(pictures) }
