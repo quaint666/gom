@@ -100,6 +100,8 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     sticker: (String, Quote?) -> Unit,
     /** The chat's information (MSG-58, GRP-19). */
     info: () -> Unit,
+    /** "My stickers", at one pack or at its list (MED-16). */
+    myStickers: (String?) -> Unit,
     /** [person] opens someone's card (CON-10); [report] the report of a message (RPT-1). */
     person: (String) -> Unit = {}, report: (ThreadMessage) -> Unit = {}, send: (String, Quote?) -> Unit) {
     val words = LocalWords.current
@@ -283,7 +285,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
         if (writable && panel.open) PickerPanel(gom, me.id, panel, sticker = ::stick, emoji = { emoji ->
             writing.insert(emoji)
             gom.recents.usedEmoji(me.id, emoji)
-        })
+        }, manage = myStickers)
     }
 
     fun message(id: String?) = state.messages?.firstOrNull { it.id == id && !it.deleted }
@@ -317,7 +319,8 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
         Choice(words.common.file) { adding = false; pickFiles() }
     }
     pack?.let { code ->
-        PackSheet(gom, code, limits, canSend = !chat.announcements || me.owner, send = { stick(it); pack = null }, close = { pack = null })
+        PackSheet(gom, code, limits, canSend = !chat.announcements || me.owner, send = { stick(it); pack = null }, edit = myStickers,
+            close = { pack = null })
     }
     message(named)?.takeIf { it.reactions.isNotEmpty() }?.let { message ->
         Reactors(message, me.id, remove = { named = null; ask { actions.react(message.id, null) } }, close = { named = null })

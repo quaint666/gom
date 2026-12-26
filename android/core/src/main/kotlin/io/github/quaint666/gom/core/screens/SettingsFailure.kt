@@ -25,6 +25,8 @@ internal fun Words.saySettings(failure: Failure, limits: Map<String, Any> = empt
     "busy" -> errors.busy
     "daily_upload_limit" -> errors.dailyUploadLimit(size(limits.number("uploadDailyBytes")))
     "empty_upload" -> errors.emptyUpload
+    "pack_full" -> errors.packFull(limits.number("stickersPerPack"))
+    "too_many_packs" -> errors.tooManyPacks(limits.number("stickerPacksPerPerson"))
     else -> say(failure, limits)
 }
 

@@ -21,6 +21,7 @@ import io.github.quaint666.gom.core.settings.Blocked
 import io.github.quaint666.gom.core.settings.Profile
 import io.github.quaint666.gom.core.settings.Session
 import io.github.quaint666.gom.core.settings.SettingsApi
+import io.github.quaint666.gom.core.stickers.StickerPacks
 import io.github.quaint666.gom.shared.Words
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -41,6 +42,8 @@ internal class SettingsData(val api: SettingsApi) {
     /** The server's release and where its source is, each empty when not said (SET-11). */
     var release by mutableStateOf<String?>(null)
     var source by mutableStateOf<String?>(null)
+    /** How many sticker packs the person made; null until known. */
+    var myPacks by mutableStateOf<Int?>(null)
     /** The server's limits, as last heard. */
     var limits by mutableStateOf<Map<String, Any>>(emptyMap())
 
@@ -62,6 +65,8 @@ internal class SettingsData(val api: SettingsApi) {
         }
         withContext(Dispatchers.IO) { api.blocked() }?.let { blocked = it }
         loadSessions()
+        withContext(Dispatchers.IO) { StickerPacks { method, path, body -> gom.http.send(method, path, body) }.all().packs }
+            ?.let { packs -> myPacks = packs.count { it.mine } }
     }
 }
 
@@ -107,6 +112,7 @@ fun SettingsScreen(gom: Gom, me: Me, unsent: () -> Int, signOut: () -> Failure?,
         when (shown) {
             PROFILE -> ProfilePart(gom, data, back)
             APPEARANCE -> AppearancePart(data, back)
+            MY_STICKERS -> MyStickersScreen(gom, null, words.common.backToSettings, back, counted = { data.myPacks = it })
             PRIVACY -> PrivacyPart(data, back)
             NOTIFICATIONS -> NotificationsPart(gom, back)
             ACCOUNT -> AccountPart(gom, me, data, notMe, back, signedOut)
@@ -136,6 +142,7 @@ private fun Menu(gom: Gom, me: Me, data: SettingsData, owner: OwnerData, unsent:
         schemeName(words, appearance.shade.scheme), paletteName(words, appearance.palette),
         if (LocalLanguage.current == "en") "English" else "Tiếng Việt",
     ).joinToString(" · ")) { choose(APPEARANCE) }
+    SettingsRow(words.settings.myStickers, data.myPacks?.let { words.settings.stickersSummary(it) }) { choose(MY_STICKERS) }
     SettingsRow(words.settings.privacy, profile?.let { words.settings.receiptsSummary(it.receipts) }) { choose(PRIVACY) }
     NotificationsRow(gom) { choose(NOTIFICATIONS) }
     SettingsRow(words.settings.account, data.sessions?.let { words.settings.accountSummary(it.size) }) { choose(ACCOUNT) }

@@ -461,7 +461,9 @@ the outbox once it is up, without waiting for the words being typed.
 the pages' SVG files, drawn as WebP (384 px) into the app's assets by its build (`src/Gom.Web/kotlin/stickers.mjs`, with sharp; the
 pictures are not committed), so the app needs no SVG library and they need no connection. Anyone else's picture (WebP or GIF) is asked of the server and kept in private storage that is never backed
 up, so that one once shown still draws with no connection; once a run the app asks again, and drops one whose pack was removed.
-What was used lately is a small file beside it. Both go at sign-out. Making and editing packs is not in the app.
+What was used lately is a small file beside it. Both go at sign-out. `screens/MyStickers.kt` is "My stickers": packs are made and
+changed there as on the web, the picture sent as picked for the server to make; it opens from Settings, and over a conversation
+from the panel's gear, a pack's "Edit" or a sent sticker of one's own.
 
 **Live delivery in the app** (`core/live/`). `Live` holds the socket while the app is in front and closes it on leaving; it replaces it after a minute of silence or on another network, tries again after 1, 2, 4 … 30 seconds, and stops for good on 4401 or 4426. On every connect the list is asked for again, and `CatchUp` asks, one chat at a time, for what the phone's copies of messages have missed; an event that skips a number is not kept but asked for. Events that arrive while the list is being fetched are laid over the answer, so an older answer cannot undo them.
 

@@ -289,6 +289,8 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
     var people by rememberSaveable { mutableStateOf(false) }
     // The open conversation's information is over it (GRP-21).
     var info by rememberSaveable { mutableStateOf(false) }
+    // "My stickers" over the conversation: empty for the list, else the pack to edit; null when not there.
+    var packs by rememberSaveable { mutableStateOf<String?>(null) }
     // A new group being made: the Gom ID of the friend it was begun from, or empty; null when none is.
     var making by rememberSaveable { mutableStateOf<String?>(null) }
     // The part of Settings a tapped notification names (NOT-23).
@@ -300,6 +302,7 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
         if (id != open) open?.let(places::removeState)
         open = id
         info = false
+        packs = null
         making = null
     }
     val tab = rememberListTab()
@@ -458,13 +461,19 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
             // A card can open another conversation from this one: nothing of the first screen is carried over.
             key(chat.id) {
                 val shown = remember(chats) { chats.show(chat.id) }
-                if (info) {
+                val editing = packs
+                if (editing != null) {
+                    Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+                        BackHandler { packs = null }
+                        MyStickersScreen(gom, editing.ifEmpty { null }, LocalWords.current.common.back, back = { packs = null })
+                    }
+                } else if (info) {
                     ChatInfo(gom, chat, chats.changes, now, ::reload, newGroup = { making = it }, close = { info = false })
                 } else places.SaveableStateProvider(chat.id) {
                     ConversationScreen(gom, me, chat, shown, chats.readable, chats.reporting, offline, now,
                         writings.getOrPut(chat.id) { Writing() }, back = { show(null) }, retry = chats::retry, discard = chats::discard,
                         reconnect = chats::reconnect, sticker = { code, reply -> chats.sendSticker(chat.id, code, reply) },
-                        info = { info = true }, person = contacts::openCard, report = { said ->
+                        info = { info = true }, myStickers = { packs = it.orEmpty() }, person = contacts::openCard, report = { said ->
                             val friend = contacts.lists?.friends?.any { it.id == said.senderId } == true
                             contacts.report = ReportTarget(said.senderName, friend, conversationId = chat.id, messageId = said.id)
                         }) { body, reply -> chats.send(chat.id, body, reply) }
