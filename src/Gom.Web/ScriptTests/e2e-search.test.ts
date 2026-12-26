@@ -61,10 +61,20 @@ describe('search in an encrypted chat', () => {
   });
 
   it('MSG-17: stops at 30 matches and says how far back that was', async () => {
-    const { page } = await chatWith(Array.from({ length: 34 }, (_, i) => `phở ${i}`));
-    const found = await page.search('c', 'phở');
+    // No keys or signatures here: sealing and opening 34 real messages took this test near its time limit on a busy machine.
+    const stored = Array.from({ length: 34 }, (_, i): ChatMessage => ({ ...msg(i + 1, 'mom', '', undefined, 'c'), createdAt: `2026-12-01T10:${String(i).padStart(2, '0')}:00Z`, sealed: { keyNumber: 1, device: 'd', ciphertext: `phở ${i}`, signature: '', replyTo: null } }));
+    const api = {
+      conversations: async () => ok([chat('c', 'Kia')]),
+      history: async (_c: string, before?: number) => {
+        const older = stored.filter((m) => before === undefined || m.seq < before);
+        // Pages of four, so the thirtieth match falls inside one.
+        return ok({ messages: older.slice(-4).reverse(), hasMore: older.length > 4, lastSeq: stored.length });
+      },
+    };
+    const opens = { open: async (_c: string, _meta: unknown, sealed: Sealed) => ({ text: sealed.ciphertext }) };
+    const found = await wrap(api as unknown as Api, opens as never, UNREADABLE).api.search('c', 'phở');
     expect(found.ok && found.data.results).toHaveLength(30);
-    expect(found.ok && found.data.reached).not.toBeNull();
+    expect(found.ok && found.data.reached).toBe(stored[4]!.createdAt);
   });
 
   it('E2E-61: a message that cannot be opened here is not found by what stands in its place', async () => {

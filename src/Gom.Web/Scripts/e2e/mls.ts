@@ -1,17 +1,20 @@
 /**
  * The MLS steps of a chat's keys, with ts-mls pinned (docs/encryption.md §10). Signing is Ed25519 from @noble/curves, as Gom's
- * oldest browsers lack it in Web Crypto. A device's credential carries its account key's certificate, and `accept` decides for
- * every device a step or a group brings whether it may be there.
+ * oldest browsers lack it in Web Crypto. A device's credential carries its account key's certificate, `accept` decides for
+ * every device a step or a group brings whether it may be there, and `rules` (a one-to-one chat's unless a group's are given)
+ * judge what the step or group does as a whole.
  */
 import { ed25519 } from '@noble/curves/ed25519.js';
 import {
   ciphersuites, clientStateDecoder, clientStateEncoder, contentTypes, createCommit, createGroup, createGroupInfoWithExternalPubAndRatchetTree, decode,
-  defaultCapabilities, defaultCredentialTypes, defaultCryptoProvider, defaultProposalTypes, encode, generateKeyPackageWithKey, joinGroup, joinGroupExternal,
-  mlsExporter, mlsMessageDecoder, mlsMessageEncoder, nodeTypes, privateKeyPackageDecoder, privateKeyPackageEncoder, processPublicMessage,
+  defaultCapabilities, defaultCredentialTypes, defaultCryptoProvider, defaultExtensionTypes, defaultProposalTypes, encode, generateKeyPackageWithKey, joinGroup,
+  joinGroupExternal, makeCustomExtension, mlsExporter, mlsMessageDecoder, mlsMessageEncoder, nodeTypes, privateKeyPackageDecoder, privateKeyPackageEncoder, processPublicMessage, isDefaultProposal,
   protocolVersions, wireformats,
-  type AuthenticationService, type CiphersuiteImpl, type ClientState, type Credential, type MlsContext,
+  type AuthenticationService, type CiphersuiteImpl, type ClientState, type Credential, type GroupContextExtension, type MlsContext, type ProposalWithSender,
 } from 'ts-mls';
 import { fromBase64, toBase64, type Bytes } from '../keys/crypto.js';
+import { decodeList, LIST } from './list.js';
+import { direct, type Change, type Rules, type View } from './rules.js';
 import type { Leaf } from './trust.js';
 
 /** MLS_128_MLKEM768X25519_AES128GCM_SHA256_Ed25519 (draft-ietf-mls-pq-ciphersuites-09). Recorded with each chat. */
@@ -75,7 +78,8 @@ const DAY = 86_400n;
 async function keyPackage(self: Self) {
   const credential: Credential = { credentialType: defaultCredentialTypes.basic, identity: identity(self) };
   const defaults = defaultCapabilities();
-  const capabilities = { ...defaults, ciphersuites: [...defaults.ciphersuites, SUITE] };
+  // Every device can be in a group: a group requires the member list's extension of each.
+  const capabilities = { ...defaults, ciphersuites: [...defaults.ciphersuites, SUITE], extensions: [...defaults.extensions, LIST] };
   // No GREASE in the package's own extensions: OpenMLS refuses a package with an extension its capabilities do not list.
   // 83 days in all: OpenMLS allows no more than 84. It starts a day back, for a clock that is behind.
   const now = BigInt(Math.floor(Date.now() / 1000));
@@ -91,11 +95,34 @@ function ofChat(groupId: Uint8Array, chat: string): void {
   if (new TextDecoder().decode(groupId) !== chat) throw new Error('another chat’s group');
 }
 
-/** A group of this device alone: step 1. */
-export async function create(self: Self, chat: string, accept: (leaf: Leaf) => boolean): Promise<ClientState> {
+/** What a group's context holds: the member list, and that every device must know it. */
+const listExtensions = (list: Bytes): GroupContextExtension[] => [
+  { extensionType: defaultExtensionTypes.required_capabilities, extensionData: { extensionTypes: [LIST], proposalTypes: [], credentialTypes: [] } },
+  makeCustomExtension({ extensionType: LIST, extensionData: list }),
+];
+
+/** A group of this device alone: step 1. `list`: a group chat's member list; a one-to-one chat has none. */
+export async function create(self: Self, chat: string, accept: (leaf: Leaf) => boolean, list?: Bytes): Promise<ClientState> {
   const mine = await keyPackage(self);
-  return createGroup({ context: await context(accept), groupId: new TextEncoder().encode(chat), keyPackage: mine.publicPackage, privateKeyPackage: mine.privatePackage });
+  return createGroup({
+    context: await context(accept), groupId: new TextEncoder().encode(chat), keyPackage: mine.publicPackage, privateKeyPackage: mine.privatePackage,
+    ...(list === undefined ? {} : { extensions: listExtensions(list) }),
+  });
 }
+
+function viewOf(state: ClientState): View {
+  return { extensions: state.groupContext.extensions, members: members(state), epoch: Number(state.groupContext.epoch) };
+}
+
+function readInfo(chat: string, info: Bytes) {
+  const message = decode(mlsMessageDecoder, info);
+  if (message === undefined || message.wireformat !== wireformats.mls_group_info) throw new Error('not group information');
+  ofChat(message.groupInfo.groupContext.groupId, chat);
+  return message.groupInfo;
+}
+
+/** What group information says the group's context holds, before anything is joined or checked against its members. */
+export const infoExtensions = (chat: string, info: Bytes): GroupContextExtension[] => readInfo(chat, info).groupContext.extensions;
 
 /** What another device needs to add itself. */
 export async function groupInfo(state: ClientState): Promise<Bytes> {
@@ -103,16 +130,23 @@ export async function groupInfo(state: ClientState): Promise<Bytes> {
   return encode(mlsMessageEncoder, { version: protocolVersions.mls10, wireformat: wireformats.mls_group_info, groupInfo: info }) as Bytes;
 }
 
-/** This device adds itself from what the server holds (an external commit). Throws when a device in it is not accepted. */
-export async function join(self: Self, chat: string, info: Bytes, accept: (leaf: Leaf) => boolean): Promise<{ state: ClientState; commit: Bytes }> {
-  const message = decode(mlsMessageDecoder, info);
-  if (message === undefined || message.wireformat !== wireformats.mls_group_info) throw new Error('not group information');
-  ofChat(message.groupInfo.groupContext.groupId, chat);
+/**
+ * This device adds itself from what the server holds (an external commit). One that is in the group already, as when its welcome
+ * is gone, takes its old place out in the same commit (`resync`). Throws when the group does not check out.
+ */
+export async function join(self: Self, chat: string, info: Bytes, accept: (leaf: Leaf) => boolean, rules: Rules = direct): Promise<{ state: ClientState; commit: Bytes; resync: boolean }> {
+  const groupInfo = readInfo(chat, info);
   const mine = await keyPackage(self);
-  const { newState, commit } = await joinGroupExternal({
-    context: await context(accept), groupInfo: message.groupInfo, keyPackage: mine.publicPackage, privateKeys: mine.privatePackage, resync: false,
+  const external = async (resync: boolean) => joinGroupExternal({
+    context: await context(accept), groupInfo, keyPackage: mine.publicPackage, privateKeys: mine.privatePackage, resync,
   });
-  return { state: newState, commit: encode(mlsMessageEncoder, commit) as Bytes };
+  const places = (state: ClientState) => members(state).filter((m) => toBase64(new Uint8Array(m.publicKey)) === toBase64(self.devicePublic)).length;
+  // The library cannot be asked whether this device is in the tree, only to add it: a second place says it was.
+  let joined = await external(false);
+  const resync = places(joined.newState) > 1;
+  if (resync) joined = await external(true);
+  rules.offered(viewOf(joined.newState));
+  return { state: joined.newState, commit: encode(mlsMessageEncoder, joined.commit) as Bytes, resync };
 }
 
 /** What this device publishes so others can add it while it is away, and the private half it keeps. */
@@ -136,6 +170,15 @@ function publishedPackage(bytes: Bytes) {
   return message.keyPackage;
 }
 
+/** Whether a published package can be added to a group: one made before groups cannot. */
+export function fitsGroups(published: Bytes): boolean {
+  try {
+    return publishedPackage(published).leafNode.capabilities.extensions.includes(LIST as never);
+  } catch {
+    return false;
+  }
+}
+
 /** Whose a published package says it is; null when it is not one Gom wrote. */
 export function packageLeaf(published: Bytes): Leaf | null {
   try {
@@ -147,15 +190,16 @@ export function packageLeaf(published: Bytes): Leaf | null {
 }
 
 /**
- * A step of a device already in the group: new keys, without the devices at `remove` and with those of the packages in `add`.
- * `welcome` is what the added ones join with.
+ * A step of a device already in the group: new keys, without the devices at `remove` and with those of the packages in `add`, and
+ * with `list` in place of the group's when given. `welcome` is what the added ones join with.
  */
-export async function step(state: ClientState, remove: number[], add: Bytes[], accept: (leaf: Leaf) => boolean): Promise<{ state: ClientState; commit: Bytes; welcome: Bytes | null }> {
+export async function step(state: ClientState, remove: number[], add: Bytes[], accept: (leaf: Leaf) => boolean, list?: Bytes): Promise<{ state: ClientState; commit: Bytes; welcome: Bytes | null }> {
   const { newState, commit, welcome } = await createCommit({
     context: await context(accept), state, wireAsPublicMessage: true, ratchetTreeExtension: true,
     extraProposals: [
       ...remove.map((removed) => ({ proposalType: defaultProposalTypes.remove, remove: { removed } }) as const),
       ...add.map((published) => ({ proposalType: defaultProposalTypes.add, add: { keyPackage: publishedPackage(published) } }) as const),
+      ...(list === undefined ? [] : [{ proposalType: defaultProposalTypes.group_context_extensions, groupContextExtensions: { extensions: listExtensions(list) } } as const]),
     ],
   });
   return {
@@ -165,24 +209,65 @@ export async function step(state: ClientState, remove: number[], add: Bytes[], a
 }
 
 /** Joins at the step that added this device. Throws when the welcome is not for this package or a device in it is not accepted. */
-export async function welcomed(chat: string, welcome: Bytes, mine: Package, accept: (leaf: Leaf) => boolean): Promise<ClientState> {
+export async function welcomed(chat: string, welcome: Bytes, mine: Package, accept: (leaf: Leaf) => boolean, rules: Rules = direct): Promise<ClientState> {
   const message = decode(mlsMessageDecoder, welcome);
   const privateKeys = decode(privateKeyPackageDecoder, mine.secret);
   if (message === undefined || message.wireformat !== wireformats.mls_welcome || privateKeys === undefined) throw new Error('not a welcome');
   const state = await joinGroup({ context: await context(accept), welcome: message.welcome, keyPackage: publishedPackage(mine.published), privateKeys });
   ofChat(state.groupContext.groupId, chat);
+  rules.offered(viewOf(state));
   return state;
 }
 
 /**
- * Another device's step. Throws when it is not a commit, does not follow this state or brings a device that is not accepted.
- * ts-mls would keep a proposal for this device's next step to carry, which a device that never saw it cannot follow.
+ * Another device's step. Throws when it is not a commit, does not follow this state, brings a device that is not accepted or does
+ * what the rules do not allow, also when it takes this device out. ts-mls would keep a proposal for this device's next step to
+ * carry, which a device that never saw it cannot follow.
  */
-export async function apply(state: ClientState, commit: Bytes, accept: (leaf: Leaf) => boolean): Promise<ClientState> {
+export async function apply(state: ClientState, commit: Bytes, accept: (leaf: Leaf) => boolean, rules: Rules = direct): Promise<ClientState> {
   const message = decode(mlsMessageDecoder, commit);
   if (message === undefined || message.wireformat !== wireformats.mls_public_message
     || message.publicMessage.content.contentType !== contentTypes.commit) throw new Error('not a step');
-  return (await processPublicMessage({ context: await context(accept), state, publicMessage: message.publicMessage })).newState;
+  const { content } = message.publicMessage;
+  const before = viewOf(state);
+  // What the commit does is read from the commit: the state of a device it takes out is left partly as it was.
+  let seen: { committer: number | undefined; proposals: ProposalWithSender[] } | undefined;
+  const { newState } = await processPublicMessage({
+    context: await context(accept), state, publicMessage: message.publicMessage,
+    callback: (incoming) => {
+      if (incoming.kind === 'commit') seen = { committer: incoming.senderLeafIndex, proposals: incoming.proposals };
+      return 'accept';
+    },
+  });
+  if (seen === undefined) throw new Error('not a step');
+  rules.step(changeOf(before, members(state), content.commit.path?.leafNode, seen));
+  return newState;
+}
+
+function changeOf(before: View, held: Member[], path: { credential: Credential; signaturePublicKey: Uint8Array } | undefined,
+  { committer, proposals }: { committer: number | undefined; proposals: ProposalWithSender[] }): Change {
+  const leaf = (node: { credential: Credential; signaturePublicKey: Uint8Array }): Leaf => {
+    const read = leafOf(node.credential, node.signaturePublicKey);
+    if (read === null) throw new Error('a device Gom did not write');
+    return read;
+  };
+  const all = proposals.map(({ proposal }) => proposal);
+  const gone = new Set<number>();
+  const added: Leaf[] = [];
+  let extensions = before.extensions;
+  for (const proposal of all) {
+    if (!isDefaultProposal(proposal)) continue;
+    if (proposal.proposalType === defaultProposalTypes.remove) gone.add(proposal.remove.removed);
+    if (proposal.proposalType === defaultProposalTypes.add) added.push(leaf(proposal.add.keyPackage.leafNode));
+    if (proposal.proposalType === defaultProposalTypes.group_context_extensions) extensions = proposal.groupContextExtensions.extensions;
+  }
+  const kept: Leaf[] = held.filter((m) => !gone.has(m.index) && (path === undefined || m.index !== committer));
+  const own = path === undefined ? null : leaf(path);
+  return {
+    before, external: committer === undefined, joiner: committer === undefined ? own : null,
+    proposals: all.map((p) => p.proposalType), removed: held.filter((m) => gone.has(m.index)),
+    after: { extensions, members: [...kept, ...added, ...(own === null ? [] : [own])], epoch: before.epoch + 1 },
+  };
 }
 
 /** The devices in the group. */
@@ -198,8 +283,14 @@ export function members(state: ClientState): Member[] {
 /** Still in the group: a step may take this device out. */
 export const active = (state: ClientState): boolean => state.groupActiveState.kind === 'active';
 
-/** The number messages are sealed under: the server's step number, the first being 1. */
-export const keyNumber = (state: ClientState): number => Number(state.groupContext.epoch) + 1;
+/**
+ * The number messages are sealed under: the server's step number, the first being 1. A group's list says what its epochs count on
+ * from, which is not 0 once its keys have been started again.
+ */
+export function keyNumber(state: ClientState): number {
+  const list = state.groupContext.extensions.find((e) => e.extensionType === LIST);
+  return (list === undefined ? 0 : decodeList(list.extensionData as Uint8Array).base) + Number(state.groupContext.epoch) + 1;
+}
 
 export async function contentKey(state: ClientState, chat: string): Promise<Bytes> {
   return await mlsExporter(state.keySchedule.exporterSecret, 'gom content key', new TextEncoder().encode(chat), 32, await cipherSuite()) as Bytes;
