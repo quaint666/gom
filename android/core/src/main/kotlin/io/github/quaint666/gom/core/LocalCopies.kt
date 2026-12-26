@@ -28,6 +28,18 @@ interface ChatStore : Copies {
 
     /** [user]'s chat list as last kept. */
     fun keptList(user: String): String?
+
+    /** For each chat the phone holds messages of, the number of the last event taken. */
+    fun cursors(): Map<String, Long>
+
+    /** Takes a chat's numbered events. */
+    fun apply(chat: String, events: List<JSONObject>)
+
+    /** A message the person deleted for themself. */
+    fun remove(chat: String, message: String)
+
+    /** A chat the person is no longer in, or deleted for themself. */
+    fun forget(chat: String)
 }
 
 /**
@@ -91,7 +103,7 @@ class LocalCopies(context: Context, name: String = "chats.db", private val now: 
      * Takes [chat]'s events (`{seq, kind, message}`), as the socket or a catch-up gives them. A kind the app does not know still
      * counts, so that its number is never taken for a gap (PLT-41).
      */
-    fun apply(chat: String, events: List<JSONObject>) = write { db ->
+    override fun apply(chat: String, events: List<JSONObject>) = write { db ->
         for (event in events) {
             val number = event.number("seq") ?: continue
             keepCursor(db, chat, number)
@@ -127,8 +139,16 @@ class LocalCopies(context: Context, name: String = "chats.db", private val now: 
     fun cursor(chat: String): Long = readableDatabase.rawQuery("SELECT seq FROM cursors WHERE chat = ?", arrayOf(chat))
         .use { if (it.moveToFirst()) it.getLong(0) else 0 }
 
-    /** A chat the person is no longer in. */
-    fun forget(chat: String) = write { db ->
+    override fun cursors(): Map<String, Long> = readableDatabase.rawQuery("SELECT chat, seq FROM cursors", null).use { rows ->
+        buildMap { while (rows.moveToNext()) put(rows.getString(0), rows.getLong(1)) }
+    }
+
+    override fun remove(chat: String, message: String) = write { db ->
+        db.delete("messages", "chat = ? AND id = ?", arrayOf(chat, message))
+        unquote(db, chat, setOf(message))
+    }
+
+    override fun forget(chat: String) = write { db ->
         db.delete("messages", "chat = ?", arrayOf(chat))
         db.delete("cursors", "chat = ?", arrayOf(chat))
     }

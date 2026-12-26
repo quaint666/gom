@@ -2,6 +2,8 @@ package io.github.quaint666.gom.core.chats
 
 import io.github.quaint666.gom.core.Answer
 import io.github.quaint666.gom.core.ChatStore
+import io.github.quaint666.gom.core.live.FakeTimers
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -16,11 +18,15 @@ class ChatListTest {
         override fun wipe() { kept = null }
         override fun keepList(user: String, json: String) { kept = json }
         override fun keptList(user: String) = kept
+        override fun cursors() = emptyMap<String, Long>()
+        override fun apply(chat: String, events: List<JSONObject>) {}
+        override fun remove(chat: String, message: String) {}
+        override fun forget(chat: String) {}
     }
 
     private val store = Store()
     private var answer = Answer(200, list(chat("a") { last(said("secret words one")) }))
-    private fun open() = ChatList("me", store) { answer }
+    private fun open() = ChatList("me", store, { answer }, FakeTimers(), {}, { 200 })
     private fun ChatList.bodies() = state.chats.orEmpty().map { it.lastMessage?.body }
 
     // Requirement: MSG-62
