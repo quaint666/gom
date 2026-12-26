@@ -350,7 +350,7 @@ answered `app_update_required`, `GomHttp` sends only `GET /api/client` and the s
 `UpdateScreen` in place of everything: Compose without Material, its words (`:shared`) in the account's language (ACC-14) and its
 colours in the account's pair.
 
-**The native app's screens** (`android/core/.../screens/`, Compose without Material, drawn in Gom's own look). `GomScreens` is the
+**The native app's screens** (`android/core/src/main/kotlin/io/github/quaint666/gom/core/screens/`, Compose without Material, drawn in Gom's own look). `GomScreens` is the
 app from its first screen: signed out it is sign-in and nothing of anyone's (ACC-36), the code step and a new backup code after
 it, and until the chat list is built, who is signed in. It asks `Account`, which holds what each screen sends; a new backup code is
 sealed under the cookies' Keystore key until the person says it is saved (ACC-40). What is typed is the screen's saved state,
