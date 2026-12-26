@@ -53,9 +53,11 @@ class LocalCopiesTest {
             event(2, "created", "m2", "an answer") { put("reply", JSONObject().put("id", "m1").put("snippet", "secretwordsone")) },
         ))
 
-        copies.apply("c", listOf(event(3, "deleted", "m1") { put("deleted", true) }))
+        // Words that came with the notice of it are not kept either.
+        copies.apply("c", listOf(event(3, "deleted", "m1", "secretwordsthree") { put("deleted", true) }))
 
         assertEquals(listOf("", "an answer"), bodies())
+        assertFalse(onDisk("secretwordsthree"))
         assertFalse(onDisk("secretwordsone"))
         assertTrue(onDisk("an answer"))
     }
