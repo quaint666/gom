@@ -14,7 +14,7 @@ namespace Gom.Web.Chat;
 /// <summary>Sending a message, and what a message may contain. The database is the truth; nothing here depends on a live connection.</summary>
 public static class MessageEndpoints
 {
-    public sealed record SendRequest(string? ClientId, string? Body, Guid? ReplyTo = null, List<Guid>? Attachments = null, string? Sticker = null, List<Guid>? Mentions = null, bool NoMentions = false, SealedRequest? Sealed = null);
+    public sealed record SendRequest(string? ClientId, string? Body, Guid? ReplyTo = null, List<Guid>? Attachments = null, string? Sticker = null, List<Guid>? Mentions = null, bool NoMentions = false, SealedRequest? Sealed = null, bool MentionsAll = false);
     /// <summary>An encrypted message: the key number it was sealed under, and the sealed words and signature, base64.</summary>
     public sealed record SealedRequest(int KeyNumber, string? Ciphertext, string? Signature);
     /// <summary>The longest sealed message: <see cref="MaxUnits"/> as UTF-8, what is wrapped around them, and what each file adds.</summary>
@@ -75,8 +75,7 @@ public static class MessageEndpoints
         if (request.Sealed is { } sealedSend)
         {
             (ciphertext, signature) = SealedBytes(sealedSend.Ciphertext, sealedSend.Signature, uploads.Value);
-            if (!encryption.Value.Enabled || ciphertext is null || signature is null || !string.IsNullOrEmpty(request.Body) || request.Sticker is not null
-                || request.Mentions is { Count: > 0 })
+            if (!encryption.Value.Enabled || ciphertext is null || signature is null || !string.IsNullOrEmpty(request.Body) || request.Sticker is not null)
                 return Error(StatusCodes.Status400BadRequest, "invalid_message");
         }
 
@@ -113,7 +112,10 @@ public static class MessageEndpoints
         }
 
         // A message passed on says so with NoMentions: its words are someone else's, "@all" included. Nothing is kept of it (no trace of where it came from).
-        var (mentioned, mentionsAll) = request.NoMentions ? ([], false) : await Mentions.Resolve(db, id, kind, me, body, request.Mentions, ct);
+        // An encrypted message's words cannot be read, so who it mentions is said beside them (MSG-23).
+        var (mentioned, mentionsAll) = request.NoMentions ? ([], false)
+            : ciphertext is not null ? await Mentions.Beside(db, id, kind, me, request.Mentions, request.MentionsAll, ct)
+            : await Mentions.Resolve(db, id, kind, me, body, request.Mentions, ct);
         var now = clock.GetUtcNow();
         Message message;
         // One transaction: take the next number, store the message and its event, move the sender's read position. Then commit.
@@ -131,10 +133,10 @@ public static class MessageEndpoints
             Guid? device = null;
             if (ciphertext is not null)
             {
-                device = kind == ConversationKind.Direct ? await Keys.ChatKeyEndpoints.MaySeal(db, id, me, GomClaims.Session(http.User), request.Sealed!.KeyNumber, ct) : null;
+                device = await Keys.ChatKeyEndpoints.MaySeal(db, id, me, GomClaims.Session(http.User), request.Sealed!.KeyNumber, ct);
                 if (device is null) return Error(StatusCodes.Status409Conflict, "keys_stale");
             }
-            else if (encryption.Value.Enabled && kind == ConversationKind.Direct) return Error(StatusCodes.Status409Conflict, "chat_encrypted");
+            else if (await Keys.ChatKeyEndpoints.Encrypted(db, encryption.Value, id, ct)) return Error(StatusCodes.Status409Conflict, "chat_encrypted");
 
             // Disappearing messages: the deadline is fixed now, from the setting as it is at this moment (the row is locked by the UPDATE).
             var lasts = await db.Conversations.Where(c => c.Id == id).Select(c => c.DisappearSeconds).SingleAsync(ct);

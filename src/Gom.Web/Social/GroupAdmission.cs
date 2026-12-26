@@ -16,8 +16,11 @@ public static class GroupAdmission
     {
         if (await db.Members.CountAsync(m => m.ConversationId == id, ct) >= maxMembers) return Error(StatusCodes.Status409Conflict, "group_full");
         var seq = await db.Conversations.Where(c => c.Id == id).Select(c => c.LastSeq).SingleAsync(ct);
-        db.Members.Add(new ConversationMember { ConversationId = id, UserId = person, JoinedAt = now, JoinedSeq = seq, LastReadSeq = seq, DeliveredSeq = seq });
+        // The group's keys, if it has them: nothing before this step is theirs, and the next message needs a new key.
+        var key = await db.ChatKeys.Where(c => c.ConversationId == id).Select(c => c.Number).SingleOrDefaultAsync(ct);
+        db.Members.Add(new ConversationMember { ConversationId = id, UserId = person, JoinedAt = now, JoinedSeq = seq, JoinedKey = key, LastReadSeq = seq, DeliveredSeq = seq });
         await db.SaveChangesAsync(ct);
+        await Keys.ChatKeyEndpoints.Renew(db, id, ct);
         await db.JoinRequests.Where(x => x.ConversationId == id && x.UserId == person).ExecuteDeleteAsync(ct);
         return null;
     }

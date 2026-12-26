@@ -7,4 +7,10 @@ namespace Gom.Web.Keys;
 public sealed class EncryptionOptions
 {
     public bool Enabled { get; set; }
+
+    /// <summary>The most devices of one person a group's keys hold (E2E-87).</summary>
+    public int DevicesPerPerson { get; set; } = 5;
+
+    /// <summary>A device whose session has not been used for this long is not wanted in a group's keys (E2E-87).</summary>
+    public int UnusedDeviceDays { get; set; } = 30;
 }
