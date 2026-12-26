@@ -1,6 +1,6 @@
 // The native app's core: its sealed sign-in (its requests are :net's), the carry-over from the web-view app, what it reads of the
 // server's answers and the update screen. The released app does not use it yet (docs/android.md). Its words and colours come from
-// :shared, so building it needs Node and `npm ci` in src/Gom.Web.
+// :shared, so building it needs Node and `npm ci` in src/Gom.Web. Its encrypted chats are :mls's, so it needs rustup and the NDK too.
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.kotlin.compose)
@@ -66,6 +66,8 @@ dependencies {
     implementation(libs.androidx.webkit)
     // The words and colours, written from the pages' own.
     api(project(":shared"))
+    // The keys of encrypted chats (OpenMLS, in Rust).
+    implementation(project(":mls"))
     // As the call screens: Compose without Material, drawn in Gom's own look.
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.foundation)

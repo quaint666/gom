@@ -9,6 +9,7 @@ import android.webkit.WebStorage
 import android.webkit.WebView
 import androidx.webkit.WebStorageCompat
 import androidx.webkit.WebViewFeature
+import io.github.quaint666.gom.core.e2e.PhoneKeys
 import java.security.KeyStore
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -17,6 +18,7 @@ import javax.crypto.SecretKey
 
 private const val KEYSTORE = "AndroidKeyStore"
 private const val COOKIE_KEY = "gom.cookies"
+private const val KEYS_KEY = "gom.keys"
 private const val DELETE_WAIT_SECONDS = 20L
 
 /** The sign-in as this phone keeps it: sealed under an Android Keystore key, where no backup reaches (SEC-29). */
@@ -27,13 +29,20 @@ fun phoneCookieStore(context: Context, name: String = "session"): CookieStore =
 fun phoneBackupCodes(context: Context, name: String = "backup-code"): BackupCodes =
     BackupCodes(context.noBackupFilesDir.resolve("$name.sealed"), AesGcmSeal(::cookieKey))
 
-/** The key that seals the cookies and a backup code: made the first time, and never leaving Android Keystore. */
-private fun cookieKey(): SecretKey {
+/** The keys of encrypted chats, sealed under an Android Keystore key of their own, where no backup reaches (E2E-113). */
+fun phoneKeys(context: Context, name: String = "e2e"): PhoneKeys =
+    PhoneKeys(context.noBackupFilesDir.resolve(name), AesGcmSeal { keystoreKey(KEYS_KEY) })
+
+/** The key that seals the cookies and a backup code. */
+private fun cookieKey(): SecretKey = keystoreKey(COOKIE_KEY)
+
+/** The AES key named [alias]: made the first time, and never leaving Android Keystore. */
+private fun keystoreKey(alias: String): SecretKey {
     val keys = KeyStore.getInstance(KEYSTORE).apply { load(null) }
-    (keys.getKey(COOKIE_KEY, null) as SecretKey?)?.let { return it }
+    (keys.getKey(alias, null) as SecretKey?)?.let { return it }
     val purposes = KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
     return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE).apply {
-        init(KeyGenParameterSpec.Builder(COOKIE_KEY, purposes)
+        init(KeyGenParameterSpec.Builder(alias, purposes)
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
             .setKeySize(256).build())
     }.generateKey()
