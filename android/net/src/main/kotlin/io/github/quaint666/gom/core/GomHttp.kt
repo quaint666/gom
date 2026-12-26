@@ -17,7 +17,7 @@ import okhttp3.ResponseBody.Companion.toResponseBody
  * user agent that names the Android app (ACC-8) and the two cookies, which go to [origin] and nowhere else: no redirect is followed
  * (SEC-29). Nothing is logged. Blocks: never on the main thread.
  */
-class GomHttp(origin: String, private val release: String, private val androidVersion: String, private val cookies: SessionCookies,
+class GomHttp(origin: String, val release: String, private val androidVersion: String, private val cookies: SessionCookies,
     client: OkHttpClient = OkHttpClient()) {
 
     private val base: HttpUrl = origin.toHttpUrl().also {

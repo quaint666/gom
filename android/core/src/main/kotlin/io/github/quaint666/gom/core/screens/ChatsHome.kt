@@ -184,8 +184,7 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
 }
 
 /**
- * What a signed-in member sees: their chats, a conversation opened from them, and Settings, which has only signing out until it
- * is built. [ended]: the server no longer takes the sign-in, or this app.
+ * What a signed-in member sees: their chats, a conversation opened from them, and Settings. [ended]: the server no longer takes the sign-in, or this app.
  */
 @Composable
 fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, ended: () -> Unit) {
@@ -258,7 +257,7 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (settings) {
                     BackHandler { settings = false }
-                    Account(me, chats.outbox::count, signOut, signedOut)
+                    SettingsScreen(gom, me, chats.outbox::count, signOut, signedOut)
                 } else {
                     ListTab(tab, gom, me, list, state.copy(offline = offline), now) { open = it }
                 }
@@ -266,37 +265,6 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
             Tabs(settings) { settings = it }
         }
         if (chat == null && !settings) ListMenu(tab, gom, list, state, now)
-    }
-}
-
-/** Who is signed in, and signing out. */
-@Composable
-private fun Account(me: Me, unsent: () -> Int, signOut: () -> Failure?, signedOut: () -> Unit) {
-    val words = LocalWords.current
-    val scope = rememberCoroutineScope()
-    var busy by remember { mutableStateOf(false) }
-    var failure by remember { mutableStateOf<Failure?>(null) }
-    /** How many unsent messages signing out would lose, once it has been said (ACC-27). */
-    var losing by remember { mutableStateOf<Int?>(null) }
-    Door(centred = true) {
-        Title(me.displayName)
-        Lead("@${me.gomId}", centred = true)
-        ErrorBox(failure?.let { words.say(it) })
-        losing?.let { Note(words.common.unsentLost(it)) }
-        if (losing != null) Button(words.common.cancel, secondary = true) { losing = null }
-        Button(words.common.signOut, secondary = true, enabled = !busy) {
-            val count = unsent()
-            if (count > 0 && losing == null) {
-                losing = count
-                return@Button
-            }
-            busy = true
-            failure = null
-            scope.launch {
-                val refused = withContext(Dispatchers.IO) { signOut() }
-                if (refused == null) signedOut() else { failure = refused; busy = false }
-            }
-        }
     }
 }
 

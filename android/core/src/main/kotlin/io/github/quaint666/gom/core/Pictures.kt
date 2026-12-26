@@ -15,13 +15,13 @@ class Pictures(private val http: GomHttp) {
 
     fun held(id: String): android.graphics.Bitmap? = cache.get(id)
 
-    /** Null when there is no such picture to be had now. */
-    fun load(id: String): android.graphics.Bitmap? {
+    /** Null when there is no such picture to be had now. A cover is asked at its own address ([kind]). */
+    fun load(id: String, kind: String = "avatars"): android.graphics.Bitmap? {
         cache.get(id)?.let { return it }
         // An id is a name, never a path.
         if (!id.all { it.isLetterOrDigit() || it == '-' }) return null
         return try {
-            http.execute(http.request("/api/avatars/$id").build()).use { answer ->
+            http.execute(http.request("/api/$kind/$id").build()).use { answer ->
                 if (!answer.isSuccessful) return null
                 val bytes = answer.body.bytes()
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.also { cache.put(id, it) }

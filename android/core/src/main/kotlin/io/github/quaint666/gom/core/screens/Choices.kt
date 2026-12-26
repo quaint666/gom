@@ -23,7 +23,7 @@ import io.github.quaint666.gom.shared.Colours
 
 /** A box to tick, with its sentence; the whole row ticks it. */
 @Composable
-private fun Tick(sentence: String, ticked: Boolean, set: (Boolean) -> Unit) {
+internal fun Tick(sentence: String, ticked: Boolean, set: (Boolean) -> Unit) {
     val look = LocalLook.current
     val shape = RoundedCornerShape(5.dp)
     Row(
