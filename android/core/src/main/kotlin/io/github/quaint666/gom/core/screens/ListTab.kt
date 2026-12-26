@@ -134,7 +134,7 @@ fun ListTab(tab: ListTabState, gom: Gom, me: Me, list: ChatList, state: ChatList
 
 /** The open menu, over the list and the tabs. */
 @Composable
-fun ListMenu(tab: ListTabState, gom: Gom, list: ChatList, state: ChatList.State, now: Long) {
+fun ListMenu(tab: ListTabState, gom: Gom, list: ChatList, state: ChatList.State, now: Long, newGroup: (String) -> Unit) {
     val words = LocalWords.current
     val chats = state.chats.orEmpty()
     val chat = tab.menu?.let { id -> chats.firstOrNull { it.id == id } } ?: return
@@ -158,5 +158,5 @@ fun ListMenu(tab: ListTabState, gom: Gom, list: ChatList, state: ChatList.State,
                 else -> tab.note = words.say(refused)
             }
         }
-    }, close = { tab.menu = null })
+    }, newGroup = { tab.menu = null; newGroup(it) }, close = { tab.menu = null })
 }

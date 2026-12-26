@@ -81,6 +81,7 @@ import kotlinx.coroutines.withContext
 const val THREAD = "thread"
 
 private const val BACK = "M15 5l-7 7 7 7"
+private val INFO = arrayOf("M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18z", "M12 11v5", "M12 8h.01")
 private const val DOWN = "M5 9l7 7 7-7"
 
 /** How near the end still counts as looking at the newest message. */
@@ -97,6 +98,8 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     reporting: Reporting, offline: Boolean, now: Long,
     writing: Writing, back: () -> Unit, retry: (String) -> Unit, discard: (String) -> Unit, reconnect: () -> Unit,
     sticker: (String, Quote?) -> Unit,
+    /** The chat's information (MSG-58, GRP-19). */
+    info: () -> Unit,
     /** [person] opens someone's card (CON-10); [report] the report of a message (RPT-1). */
     person: (String) -> Unit = {}, report: (ThreadMessage) -> Unit = {}, send: (String, Quote?) -> Unit) {
     val words = LocalWords.current
@@ -245,7 +248,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         // A press on the messages or the name puts the panel away (MED-24).
         Box(Modifier.closing(panel)) {
-            Header(chat, gom, back, person, call = { gom.calls.call(chat) }.takeIf { gom.calls.offers(chat) })
+            Header(chat, gom, back, info, person, call = { gom.calls.call(chat) }.takeIf { gom.calls.offers(chat) })
         }
         if (offline) Offline(words.chat.offline, reconnect)
         val messages = state.messages
@@ -361,7 +364,7 @@ private fun tickOf(open: OpenThread, chat: Conversation, me: String): (ThreadMes
 }
 
 @Composable
-private fun Header(chat: Conversation, gom: Gom, back: () -> Unit, person: (String) -> Unit, call: (() -> Unit)?) {
+private fun Header(chat: Conversation, gom: Gom, back: () -> Unit, info: () -> Unit, person: (String) -> Unit, call: (() -> Unit)?) {
     val words = LocalWords.current
     val look = LocalLook.current
     Row(Modifier.fillMaxWidth().background(look.colour(look.pair.surface)).padding(4.dp), verticalAlignment = Alignment.CenterVertically,
@@ -371,9 +374,10 @@ private fun Header(chat: Conversation, gom: Gom, back: () -> Unit, person: (Stri
             contentAlignment = Alignment.Center,
         ) { Icon(look.colour(look.pair.text), BACK) }
         val name = titleOf(chat)
-        // In a one-to-one chat the name and picture open the other person's card (CON-10).
+        // In a one-to-one chat the name and picture open the other person's card (CON-10); else the chat's information (GRP-19).
         val peer = chat.peerId.takeIf { chat.kind == "direct" }
-        Row(Modifier.weight(1f).heightIn(min = 48.dp).then(if (peer == null) Modifier else Modifier.clickable(role = Role.Button) { person(peer) }),
+        Row(Modifier.weight(1f).heightIn(min = 48.dp)
+            .clickable(role = Role.Button, onClickLabel = words.chat.info.takeIf { peer == null }) { if (peer == null) info() else person(peer) },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Avatar(chat, gom.pictures, 36.dp, square = chat.group)
             // A group is named with its size (MSG-54).
@@ -386,6 +390,10 @@ private fun Header(chat: Conversation, gom: Gom, back: () -> Unit, person: (Stri
                 contentAlignment = Alignment.Center,
             ) { Icon(look.colour(look.pair.text), PHONE) }
         }
+        Box(
+            Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = info).semantics { contentDescription = words.chat.info },
+            contentAlignment = Alignment.Center,
+        ) { Icon(look.colour(look.pair.text), *INFO) }
     }
 }
 

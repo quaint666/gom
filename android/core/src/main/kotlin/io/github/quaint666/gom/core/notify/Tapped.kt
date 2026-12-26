@@ -8,10 +8,20 @@ import org.json.JSONException
 import org.json.JSONObject
 
 /**
- * The conversation a tapped notification names (NOT-23), from the path the server gave it. Null for anything else, which opens
- * Chats; only an id is ever taken for a conversation (NOT-9).
+ * The conversation a tapped notification names (NOT-23), from the path the server gave it. Null for anything else; only an id is ever taken for a conversation (NOT-9).
  */
 fun tappedChat(path: String): String? = Regex("^/c/([0-9a-fA-F-]{36})$").find(path)?.groupValues?.get(1)
+
+/** The screens a notification may name beside a conversation. */
+enum class TappedPage { FRIEND_REQUESTS, JOIN_REQUESTS, CONTACT_MESSAGES }
+
+/** The screen a tapped notification names (NOT-23), from the server's path; null for a conversation or anything else. */
+fun tappedPage(path: String): TappedPage? = when (path) {
+    "/friends" -> TappedPage.FRIEND_REQUESTS
+    "/settings/requests" -> TappedPage.JOIN_REQUESTS
+    "/settings/contact" -> TappedPage.CONTACT_MESSAGES
+    else -> null
+}
 
 /**
  * Whether the notification of [chat] may offer Reply (NOT-25): only where it shows the message's words, so at the level "words"
