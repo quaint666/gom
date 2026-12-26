@@ -68,6 +68,8 @@ import io.github.quaint666.gom.core.e2e.Readable
 import io.github.quaint666.gom.core.e2e.ReadableWords
 import io.github.quaint666.gom.core.say
 import io.github.quaint666.gom.shared.Lists
+import io.github.quaint666.gom.core.thread.Passed
+import io.github.quaint666.gom.core.thread.Passing
 import io.github.quaint666.gom.core.thread.Reporting
 import io.github.quaint666.gom.core.thread.SendState
 import io.github.quaint666.gom.core.thread.ThreadMessage
@@ -105,7 +107,9 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     /** "My stickers", at one pack or at its list (MED-16). */
     myStickers: (String?) -> Unit,
     /** [person] opens someone's card (CON-10); [report] the report of a message (RPT-1). */
-    person: (String) -> Unit = {}, report: (ThreadMessage) -> Unit = {}, send: (String, Quote?) -> Unit) {
+    person: (String) -> Unit = {}, report: (ThreadMessage) -> Unit = {},
+    /** Passing a message on to other conversations (MSG-49). */
+    forwards: Forwards? = null, send: (String, Quote?) -> Unit) {
     val words = LocalWords.current
     val scope = rememberCoroutineScope()
     val state = open.state
@@ -119,6 +123,10 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     // The message whose menu is open, the one whose reactions are named, and the one a quote is taking the person to.
     var menu by remember(chat.id) { mutableStateOf<String?>(null) }
     var named by remember(chat.id) { mutableStateOf<String?>(null) }
+    // What is being passed on: a message's id, or one picture of it from the viewer; kept when the screen turns.
+    var passing by rememberSaveable(chat.id) { mutableStateOf<String?>(null) }
+    var passingPicture by rememberSaveable(chat.id) { mutableStateOf<String?>(null) }
+    var passingNow by remember(chat.id) { mutableStateOf(false) }
     // Starts with what there is to tell about a share just put here.
     var note by remember(chat.id) { mutableStateOf(gom.sharing.takeNote()) }
     val limits = remember(open) { gom.client.kept()?.limits.orEmpty() }
@@ -181,7 +189,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     }
     val pickPictures = rememberPicturePicker(videos = true, picked = ::add)
     val pickFiles = rememberFilePicker(::add)
-    val attach = Attach(tray, { adding = true }) { TrayStrip(tray, gom.tray) { words.saySettings(Failure(it), limits) } }
+    val attach = Attach(tray, { adding = true }, given = ::add) { TrayStrip(tray, gom.tray) { words.saySettings(Failure(it), limits) } }
     // A conversation that is no longer the person's takes what was chosen for it (MED-39).
     LaunchedEffect(state.gone) {
         if (state.gone) withContext(Dispatchers.IO) {
@@ -308,7 +316,9 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
             // Nothing of your own, nor of the announcements; an encrypted one needs a key this app does not hold (RPT-2).
             report = message.senderId != me.id && !chat.announcements && message.notice == null && !message.sealed,
             // In the announcements only the owner pins, as only the owner posts.
-            pinned = open.pins.any { it.id == message.id }.takeIf { message.state == null && message.notice == null && (!chat.announcements || me.owner) })
+            pinned = open.pins.any { it.id == message.id }.takeIf { message.state == null && message.notice == null && (!chat.announcements || me.owner) },
+            forward = forwards != null && message.state == null && !message.sealed &&
+                (message.body.isNotEmpty() || message.sticker != null || message.attachments.any { it.id != null && !it.removed }))
         MessageMenu(message, me.id, reactions, may, close = { menu = null }, chosen = { choice ->
             menu = null
             when (choice) {
@@ -320,6 +330,10 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
                     note = words.chat.copied
                 }
                 Choose.Save -> message.attachments.singleOrNull()?.let(files.save)
+                Choose.Forward -> {
+                    passingPicture = null
+                    passing = message.id
+                }
                 Choose.Recall -> ask { actions.recall(message.id) }
                 Choose.Hide -> ask { actions.hide(message.id) }
                 Choose.Remove -> ask { actions.remove(message.id) }
@@ -348,7 +362,36 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
         } else {
             PictureViewer(shown, at, moved = { viewing = it }, gom.attachments,
                 name = { if (it.senderId == me.id) words.common.you else it.senderName },
-                goTo = { viewing = null; open.sought = it.id }, close = { viewing = null })
+                goTo = { viewing = null; open.sought = it.id }, close = { viewing = null },
+                forward = if (forwards == null) null else { viewed ->
+                    passingPicture = viewed.id
+                    passing = viewed.message.id
+                    viewing = null
+                })
+        }
+    }
+    val passed = message(passing)
+    if (forwards != null && passed != null) {
+        val kept = passed.attachments.filter { it.id != null && !it.removed }
+        val what = passingPicture?.let { id -> Passing("", kept.filter { it.id == id }, null) } ?: Passing(passed.body, kept, passed.sticker)
+        ForwardSheet(gom, what, forwards.chats, me.owner, limits, passingNow, close = { passing = null }) { targets, added ->
+            if (passingNow) return@ForwardSheet
+            passingNow = true
+            note = null
+            scope.launch {
+                val results = withContext(Dispatchers.IO) {
+                    val all = mutableListOf<Pair<String, Passed>>()
+                    for ((id, name) in targets) {
+                        val result = forwards.send(what, id, added)
+                        if (result == Passed.SignedOut) break
+                        all.add(name to result)
+                    }
+                    all
+                }
+                passingNow = false
+                passing = null
+                note = forwardReport(results, words, limits).ifEmpty { null }
+            }
         }
     }
 }

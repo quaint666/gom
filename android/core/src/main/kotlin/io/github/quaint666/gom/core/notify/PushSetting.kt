@@ -60,6 +60,13 @@ class PushSetting(private val phone: PhoneNotices, private val timers: Timers, p
         return PushCard.Switch(server.on, server.level, blocked, phone.channelOff())
     }
 
+    /**
+     * Whether the chat list offers to turn them on (NOT-1): they can work here and are not on. The server saying they are on, with
+     * the phone holding no address any more, is a registration that was lost. Android having refused them leaves nothing to offer.
+     */
+    fun offers(server: PushServer): Boolean = phone.available && phone.service && server is PushServer.Device &&
+        (!server.on || phone.id() == null) && (phone.allowed() || phone.canAsk())
+
     /** Asked only by the tap that turns notifications on, never by looking (NOT-21). */
     fun step(): PushStep = when {
         phone.allowed() -> PushStep.READY

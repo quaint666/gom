@@ -417,6 +417,12 @@ A chat's information (`ChatInfo`) also holds its pins (`PinBar.kt`, under the he
 its window (`Cropping.kt`, the arithmetic in `Crop.kt`, the pages' own) and the part chosen goes in the upload's address, so
 the server cuts the original.
 
+**Passing on and moving pictures in the native app.** `core/thread/Forward.kt` passes a message on as the pages do: the server copies its
+pictures and files for each chosen chat, then the message and the note go through the outbox, and one refused for good is taken
+out and named with why (MSG-49). A moving picture's small version is still; the whole one is fetched into memory only once it is to
+move (MED-8, MED-42). Pasted and keyboard-given pictures join the tray as picked ones do (MED-22). The chat list offers
+notifications once per device and again for a lost registration (`PushOffer`, NOT-1).
+
 **Notifications** (`android/notices/`, a module both apps are built on, needing no Node). `Notices` makes the notification from
 a push, `NoticeActions` answers its buttons and `Registration` holds the FCM address; each app gives them a `NoticeHost` (its
 requests, what a tap starts, the icon's colour) and its own reply. In the released app a failed reply stays in the notification.

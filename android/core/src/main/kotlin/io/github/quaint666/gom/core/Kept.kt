@@ -48,6 +48,11 @@ class Kept(val folder: File) {
         get() = get("lift")?.toIntOrNull()
         set(value) = set("lift", value?.toString())
 
+    /** The chat list's offer of notifications has been put away on this device (NOT-1). */
+    var pushLater: Boolean
+        get() = get("pushLater") == "1"
+        set(value) = set("pushLater", if (value) "1" else null)
+
     /** Whether [chat] has been seen to be encrypted: nothing readable is written into it again (E2E-38). */
     fun isSealed(chat: String): Boolean = get("sealed:$chat") != null
 
