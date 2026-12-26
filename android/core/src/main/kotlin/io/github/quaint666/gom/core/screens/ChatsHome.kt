@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -52,7 +51,6 @@ import io.github.quaint666.gom.core.live.dial
 import io.github.quaint666.gom.core.live.watchNetwork
 import io.github.quaint666.gom.core.number
 import io.github.quaint666.gom.core.say
-import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -108,10 +106,9 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
     val list = chats.list
     var state by remember(list) { mutableStateOf(ChatList.State()) }
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
-    var refreshing by remember { mutableStateOf(false) }
     var settings by rememberSaveable { mutableStateOf(false) }
     var open by rememberSaveable { mutableStateOf<String?>(null) }
-    val scroll = rememberLazyListState()
+    val tab = rememberListTab()
 
     DisposableEffect(chats) {
         list.listen { state = it }
@@ -150,33 +147,25 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
         if (state.ended || state.failure?.code == "app_update_required") ended()
     }
 
-    val context = RowContext(me.id, now, ZoneId.systemDefault(), gom.pictures) { open = it.id }
     val chat = open?.let { id -> state.chats?.firstOrNull { it.id == id } }
     val look = LocalLook.current
-    Column(Modifier.fillMaxSize().background(look.colour(look.pair.bg)).safeDrawingPadding()) {
-        if (chat != null) {
-            ConversationStandIn(titleOf(chat)) { open = null }
-            return@Column
-        }
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (settings) {
-                BackHandler { settings = false }
-                Account(me, signOut, signedOut)
-            } else {
-                ChatListScreen(state, context, scroll, refreshing) {
-                    if (refreshing) return@ChatListScreen
-                    refreshing = true
-                    scope.launch {
-                        try {
-                            withContext(Dispatchers.IO) { list.refresh() }
-                        } finally {
-                            refreshing = false
-                        }
-                    }
+    Box(Modifier.fillMaxSize().background(look.colour(look.pair.bg))) {
+        Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+            if (chat != null) {
+                ConversationStandIn(titleOf(chat)) { open = null }
+                return@Column
+            }
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                if (settings) {
+                    BackHandler { settings = false }
+                    Account(me, signOut, signedOut)
+                } else {
+                    ListTab(tab, gom, me, list, state, now) { open = it }
                 }
             }
+            Tabs(settings) { settings = it }
         }
-        Tabs(settings) { settings = it }
+        if (chat == null && !settings) ListMenu(tab, gom, list, state, now)
     }
 }
 

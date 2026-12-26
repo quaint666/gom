@@ -3,6 +3,7 @@ package io.github.quaint666.gom.core.screens
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,10 +21,14 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -36,6 +41,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.quaint666.gom.core.Pictures
 import io.github.quaint666.gom.core.chats.Conversation
+import io.github.quaint666.gom.core.chats.Person
 import io.github.quaint666.gom.core.chats.avatarTone
 import io.github.quaint666.gom.core.chats.initials
 import io.github.quaint666.gom.core.chats.listTime
@@ -57,18 +63,24 @@ private val CALL_OUT = arrayOf("M7 17L17 7", "M9 7h8v8")
 private val MEGAPHONE = arrayOf("M4 10v4h3l7 4V6L7 10z", "M17.5 9a4 4 0 0 1 0 6")
 
 /** What a row needs beside its conversation. */
-class RowContext(val me: String, val now: Long, val zone: ZoneId, val pictures: Pictures, val open: (Conversation) -> Unit)
+class RowContext(val me: String, val now: Long, val zone: ZoneId, val pictures: Pictures, val open: (Conversation) -> Unit,
+    val menu: (Conversation) -> Unit)
 
 /** A conversation's name: the announcements have none of their own, each language names them (GRP-16). */
 @Composable
 fun titleOf(chat: Conversation): String = if (chat.announcements) LocalWords.current.chat.announcements else chat.title ?: "…"
 
-/** The picture, or the initials in the name's own colour; a megaphone for the announcements. */
+/** A conversation's picture: a megaphone for the announcements, else its picture or initials. */
 @Composable
-fun Avatar(chat: Conversation, pictures: Pictures, size: Dp, square: Boolean = false, onSurface: Boolean = false) {
+fun Avatar(chat: Conversation, pictures: Pictures, size: Dp, square: Boolean = false, onSurface: Boolean = false) =
+    Avatar(chat.title ?: chat.peerName ?: "?", chat.avatar, pictures, size, square, onSurface, chat.announcements)
+
+/** The picture, or the initials in the name's own colour. */
+@Composable
+fun Avatar(name: String, id: String?, pictures: Pictures, size: Dp, square: Boolean = false, onSurface: Boolean = false,
+    megaphone: Boolean = false) {
     val look = LocalLook.current
-    val name = chat.title ?: chat.peerName ?: "?"
-    val (fill, ink) = if (chat.announcements || onSurface) look.pair.surface to look.pair.tintText else when (avatarTone(name)) {
+    val (fill, ink) = if (megaphone || onSurface) look.pair.surface to look.pair.tintText else when (avatarTone(name)) {
         1 -> look.pair.tint to look.pair.tintText
         2 -> Colours.av2Bg to Colours.av2Ink
         3 -> Colours.av3Bg to Colours.av3Ink
@@ -76,7 +88,6 @@ fun Avatar(chat: Conversation, pictures: Pictures, size: Dp, square: Boolean = f
         5 -> Colours.av5Bg to Colours.av5Ink
         else -> Colours.av6Bg to Colours.av6Ink
     }
-    val id = chat.avatar
     val picture by produceState(id?.let(pictures::held), id) {
         if (value == null && id != null) value = withContext(Dispatchers.IO) { pictures.load(id) }
     }
@@ -85,9 +96,43 @@ fun Avatar(chat: Conversation, pictures: Pictures, size: Dp, square: Boolean = f
     Box(Modifier.size(size).clip(shape).background(look.colour(fill)).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
         val shown = picture
         when {
-            chat.announcements -> Icon(look.colour(ink), *MEGAPHONE, size = size / 2)
+            megaphone -> Icon(look.colour(ink), *MEGAPHONE, size = size / 2)
             shown != null -> Image(shown.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             else -> BasicText(initials(name), style = style(ink, if (size > 40.dp) 16 else 15, FontWeight.SemiBold), maxLines = 1, softWrap = false)
+        }
+    }
+}
+
+/** A tap opens the conversation; a finger held on it, or a right click, opens its menu (MSG-59). TalkBack offers both. */
+@Composable
+private fun Modifier.presses(chat: Conversation, context: RowContext): Modifier {
+    val label = LocalWords.current.chat.optionsFor(titleOf(chat))
+    val latest by rememberUpdatedState(chat to context)
+    return pointerInput(chat.id) {
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent()
+                if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
+                    event.changes.forEach { it.consume() }
+                    latest.second.menu(latest.first)
+                }
+            }
+        }
+    }.combinedClickable(role = Role.Button, onLongClickLabel = label, onLongClick = { context.menu(chat) }) { context.open(chat) }
+}
+
+/** A friend the search found who has no conversation with you yet: a tap makes it and opens it. */
+@Composable
+fun FriendRow(friend: Person, pictures: Pictures, start: () -> Unit) {
+    val look = LocalLook.current
+    Row(
+        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = start).heightIn(min = 72.dp).padding(horizontal = 14.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Avatar(friend.name, friend.avatar, pictures, 48.dp)
+        Column(Modifier.weight(1f)) {
+            BasicText(friend.name, style = style(look.pair.text, 16, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText("@${friend.gomId}", style = style(look.pair.muted, 14), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -126,7 +171,7 @@ fun BoardRow(chat: Conversation, context: RowContext) {
     val look = LocalLook.current
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).clip(RoundedCornerShape(16.dp)).background(look.colour(look.pair.card))
-            .clickable(role = Role.Button) { context.open(chat) }.heightIn(min = 56.dp).padding(horizontal = 14.dp, vertical = 10.dp),
+            .presses(chat, context).heightIn(min = 56.dp).padding(horizontal = 14.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         Avatar(chat, context.pictures, 36.dp)
@@ -144,7 +189,7 @@ fun PinnedCard(chat: Conversation, context: RowContext, modifier: Modifier) {
     val weight = if (unread) FontWeight.SemiBold else FontWeight.Normal
     Box(
         modifier.clip(RoundedCornerShape(16.dp)).background(look.colour(look.pair.card))
-            .clickable(role = Role.Button) { context.open(chat) }.heightIn(min = 112.dp),
+            .presses(chat, context).heightIn(min = 112.dp),
     ) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Avatar(chat, context.pictures, 40.dp, square = chat.group, onSurface = true)
@@ -169,7 +214,7 @@ fun ChatRow(chat: Conversation, context: RowContext) {
     val weight = if (unread) FontWeight.SemiBold else FontWeight.Normal
     val call = chat.lastMessage?.takeUnless { it.deleted }?.call?.takeUnless { chat.wordsHidden }
     Row(
-        Modifier.fillMaxWidth().clickable(role = Role.Button) { context.open(chat) }.heightIn(min = 72.dp).padding(horizontal = 14.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().presses(chat, context).heightIn(min = 72.dp).padding(horizontal = 14.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         Avatar(chat, context.pictures, 48.dp)
