@@ -168,7 +168,6 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
 
     /** How what is sent to [chat] now would go: one whose first send makes its keys takes nothing readable already (E2E-107). */
     private fun way(chat: String): Readable = readable.judge(chat).orSealedBy { begins(chat) }
-    }
 
     private fun post(chat: String, body: String): Answer {
         val answer = gom.http.send("POST", "/api/conversations/${chat.filter { it.isLetterOrDigit() || it == '-' }}/messages", body)
