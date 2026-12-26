@@ -48,6 +48,8 @@ class KeyScreens {
     /** A new recovery key for the same keys, shown in Settings and not yet taken. */
     var changing by mutableStateOf<String?>(null)
     var changePassword: String = ""
+    /** Replacing the keys for a lost or stolen device, from the button in Settings until it is left. */
+    internal var replacing by mutableStateOf<Replacing?>(null)
     /** Goes up when the question about the keys is to be asked again. */
     var asked by mutableIntStateOf(0)
 
@@ -57,6 +59,7 @@ class KeyScreens {
         replaces = null
         changing = null
         changePassword = ""
+        replacing = null
     }
 }
 

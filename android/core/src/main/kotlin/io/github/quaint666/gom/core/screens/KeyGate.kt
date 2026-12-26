@@ -192,6 +192,16 @@ private fun KeyDoor(gom: Gom, me: Me, flows: KeyFlows, state: KeyState?, again: 
                 }
                 Leave()
             }
+            state == KeyState.Unused -> {
+                ErrorBox(words.keys.unused)
+                Button(words.keys.understood) {
+                    act {
+                        withKeys(Unit) { flows.discard() }
+                        again()
+                    }
+                }
+                Leave()
+            }
             state is KeyState.Failed -> {
                 ErrorBox(words.sayKeys(state.failure))
                 Button(words.common.retry, act = again)

@@ -241,4 +241,60 @@ class KeyScreensTest {
         screen.words("Open Android’s settings").assertExists()
         gone("Point the camera at the code on the other device.")
     }
+
+    private fun nothingToCarry() {
+        server.route("GET /api/me", 200, ME)
+        server.route("GET /api/conversations", 200, "[]")
+        server.route("GET /api/keys/pins", 200, """{"pins":[]}""")
+        server.route("GET /api/keys/content", 200, """{"keys":[],"more":false}""")
+        server.route("GET /api/keys/handover", 200, """{"keys":[],"more":false}""")
+    }
+
+    // Requirement: E2E-64, E2E-65, E2E-3
+    @Test
+    fun a_lost_device_is_replaced_only_after_the_passwords_and_a_recovery_key_saved_and_checked() {
+        nothingToCarry()
+        server.route("POST /api/keys/replace", 204)
+        settings { _, _ -> }
+
+        screen.tap("A device was lost or stolen")
+        screen.await("All other devices will be signed out. Earlier messages still open here. The lost device keeps what it already had.")
+        screen.await("New password")
+        assertTrue(hidden())
+        screen.field("Your password").performTextInput("the old long password")
+        screen.field("New password").performTextInput("a new long password")
+        screen.tap("Replace the keys")
+        screen.await("Save your recovery key")
+        assertTrue(server.sent("POST /api/keys/replace").isEmpty())
+        val key = shownKey()
+        screen.tap("I have saved the key")
+        screen.field("Last 4 characters").performTextInput(key.takeLast(4))
+        screen.tap("Done")
+
+        screen.await("The keys were replaced. On your other devices, sign in with the new password, then scan the code or enter the new recovery key.")
+        val request = JSONObject(server.sent("POST /api/keys/replace").single())
+        assertEquals("the old long password", request.getString("password"))
+        assertEquals("a new long password", request.getString("newPassword"))
+        assertEquals(request.getString("accountKey"), encode(PhoneDeviceCrypto.publicKey(checkNotNull(keys.identity()).accountSecret)))
+    }
+
+    // Requirement: ACC-30
+    @Test
+    fun signing_out_every_other_device_offers_to_replace_the_keys() {
+        holdKeys()
+        server.route("GET /api/me", 200, ME)
+        server.route("GET /api/sessions", 200, """[{"id":"s2","deviceLabel":"Firefox","createdAt":"2026-12-20T03:00:00+00:00",
+            "lastSeenAt":"2026-12-20T03:00:00+00:00","current":false}]""")
+        server.route("POST /api/sessions/end-others", 200, """{"ended":1}""")
+        screen.setContent {
+            Look { SettingsScreen(gom, Me("u1", "minh_tam", "Minh Tâm"), unsent = { 0 }, signOut = { null }, signedOut = {}, start = ACCOUNT) }
+        }
+
+        screen.await("Sign out all other devices")
+        screen.tap("Sign out all other devices")
+        screen.field("Password").performTextInput("the old long password")
+        screen.tap("Sign out all other devices")
+
+        screen.await("A device was lost or stolen")
+    }
 }

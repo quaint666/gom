@@ -50,7 +50,8 @@ import kotlinx.coroutines.withContext
  * sign-in's is, until it is said to be saved (ACC-40).
  */
 @Composable
-internal fun AccountPart(gom: Gom, me: Me, data: SettingsData, notMe: Boolean, back: () -> Unit, signedOut: () -> Unit) {
+internal fun AccountPart(gom: Gom, me: Me, data: SettingsData, notMe: Boolean, back: () -> Unit, signedOut: () -> Unit,
+    replaceKeys: () -> Unit) {
     val words = LocalWords.current
     val scope = rememberCoroutineScope()
     var backup by remember { mutableStateOf<String?>(null) }
@@ -82,7 +83,7 @@ internal fun AccountPart(gom: Gom, me: Me, data: SettingsData, notMe: Boolean, b
             if (notMe) Note(words.accountNotices.ended)
             if (profile.signInClosed) SignInClosed(data, shown, toggle)
             Password(data, profile, shown, toggle, ::made)
-            Devices(data, shown, toggle)
+            Devices(data, shown, toggle, replaceKeys.takeIf { gom.keys != null && data.limits["encryption"] == true })
             TwoStep(data, profile, shown, toggle, ::made)
             if (!profile.owner) Delete(gom, data, profile, shown, toggle, signedOut)
         }
@@ -179,7 +180,7 @@ internal fun dated(time: String, language: String, zone: ZoneId = ZoneId.systemD
 
 /** The devices signed in, each other one ended with the password, and all others at once (ACC-8, ACC-30). */
 @Composable
-private fun Devices(data: SettingsData, shown: Boolean, toggle: () -> Unit) {
+private fun Devices(data: SettingsData, shown: Boolean, toggle: () -> Unit, replaceKeys: (() -> Unit)?) {
     val words = LocalWords.current
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     SectionTitle(words.settings.devices)
@@ -189,7 +190,7 @@ private fun Devices(data: SettingsData, shown: Boolean, toggle: () -> Unit) {
         return
     }
     for (session in sessions) Device(data, session, open == session.id, { open = if (it) session.id else null }, shown, toggle)
-    Others(data, sessions.any { !it.current }, shown, toggle)
+    Others(data, sessions.any { !it.current }, shown, toggle, replaceKeys)
 }
 
 @Composable
@@ -221,7 +222,7 @@ private fun Device(data: SettingsData, session: Session, open: Boolean, set: (Bo
 }
 
 @Composable
-private fun Others(data: SettingsData, any: Boolean, shown: Boolean, toggle: () -> Unit) {
+private fun Others(data: SettingsData, any: Boolean, shown: Boolean, toggle: () -> Unit, replaceKeys: (() -> Unit)?) {
     val words = LocalWords.current
     val sending = rememberSending()
     val scope = rememberCoroutineScope()
@@ -231,6 +232,10 @@ private fun Others(data: SettingsData, any: Boolean, shown: Boolean, toggle: () 
     if (count != null) {
         // What is still worth doing: the password form is above (ACC-30).
         Note("${words.settings.othersEnded(count)} ${words.settings.othersEndedNote}")
+        if (replaceKeys != null) {
+            Hint(words.settings.lostDevice)
+            Button(words.keys.lostButton, secondary = true, act = replaceKeys)
+        }
         return
     }
     if (!any) return

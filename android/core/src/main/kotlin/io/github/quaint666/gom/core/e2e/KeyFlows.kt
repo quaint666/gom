@@ -19,6 +19,8 @@ sealed interface KeyState {
     data object Setup : KeyState
     /** This phone needs the recovery key, or the keys from another device. */
     data object Enter : KeyState
+    /** A replacement never arrived: the recovery key saved for it opens nothing, until that is read (E2E-24). */
+    data object Unused : KeyState
     class Failed(val failure: Failure) : KeyState
 }
 
@@ -38,6 +40,15 @@ class NewKey(val recoveryKey: String, val identity: Identity) {
     internal var body: JSONObject? = null
 }
 
+/** What the server is given of new keys: public halves, and the rest sealed under the recovery key. */
+internal fun setUpBody(new: NewKey, crypto: DeviceCrypto, random: Random): JSONObject = new.body ?: run {
+    val identity = new.identity
+    val sealed = sealBackup(parseRecoveryKey(new.recoveryKey)!!, identity.userId, identity.backupKey, identity.accountSecret, random)
+    JSONObject().put("accountKey", base64(crypto.publicKey(identity.accountSecret))).put("wrappedKey", base64(sealed.wrappedKey))
+        .put("data", base64(sealed.data)).put("device", JSONObject().put("id", identity.deviceId)
+            .put("publicKey", base64(identity.devicePublic)).put("certificate", base64(identity.certificate)))
+}.also { new.body = it }
+
 /** The server's side of the person's keys; [backup] is null when there is none. */
 class ServerKeys(val accountKey: String?, val backup: Backup?, val version: Int, val updatedAt: String?, val device: String)
 
@@ -53,7 +64,7 @@ interface LinkCrypto {
 /** A code this phone shows, waiting to be given the keys (E2E-28). */
 class LinkWait(val id: String, val code: String, val seconds: Long, internal val secretKey: ByteArray) {
     /** Handed out once by the server, so kept until it is taken in or refused. */
-    internal var held: Opened? = null
+    internal var held: OpenedKeys? = null
 }
 
 /** A scanned code of one of this person's devices; nothing is sent until [KeyFlows.give] (E2E-21). */
@@ -88,6 +99,12 @@ class KeyFlows(private val devices: DeviceKeys, private val crypto: DeviceCrypto
         private set
 
     fun state(userId: String): KeyState {
+        // A replacement whose answer never came: the server says which keys are the person's.
+        devices.next(userId)?.let { next ->
+            val now = read(next.deviceId) ?: return KeyState.Failed(lastFailure)
+            if (now.accountKey != publicOf(next.accountSecret)) return KeyState.Unused
+            devices.takeNext()
+        }
         val kept = devices.identity(userId)
         val server = read(kept?.deviceId) ?: return KeyState.Failed(lastFailure)
         if (server.accountKey == null) return KeyState.Setup
@@ -103,6 +120,9 @@ class KeyFlows(private val devices: DeviceKeys, private val crypto: DeviceCrypto
             else -> KeyState.Failed(Failure.of(joined))
         }
     }
+
+    /** The person has read that their saved key is not in use: the replacement that was not taken goes. */
+    fun discard() = devices.dropNext()
 
     fun newKey(userId: String): NewKey =
         NewKey(newRecoveryKey(random), devices.newDevice(userId, random(KEY_BYTES), random(KEY_BYTES)))
@@ -178,7 +198,7 @@ class KeyFlows(private val devices: DeviceKeys, private val crypto: DeviceCrypto
             val sealed = (json.opt("sealed") as? String)?.let(::decode) ?: return Received.Waiting
             val plain = link.open(waiting.secretKey, linkInfo(userId, waiting.id), sealed)
             if (plain == null || plain.size != 2 * KEY_BYTES) return Received.Mismatch
-            waiting.held = Opened(plain.copyOf(KEY_BYTES), plain.copyOfRange(KEY_BYTES, plain.size))
+            waiting.held = OpenedKeys(plain.copyOf(KEY_BYTES), plain.copyOfRange(KEY_BYTES, plain.size))
         }
         val held = waiting.held ?: return Received.Waiting
         val server = read(null) ?: return Received.Failed(lastFailure)
@@ -211,18 +231,12 @@ class KeyFlows(private val devices: DeviceKeys, private val crypto: DeviceCrypto
         return if (answer.ok) KeyDone.Done else KeyDone.Failed(Failure.of(answer))
     }
 
-    private fun adopt(userId: String, opened: Opened): KeyDone {
+    private fun adopt(userId: String, opened: OpenedKeys): KeyDone {
         val joined = devices.adopt(userId, opened.accountSecret, opened.backupKey)
         return if (joined.ok) KeyDone.Done else KeyDone.Failed(Failure.of(joined))
     }
 
-    private fun body(new: NewKey): JSONObject = new.body ?: run {
-        val identity = new.identity
-        val sealed = sealBackup(parseRecoveryKey(new.recoveryKey)!!, identity.userId, identity.backupKey, identity.accountSecret, random)
-        JSONObject().put("accountKey", publicOf(identity.accountSecret)).put("wrappedKey", encode(sealed.wrappedKey))
-            .put("data", encode(sealed.data)).put("device", JSONObject().put("id", identity.deviceId)
-                .put("publicKey", encode(identity.devicePublic)).put("certificate", encode(identity.certificate)))
-    }.also { new.body = it }
+    private fun body(new: NewKey): JSONObject = setUpBody(new, crypto, random)
 
     private fun sendNew(method: String, path: String, new: NewKey, body: JSONObject): KeyDone {
         val answer = send(method, path, body.toString())

@@ -63,7 +63,7 @@ class HttpKeyServer(private val send: (method: String, path: String, json: Strin
     fun publish(keyPackage: ByteArray): Boolean =
         send("PUT", "/api/keys/package", JSONObject().put("keyPackage", encode(keyPackage)).toString()).ok
 
-    private fun parse(body: JSONObject): ServerChat? {
+    internal fun parse(body: JSONObject): ServerChat? {
         val number = body.number("number") ?: return null
         val people = body.optJSONArray("people")?.objects()?.map(::person) ?: return null
         val welcome = body.optJSONObject("welcome")?.let { w ->

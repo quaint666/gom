@@ -38,6 +38,20 @@ class DeviceKeys(private val keys: PhoneKeys, private val crypto: DeviceCrypto,
         null
     }
 
+    /** The keys of this person's replacement that was sent and not yet known to be taken. */
+    fun next(userId: String): Identity? = try {
+        keys.next()?.identity?.takeIf { it.userId == userId }
+    } catch (_: KeysUnreadable) {
+        null
+    }
+
+    fun saveNext(next: NextKeys) = keys.saveNext(next)
+
+    /** The server holds the keys of the replacement: they are this phone's from here on. */
+    fun takeNext() = keys.takeNext()
+
+    fun dropNext() = keys.dropNext()
+
     /**
      * This device takes the person's keys, however it got them: its own device key, certified, kept and joined. They are kept
      * before they are sent: after a lost answer the same device joins again.
