@@ -185,7 +185,7 @@ fun Note(text: String, more: String? = null) {
 
 /** A button as the pages draw one (`.btn`): 48 high, the width of the column. [secondary]: outlined, on the surface. */
 @Composable
-fun Button(label: String, secondary: Boolean = false, enabled: Boolean = true, act: () -> Unit) {
+fun Button(label: String, secondary: Boolean = false, enabled: Boolean = true, tone: Tone? = null, act: () -> Unit) {
     val look = LocalLook.current
     val shape = RoundedCornerShape(8.dp)
     val fill = look.colour(if (secondary) look.pair.surface else look.pair.btn)
@@ -194,7 +194,7 @@ fun Button(label: String, secondary: Boolean = false, enabled: Boolean = true, a
         Modifier.fillMaxWidth().heightIn(min = 48.dp).alpha(if (enabled) 1f else 0.6f).clip(shape).background(fill).border(1.dp, edge, shape)
             .clickable(enabled = enabled, role = Role.Button, onClick = act).padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
-    ) { BasicText(label, style = style(if (secondary) look.pair.text else Colours.onBtn, 16, FontWeight.SemiBold, TextAlign.Center)) }
+    ) { BasicText(label, style = style(tone ?: if (secondary) look.pair.text else Colours.onBtn, 16, FontWeight.SemiBold, TextAlign.Center)) }
 }
 
 /** Words that can be tapped, underlined as a link; 44 high. */

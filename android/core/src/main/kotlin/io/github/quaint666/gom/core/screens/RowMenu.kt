@@ -18,21 +18,27 @@ class Act(val hides: Boolean = false, val forgets: Boolean = false, val ask: (Ch
 /** What the menu shows: its choices, or one of the questions it asks first. */
 private enum class Shows { CHOICES, MUTE, CLEAR, LEAVE, BLOCK }
 
+/** The lengths a chat can be muted for, as the menu and the chat's information offer them (NOT-6). */
+@Composable
+internal fun muteLengths(): List<Pair<MuteFor, String>> {
+    val words = LocalWords.current.chat
+    return listOf(MuteFor.HOUR to words.muteFor1h, MuteFor.FOUR_HOURS to words.muteFor4h,
+        MuteFor.TILL_8 to words.muteTill8, MuteFor.ALWAYS to words.muteAlways)
+}
+
 /**
  * The menu of one conversation, a sheet at the foot: only what the app can do with it, in groups (MSG-47, 59, GRP-16). [pins] are
  * the pinned chats in their order. A press outside it or Back closes it.
  */
 @Composable
-fun RowMenu(chat: Conversation, pins: List<String>, now: Long, zone: ZoneId, act: (Act) -> Unit, close: () -> Unit) {
+fun RowMenu(chat: Conversation, pins: List<String>, now: Long, zone: ZoneId, act: (Act) -> Unit, newGroup: (String) -> Unit, close: () -> Unit) {
     val words = LocalWords.current
     var shows by remember { mutableStateOf(Shows.CHOICES) }
     Sheet(words.chat.optionsFor(chat.title ?: words.chat.announcements), close) {
         when (shows) {
-            Shows.CHOICES -> Choices(chat, pins, act, close) { shows = it }
+            Shows.CHOICES -> Choices(chat, pins, act, newGroup, close) { shows = it }
             Shows.MUTE -> {
-                val said = listOf(MuteFor.HOUR to words.chat.muteFor1h, MuteFor.FOUR_HOURS to words.chat.muteFor4h,
-                    MuteFor.TILL_8 to words.chat.muteTill8, MuteFor.ALWAYS to words.chat.muteAlways)
-                for ((length, label) in said) Choice(label) { act(Act { it.mute(chat.id, length.until(now, zone)) }) }
+                for ((length, label) in muteLengths()) Choice(label) { act(Act { it.mute(chat.id, length.until(now, zone)) }) }
                 Choice(words.common.cancel, close)
             }
             Shows.CLEAR -> Question(words.chat.clearQ, null, words.chat.deleteForMe, words.common.cancel, close) {
@@ -56,7 +62,8 @@ fun RowMenu(chat: Conversation, pins: List<String>, now: Long, zone: ZoneId, act
 }
 
 @Composable
-private fun ColumnScope.Choices(chat: Conversation, pins: List<String>, act: (Act) -> Unit, close: () -> Unit, ask: (Shows) -> Unit) {
+private fun ColumnScope.Choices(chat: Conversation, pins: List<String>, act: (Act) -> Unit, newGroup: (String) -> Unit, close: () -> Unit,
+    ask: (Shows) -> Unit) {
     val words = LocalWords.current
     val said = words.chat
     if (!chat.announcements) {
@@ -71,6 +78,8 @@ private fun ColumnScope.Choices(chat: Conversation, pins: List<String>, act: (Ac
     else Choice(said.markUnread) { act(Act { it.markUnread(chat.id) }) }
     if (chat.muted) Choice(words.common.unmute) { act(Act { it.unmute(chat.id) }) }
     else Choice(words.common.mute) { ask(Shows.MUTE) }
+    val friend = chat.peerGomId
+    if (chat.kind == "direct" && chat.peerId != null && friend != null) Choice(said.groupWith(chat.title)) { newGroup(friend) }
     // The announcements are the same for everyone: not hidden, cleared or left.
     if (!chat.announcements) {
         Divider()

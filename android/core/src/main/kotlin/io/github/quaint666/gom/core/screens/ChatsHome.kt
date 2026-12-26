@@ -24,6 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -89,11 +90,20 @@ private fun isAccountNews(text: String): Boolean = try {
     false
 }
 
+private fun isConversationNews(text: String): Boolean = try {
+    JSONObject(text).opt("t") == "conversations"
+} catch (_: JSONException) {
+    false
+}
+
 /** The socket and the list it feeds, one pair for as long as the person's chats are on screen. */
 private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
     private val timers = PhoneTimers()
     /** How often the server has said there is news of the account. */
     var news by mutableIntStateOf(0)
+        private set
+    /** How often the server has said that conversations or who is in them changed, or may have while unheard (GRP-22). */
+    var changes by mutableIntStateOf(0)
         private set
 
     val reporting = Reporting { path, body -> gom.http.send("POST", path, body).ok }
@@ -165,6 +175,7 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
             // The server may have been restarted with other limits, or serve this app no longer.
             gom.client.read()
             list.connected()
+            changes++
             // What the others have read and received may have moved while there was no connection.
             thread?.loadReads()
             // A conversation that could not be fetched when it was opened is fetched now.
@@ -178,6 +189,7 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
         override fun frame(text: String) {
             if (isAccountNews(text)) news++
             take(text)
+            if (isConversationNews(text)) changes++
         }
 
         override fun lost() = list.lost()
@@ -218,6 +230,12 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
     // Set when a new sign-in was answered "Not me": Settings then opens at the password.
     var notMe by rememberSaveable { mutableStateOf(false) }
     var open by rememberSaveable { mutableStateOf<String?>(null) }
+    // The open conversation's information is over it (GRP-21).
+    var info by rememberSaveable { mutableStateOf(false) }
+    // A new group being made: the Gom ID of the friend it was begun from, or empty; null when none is.
+    var making by rememberSaveable { mutableStateOf<String?>(null) }
+    // The open conversation's place, kept while its information covers it.
+    val places = rememberSaveableStateHolder()
     val tab = rememberListTab()
 
     DisposableEffect(chats) {
@@ -269,12 +287,36 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
     val writings = rememberSaveable(saver = Writing.SAVER) { mutableMapOf<String, Writing>() }
     val chat = open?.let { id -> state.chats?.firstOrNull { it.id == id } }
     val look = LocalLook.current
+    fun leave() {
+        open?.let(places::removeState)
+        open = null
+        info = false
+    }
+    // Left, ended or removed from: the open conversation and whatever is over it give way to Chats (GRP-22).
+    var there by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(chat?.id, state.chats) {
+        if (chat != null) there = chat.id else if (open != null && open == there) leave()
+    }
+    fun reload() = list.refresh()
     Box(Modifier.fillMaxSize().background(look.colour(look.pair.bg))) {
         // A conversation pads itself, so that its menu's shade reaches the edges.
-        if (chat != null) {
+        val with = making
+        if (with != null) {
+            NewGroupScreen(gom, with, ::reload, back = { making = null }) { id ->
+                leave()
+                making = null
+                settings = false
+                open = id
+            }
+        } else if (chat != null) {
             val shown = remember(chats, chat.id) { chats.show(chat.id) }
-            ConversationScreen(gom, me, chat, shown, chats.reporting, offline, now, writings.getOrPut(chat.id) { Writing() },
-                back = { open = null }, retry = chats::retry, discard = chats::discard, reconnect = chats::reconnect) { body, reply -> chats.send(chat.id, body, reply) }
+            if (info) {
+                ChatInfo(gom, chat, chats.changes, now, ::reload, newGroup = { making = it }, close = { info = false })
+            } else places.SaveableStateProvider(chat.id) {
+                ConversationScreen(gom, me, chat, shown, chats.reporting, offline, now, writings.getOrPut(chat.id) { Writing() },
+                    back = ::leave, retry = chats::retry, discard = chats::discard, reconnect = chats::reconnect,
+                    info = { info = true }) { body, reply -> chats.send(chat.id, body, reply) }
+            }
         } else Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (settings) {
@@ -289,7 +331,7 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
             }
             Tabs(settings) { settings = it; notMe = false }
         }
-        if (chat == null && !settings) ListMenu(tab, gom, list, state, now)
+        if (chat == null && !settings && making == null) ListMenu(tab, gom, list, state, now) { making = it }
     }
 }
 
