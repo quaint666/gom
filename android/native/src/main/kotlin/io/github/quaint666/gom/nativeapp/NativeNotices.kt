@@ -9,6 +9,7 @@ import android.os.Build
 import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.edit
+import androidx.core.net.toUri
 import io.github.quaint666.gom.NoticeHost
 import io.github.quaint666.gom.Notices
 import io.github.quaint666.gom.Registration
@@ -80,7 +81,7 @@ class NativeNotices(private val context: Context, private val gom: () -> Gom) : 
     override fun post(path: String, json: String) = gom().http.send("POST", path, json)
 
     override fun open(context: Context, path: String): Intent = Intent(context, MainActivity::class.java)
-        .setAction(Intent.ACTION_VIEW).setData(android.net.Uri.parse(gom().origin + path)).putExtra(TAPPED, path)
+        .setAction(Intent.ACTION_VIEW).setData((gom().origin + path).toUri()).putExtra(TAPPED, path)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
 
     override val receiver = NoticeReceiver::class.java
