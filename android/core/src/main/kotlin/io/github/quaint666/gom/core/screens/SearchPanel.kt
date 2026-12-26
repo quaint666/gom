@@ -24,7 +24,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.maxLength
+import androidx.compose.foundation.text.input.maxLengthTrim
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -111,7 +111,7 @@ fun SearchPanel(http: GomHttp, chat: String, me: String, now: Long, limits: Map<
             textStyle = style(look.pair.text, 16),
             lineLimits = TextFieldLineLimits.SingleLine,
             cursorBrush = SolidColor(look.colour(look.pair.text)),
-            inputTransformation = if (most > 0) InputTransformation.maxLength(most) else null,
+            inputTransformation = if (most > 0) InputTransformation.maxLengthTrim(most) else null,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             onKeyboardAction = { entered = query },
             decorator = TextFieldDecorator { input ->
