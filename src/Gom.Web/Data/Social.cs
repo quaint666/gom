@@ -81,6 +81,8 @@ public class ConversationMember
     public long LastReadSeq { get; set; }
     /// <summary>The conversation's counter when this member joined: they see only what comes after. Zero for a one-to-one chat.</summary>
     public long JoinedSeq { get; set; }
+    /// <summary>The chat's key number when this member joined: they are given no key step up to it. Zero where there were no keys.</summary>
+    public int JoinedKey { get; set; }
     /// <summary>The creator of a group is its leader (one per group); the leader names deputies. See docs/decisions.md.</summary>
     public GroupRole Role { get; set; }
     /// <summary>This person muted the conversation until they turn it back on: it keeps its unread count but is quiet (no push, a grey badge). Theirs alone.</summary>
