@@ -31,7 +31,7 @@ import okhttp3.WebSocketListener
 
 /** This phone against a server of the test's own: what a restart of the app finds again is [folder]. */
 class Phone(val server: Server = Server()) : AutoCloseable {
-    private val folder = File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "screens-${UUID.randomUUID()}").apply { mkdirs() }
+    val folder = File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "screens-${UUID.randomUUID()}").apply { mkdirs() }
     private val seal = testSeal()
     val cookies = CookieStore(File(folder, "session"), seal)
     val kept = Kept(folder)

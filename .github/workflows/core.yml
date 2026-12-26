@@ -23,6 +23,7 @@ on:
       - "src/Gom.Web/Scripts/emoji-data.ts"
       - "src/Gom.Web/Scripts/stickers.ts"
       - "src/Gom.Web/Scripts/strings/**"
+      - "src/Gom.Web/wwwroot/patterns/**"
   push:
     branches: [main]
     paths:
@@ -42,6 +43,7 @@ on:
       - "src/Gom.Web/Scripts/emoji-data.ts"
       - "src/Gom.Web/Scripts/stickers.ts"
       - "src/Gom.Web/Scripts/strings/**"
+      - "src/Gom.Web/wwwroot/patterns/**"
 
 permissions:
   contents: read

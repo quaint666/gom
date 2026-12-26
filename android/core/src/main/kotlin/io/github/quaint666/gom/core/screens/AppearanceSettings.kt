@@ -1,0 +1,242 @@
+package io.github.quaint666.gom.core.screens
+
+import android.graphics.Matrix
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.unit.dp
+import io.github.quaint666.gom.core.Doors
+import io.github.quaint666.gom.core.say
+import io.github.quaint666.gom.shared.Colours
+import io.github.quaint666.gom.shared.Lists
+import io.github.quaint666.gom.shared.Patterns
+import io.github.quaint666.gom.shared.Words
+import kotlin.math.ceil
+import kotlin.math.roundToInt
+
+/** The names are the pages' words; a code they do not have reads as the first, which is what is drawn then (SET-4). */
+internal fun paletteName(words: Words, code: String?): String = with(words.settings.palettes) {
+    when (code) {
+        "la" -> la
+        "troi" -> troi
+        "man" -> man
+        "nghe" -> nghe
+        else -> ngoc
+    }
+}
+
+internal fun patternName(words: Words, code: String?): String = with(words.settings.patterns) {
+    when (code) {
+        "men" -> men
+        "tiles" -> tiles
+        "terrazzo" -> terrazzo
+        "chanh" -> chanh
+        "nonla" -> nonla
+        "banhchung" -> banhchung
+        "drum" -> drum
+        "lotus" -> lotus
+        "blossom" -> blossom
+        "dao" -> dao
+        "rice" -> rice
+        else -> plain
+    }
+}
+
+/** Light or dark for this device, the account's colour pair and background, and the language (SET-4, SET-5, ACC-14). */
+@Composable
+internal fun AppearancePart(data: SettingsData, back: () -> Unit) {
+    val words = LocalWords.current
+    val appearance = LocalAppearance.current
+    val look = LocalLook.current
+    val language = LocalLanguage.current
+    val sending = rememberSending()
+    val shade = appearance.shade
+    val palette = appearance.palette?.takeIf { it in Lists.palettes } ?: Lists.palettes.first()
+    val pattern = appearance.pattern?.takeIf { it in Lists.patterns } ?: Lists.patterns.first()
+
+    /** Drawn at once, saved with the account, and put back with the reason if the server says no (UX-14). */
+    fun choose(next: String, before: String, draw: (String) -> Unit, save: () -> Doors.Answered) {
+        if (sending.busy || next == before) return
+        draw(next)
+        sending.send(save, stay = true, refused = { draw(before); false }) {}
+    }
+
+    SettingsPage(words.settings.appearanceAndLanguage, back) {
+        ErrorBox(sending.failure?.let { words.say(it) })
+        SectionTitle(words.settings.schemeHeading)
+        Segments(
+            listOf<Pair<String?, String>>(null to words.settings.schemeSystem, "light" to words.settings.schemeLight, "dark" to words.settings.schemeDark),
+            shade.scheme,
+        ) { appearance.draw(shade.copy(scheme = it)) }
+        DepthSlider(words.settings.darkDepth, shade.lift, enabled = !shade.black) { appearance.draw(shade.copy(lift = it)) }
+        Hint(words.settings.darkDepthNote)
+        Tick(words.settings.black, shade.black) { appearance.draw(shade.copy(black = it)) }
+        Hint(words.settings.blackNote)
+
+        SectionTitle(words.chat.look)
+        Preview(pattern)
+        Hint("${paletteName(words, palette)} · ${patternName(words, pattern)}", centred = true)
+        FlowRow(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (code in Lists.palettes) {
+                val name = paletteName(words, code)
+                Box(
+                    Modifier.size(48.dp).clip(CircleShape).border(2.dp, if (code == palette) look.colour(look.pair.text) else Color.Transparent, CircleShape)
+                        .selectable(selected = code == palette, role = Role.RadioButton) {
+                            choose(code, palette, appearance::paint) { data.api.palette(code) }
+                        }.semantics { contentDescription = name }.padding(6.dp),
+                ) { Box(Modifier.fillMaxSize().clip(CircleShape).background(lookFor(code).let { it.colour(it.pair.btn) })) }
+            }
+        }
+        Hint(words.settings.paletteNote)
+        FlowRow(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (code in Lists.patterns) {
+                val name = patternName(words, code)
+                val shape = RoundedCornerShape(8.dp)
+                Box(
+                    Modifier.size(72.dp).clip(shape).background(look.colour(look.pair.wall))
+                        .border(if (code == pattern) 2.dp else 1.dp, look.colour(if (code == pattern) look.pair.btn else look.pair.border), shape)
+                        .selectable(selected = code == pattern, role = Role.RadioButton) {
+                            choose(code, pattern, appearance::background) { data.api.pattern(code) }
+                        }.semantics { contentDescription = name },
+                ) { PatternDrawing(code, look.colour(look.pair.pat), zoom = 0.6f, Modifier.fillMaxSize()) }
+            }
+        }
+        Hint(words.settings.patternNote)
+
+        SectionTitle(words.settings.language)
+        LanguageChoice(language) { chosen ->
+            // Nothing changes until the server has it: the language is every device's.
+            if (chosen != language) sending.send({ data.api.language(chosen) }, stay = true) { appearance.speak(chosen) }
+        }
+    }
+}
+
+/** A short stretch of a conversation in the choice. */
+@Composable
+private fun Preview(pattern: String) {
+    val words = LocalWords.current
+    val look = LocalLook.current
+    val shape = RoundedCornerShape(12.dp)
+    Box(Modifier.fillMaxWidth().height(120.dp).clip(shape).background(look.colour(look.pair.wall)).border(1.dp, look.colour(look.pair.border), shape)) {
+        PatternDrawing(pattern, look.colour(look.pair.pat), zoom = 1f, Modifier.fillMaxSize())
+        Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)) {
+            Bubble(words.chat.lookThem, mine = false)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { Bubble(words.chat.lookMe, mine = true) }
+        }
+    }
+}
+
+@Composable
+private fun Bubble(text: String, mine: Boolean) {
+    val look = LocalLook.current
+    BasicText(
+        text,
+        Modifier.clip(RoundedCornerShape(14.dp)).background(look.colour(if (mine) look.pair.out else look.pair.surface))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        style = style(if (mine) Colours.onBtn else look.pair.text, 14),
+    )
+}
+
+/** The pages' background [code], its tiles repeated in one colour; "plain" draws nothing. */
+@Composable
+internal fun PatternDrawing(code: String, tint: Color, zoom: Float, modifier: Modifier = Modifier) {
+    val tile = Patterns.tiles[code] ?: return
+    val shapes = remember(code) {
+        tile.shapes.map { shape ->
+            val path = PathParser().parsePathString(shape.path).toPath()
+            path.asAndroidPath().transform(Matrix().apply { setValues(shape.matrix) })
+            path to shape
+        }
+    }
+    Canvas(modifier.clipToBounds()) {
+        val unit = 1.dp.toPx() * zoom
+        val side = tile.size * unit
+        for (row in 0 until ceil(size.height / side).toInt()) {
+            for (column in 0 until ceil(size.width / side).toInt()) {
+                translate(column * side, row * side) {
+                    scale(unit, pivot = Offset.Zero) {
+                        for ((path, shape) in shapes) {
+                            if (shape.fill) drawPath(path, tint)
+                            if (shape.stroke > 0f) drawPath(path, tint, style = Stroke(shape.stroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** How deep dark is, from [Lists.LIFT_MIN] to [Lists.LIFT_MAX]: dragged, tapped, or set by a screen reader. */
+@Composable
+private fun DepthSlider(name: String, value: Int, enabled: Boolean, set: (Int) -> Unit) {
+    val look = LocalLook.current
+    val words = LocalWords.current
+    val to by rememberUpdatedState(set)
+    val span = (Lists.LIFT_MAX - Lists.LIFT_MIN).toFloat()
+    fun at(x: Float, width: Int) = (Lists.LIFT_MIN + (x / width).coerceIn(0f, 1f) * span).roundToInt()
+    Column(Modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.5f)) {
+        BasicText(name, style = style(look.pair.text, 14))
+        Canvas(
+            Modifier.fillMaxWidth().height(40.dp)
+                .pointerInput(enabled) { if (enabled) detectTapGestures { to(at(it.x, size.width)) } }
+                .pointerInput(enabled) { if (enabled) detectHorizontalDragGestures { change, _ -> to(at(change.position.x, size.width)) } }
+                .semantics {
+                    contentDescription = name
+                    progressBarRangeInfo = ProgressBarRangeInfo(value.toFloat(), Lists.LIFT_MIN.toFloat()..Lists.LIFT_MAX.toFloat())
+                    if (enabled) setProgress { to(it.roundToInt().coerceIn(Lists.LIFT_MIN, Lists.LIFT_MAX)); true } else disabled()
+                },
+        ) {
+            val middle = size.height / 2
+            val x = (value - Lists.LIFT_MIN) / span * size.width
+            drawLine(look.colour(look.pair.border), Offset(0f, middle), Offset(size.width, middle), 6.dp.toPx(), StrokeCap.Round)
+            drawCircle(look.colour(look.pair.btn), 12.dp.toPx(), Offset(x.coerceIn(12.dp.toPx(), size.width - 12.dp.toPx()), middle))
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            BasicText(words.settings.darkDeeper, style = style(look.pair.muted, 13))
+            BasicText(words.settings.darkLighter, style = style(look.pair.muted, 13))
+        }
+    }
+}

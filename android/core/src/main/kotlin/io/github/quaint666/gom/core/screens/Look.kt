@@ -1,11 +1,15 @@
 package io.github.quaint666.gom.core.screens
 
+import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import io.github.quaint666.gom.shared.Colours
 import io.github.quaint666.gom.shared.Lists
 import io.github.quaint666.gom.shared.PairColours
@@ -15,12 +19,21 @@ import io.github.quaint666.gom.shared.Words
 import io.github.quaint666.gom.core.languageFor
 import io.github.quaint666.gom.core.wordsFor
 
-/** The colours of a screen: the account's pair, light or dark as the phone is. */
-class Look(val pair: PairColours, private val dark: Boolean) {
-    // Pure black and the dark depth are choices of this device that the native app does not have yet.
-    fun colour(tone: Tone) = Color(tone.colour(dark, pureBlack = false, lift = Lists.LIFT_DEFAULT))
+/** How this device draws: "system" (or null), "light" or "dark", pure black, and how deep dark is (SET-5). */
+data class Shade(val scheme: String? = null, val black: Boolean = false, val lift: Int = Lists.LIFT_DEFAULT) {
+    fun dark(system: Boolean): Boolean = when (scheme) {
+        "light" -> false
+        "dark" -> true
+        else -> system
+    }
 }
 
+/** The colours of a screen: the account's pair, drawn as this device is set. */
+class Look(val pair: PairColours, val dark: Boolean, private val shade: Shade) {
+    fun colour(tone: Tone) = Color(tone.colour(dark, shade.black, shade.lift))
+}
+
+val LocalShade = staticCompositionLocalOf { Shade() }
 val LocalLook = staticCompositionLocalOf<Look> { error("no look") }
 val LocalWords = staticCompositionLocalOf<Words> { ViWords }
 /** The code of [LocalWords]'s language. */
@@ -28,14 +41,30 @@ val LocalLanguage = staticCompositionLocalOf { "vi" }
 
 /** The look of [palette]; a pair that is not there any more is Ngọc, the first (SET-4). */
 @Composable
-fun lookFor(palette: String?): Look = Look(Colours.pairs[palette] ?: Colours.pairs.getValue(Lists.palettes.first()), isSystemInDarkTheme())
+fun lookFor(palette: String?): Look {
+    val shade = LocalShade.current
+    return Look(Colours.pairs[palette] ?: Colours.pairs.getValue(Lists.palettes.first()), shade.dark(isSystemInDarkTheme()), shade)
+}
 
-/** [content] in [language]'s words, or with none the phone's (ACC-14), and in [palette]'s colours. */
+/**
+ * [content] in [language]'s words, or with none the phone's (ACC-14), in [palette]'s colours and drawn as [shade] says, also the
+ * icons of Android's bars over it.
+ */
 @Composable
-fun GomLook(language: String?, palette: String?, content: @Composable () -> Unit) {
+fun GomLook(language: String?, palette: String?, shade: Shade = Shade(), content: @Composable () -> Unit) {
     val phone = LocalConfiguration.current.locales[0]
-    CompositionLocalProvider(
-        LocalLook provides lookFor(palette), LocalWords provides wordsFor(language, phone), LocalLanguage provides languageFor(language, phone),
-        content = content,
-    )
+    CompositionLocalProvider(LocalShade provides shade) {
+        val look = lookFor(palette)
+        val view = LocalView.current
+        SideEffect {
+            val window = (view.context as? Activity)?.window ?: return@SideEffect
+            val bars = WindowCompat.getInsetsController(window, view)
+            bars.isAppearanceLightStatusBars = !look.dark
+            bars.isAppearanceLightNavigationBars = !look.dark
+        }
+        CompositionLocalProvider(
+            LocalLook provides look, LocalWords provides wordsFor(language, phone), LocalLanguage provides languageFor(language, phone),
+            content = content,
+        )
+    }
 }
