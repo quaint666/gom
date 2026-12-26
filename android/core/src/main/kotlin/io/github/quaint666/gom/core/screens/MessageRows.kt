@@ -95,8 +95,8 @@ private fun Modifier.gestures(message: ThreadMessage, mine: Boolean, asks: Messa
     val does by rememberUpdatedState(asks)
     var dragged by remember { mutableFloatStateOf(0f) }
     val far = with(LocalDensity.current) { SWIPE.toPx() }
-    return offset { IntOffset(dragged.roundToInt(), 0) }
-        .pointerInput(message.key) {
+    // The bubble moves inside what is listened to: moving that too would take the finger's travel away from it.
+    return pointerInput(message.key) {
             detectTapGestures(onDoubleTap = { does.heart(now) }, onLongPress = { does.menu(now) })
         }
         .pointerInput(message.key) {
@@ -113,6 +113,7 @@ private fun Modifier.gestures(message: ThreadMessage, mine: Boolean, asks: Messa
                 change.consume()
             }
         }
+        .offset { IntOffset(dragged.roundToInt(), 0) }
 }
 
 private val CHECK = arrayOf("M5 12.5l4.5 4.5L19 7.5")
