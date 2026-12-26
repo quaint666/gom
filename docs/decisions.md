@@ -616,3 +616,4 @@ One line each: the decision, then the reason.
 - 2026-12-26: the main script's limit is 196,000 bytes compressed (was 195,000, with 194,995 used): saying that a video cannot play, and three smaller fixes, took about 200 bytes.
 - 2026-12-26: the main script's limit is 196,000 bytes compressed (was 195,000): only the places an encrypted group's keys are drawn at are in it, 194,974 to about 195,500; the rest, words included, is in `e2e.js`.
 - 2026-12-26: a group gets its keys at the first send from a device with its person's keys, not by being opened; the server's refusal of readable things starts there.
+- 2026-12-26 (H): words only the Android app shows are in `strings/app.ts`, so no browser downloads them, and the main script's limit is 200,000 bytes.
