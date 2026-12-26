@@ -16,10 +16,7 @@ fn config() -> HpkeConfig {
 /// The public half of the key pair a seed makes (RFC 9180's DeriveKeyPair).
 #[uniffi::export]
 pub fn hpke_public_key(seed: Vec<u8>) -> Result<Vec<u8>> {
-    Ok(RustCrypto::default()
-        .derive_hpke_keypair(config(), &seed)
-        .map_err(invalid)?
-        .public)
+    Ok(RustCrypto::default().derive_hpke_keypair(config(), &seed).map_err(invalid)?.public)
 }
 
 /// Single-shot sealing to `recipient`, bound to `info`: the encapsulated key, then what is sealed.
