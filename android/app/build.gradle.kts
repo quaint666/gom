@@ -165,6 +165,8 @@ dependencies {
     implementation(project(":calls"))
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.okhttp)
+    // What another app shares into Gom, the same as the native app's.
+    implementation(project(":shares"))
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
     // The app has no fragments, but Firebase brings androidx.fragment 1.1.0, which Play reports as outdated: ask for a current one.

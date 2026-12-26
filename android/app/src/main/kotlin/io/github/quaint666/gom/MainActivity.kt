@@ -34,7 +34,6 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.IntentCompat
 import androidx.core.net.toUri
 import androidx.core.view.ContentInfoCompat
 import androidx.core.view.ViewCompat
@@ -239,26 +238,15 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    private fun isShare(intent: Intent?): Boolean = intent?.action == Intent.ACTION_SEND || intent?.action == Intent.ACTION_SEND_MULTIPLE
-
     /**
      * Another app's "Share" chose Gom: its words and files are copied, then offered to the page (which asks which conversation).
      * The page that takes it is the start page, loaded by the caller; a signed-out person signs in first, and it is offered then.
      */
     private fun takeShare(intent: Intent?) {
-        if (intent == null || !isShare(intent) || !origins.configured) return
-        // Opened again from the recent apps, Android hands back the old intent, whose files can no longer be read: it is not a new share.
-        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
-        val words = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString().orEmpty()
-        val uris = if (intent.action == Intent.ACTION_SEND) listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java))
-            else IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
-        val clip = intent.clipData
-        val named = uris.ifEmpty { if (clip == null) emptyList() else List(clip.itemCount) { clip.getItemAt(it).uri }.filterNotNull() }
-        val streams = named.filter { mayShare(it.scheme, it.authority, packageName) }
-        val kind = intent.type?.takeIf { !it.endsWith("/*") }
+        if (intent == null || !origins.configured) return
+        val sent = sentBy(intent, packageName) ?: return
         copier.execute {
-            val sources = streams.map { uri -> ShareSource(nameOf(uri), contentResolver.getType(uri) ?: kind ?: "application/octet-stream") { contentResolver.openInputStream(uri) } }
-            val received = shares.receive(words, sources)
+            val received = shares.receive(sent.words, sent.sources(contentResolver))
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
                 val said = if (!received.kept) getString(R.string.share_nothing)
@@ -267,14 +255,6 @@ class MainActivity : ComponentActivity() {
                 if (received.kept) offerShare()
             }
         }
-    }
-
-    /** What the sending app calls the file (Android's own column), else the last part of its address. */
-    private fun nameOf(uri: Uri): String {
-        val named = try {
-            contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
-        } catch (_: RuntimeException) { null }
-        return named?.takeIf { it.isNotBlank() } ?: uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() } ?: "file"
     }
 
     /** Tells the open page what was shared, once the page has said it can take it. */

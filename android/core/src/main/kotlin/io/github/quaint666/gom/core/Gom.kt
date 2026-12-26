@@ -7,6 +7,11 @@ import io.github.quaint666.gom.core.calls.PhoneCalls
 import io.github.quaint666.gom.core.e2e.PhoneKeys
 import io.github.quaint666.gom.core.notify.NoNotices
 import io.github.quaint666.gom.core.notify.PhoneNotices
+import io.github.quaint666.gom.Shares
+import io.github.quaint666.gom.core.share.NoShortcuts
+import io.github.quaint666.gom.core.share.PhoneShortcuts
+import io.github.quaint666.gom.core.share.Sharing
+import io.github.quaint666.gom.core.share.ShortcutPlace
 import io.github.quaint666.gom.core.send.Tray
 import io.github.quaint666.gom.core.send.scheduleUploads
 import io.github.quaint666.gom.core.sound.AndroidMic
@@ -30,6 +35,10 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
     val stickers = StickerArt(http, File(kept.folder, "stickers"))
     val recents = Recents(File(kept.folder, "recents.json"))
     val voice = Voice(File(kept.folder, "voice"), Lists.VOICE_RATE, Lists.VOICE_SECONDS)
+    /** What another app shared, copied where no backup reaches and held for the sign-in it was shared into (PLT-10, PLT-32). */
+    val shares = Shares(File(kept.folder, "shares"), session = { account.session })
+    val sharing = Sharing(shares)
+    var shortcuts: ShortcutPlace = NoShortcuts
 
     /** The phone's notifications, as the app around the screens has them. */
     var notices: PhoneNotices = NoNotices
@@ -56,6 +65,8 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
             notices.wipe()
             calls.end()
             keys?.wipe()
+            sharing.cancel()
+            shortcuts.clear()
         }
     }
 
@@ -73,6 +84,7 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
             val app = context.applicationContext
             gom.tray.kick = { scheduleUploads(app) }
             gom.stickers.bundled = { code -> app.assets.open("stickers/$code.webp") }
+            gom.shortcuts = PhoneShortcuts(app)
             gom.player.speaker = { AndroidSpeaker(app) }
             gom.voice.mic = AndroidMic(app, Lists.VOICE_RATE)
             return gom

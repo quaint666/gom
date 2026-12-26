@@ -32,7 +32,10 @@ class Account(private val http: GomHttp, private val cookies: CookieStore, priva
     }
 
     /** Whether this phone holds a sign-in, which the server may still refuse. */
-    val signedIn: Boolean get() = cookies[SESSION_COOKIE] != null
+    val signedIn: Boolean get() = session != null
+
+    /** This sign-in, so that what was taken in for it is not given to the next (PLT-32). */
+    internal val session: String? get() = cookies[SESSION_COOKIE]
 
     /** Asks who is signed in. With no session cookie nothing is sent (ACC-36). */
     fun state(): State {

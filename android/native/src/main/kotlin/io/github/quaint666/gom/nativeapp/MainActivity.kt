@@ -13,9 +13,14 @@ import androidx.compose.runtime.setValue
 import io.github.quaint666.gom.Registration
 import io.github.quaint666.gom.calls.Readiness
 import io.github.quaint666.gom.core.DoorLink
+import io.github.quaint666.gom.core.Gom
 import io.github.quaint666.gom.core.notify.tappedPath
 import io.github.quaint666.gom.core.playStore
 import io.github.quaint666.gom.core.screens.GomScreens
+import io.github.quaint666.gom.core.share.SHORTCUT_CHAT
+import io.github.quaint666.gom.isShare
+import io.github.quaint666.gom.sentBy
+import kotlin.concurrent.thread
 
 class MainActivity : ComponentActivity() {
     /** The Gom link whose screen is still to be seen, as it was opened. */
@@ -33,7 +38,9 @@ class MainActivity : ComponentActivity() {
         val fresh = savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0
         val named = tappedPath(gom.origin, intent.getStringExtra(TAPPED), intent.dataString)
         tapped = if (fresh) named else savedInstanceState?.getString(TAPPED)
-        link = if (savedInstanceState == null) intent.dataString?.takeIf { named == null } else savedInstanceState.getString(LINK)
+        link = if (savedInstanceState == null) intent.dataString?.takeIf { named == null && !isShare(intent) }
+            else savedInstanceState.getString(LINK)
+        if (savedInstanceState == null) take(gom, intent)
         setContent {
             GomScreens(
                 gom, browse = ::browse, update = { start(playStore(packageName.removeSuffix(".next"))) },
@@ -52,8 +59,23 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        val path = tappedPath((application as NativeApp).gom.origin, intent.getStringExtra(TAPPED), intent.dataString)
-        if (path != null) tapped = path else intent.dataString?.let { link = it }
+        val gom = (application as NativeApp).gom
+        val path = tappedPath(gom.origin, intent.getStringExtra(TAPPED), intent.dataString)
+        if (path != null) tapped = path else if (!isShare(intent)) intent.dataString?.let { link = it }
+        take(gom, intent)
+    }
+
+    /** What another app shares (PLT-10), or the chat a tapped shortcut names (PLT-53): the screens take it from there. */
+    private fun take(gom: Gom, intent: Intent) {
+        val sent = sentBy(intent, packageName)
+        if (sent != null) {
+            val chosen = intent.getStringExtra(Intent.EXTRA_SHORTCUT_ID)
+            val resolver = applicationContext.contentResolver
+            // Copying a video takes a while: off the screen's thread.
+            thread { gom.sharing.take(sent.words, sent.sources(resolver), chosen) }
+        } else if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
+            intent.getStringExtra(SHORTCUT_CHAT)?.let(gom.sharing::open)
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

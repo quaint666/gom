@@ -67,6 +67,13 @@
                 <data android:pathPrefix="/reset/" />
                 <data android:pathPrefix="/add/" />
             </intent-filter>
+            <!-- "Share" in another app lists Gom: words, pictures, video, voice and files go to a chat chosen in the app (PLT-10). -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
         </activity>
 
         <!-- The web-view app's main screen by name (PLT-55): a notification it posted opens this, and the icon a person put on
@@ -79,6 +86,10 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Recent chats in Android's share sheet (PLT-53): Android reads them from the launcher's entry. -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity-alias>
     </application>
 </manifest>
