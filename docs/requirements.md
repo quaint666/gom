@@ -439,6 +439,8 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - PLT-39  A page inside an Android app older than the lowest release served MUST show that screen in place of Gom. (H 2026-12-25)
 - PLT-40  The privacy, terms, help, what's new and account-deletion pages MUST take a language named in their address over the browser's, and links between them MUST keep it, so that the app shows them in the person's own. (H 2026-12-25)
 - PLT-41  [on: android] The Android app MUST ignore a field, frame, kind or code it does not know, and MUST NOT need one that the server release before the current one does not send. (H 2026-12-25)
+- PLT-42  `GET /api/client` MUST also give the operator, the proxy, the backup days and the Android app's package as the pages carry them, and the lowest Linux app release served. (H 2026-12-26)
+- PLT-43  A Linux app that names a release (`Gom-Linux-Version`) older than the lowest Linux release served MUST be refused (`app_update_required`; a socket closed with 4426), except `GET /api/client` and signing out; a client that names none, or nothing readable, MUST be let through. The Android and Linux minimums MUST be separate. (H 2026-12-26)
 
 ## OPS — Running Gom
 

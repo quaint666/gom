@@ -468,12 +468,14 @@ Where: `Chat/Live/SocketEndpoint.cs`, `Connection.cs`, `LiveDelivery.cs`, `Conne
   so a page left open across a change of the words reloads instead of recording words nobody saw.
 - **A client without a page** (`ClientFacts.cs`): `GET /api/client` gives anyone what a page reads from its HTML: the same
   `data-limits` text, the release, the lowest Android app release served, the source address, the reactions, and the terms'
-  version with the gate's words in both languages. The web build writes those words from the pages' TypeScript to
+  version with the gate's words in both languages, and, for the Linux app's own copy of the pages, the lowest Linux release
+  served, the operator, the proxy, the backup days and the Android app's package. The web build writes those words from the pages' TypeScript to
   `terms-words.json` (`Scripts/legal/gatewords.ts`), which the server reads at start, so it does not start without a
   web build. So a change of the terms needs no app update, and nothing about a person is in the answer.
 - **Old apps** (`AppReleases.cs`): the Android app names its release (`Gom-App-Version`, `/ws?app=`), and one older than
   `LowestServed` (`minApp`, now 0.0.0, so none) gets 409 `app_update_required`, or 4426 on the socket; `GET /api/client` and
-  signing out still answer. Naming nothing is let through, so this is no security control. The web-view app names nothing, so
+  signing out still answer. The Linux app has a minimum of its own (`LowestLinuxServed`), named in `Gom-Linux-Version` on
+  requests and the socket. Naming nothing is let through, so this is no security control. The web-view app names nothing, so
   only its page can stop it: it compares the release in the app's `hello` with `minApp` from `data-limits` and shows the update
   screen instead of Gom (`Scripts/appupdate.tsx`), with a link to the Google Play page of `AppLinks:AndroidPackage`. It waits
   at most 2 s for the `hello` before it opens Gom anyway.
