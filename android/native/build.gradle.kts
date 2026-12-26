@@ -35,10 +35,11 @@ android {
         buildConfigField("String", "FIREBASE_SENDER_ID", "\"${firebase("senderId")}\"")
     }
 
-    // WebRTC brings native code for four kinds of processor: a debug build keeps the phones' and the emulator's, as the released app's.
+    // WebRTC brings native code for four kinds of processor: a debug build keeps both of the phones' ARM ones (PLT-50,
+    // check-apk.sh) and the emulator's.
     buildTypes {
         debug {
-            ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
         }
     }
 
