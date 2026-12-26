@@ -728,7 +728,9 @@ flowchart LR
   service worker, the Linux app, the Android app); the service worker asks once more after 0.4 s for a page that failed or was answered "away" before it shows the "no connection" page, so one dropped request is not seen, and that page says in the console why it was shown. A first visit with no page cached yet gets the proxy's own page: nothing of Gom's can show
   before something of Gom's has loaded.
 - **CI** (`.github/workflows/`): `tests` runs the TypeScript check, the page tests (again in three real browsers for what needs a layout), the bundle and `dotnet test` against
-  PostgreSQL 19; `images` builds the image, runs the bundle twice against a throwaway database, checks that the site refuses to
+  PostgreSQL 19; `safari` runs the site on a macOS runner (PostgreSQL from Homebrew, https by a certificate authority made for the run) and drives real Safari,
+  on macOS and on an iPhone simulator, through sign-in, live messages, pictures and encryption (`.github/safari/`), when web or server files change;
+  `images` builds the image, runs the bundle twice against a throwaway database, checks that the site refuses to
   start with no connection string, smoke-tests a page, sign-in and a WebSocket, checks that the version production runs keeps
   working on the new database (below), scans the image, and pushes it from `main` only; `android`
   lints, unit-tests and builds both flavours' debug builds with no secrets; `core` lints, tests and builds the native app and its core, on this machine and on an emulator; `mls` runs the MLS library's Rust tests, builds it for arm64, 32-bit ARM and x86_64,

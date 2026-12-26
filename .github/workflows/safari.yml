@@ -1,0 +1,68 @@
+# The web app in real Safari, on macOS and on an iPhone simulator (.github/safari/check.mjs says what is checked). The other
+# browser tests run Playwright's WebKit on Linux, which is not Safari. Standard GitHub-hosted runners only: free for a public
+# repository; a larger one is billed, so never one of those.
+
+name: safari
+
+on:
+  pull_request:
+    paths:
+      - "src/**"
+      - "!src/Gom.Web/ScriptTests/**"
+      - "Directory.*"
+      - ".config/dotnet-tools.json"
+      - "Dockerfile" # its Node version is the one used here
+      - ".github/pin.sh"
+      - ".github/pins/**"
+      - ".github/safari/**"
+      - ".github/workflows/safari.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: safari-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  safari:
+    runs-on: macos-26
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [macos, ios]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: echo "NODE_VERSION=$(.github/pin.sh node)" >> "$GITHUB_ENV"
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: src/Gom.Web/package-lock.json
+      - name: PostgreSQL, certificates and the site
+        run: .github/safari/setup.sh
+      - name: Let safaridriver drive Safari
+        run: sudo safaridriver --enable
+      # The newest iPhone runtime the default Xcode has, and the run's certificate authority trusted on it.
+      - name: Boot an iPhone simulator
+        if: matrix.target == 'ios'
+        run: |
+          sdk=$(xcrun --sdk iphonesimulator --show-sdk-version)
+          udid=$(xcrun simctl list devices available --json \
+            | jq -er --arg runtime "iOS-${sdk//./-}" '[.devices | to_entries[] | select(.key | endswith($runtime)) | .value[] | select(.name | startswith("iPhone"))][0].udid')
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl keychain "$udid" add-root-cert "$SAFARI_WORK/ca.pem"
+          echo "SIMULATOR_UDID=$udid" >> "$GITHUB_ENV"
+      - name: Check in Safari
+        run: node .github/safari/check.mjs ${{ matrix.target }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: safari-${{ matrix.target }}
+          path: ${{ env.SAFARI_WORK }}/screenshots/
+          retention-days: 7

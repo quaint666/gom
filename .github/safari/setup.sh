@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# What check.mjs needs on a macOS runner (safari.yml): PostgreSQL of the pinned major, https certificates Safari trusts, and
+# the site built, published and migrated. Everything is made for this run, under RUNNER_TEMP. Writes the settings to GITHUB_ENV.
+set -euo pipefail
+work=$RUNNER_TEMP/safari
+mkdir -p "$work/uploads"
+
+# macOS runners have no Docker: Homebrew's build of the same major as the image in .github/pins.
+major=$(.github/pin.sh postgres | sed -n 's/^postgres:\([0-9]*\)@.*/\1/p')
+brew install --quiet "postgresql@$major"
+bin=$(brew --prefix "postgresql@$major")/bin
+"$bin/initdb" -D "$work/pg" -U postgres --auth=trust --encoding=UTF8 --locale=C >/dev/null
+"$bin/pg_ctl" -D "$work/pg" -l "$work/pg.log" -o "-p 5432 -c listen_addresses=localhost -k $work" -w start
+connection="Host=localhost;Port=5432;Username=postgres;Database=postgres"
+
+# Safari keeps no Secure cookie over plain http, so the site is served over https by a certificate authority of this run's own.
+openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=Gom Safari check CA" \
+  -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign" \
+  -keyout "$work/ca.key" -out "$work/ca.pem" 2>/dev/null
+openssl req -newkey rsa:2048 -nodes -subj "/CN=localhost" -keyout "$work/site.key" -out "$work/site.csr" 2>/dev/null
+printf 'subjectAltName=DNS:localhost,IP:127.0.0.1\nextendedKeyUsage=serverAuth\nbasicConstraints=CA:FALSE\n' > "$work/site.ext"
+openssl x509 -req -in "$work/site.csr" -CA "$work/ca.pem" -CAkey "$work/ca.key" -CAcreateserial -days 2 \
+  -extfile "$work/site.ext" -out "$work/site.pem" 2>/dev/null
+sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain "$work/ca.pem"
+
+(cd src/Gom.Web && npm ci --ignore-scripts && npm run build)
+dotnet publish src/Gom.Web -c Release -o "$work/site" -v quiet
+dotnet tool restore
+ConnectionStrings__Default="$connection" TwoStep__EncryptionKey="$(openssl rand -base64 32)" Uploads__Path="$work/uploads" \
+  dotnet dotnet-ef database update --project src/Gom.Web
+
+{
+  echo "SAFARI_WORK=$work"
+  echo "ConnectionStrings__Default=$connection"
+  echo "NODE_EXTRA_CA_CERTS=$work/ca.pem"
+} >> "$GITHUB_ENV"
