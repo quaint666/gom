@@ -312,7 +312,7 @@ flowchart TB
   which would be read with Gom's rights; Android ends the read permission early), keeps the words, loads the start page, and
   offers the share once the chat page says it is ready (`share-ready`). The page asks which conversation, reads each file
   from `/app-share/<token>`, which the web view's `shouldInterceptRequest` answers from the copy (nothing else there), puts the words
-  in the message field and the files in the tray, and says `share-done`, so the app deletes its copies (`Shares.kt`, `chat.ts`).
+  in the message field and the files in the tray, and says `share-done`, so the app deletes its copies (`android/shares/`, `chat.ts`).
   Nothing is sent by itself. A share nobody used is deleted after 15 minutes, and one made while signed in is not offered once
   that sign-in has ended (the app compares the session cookie). There is no web equivalent.
 - A message arrives as a data-only FCM push with ids; the app fetches the words with the web view's session
@@ -360,6 +360,15 @@ tests decode every release folder of `tests/contract/`. Once the server's lowest
 answered `app_update_required`, `GomHttp` sends only `GET /api/client` and the sign-out (PLT-38), and `UpdateGate` puts
 `UpdateScreen` in place of everything: Compose without Material, its words (`:shared`) in the account's language (ACC-14) and its
 colours in the account's pair.
+
+**Sharing and shortcuts in the native app** (`core/share/`, `screens/SharePicker.kt`). Reading another app's "Share" and holding its
+copies is `android/shares/`, which both apps are built on. The native app copies into its no-backup folder and asks which chat in
+place of whatever is open. The chat chosen gets the words in its field and the files in its tray; nothing is sent. A tray sends a
+file up as soon as it has it, so nothing is added until the chat is known to take readable things (`e2e/Readable.kt`): with
+encryption on, a one-to-one chat takes no share, and a group only while it has no keys. The four newest chats are Android
+shortcuts, and places in its share sheet (`res/xml/shortcuts.xml`), never a hidden one or one with hidden words; they are set
+again whenever the list changes and removed at sign-out, so a chat that goes while the app is closed keeps its shortcut until
+the list is next read.
 
 **The core's sealed formats** (`android/core/src/main/kotlin/io/github/quaint666/gom/core/e2e/`, no screen uses them yet) read and write an encrypted chat's bytes as
 the web does (`docs/encryption.md` §7): sealed files, messages, the list of a message's files with its strict reader and name

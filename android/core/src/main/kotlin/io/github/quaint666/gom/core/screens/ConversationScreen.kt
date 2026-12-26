@@ -106,7 +106,8 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     var menu by remember(chat.id) { mutableStateOf<String?>(null) }
     var named by remember(chat.id) { mutableStateOf<String?>(null) }
     var sought by remember(chat.id) { mutableStateOf<String?>(null) }
-    var note by remember(chat.id) { mutableStateOf<String?>(null) }
+    // Starts with what there is to tell about a share just put here.
+    var note by remember(chat.id) { mutableStateOf(gom.sharing.takeNote()) }
     val limits = remember(open) { gom.client.kept()?.limits.orEmpty() }
     val reactions = remember(open) { gom.client.kept()?.reactions.orEmpty() }
     val actions = remember(open) { MessageActions(chat.id) { method, path, body -> gom.http.send(method, path, body) } }
@@ -147,14 +148,8 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
             val room = if (most > 0) (most - tray.count { !it.voice }).coerceAtLeast(0) else chosen.size
             if (chosen.size > room) note = words.errors.tooManyAttachments(most)
             withContext(Dispatchers.IO) {
-                gom.tray.addPicked(device.applicationContext, me.id, chat.id, chosen.take(room), { type ->
-                    val limit = when (type.substringBefore('/')) {
-                        "image" -> "imageBytes"
-                        "video" -> "videoBytes"
-                        else -> "fileBytes"
-                    }
-                    limits.number(limit).toLong()
-                }, words.chat.fileFallbackName)
+                gom.tray.addPicked(device.applicationContext, me.id, chat.id, chosen.take(room), { mostBytes(limits, it) },
+                    words.chat.fileFallbackName)
             }
         }
     }

@@ -48,6 +48,7 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.quaint666.gom.core.number
 import io.github.quaint666.gom.core.send.Tray
 import io.github.quaint666.gom.core.send.TrayItem
 import io.github.quaint666.gom.core.send.Upload
@@ -109,6 +110,13 @@ internal fun rememberFilePicker(picked: (List<Uri>) -> Unit): () -> Unit {
     return { picker.launch(arrayOf("*/*")) }
 }
 
+/** The most bytes a picture, video or file of [type] may have, from the server's limits; 0 sets no limit. */
+internal fun mostBytes(limits: Map<String, Any>, type: String): Long = limits.number(when (type.substringBefore('/')) {
+    "image" -> "imageBytes"
+    "video" -> "videoBytes"
+    else -> "fileBytes"
+}).toLong()
+
 /**
  * Copies what was picked into the tray, while the app may still read it. [most] gives the limit in bytes of one of a type.
  * Blocks: never on the main thread.
@@ -122,21 +130,35 @@ internal fun Tray.addPicked(context: Context, owner: String, chat: String, uris:
                 if (row.moveToFirst() && !row.isNull(0)) name = row.getString(0)
             }
             val type = resolver.getType(uri).orEmpty()
-            val redrawn = if (type !in REDRAWN) null else try {
-                asJpeg(context, uri)
-            } catch (e: IOException) {
-                // A TIFF this phone cannot read goes as a file (MED-27); the others cannot be sent.
-                if (type != "image/tiff") throw e else null
-            }
-            val source: InputStream = if (redrawn != null) ByteArrayInputStream(redrawn) else
-                resolver.openInputStream(uri) ?: throw IOException("not opened")
-            if (redrawn != null) name = name.substringBeforeLast('.') + ".jpg"
-            source.use { add(owner, chat, name, most(if (redrawn != null) "image/jpeg" else type), it) }
+            addOne(context, owner, chat, uri, name, type, most(type))
         } catch (_: IOException) {
             fail(owner, chat, name, "invalid_image")
         } catch (_: SecurityException) {
             fail(owner, chat, name, "invalid_image")
         }
+    }
+}
+
+/**
+ * Copies one into the tray, of a known name and type: at most [most] bytes of it, 0 setting no limit. A picture the server does
+ * not read is drawn again first. Blocks: never on the main thread.
+ */
+internal fun Tray.addOne(context: Context, owner: String, chat: String, uri: Uri, name: String, type: String, most: Long) {
+    try {
+        val redrawn = if (type !in REDRAWN) null else try {
+            asJpeg(context, uri)
+        } catch (e: IOException) {
+            // A TIFF this phone cannot read goes as a file (MED-27); the others cannot be sent.
+            if (type != "image/tiff") throw e else null
+        }
+        val source: InputStream = if (redrawn != null) ByteArrayInputStream(redrawn) else
+            context.contentResolver.openInputStream(uri) ?: throw IOException("not opened")
+        val kept = if (redrawn != null) name.substringBeforeLast('.') + ".jpg" else name
+        source.use { add(owner, chat, kept, most, it) }
+    } catch (_: IOException) {
+        fail(owner, chat, name, "invalid_image")
+    } catch (_: SecurityException) {
+        fail(owner, chat, name, "invalid_image")
     }
 }
 

@@ -4,23 +4,24 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.util.UUID
-import org.json.JSONArray
-import org.json.JSONObject
 
 /** One file another app shared, before the app has its own copy: what it is called, what kind it is, and a way to read it. */
 class ShareSource(val name: String, val type: String, val open: () -> InputStream?)
 
-/** A file the app copied: [file] is in the app's cache, and [token] is the only way the page names it. */
+/** A file the app copied: [file] is in the app's private storage, and [token] is the only way the released app's page names it. */
 class SharedFile(val token: String, val name: String, val type: String, val file: File)
 
 /** What [Shares.receive] made of a share: whether anything is held, and how many files could not be taken. */
 data class Received(val kept: Boolean, val leftOut: Int)
 
+/** The share waiting for a conversation. [number] tells one share from the next. */
+class Held(val number: Int, val text: String, val files: List<SharedFile>)
+
 /**
  * What another app shared into Gom ("Share" in Gallery, a browser, Files), held until the person has chosen a conversation for it.
- * Android lets the app read a shared file only for a while, so each file is copied into the app's cache at once; the page then reads
- * its copy at `/app-share/<token>`, which only the app answers ([Origins.shareToken]; MainActivity). A copy goes when the page says it
- * is done, when another share replaces it, after [KEEP_MS] (seen when something asks, or the app comes to the front), and with the app's process (a new one empties the folder). One shared
+ * Android lets the app read a shared file only for a while, so each file is copied into the app's own storage at once (the released
+ * app's page reads its copy at `/app-share/<token>`, which only the app answers). A copy goes when it is said to be done, when
+ * another share replaces it, after [KEEP_MS] (seen when something asks, or the app comes to the front), and with the app's process (a new one empties the folder). One shared
  * while signed in is that sign-in's only ([session], its cookie): after a sign-out it is not offered to whoever signs in next.
  */
 class Shares(private val dir: File, private val session: () -> String? = { null }, private val now: () -> Long = System::currentTimeMillis) {
@@ -28,6 +29,7 @@ class Shares(private val dir: File, private val session: () -> String? = { null 
     private var text = ""
     private var files: List<SharedFile> = emptyList()
     private var heldAt = 0L
+    private var number = 0
 
     init { dir.deleteRecursively() }
 
@@ -56,17 +58,18 @@ class Shares(private val dir: File, private val session: () -> String? = { null 
             files = copied
             heldAt = if (kept) now() else 0L
             owner = signedIn
+            number++
             before.firstOrNull()?.file?.parentFile?.deleteRecursively()
         }
         if (!kept) folder.deleteRecursively()
         return Received(kept, sources.size - copied.size)
     }
 
-    /** The share waiting for a conversation, as the page is told of it; null when there is none or it is older than [KEEP_MS]. */
-    @Synchronized fun pending(): String? {
+    /** The share waiting for a conversation; null when there is none or it is older than [KEEP_MS]. */
+    @Synchronized fun held(): Held? {
         if (gone()) { drop(); return null }
         if (heldAt == 0L) return null
-        return ToPage.share(text, files)
+        return Held(number, text, files)
     }
 
     /** One file of the share by its token, for the page to read; null when unknown, or when the share has been dropped or is old. */
@@ -77,6 +80,9 @@ class Shares(private val dir: File, private val session: () -> String? = { null 
 
     /** A share that is too old, or another sign-in's, goes now (the app came to the front). */
     @Synchronized fun sweep() { if (gone()) drop() }
+
+    /** [held] has been put where it was going: it goes, unless a newer share has taken its place meanwhile. */
+    @Synchronized fun taken(held: Held) { if (held.number == number) drop() }
 
     /** The page took it or the person dismissed it. */
     @Synchronized fun drop() {
@@ -96,8 +102,12 @@ class Shares(private val dir: File, private val session: () -> String? = { null 
     }
 }
 
-/** The share as the page reads it (`Scripts/app.ts`, `shareOf`). */
-internal fun ToPage.share(text: String, files: List<SharedFile>): String = JSONObject()
-    .put("t", "share").put("text", text)
-    .put("files", JSONArray().apply { files.forEach { put(JSONObject().put("url", "${Origins.SHARE_PATH}${it.token}").put("name", it.name).put("type", it.type)) } })
-    .toString()
+/**
+ * Whether another app's shared address may be read: only through another app's content provider. A "file:" address, or one of
+ * Gom's own providers, would be read with Gom's own rights and could point at its private files (Android's "confused deputy").
+ * [app] is Gom's package; an authority may name a user before an "@".
+ */
+fun mayShare(scheme: String?, authority: String?, app: String): Boolean {
+    val provider = authority?.substringAfterLast('@').orEmpty()
+    return scheme == "content" && provider.isNotEmpty() && provider != app && !provider.startsWith("$app.")
+}

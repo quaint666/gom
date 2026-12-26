@@ -61,6 +61,8 @@ kotlin {
 dependencies {
     // The requests and the cookies, shared with the released app.
     api(project(":net"))
+    // What another app shares into Gom, as the released app takes it.
+    api(project(":shares"))
     implementation(libs.androidx.core)
     // Deleting all the web view's data after an upgrade from the web-view app.
     implementation(libs.androidx.webkit)

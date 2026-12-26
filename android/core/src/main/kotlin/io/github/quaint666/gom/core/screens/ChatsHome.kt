@@ -269,8 +269,18 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
             chats.outbox.pause()
         }
     }
+    ChatShortcuts(gom, me, state.chats)
+    // A tapped shortcut: its conversation; one that is not the person's any more leaves them on Chats (PLT-53).
+    LaunchedEffect(gom.sharing.wanted) {
+        val at = gom.sharing.wanted ?: return@LaunchedEffect
+        settings = false
+        notMe = false
+        open = at
+        gom.sharing.opened()
+    }
     // On coming back the list is asked for again, after what was kept is on screen.
     LifecycleResumeEffect(list) {
+        gom.sharing.sweep()
         val asked = scope.launch(Dispatchers.IO) {
             list.restore()
             list.refresh()
@@ -299,8 +309,15 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
     val chat = open?.let { id -> state.chats?.firstOrNull { it.id == id } }
     val look = LocalLook.current
     Box(Modifier.fillMaxSize().background(look.colour(look.pair.bg))) {
-        // A conversation pads itself, so that its menu's shade reaches the edges.
-        if (chat != null) {
+        // What another app shared is asked about first, in place of whatever was open (PLT-51).
+        val sharing = gom.sharing.waiting
+        if (sharing) {
+            SharePicker(gom, me, state.chats, { writings.getOrPut(it) { Writing() } }) {
+                settings = false
+                notMe = false
+                open = it
+            }
+        } else if (chat != null) {
             val shown = remember(chats, chat.id) { chats.show(chat.id) }
             ConversationScreen(gom, me, chat, shown, chats.reporting, offline, now, writings.getOrPut(chat.id) { Writing() },
                 back = { open = null }, retry = chats::retry, discard = chats::discard, reconnect = chats::reconnect) { body, reply -> chats.send(chat.id, body, reply) }
@@ -318,7 +335,7 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
             }
             Tabs(settings) { settings = it; notMe = false }
         }
-        if (chat == null && !settings) ListMenu(tab, gom, list, state, now)
+        if (!sharing && chat == null && !settings) ListMenu(tab, gom, list, state, now)
     }
 }
 
