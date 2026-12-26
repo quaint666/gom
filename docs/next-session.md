@@ -1,8 +1,8 @@
 # Next session: where things stand and what comes next
 
 Last checked 2026-12-26 (the encryption lines; the rest 2026-12-24). `VERSION` says 3.7.0, the newest published on GitHub. Partly built: encryption (`docs/encryption.md`, section 9;
-keys, linking by QR code, encrypted one-to-one text, the safety number, search and browser notifications are on `main`, off behind
-`Encryption__Enabled`; files, groups' handover and rejoining, and the Android app's notification words are not built). Designed and not built: threads and audio rooms
+keys, linking by QR code, encrypted one-to-one and group text, files, edits and reactions, the safety number, search and browser notifications are on `main`, off behind
+`Encryption__Enabled`; groups' handover and rejoining and the Android app's notification words are not built). Designed and not built: threads and audio rooms
 (`docs/threads-and-rooms.md`). They go together in one later round (H, 2026-12-18). What each release brought is in
 `docs/releases.md`, and the reasons are in `docs/decisions.md`. This file is only the present: where things stand, what is next, what is limited and what nobody
 has seen yet. Claims are marked **[verified]** (seen in the code or real output), **[stated]** (someone said so; who is given), or **[inferred]** (reasoned, not tried).

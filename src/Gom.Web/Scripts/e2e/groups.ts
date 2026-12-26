@@ -124,7 +124,7 @@ export function createGroups(deps: {
 
   /** A group this person is no longer in: its keys leave this device. */
   async function forget(chat: string): Promise<void> {
-    await Promise.all([box.drop(`key:${chat}:`), box.drop(`state:${deviceId}:${chat}`), box.drop(linesName(chat))]);
+    await Promise.all([box.drop(`key:${chat}:`), box.drop(`state:${deviceId}:${chat}`), box.drop(`rev:${chat}:`), box.drop(linesName(chat))]);
     sealed.delete(chat);
     for (const map of [views, members, lines, loaded, kinds]) map.delete(chat);
     await box.put(SEALED, [...sealed]);
@@ -186,6 +186,11 @@ export function createGroups(deps: {
   return {
     port, chats, listed,
     use(of: Session) { session = of; },
+    /** Whether this group has keys: one seen to have them is not asked about again. */
+    async hasKeys(chat: string): Promise<boolean> {
+      await ready;
+      return sealed.has(chat) || await keyed(chat) !== null;
+    },
     /** The server says who is in what has changed, a step has been made, or the line came back. */
     again(chat?: string) { if (shown !== '' && (chat === undefined || chat === shown)) later(refresh(shown)); },
     /** A member's own act of adding or approving someone lists them at once; a step that fails leaves them waiting (E2E-83). */

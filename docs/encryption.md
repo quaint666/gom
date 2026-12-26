@@ -286,7 +286,7 @@ readable words, stickers, reactions and every readable file, and every readable 
 A send names the key number it was sealed under; it is refused unless that is the newest, the sending device is in the keys and no
 listed device has since been removed or retired (the page then moves the keys on and sends again).
 
-**Edits and reactions (server built 2026-12-26; the page still sends neither).** An edit is sealed and signed again under the newest key
+**Edits and reactions (server and web page built 2026-12-26).** An edit is sealed and signed again under the newest key
 with the next revision number, which is part of what is sealed and signed; the server takes only that number, keeps only the newest,
 and refuses an edit of a message sent readable. A reaction is 44 sealed bytes, whichever emoji, with a signature; it replaces that
 person's readable one. Both are refused under old keys as a message is. A report opens with the stored revision. Someone who signed
@@ -335,6 +335,8 @@ writes there as before until then.
   who is not a friend. In the thread: where encryption starts, who the first keys were made for, who added whom, and a changed
   key. A step older than 7 days (`Encryption__KeyRefreshDays`) is replaced before sealing, one-to-one too. A group gone from the
   person's list, which the server answers as not theirs, has its keys deleted from the device.
+- Edits, reactions, forwarding and stickers work in a group with keys as in a one-to-one chat. In a group without keys an edit or a
+  reaction stays readable and makes none; a file passed on there is sealed, as anything sent there is.
 - Not built: handover and former members (so what someone who has left wrote no longer opens), joining again when a device cannot
   follow, and taking a new start (a restart is refused).
 
@@ -387,6 +389,12 @@ away. A QR code for the number is not built.
 server's search does, stopping at 30 matches or when the field is closed. The server's search is not asked. A message that cannot be
 opened is found by nothing; nothing opened is kept. Going to a result uses the same jump as before, which reaches 2,000 messages
 back (MSG-29).
+**Changes after sending (2026-12-26).** An edit seals the same files again beside the new words, under the next revision. A device
+writes down the newest revision it has opened and shows no older one; it draws a sticker only when its code is on the list or a
+custom one's, and no edit of or into a sticker (`Scripts/e2e/changes.ts`, `session.ts`). A reaction is the emoji filled out to 16
+bytes, sealed under a key made for that person and message and signed by their device; only the six are shown
+(`Scripts/e2e/reaction.ts`). Passing a file on from or into an encrypted chat is done by the device, which opens it and sends it up
+again as a picked one is, as the server can copy only what it can read into a chat it can read (`Scripts/e2e/pass.ts`).
 **A sealed file (the formats, 2026-12-26).** A blob is the file in 64 KiB chunks, each AES-256-GCM
 under a key of that blob alone, with no header; the chunk's place and whether it is the last are its nonce, so one cut, moved or
 added fails (`Scripts/e2e/blob.ts`). What opens a message's files travels inside its signed words as a second sealed list, under a
@@ -411,8 +419,7 @@ be read. Anything else is a file as it is
 is asked for; it is then opened whole, held in memory under a `blob:` address whose type comes from its first bytes alone (MP4,
 a sound of the list, else bytes to save: `sniff.ts`), and played or saved from there (`Scripts/chat/sealedmedia.tsx`). It is let
 go as a picture is, also when the person is no longer in the chat; a new page holds nothing.
-**Not built yet:** forwarding a sealed file; opening a message for its notification
-in the Android app.
+**Not built yet:** opening a message for its notification in the Android app.
 
 ## 8. What changes
 
@@ -437,7 +444,7 @@ in the Android app.
 | 2 | throwaway prototype: OpenMLS and ts-mls; QR scanning | **done 2026-12-06**: ts-mls chosen (section 10). Not yet measured on a real phone or in the app's own web view | done |
 | 3 | device keys, backup and the recovery-key screen (**built 2026-12-23**); the new-sign-in notice; then linking by QR code (**built 2026-12-24**; no real camera or phone tried) | a new device gets back its keys by both ways; the server's database holds no usable key | built |
 | 4 | encrypted one-to-one text, safety number, search on the device, notifications | two browsers talk; the database shows no words; a server-added device is refused | built in the browser; the Android app's notification words are not |
-| 5 | files, voice, video, reactions, edits | the untrusted-content rules have tests | not built: encrypted chats refuse files and edits, and reactions are readable |
+| 5 | files, voice, video, reactions, edits | the untrusted-content rules have tests | built in the browser, for one-to-one chats and groups that have keys; not in the Android app |
 | 6 | groups | adds, removals and removed devices change the key | web: a group gets keys at its first send, with letting in; not built: handover, former members, joining again, the Android app |
 | 7 | the Android app becomes a native app, the Linux app carries its own pages | both apps run without page code from the server | not built; the native app's MLS library and foundations are started (`android/mls/`, `android/core/`) |
 | 8 | our own review, written as an attacker | its findings answered | not done |

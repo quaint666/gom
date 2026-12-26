@@ -69,7 +69,7 @@ export interface Invite {
   group?: { id: string; title: string | null } | null;
 }
 /** What a report is about, as the button that opens the sheet knows it. `canBlock`: a friend, so "also block" may be offered. */
-export interface ReportTarget { name: string; conversationId?: string; messageId?: string; userId?: string; canBlock: boolean }
+export interface ReportTarget { name: string; conversationId?: string; messageId?: string; userId?: string; canBlock: boolean; sealed?: unknown }
 export interface ReportRequest { conversationId?: string; messageId?: string; userId?: string; note?: string; block?: boolean;
   /** For an encrypted message: the key that opens it and no other. */
   messageKey?: string }
@@ -127,6 +127,9 @@ export interface Sealed { keyNumber: number; device: string; ciphertext: string;
   revision?: number }
 /** One person's reaction in an encrypted chat: which emoji is sealed and signed on their device. */
 export interface SealedReaction { user: Sender; keyNumber: number; device: string; sealed: string; signature: string }
+/** An edit's new words, and a reaction, as they are sent sealed. */
+export interface SealedWords { keyNumber: number; ciphertext: string; signature: string; revision: number }
+export interface SealedEmoji { keyNumber: number; sealed: string; signature: string }
 /** A chat's keys as the server holds them (docs/encryption.md §4); the bytes in base64. */
 export interface ServerChatKeys {
   suite: number | null; number: number; groupInfo: string | null;
@@ -444,8 +447,9 @@ export interface Api {
   markRead(conversation: string, seq: number): Promise<Result<void>>;
   /** This device has the conversation up to here. */
   markDelivered(conversation: string, seq: number): Promise<Result<void>>;
-  edit(conversation: string, message: string, body: string, mentions?: string[]): Promise<Result<void>>;
-  react(conversation: string, message: string, emoji: string): Promise<Result<void>>;
+  /** In an encrypted chat e2e.js hands `body` on as the sealed new words. */
+  edit(conversation: string, message: string, body: string | SealedWords, mentions?: string[]): Promise<Result<void>>;
+  react(conversation: string, message: string, emoji: string | SealedEmoji): Promise<Result<void>>;
   unreact(conversation: string, message: string): Promise<Result<void>>;
   /** In an encrypted chat e2e.js searches on the device, handing on what it has as it goes; `progress` false: stop. */
   search(conversation: string, query: string, progress?: (sofar: SearchSoFar) => boolean): Promise<Result<{ results: ChatMessage[]; reached?: string | null }>>;
@@ -818,9 +822,9 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     pins: (conversation) => call('GET', `/api/conversations/${enc(conversation)}/pins`),
     pin: (conversation, message) => call('PUT', `/api/conversations/${enc(conversation)}/messages/${enc(message)}/pin`),
     unpin: (conversation, message) => call('DELETE', `/api/conversations/${enc(conversation)}/messages/${enc(message)}/pin`),
-    react: (conversation, message, emoji) => call('PUT', `/api/conversations/${enc(conversation)}/messages/${enc(message)}/reaction`, { emoji }),
+    react: (conversation, message, emoji) => call('PUT', `/api/conversations/${enc(conversation)}/messages/${enc(message)}/reaction`, typeof emoji === 'string' ? { emoji } : emoji),
     unreact: (conversation, message) => call('DELETE', `/api/conversations/${enc(conversation)}/messages/${enc(message)}/reaction`),
-    edit: (conversation, message, body, mentions) => call('PATCH', `/api/conversations/${enc(conversation)}/messages/${enc(message)}`, { body, ...(mentions && mentions.length > 0 ? { mentions } : {}) }),
+    edit: (conversation, message, body, mentions) => call('PATCH', `/api/conversations/${enc(conversation)}/messages/${enc(message)}`, typeof body !== 'string' ? { sealed: body } : { body, ...(mentions && mentions.length > 0 ? { mentions } : {}) }),
     markRead: (conversation, seq) => call('POST', `/api/conversations/${enc(conversation)}/read`, { seq }),
     markDelivered: (conversation, seq) => call('POST', `/api/conversations/${enc(conversation)}/delivered`, { seq }),
   };

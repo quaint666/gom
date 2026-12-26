@@ -13,24 +13,25 @@ const M = '3f2b8c1e-0000-4000-8000-000000000002';
 
 interface Given {
   content?: { text: string } | { sticker: string };
+  revision?: number;
   /** Bob's page has read an earlier message, so this browser holds the key and Alice's pin. */
   read?: boolean;
 }
 
 /** Alice writes to Bob; Bob's browser gets the push for it, with Gom closed. */
-async function pushed({ content = { text: 'chiều về ăn cơm' }, read = true }: Given = {}) {
+async function pushed({ content = { text: 'chiều về ăn cơm' }, read = true, revision }: Given = {}) {
   const server = new Server();
   const [alice, bob] = [owner(server, 'alice'), owner(server, 'bob')];
   const [a, b] = [session(server, alice), session(server, bob)];
   await b.start();
-  const seal = async (clientId: string, said: Given['content'] & object) => {
-    const out = await a.seal(C, clientId, said);
+  const seal = async (clientId: string, said: Given['content'] & object, edit = 0) => {
+    const out = await a.seal(C, clientId, said, undefined, undefined, edit);
     if (!('sealed' in out) ) throw new Error('not sealed');
-    return { ...out.sealed, device: a.id, replyTo: null };
+    return { ...out.sealed, device: a.id, replyTo: null, ...(edit === 0 ? {} : { revision: edit }) };
   };
   const first = await seal('k1', { text: 'trước' });
   if (read) await b.open(C, { sender: 'alice', clientId: 'k1' }, first);
-  const message: ChatMessage = { ...msg(2, 'mom', ''), id: M, conversationId: C, clientId: 'k2', sender: { id: 'alice', displayName: 'Alice' }, sealed: await seal('k2', content) };
+  const message: ChatMessage = { ...msg(2, 'mom', ''), id: M, conversationId: C, clientId: 'k2', sender: { id: 'alice', displayName: 'Alice' }, sealed: await seal('k2', content, revision ?? 0) };
   const state = { signedIn: true, kept: { userId: 'bob', identity: b.identity } as Kept | null };
   const asked: string[] = [];
   const fetch = vi.fn(async (input: RequestInfo | URL) => {
@@ -62,6 +63,17 @@ describe('an encrypted message in a browser notification', () => {
 
   it('E2E-62: says a sticker was sent, as for a readable one (NOT-2)', async () => {
     expect(await (await pushed({ content: { sticker: '1f600' } })).show()).toEqual(['Đã gửi 1 nhãn dán']);
+  });
+
+  it('NOT-2: says what kind of files came when an encrypted message has no words', async () => {
+    const p = await pushed({ content: { text: '' } });
+    expect(await p.show({ body: 'Đã gửi 1 ảnh' })).toEqual(['Đã gửi 1 ảnh']);
+  });
+
+  it('E2E-41: shows no words of a revision older than one this device has seen', async () => {
+    const p = await pushed({ revision: 1 });
+    await p.b.kept.put(`rev:${C}:alice:k2`, { n: 2 });
+    expect(await p.show()).toEqual(['Tin nhắn mới']);
   });
 
   it('E2E-62: a push that does not ask for the words (a level below "words", or words hidden) opens nothing', async () => {

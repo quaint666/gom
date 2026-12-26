@@ -20,7 +20,7 @@ const MIC_AFTER_SEND_MS = 500;
 export interface ComposerContext {
   me(): User | null;
   openId(): string | null;
-  /** An encrypted conversation: no edits yet. */
+  /** An encrypted conversation: only what was sent sealed is edited there. */
   sealedOnly(conversation: string): boolean;
   /** A verified person's changed key waits there: nothing is sent (E2E-59). */
   blocked(conversation: string): boolean;
@@ -114,8 +114,8 @@ export function createComposer(page: Page, chat: ComposerContext) {
     // Up in an empty field, on a keyboard: change the last thing you wrote.
     if (e.key === 'ArrowUp' && !e.shiftKey && !deps.coarsePointer()) {
       const t = chat.thread(id);
-      const last = t.draft === '' && t.editing === null && !chat.sealedOnly(id) ? [...t.messages].reverse().find((m) => !m.notice && m.sender.id === chat.me()?.id) : undefined;
-      if (last !== undefined && last.deleted !== true && !last.sticker && last.body !== '') { e.preventDefault(); startEdit(last); }
+      const last = t.draft === '' && t.editing === null ? [...t.messages].reverse().find((m) => !m.notice && m.sender.id === chat.me()?.id) : undefined;
+      if (last !== undefined && last.deleted !== true && !last.sticker && last.body !== '' && (!chat.sealedOnly(id) || last.sealed)) { e.preventDefault(); startEdit(last); }
       return;
     }
     // Enter sends on a keyboard; Shift+Enter is a new line; a word still being composed (Telex, VNI) must not be cut off.

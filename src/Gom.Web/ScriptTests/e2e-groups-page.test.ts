@@ -22,6 +22,8 @@ function world() {
   const friends = new Set<string>();
   const backups = new Map<string, Map<string, { number: number; sealed: string }[]>>();
   const out = new Set<string>();   // members the server has removed
+  /** Uploads, and readable files of the group's history, by id. */
+  const held = new Map<string, Uint8Array<ArrayBuffer>>();
 
   /** A page of a new device of this person, who is a member. */
   async function page(id: string, opts: { member?: boolean; locked?: boolean } = {}) {
@@ -50,11 +52,35 @@ function world() {
         readable.push(body);
         return ok(msg(1, 'mom', body, undefined, CHAT));
       }),
-      sendSealed: async (_c: string, clientId: string, sent: Omit<Sealed, 'device'>) => {
+      sendSealed: async (_c: string, clientId: string, sent: Omit<Sealed, 'device'>, _reply?: string, attachments?: string[]) => {
         const message: ChatMessage = { ...msg(stored.length + 1, 'mom', '', undefined, CHAT), clientId, sender: { id, displayName: NAMES[id]! }, sealed: { ...sent, device: identity.deviceId, replyTo: null } };
+        if (attachments) message.attachments = attachments.map((a) => ({ id: a, kind: 'file' as const, name: '', size: 32, width: null, height: null }));
         stored.push(message);
         return ok(structuredClone(message));
       },
+      // As the server does: sealed only where there are keys, readable only where there are none.
+      edit: vi.fn(async (_c: string, message: string, said: string | Omit<Sealed, 'device'>) => {
+        if ((typeof said !== 'string') !== (group.chat !== null)) return { ok: false as const, status: 400, error: 'not_editable' as const };
+        const m = stored.find((x) => x.id === message);
+        if (m !== undefined && typeof said !== 'string') m.sealed = { ...said, device: identity.deviceId, replyTo: null };
+        return ok(undefined);
+      }),
+      react: vi.fn(async (_c: string, message: string, emoji: string | { keyNumber: number; sealed: string; signature: string }) => {
+        if ((typeof emoji !== 'string') !== (group.chat !== null)) return { ok: false as const, status: 409, error: 'chat_encrypted' as const };
+        const m = stored.find((x) => x.id === message);
+        if (m !== undefined && typeof emoji !== 'string') m.sealedReactions = [{ user: { id, displayName: NAMES[id]! }, device: identity.deviceId, ...emoji }];
+        return ok(undefined);
+      }),
+      uploadSealed: vi.fn(async (_c: string, kind: 'file', sealed: Blob) => {
+        if (group.chat === null) return { ok: false as const, status: 409, error: 'invalid_attachment' as const };
+        const up = `77777777-7777-4777-8777-${String(held.size).padStart(12, '0')}`;
+        held.set(up, new Uint8Array(await sealed.arrayBuffer()));
+        return ok({ id: up, kind, name: '', size: sealed.size, width: null, height: null });
+      }),
+      sealedBytes: async (file: string) => ok(held.get(file)!),
+      copyAttachment: vi.fn(async (_c: string, from: string) => group.chat !== null ? { ok: false as const, status: 409, error: 'chat_encrypted' as const }
+        : ok({ id: `copy-${from}`, kind: 'file' as const, name: 'a', size: 1, width: null, height: null })),
+      sendSticker: vi.fn(async () => ok(msg(1, 'mom', '', undefined, CHAT))),
       addMember: async (_c: string, gomId: string) => { group.join(gomId); return ok(undefined); },
     };
     const kept = box();
@@ -77,10 +103,13 @@ function world() {
     };
   }
   const owners = new Map<string, ReturnType<Group['person']>>();
-  return { group, stored, readable, friends, out, page };
+  return { group, stored, readable, held, friends, out, page };
 }
 
-beforeEach(() => { document.documentElement.lang = 'vi'; });
+beforeEach(() => {
+  document.documentElement.lang = 'vi';
+  URL.createObjectURL = (blob: Blob) => `blob:${blob.type}:${blob.size}`;
+});
 
 /** An and Bình, with the group's keys made by An's first words. */
 async function two() {
@@ -278,5 +307,70 @@ describe('a group’s keys on the page', () => {
     const { a } = await two();
     expect(a.people.querySelector('h3')!.textContent).toBe('Bình');
     expect(a.people.querySelector('[data-safety-number]')!.textContent).toMatch(/^\d{5}( \d{5}){11}$/);
+  });
+});
+
+/** An's one message in a group that has keys, read by Bình. */
+async function saidInGroup() {
+  const w = await two();
+  const id = w.stored[0]!.id;
+  const read = async (who = w.b) => (await who.thread())[0]!;
+  await read(w.a);
+  await read();
+  return { ...w, id, read };
+}
+
+describe('edits, reactions and passing on in a group', () => {
+  it('E2E-41: an edit in a group with keys goes sealed, and the others read the new words', async () => {
+    const { a, id, read } = await saidInGroup();
+    expect(await a.api.edit(CHAT, id, 'đã sửa')).toMatchObject({ ok: true });
+    expect((await read()).body).toBe('đã sửa');
+    expect(JSON.stringify(a.plain.edit.mock.calls)).not.toContain('đã sửa');
+  });
+
+  it('E2E-78: a reaction in a group with keys goes sealed, and the others see it', async () => {
+    const { a, id, read } = await saidInGroup();
+    expect(await a.api.react(CHAT, id, '👍')).toMatchObject({ ok: true });
+    expect((await read()).reactions).toEqual([{ emoji: '👍', users: [{ id: ALICE, displayName: 'An' }] }]);
+    expect(JSON.stringify(a.plain.react.mock.calls)).not.toContain('👍');
+  });
+
+  it('E2E-107: an edit and a reaction in a group without keys stay readable and make none', async () => {
+    const { group, page } = world();
+    const a = await page(ALICE);
+    await page(BOB);
+    expect(await a.api.edit(CHAT, 'old', 'đã sửa')).toMatchObject({ ok: true });
+    expect(await a.api.react(CHAT, 'old', '👍')).toMatchObject({ ok: true });
+    expect(a.plain.react.mock.calls[0]![2]).toBe('👍');
+    expect(group.steps).toHaveLength(0);
+  });
+
+  it('E2E-77: a sticker sent to a group goes sealed', async () => {
+    const { a, stored } = await saidInGroup();
+    expect(await a.api.sendSticker(CHAT, 'k9', '1f600')).toMatchObject({ ok: true });
+    expect(stored).toHaveLength(2);
+    expect(a.plain.sendSticker).not.toHaveBeenCalled();
+  });
+
+  it('E2E-97: a readable file passed on into a group with keys is sent up again sealed, not copied by the server', async () => {
+    const { a, held, stored } = await saidInGroup();
+    const old = { id: '99999999-9999-4999-8999-999999999999', kind: 'file' as const, name: 'sổ.pdf', size: 4, width: null, height: null };
+    held.set(old.id, new Uint8Array([1, 2, 3, 4]));
+    stored.unshift({ ...msg(0, 'mom', 'trước khóa', undefined, CHAT), attachments: [old] });
+    await a.thread();
+    expect(await a.api.copyAttachment(CHAT, old.id)).toMatchObject({ ok: true, data: { name: 'sổ.pdf' } });
+    expect(a.plain.copyAttachment).not.toHaveBeenCalled();
+    expect(a.plain.uploadSealed).toHaveBeenCalledOnce();
+  });
+
+  it('E2E-97: a readable file passed on into a group not sealed yet makes its keys, as anything sent there does', async () => {
+    const { group, a, held, stored } = await (async () => { const w = world(); const a = await w.page(ALICE); await w.page(BOB); return { ...w, a }; })();
+    const old = { id: '99999999-9999-4999-8999-999999999999', kind: 'file' as const, name: 'sổ.pdf', size: 4, width: null, height: null };
+    held.set(old.id, new Uint8Array([1, 2, 3, 4]));
+    stored.push({ ...msg(1, 'mom', 'trước khóa', undefined, CHAT), attachments: [old] });
+    await a.thread();
+    expect(await a.api.copyAttachment(CHAT, old.id)).toMatchObject({ ok: true });
+    expect(group.chat).not.toBeNull();
+    expect(a.plain.copyAttachment).not.toHaveBeenCalled();
   });
 });
