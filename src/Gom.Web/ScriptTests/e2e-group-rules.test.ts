@@ -1,0 +1,230 @@
+/** Gom's checks of a group's changes: each hostile one made for real with the MLS library, which takes most of them. */
+import { readFileSync } from 'node:fs';
+import {
+  createCommit, defaultCapabilities, defaultCredentialTypes, defaultExtensionTypes,
+  defaultKeyRetentionConfig, defaultLifetimeConfig, defaultPaddingConfig, defaultProposalTypes, encode, generateKeyPackageWithKey, joinGroupExternal,
+  decode, makeCustomExtension, mlsMessageDecoder, mlsMessageEncoder, wireformats, type ClientState,
+} from 'ts-mls';
+import { describe, expect, it } from 'vitest';
+import { certify, fromBase64, newIdentity, toBase64, type Bytes } from '../Scripts/keys/crypto.js';
+import { decodeList, encodeList, LIST, type Entry, type MemberList } from '../Scripts/e2e/list.js';
+import * as mls from '../Scripts/e2e/mls.js';
+import { direct, group, listOf, type Known, type Rules } from '../Scripts/e2e/rules.js';
+import { ALICE, BOB, CAROL, DAN } from './e2e-group-harness.js';
+
+const CHAT = 'group-1';
+const any = () => true;
+
+const accounts = new Map([ALICE, BOB, CAROL, DAN].map((id) => [id, newIdentity()]));
+const keyOf = (id: string) => toBase64(accounts.get(id)!.accountPublic);
+function self(userId: string, signer = userId): mls.Self {
+  const { deviceId, deviceSecret, devicePublic } = newIdentity();
+  return { userId, deviceId, deviceSecret, devicePublic, certificate: certify(accounts.get(signer)!.accountSecret, userId, deviceId, devicePublic) };
+}
+/** Everyone's account key as the server gives it, and nothing else. */
+const known: Known = { keys: (id) => accounts.has(id) ? [keyOf(id)] : null, earlier: () => [] };
+const rules = group(known);
+
+const entry = (id: string, first = 1): [string, Entry] => [id, { key: keyOf(id), first }];
+const members = (...ids: string[]): MemberList => ({ base: 0, people: new Map(ids.map((id) => entry(id))) });
+const changed = (list: MemberList, change: (people: Map<string, Entry>) => void): MemberList => {
+  const people = new Map(list.people);
+  change(people);
+  return { base: list.base, people };
+};
+
+/** Alice, who made the group, Bob who added himself and Carol who was added: each device's state. */
+async function three() {
+  const [a, b, c] = [self(ALICE), self(BOB), self(CAROL)];
+  const list = members(ALICE, BOB, CAROL);
+  let alice = await mls.create(a, CHAT, any, encodeList(list));
+  const joined = await mls.join(b, CHAT, await mls.groupInfo(alice), any, rules);
+  alice = await mls.apply(alice, joined.commit, any, rules);
+  const mine = await mls.newPackage(c);
+  const step = await mls.step(alice, [], [mine.published], any);
+  const bob = await mls.apply(joined.state, step.commit, any, rules);
+  const carol = await mls.welcomed(CHAT, step.welcome!, mine, any, rules);
+  return { a, b, c, list, alice: step.state, bob, carol };
+}
+
+const indexOf = (state: ClientState, userId: string) => mls.members(state).find((m) => m.userId === userId)!.index;
+const listStep = async (state: ClientState, list: MemberList, remove: number[] = [], add: Bytes[] = []) => (await mls.step(state, remove, add, any, encodeList(list))).commit;
+
+const context = async (clientConfig?: object) => ({
+  cipherSuite: await mls.cipherSuite(), authService: { batchSize: 32, validateCredentialBatch: async () => ({ kind: 'ok' as const }) },
+  ...(clientConfig === undefined ? {} : { clientConfig: clientConfig as never }),
+});
+const required = (extensionTypes: number[]) => ({ extensionType: defaultExtensionTypes.required_capabilities, extensionData: { extensionTypes, proposalTypes: [], credentialTypes: [] } });
+const custom = (list: MemberList) => makeCustomExtension({ extensionType: LIST, extensionData: encodeList(list) });
+/** A step that puts these extensions into the group's context, which Gom's own code never makes. */
+async function contextStep(state: ClientState, extensions: unknown[]) {
+  const { commit } = await createCommit({
+    context: await context(), state, wireAsPublicMessage: true,
+    extraProposals: [{ proposalType: defaultProposalTypes.group_context_extensions, groupContextExtensions: { extensions: extensions as never } }],
+  });
+  return encode(mlsMessageEncoder, commit) as Bytes;
+}
+const takenBy = (state: ClientState, commit: Bytes, with_: Rules = rules) => mls.apply(state, commit, any, with_);
+
+describe('a group’s steps', () => {
+  it('E2E-81: an honest change of the list is taken, and gives everyone the same list', async () => {
+    const { alice, bob, list } = await three();
+    const dan = await mls.newPackage(self(DAN));
+    const now = changed(list, (p) => p.set(...entry(DAN, 4)));
+    const taken = await takenBy(bob, await listStep(alice, now, [], [dan.published]));
+    expect(listOf(taken.groupContext.extensions)).toEqual(now);
+    expect(mls.keyNumber(taken)).toBe(4);
+  });
+
+  it('E2E-81: a list that changes what it may not is refused', async () => {
+    const { alice, bob, list } = await three();
+    const cases: [MemberList, RegExp][] = [
+      [changed(list, (p) => p.set(BOB, { key: keyOf(BOB), first: 9 })), /first number changed/],
+      [{ ...list, base: 5 }, /number base changed/],
+      [changed(list, (p) => p.set(...entry(DAN, 1))), /first number is not this step’s/],
+      [changed(list, (p) => p.delete(CAROL)), /person not listed/],
+      [changed(list, (p) => p.set(BOB, { key: null, first: 1 })), /taken away/],
+      [changed(list, (p) => p.set(BOB, { key: toBase64(newIdentity().accountPublic), first: 1 })), /nobody gave/],
+      // Given by the server, but Bob's device is certified under the other one.
+      [changed(list, (p) => p.set(BOB, { key: keyOf(DAN), first: 1 })), /nobody gave/],
+    ];
+    for (const [now, why] of cases) await expect(takenBy(bob, await listStep(alice, now))).rejects.toThrow(why);
+  });
+
+  it('E2E-81: anything else put into or taken out of the group is refused', async () => {
+    const { alice, bob, list } = await three();
+    const cases: [unknown[], RegExp][] = [
+      [[custom(list)], /not a group’s extensions/],
+      [[required([LIST])], /./],
+      [[required([]), custom(list)], /required capabilities/],
+      [[required([LIST]), custom(list), { extensionType: defaultExtensionTypes.external_senders, extensionData: [] }], /not a group’s extensions/],
+    ];
+    for (const [extensions, why] of cases) {
+      // The library may refuse to make one itself; what it makes must not be taken.
+      const commit = await contextStep(alice, extensions).catch(() => null);
+      if (commit !== null) await expect(takenBy(bob, commit)).rejects.toThrow(why);
+    }
+  });
+
+  it('E2E-81: a member’s step that does more than add, remove and replace the list is refused', async () => {
+    const { alice, bob } = await three();
+    const reinit = { groupId: new TextEncoder().encode('other'), version: 1, cipherSuite: mls.SUITE, extensions: [] };
+    const { commit } = await createCommit({
+      context: await context(), state: alice, wireAsPublicMessage: true,
+      extraProposals: [{ proposalType: defaultProposalTypes.reinit, reinit: reinit as never }],
+    });
+    await expect(takenBy(bob, encode(mlsMessageEncoder, commit) as Bytes)).rejects.toThrow(/nothing but add/);
+  });
+
+  it('E2E-81: a welcome into a group that does not check out is not joined', async () => {
+    const [a, b] = [self(ALICE), self(BOB)];
+    const alice = await mls.create(a, CHAT, any, encodeList(members(ALICE)));
+    const mine = await mls.newPackage(b);
+    // Bob is added and never listed.
+    const { welcome } = await mls.step(alice, [], [mine.published], any);
+    await expect(mls.welcomed(CHAT, welcome!, mine, any, rules)).rejects.toThrow(/not listed/);
+  });
+
+  it('E2E-81: a device of someone not listed, or not certified under the listed key, is refused', async () => {
+    const { alice, bob } = await three();
+    for (const [device, why] of [[self(DAN), /not listed/], [self(BOB, DAN), /not certified/]] as const) {
+      const { published } = await mls.newPackage(device);
+      await expect(takenBy(bob, (await mls.step(alice, [], [published], any)).commit)).rejects.toThrow(why);
+    }
+    const unlisted = await mls.join(self(DAN), CHAT, await mls.groupInfo(alice), any, { offered: () => undefined, step: () => undefined });
+    await expect(takenBy(bob, unlisted.commit)).rejects.toThrow(/not listed/);
+  });
+
+  it('E2E-81: a step that also takes the checking device out is checked all the same', async () => {
+    const { alice, bob, list } = await three();
+    const now = changed(list, (p) => { p.delete(BOB); p.set(CAROL, { key: keyOf(CAROL), first: 9 }); });
+    await expect(takenBy(bob, await listStep(alice, now, [indexOf(alice, BOB)]))).rejects.toThrow(/first number changed/);
+    const honest = changed(list, (p) => p.delete(BOB));
+    expect(mls.active(await takenBy(bob, await listStep(alice, honest, [indexOf(alice, BOB)])))).toBe(false);
+  });
+
+  it('E2E-81: a device adding itself cannot take out another person’s device', async () => {
+    const { alice, bob } = await three();
+    const info = decode(mlsMessageDecoder, await mls.groupInfo(alice))!;
+    if (info.wireformat !== wireformats.mls_group_info) throw new Error('not group information');
+    const joiner = self(BOB);
+    const credential = { credentialType: defaultCredentialTypes.basic, identity: new TextEncoder().encode(JSON.stringify({ u: joiner.userId, d: joiner.deviceId, c: toBase64(joiner.certificate) })) };
+    const defaults = defaultCapabilities();
+    const mine = await generateKeyPackageWithKey({
+      credential, signatureKeyPair: { signKey: joiner.deviceSecret, publicKey: joiner.devicePublic }, cipherSuite: await mls.cipherSuite(),
+      capabilities: { ...defaults, ciphersuites: [mls.SUITE as never], extensions: [LIST as never] },
+    });
+    // The library's resync takes out whichever place it is told is this device's: here, Carol's.
+    const carols = (leaf: { credential: { identity?: Uint8Array } }) => new TextDecoder().decode(leaf.credential.identity).includes(CAROL);
+    const config = {
+      keyPackageEqualityConfig: { compareKeyPackages: () => false, compareKeyPackageToLeafNode: (_: unknown, leaf: never) => carols(leaf) },
+      keyRetentionConfig: defaultKeyRetentionConfig, lifetimeConfig: defaultLifetimeConfig, paddingConfig: defaultPaddingConfig,
+    };
+    const { commit } = await joinGroupExternal({
+      context: await context(config), groupInfo: info.groupInfo, keyPackage: mine.publicPackage, privateKeys: mine.privatePackage, resync: true,
+    });
+    await expect(takenBy(bob, encode(mlsMessageEncoder, commit) as Bytes)).rejects.toThrow(/removed another’s/);
+  });
+
+  it('E2E-84: a device the group information does not list is refused by its own check of what it joined', async () => {
+    const { alice } = await three();
+    await expect(mls.join(self(DAN), CHAT, await mls.groupInfo(alice), any, rules)).rejects.toThrow(/not listed/);
+  });
+
+  it('E2E-89: a device that is in the group already adds itself in its old place', async () => {
+    const { alice, b } = await three();
+    const again = await mls.join(b, CHAT, await mls.groupInfo(alice), any, rules);
+    expect(again.resync).toBe(true);
+    const taken = await takenBy(alice, again.commit);
+    expect(mls.members(taken).map((m) => m.index)).toEqual(mls.members(alice).map((m) => m.index));
+    const first = await mls.join(self(BOB), CHAT, await mls.groupInfo(taken), any, rules);
+    expect(first.resync).toBe(false);
+  });
+
+  it('E2E-101: a one-to-one chat’s group takes nothing into its context', async () => {
+    const [a, b] = [self(ALICE), self(BOB)];
+    const alice = await mls.create(a, CHAT, any);
+    const joined = await mls.join(b, CHAT, await mls.groupInfo(alice), any);
+    const both = await mls.apply(alice, joined.commit, any);
+    const commit = await contextStep(both, [required([LIST]), custom({ base: 100, people: new Map() })]);
+    await expect(takenBy(joined.state, commit, direct)).rejects.toThrow(/one-to-one/);
+    const listed = await mls.create(a, CHAT, any, encodeList(members(ALICE, BOB)));
+    await expect(mls.join(b, CHAT, await mls.groupInfo(listed), any)).rejects.toThrow(/one-to-one/);
+  });
+});
+
+interface Vectors {
+  list: { base: number; people: [string, string | null, number][]; hex: string };
+  refusedLists: { says: string; hex: string }[];
+  chat: string; accounts: [string, string][];
+  groupInfos: { says: string; taken: boolean; info: string }[];
+}
+const vectors = JSON.parse(readFileSync('../../tests/vectors/group-keys.json', 'utf8')) as Vectors;
+const hex = (text: string) => new Uint8Array(text.match(/../g)!.map((b) => Number.parseInt(b, 16)));
+
+describe('the vectors every client shares', () => {
+  // no requirement: the bytes the Android app must agree with (docs/encryption.md §10)
+  it('writes and reads the member list byte for byte', () => {
+    const list: MemberList = {
+      base: vectors.list.base,
+      people: new Map(vectors.list.people.map(([id, key, first]) => [id, { key: key === null ? null : toBase64(hex(key)), first }])),
+    };
+    expect(Array.from(encodeList(list), (b) => b.toString(16).padStart(2, '0')).join('')).toBe(vectors.list.hex);
+    expect(decodeList(hex(vectors.list.hex))).toEqual(list);
+    for (const refused of vectors.refusedLists) expect(() => decodeList(hex(refused.hex)), refused.says).toThrow();
+  });
+
+  it('E2E-81: joins the shared group information that checks out and no other', async () => {
+    const given = new Map(vectors.accounts);
+    const shared = group({ keys: (id) => given.has(id) ? [given.get(id)!] : null, earlier: () => [] });
+    for (const { says, taken, info } of vectors.groupInfos) {
+      // The joiner is nobody in the vectors' list, so only what was there is judged.
+      const offered: Rules = {
+        offered: (view) => shared.offered({ ...view, members: view.members.filter((m) => m.userId !== DAN) }),
+        step: shared.step,
+      };
+      const joined = mls.join(self(DAN), vectors.chat, fromBase64(info), any, offered);
+      if (taken) await expect(joined, says).resolves.toBeDefined(); else await expect(joined, says).rejects.toThrow();
+    }
+  });
+});
