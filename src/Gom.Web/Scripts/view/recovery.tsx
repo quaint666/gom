@@ -4,6 +4,7 @@
  */
 import { useLayoutEffect, useState } from 'preact/hooks';
 import type { Failure } from '../api.js';
+import { desktopPort } from '../desktop.js';
 import { say } from '../say.js';
 import { ErrorBox } from './ui.js';
 
@@ -28,8 +29,9 @@ export function NewRecoveryKey({ gomId, recoveryKey, made, inApp, showing, busy,
   useLayoutEffect(() => { showing?.(true); return () => showing?.(false); }, []);
   /** Its own name, so a password manager adds it and writes over no older one. */
   const name = say.keys.managerName(gomId, made.toLocaleString(say.locale));
-  /** Only Chromium can save a password for the page; elsewhere a button would do nothing. */
-  const Credential = (window as unknown as { PasswordCredential?: new (data: { id: string; password: string }) => Credential }).PasswordCredential;
+  /** Only Chromium can save a password for the page, and the Linux app's has nowhere to: elsewhere a button would do nothing. */
+  const Credential = desktopPort() !== undefined ? undefined
+    : (window as unknown as { PasswordCredential?: new (data: { id: string; password: string }) => Credential }).PasswordCredential;
 
   function prove(event: Event): void {
     event.preventDefault();

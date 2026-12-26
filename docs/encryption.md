@@ -158,7 +158,7 @@ study of 109 websites' QR sign-in found flaws in 43%, most often a code not tied
   would be made silently and someone whose phone breaks might never have seen theirs. This screen cannot be put off.
 - On another device the screen that asks for the key **can be put off** (H, 2026-12-24): Chats opens and keeps a bar leading back.
   Otherwise someone without the key at hand had no chats and no calls, and could only start over or sign out.
-- The screen offers the key to the browser's password manager where the page can do that (`PasswordCredential`, Chromium only);
+- The screen offers the key to the browser's password manager where the page can do that (`PasswordCredential`, Chromium only, and not in the Linux app, which has nowhere to save it);
   elsewhere it says to paste it in by hand. Each key is saved under a name with the time it was made, so an older one is never written
   over before the server has taken the new one. Copy and download too.
 - A password field that holds a recovery key in the form Gom writes it is not sent, whichever form it is in (`api.ts`). The key typed

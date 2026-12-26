@@ -61,7 +61,8 @@ export function createScroller(root: HTMLElement, timer: { set(fn: () => void, m
     if (t.jump) {
       // The first unread message is where reading starts. It can be drawn only once the history is here.
       const divider = box.querySelector<HTMLElement>('.newdiv');
-      if (divider !== null) { t.jump = false; t.stick = false; within(box, divider, 'start'); return; }
+      // Where the end is in view from there (a short chat cannot scroll at all, and says nothing of it), nothing is below.
+      if (divider !== null) { t.jump = false; within(box, divider, 'start'); t.stick = box.clientHeight > 0 && fromEnd(box) < NEAR_END_PX; return; }
       if (t.loaded) t.jump = false;   // the first unread one is further back than what was loaded: read from the end
     }
     if (t.stick && (changed || asked)) end(box);

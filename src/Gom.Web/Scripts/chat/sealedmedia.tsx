@@ -10,6 +10,7 @@ import { formatSize } from '../text.js';
 import * as icons from '../view/icons.js';
 import { AudioCard } from './audio.js';
 import { playLength } from './model.js';
+import { Playable } from './playable.js';
 import { cannotOpen, openingWords, pictureProps } from './picture.js';
 
 /** A name that says it is a sound: drawn as one before it is opened. Its first bytes decide what it is (E2E-5). */
@@ -65,9 +66,10 @@ export function sealedVideo(files: SealedFiles, a: HeldAttachment, ask: (a: Atta
     // What is not a video by its first bytes is only saved.
     if (opened.type !== 'video/mp4') return card(files, a, opened, ask, say.chat.videoCannotPlay);
     return (
-      <div key={a.id} class={frame} data-video={a.id}>
-        <video class={extra} controls playsinline src={opened.url} poster={poster || undefined} width={a.width ?? undefined} height={a.height ?? undefined}
-          aria-label={say.chat.videoLabel(a.name, playLength(a.durationMs))} ref={(el) => { ref?.(el); play(a.id)(el); }} /></div>
+      <Playable key={a.id} instead={() => card(files, a, opened, ask, say.chat.videoCannotPlay)}>{(watch) => (
+        <div class={frame} data-video={a.id}>
+          <video class={extra} controls playsinline src={opened.url} poster={poster || undefined} width={a.width ?? undefined} height={a.height ?? undefined}
+            aria-label={say.chat.videoLabel(a.name, playLength(a.durationMs))} ref={(el) => { ref?.(el); play(a.id)(el); }} {...watch} /></div>)}</Playable>
     );
   }
   return (
