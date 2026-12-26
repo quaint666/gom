@@ -115,12 +115,12 @@ flowchart TB
   voice calls with Android's own call system (`docs/voice-calls.md`, section 1), its own "can't reach Gom" screen over the page, and
   https App Links for invite links (the server vouches for the app in `/.well-known/assetlinks.json`, from settings). The web view loads
   only Gom's own origin.
-- **The desktop app** (`desktop/`, for Linux) is the same pages in an Electron window, plus a tray icon and desktop notifications, an alert for
+- **The desktop app** (`desktop/`, for Linux) is the same pages, carried in the app, in an Electron window, plus a tray icon and desktop notifications, an alert for
   a ringing call with Mute and Hang up in the tray (and `gom-desktop --toggle-mute` for a key the person binds), its own "cannot connect"
   page and a page that loads again by itself when its process dies, and a pasted invite that lands on the join page. A
   desktop window has no push service, so the page, which holds the live connection, asks the app to show each notification through a
-  small bridge (`Scripts/desktop.ts` is its side, `desktop/src/protocol.ts` the app's). The window loads only the server's own origin
-  and, if a sign-in in front of it needs one, one more; `docs/desktop.md` says how it works and what it does not do.
+  small bridge (`Scripts/desktop.ts` is its side, `desktop/src/protocol.ts` the app's). The window shows only the server's own origin, and
+  the app answers its pages and files from its own copy, so only `/api` and the socket reach the server; `docs/desktop.md` says how it works and what it does not do.
 
 ## 3. The server's components
 
@@ -905,8 +905,14 @@ outage, with nothing of Gom's loaded yet, still shows Cloudflare's own page (sec
 Chosen (H, 2026-12-15): Electron, not Tauri (WebKitGTK has no `RTCPeerConnection`, so no calls), as a deb and an rpm attached to each GitHub
 release, the AUR package built from the deb, and a build from source for anything else. Why: the complaint was a browser's memory on weak
 computers, and the app is the same pages in one window. An `apt` and `dnf` repository on GitHub Pages, signed with a key kept as a secret of an Actions environment that asks the owner (H, 2026-12-17), brings updates through the system's own
-update (`docs/desktop.md`); the AUR upload waits for AUR registration to reopen. Costs: about 89 MB a
-package and 268 MB installed (`docs/desktop.md`).
+update (`docs/desktop.md`); the AUR upload waits for AUR registration to reopen. Costs: about 97 MB a
+package and 288 MB installed (`docs/desktop.md`).
+
+The app carries the pages (H, 2026-12-23, built 2026-12-26) and answers the server origin's requests for them through the DevTools
+protocol's `Fetch` domain, with a second check on every response: a server taken over cannot change the code, which a page from the
+server could not promise. `protocol.handle('https')` was tried first and drops `Origin`, cookies and upload progress. Costs: the pages
+change only with an app update, so the server must keep answering older releases or raise the Linux minimum; a gate in front of the
+server is not supported.
 
 ## 8. What this design does not give
 
