@@ -66,7 +66,8 @@ class ChatInfoTest {
         server.route("GET /api/conversations", 200, list(row))
         val gom = phone.gom()
         screen.setContent { GomScreens(gom, browse = {}, update = {}) }
-        screen.await("the last one")
+        // A group's line in the list starts with who wrote it.
+        screen.waitUntil(10_000) { screen.onAllNodes(hasText("the last one", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         screen.onNode(hasText(row.getString("title")) and hasClickAction()).performClick()
         screen.await("their words")
     }
