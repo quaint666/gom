@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { certify, fromBase64, newIdentity, toBase64, type Bytes } from '../Scripts/keys/crypto.js';
 import { decodeList, encodeList, LIST, type Entry, type MemberList } from '../Scripts/e2e/list.js';
 import * as mls from '../Scripts/e2e/mls.js';
-import { direct, group, listOf, type Known, type Rules } from '../Scripts/e2e/rules.js';
+import { direct, group, inPlaceOf, listOf, type Known, type Rules } from '../Scripts/e2e/rules.js';
 import { ALICE, BOB, CAROL, DAN } from './e2e-group-harness.js';
 
 const CHAT = 'group-1';
@@ -210,6 +210,14 @@ interface Vectors {
   refusedLists: { says: string; hex: string }[];
   chat: string; accounts: [string, string][];
   groupInfos: { says: string; taken: boolean; info: string }[];
+  inPlace: {
+    accounts: [string, string][]; group: string; direct: string;
+    cases: {
+      says: string; taken: boolean; group: boolean;
+      held: { number: number; list: { base: number; people: [string, number][] } | null };
+      restart: { number: number; by: string } | null;
+    }[];
+  };
 }
 const vectors = JSON.parse(readFileSync('../../tests/vectors/group-keys.json', 'utf8')) as Vectors;
 const hex = (text: string) => new Uint8Array(text.match(/../g)!.map((b) => Number.parseInt(b, 16)));
@@ -236,6 +244,26 @@ describe('the vectors every client shares', () => {
         step: shared.step,
       };
       const joined = mls.join(self(DAN), vectors.chat, fromBase64(info), any, offered);
+      if (taken) await expect(joined, says).resolves.toBeDefined(); else await expect(joined, says).rejects.toThrow();
+    }
+  });
+
+  it('E2E-89: takes keys offered in place of held ones, or refuses them, as the shared vectors say', async () => {
+    const { accounts: theirs, cases, ...infos } = vectors.inPlace;
+    const given = new Map(theirs);
+    const shared = group({ keys: (id) => given.has(id) ? [given.get(id)!] : null, earlier: () => [] });
+    for (const { says, taken, group: inGroup, held, restart } of cases) {
+      // What a held group's context was: the two extensions, or none in a chat never started again.
+      const extensions = held.list === null ? [] : [required([LIST]), custom({
+        base: held.list.base, people: new Map(held.list.people.map(([id, first]) => [id, { key: given.get(id)!, first }])),
+      })];
+      const judged = inPlaceOf(inGroup ? shared : direct, { extensions: extensions as never, number: held.number },
+        restart !== null && restart.number > held.number ? restart : undefined, inGroup);
+      const offered: Rules = {
+        offered: (view) => judged.offered({ ...view, members: view.members.filter((m) => m.userId !== DAN) }),
+        step: judged.step,
+      };
+      const joined = mls.join(self(DAN), vectors.chat, fromBase64(inGroup ? infos.group : infos.direct), any, offered);
       if (taken) await expect(joined, says).resolves.toBeDefined(); else await expect(joined, says).rejects.toThrow();
     }
   });
