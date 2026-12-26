@@ -227,6 +227,22 @@ class TrayTest {
         it.media = { file, name, poster -> prepareMedia(file, name, poster, LIMITS, VideoMaker(codec)::facts, drawn) }
     }
 
+    // Requirement: E2E-38
+    @Test
+    fun a_chat_that_became_encrypted_while_a_video_was_made_ready_gets_nothing_readable() {
+        server.route(UP, 201, STORED)
+        val tray = secret()
+        var asked = 0
+        tray.judge = { if (asked++ == 0) Readable.YES else Readable.NO }
+        tray.media = { _, _, _ -> ReadyFile.Refused("location_stays") }
+        tray.chooseVideo()
+
+        tray.upload()
+
+        assertEquals("location_stays", tray.items("u1", "c").single().error)
+        assertEquals(emptyList<String>(), server.sent(UP))
+    }
+
     private val drawn = Draw { _, _, _ -> Drawn("little still".encodeToByteArray(), 4, 3) }
 
     private fun posted() = server.addresses(UP, "Origin").map { it.first.substringAfter('?', "") }
