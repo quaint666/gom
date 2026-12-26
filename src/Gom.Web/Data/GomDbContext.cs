@@ -146,9 +146,10 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
 
         b.Entity<KeyStep>(e =>
         {
-            e.ToTable("key_steps", t => t.HasCheckConstraint("ck_key_steps_commit", "number > 0 AND (number = 1) = (commit IS NULL)"));
+            e.ToTable("key_steps", t => t.HasCheckConstraint("ck_key_steps_commit", "number > 0 AND (number = 1 OR restart) = (commit IS NULL)"));
             e.HasKey(x => new { x.ConversationId, x.Number });
             e.Property(x => x.Added).HasDefaultValueSql("'{}'");
+            e.Property(x => x.Restart).HasDefaultValue(false);
             e.HasOne<ChatKeys>().WithMany().HasForeignKey(x => x.ConversationId).OnDelete(DeleteBehavior.Cascade);
         });
 
@@ -385,6 +386,7 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
             // Zero for everyone who was here before each column existed: the database says so, not only the C# default.
             e.Property(x => x.JoinedSeq).HasDefaultValue(0L);
             e.Property(x => x.JoinedKey).HasDefaultValue(0);
+            e.Property(x => x.Listed).HasDefaultValue(false);
             e.Property(x => x.ClearedSeq).HasDefaultValue(0L);
             e.Property(x => x.DeliveredSeq).HasDefaultValue(0L);
             e.Property(x => x.PinOrder).HasDefaultValue(0);

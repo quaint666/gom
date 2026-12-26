@@ -108,7 +108,7 @@ public class ChatKeys
     public bool Renew { get; set; }
 }
 
-/// <summary>One step of a chat's keys. The first makes the group and carries no commit.</summary>
+/// <summary>One step of a chat's keys. The first makes the group and carries no commit; nor does one that starts them again.</summary>
 public class KeyStep
 {
     public Guid ConversationId { get; set; }
@@ -118,6 +118,8 @@ public class KeyStep
     public byte[]? Welcome { get; set; }
     /// <summary>The devices it adds that way.</summary>
     public Guid[] Added { get; set; } = [];
+    /// <summary>A new group of its maker's device alone, in place of one that is stuck (E2E-89).</summary>
+    public bool Restart { get; set; }
     public Guid DeviceId { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
 }
