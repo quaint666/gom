@@ -60,6 +60,8 @@ import io.github.quaint666.gom.core.Failure
 import io.github.quaint666.gom.core.Gom
 import io.github.quaint666.gom.core.Me
 import io.github.quaint666.gom.core.chats.Conversation
+import io.github.quaint666.gom.core.e2e.Readable
+import io.github.quaint666.gom.core.e2e.ReadableWords
 import io.github.quaint666.gom.core.say
 import io.github.quaint666.gom.core.thread.Reporting
 import io.github.quaint666.gom.core.thread.SendState
@@ -88,7 +90,8 @@ private const val NOTE_MS = 4_000L
  * the first unread one. [chat] is its row of the list, [open] what is held of it while it is on screen.
  */
 @Composable
-fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, reporting: Reporting, offline: Boolean, now: Long,
+fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, readableWords: ReadableWords,
+    reporting: Reporting, offline: Boolean, now: Long,
     writing: Writing, back: () -> Unit, retry: (String) -> Unit, discard: (String) -> Unit, reconnect: () -> Unit,
     send: (String, Quote?) -> Unit) {
     val words = LocalWords.current
@@ -111,7 +114,11 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
         note = null
         scope.launch { withContext(Dispatchers.IO) { what() }?.let { note = words.say(it, limits) } }
     }
-    fun editable(message: ThreadMessage) = message.senderId == me.id && message.state == null && !message.deleted && message.notice == null &&
+    // Null until it has been looked at; the outbox asks again for itself before anything goes.
+    var readable by remember(chat.id) { mutableStateOf<Readable?>(null) }
+    // A readable reaction would reach the server too; taking one back says nothing new.
+    fun react(message: String, emoji: String?) = ask { emoji?.let { readableWords.refusal(chat.id) } ?: actions.react(message, emoji) }
+    fun editable(message: ThreadMessage) = readable != Readable.NO && message.senderId == me.id && message.state == null && !message.deleted && message.notice == null &&
         message.sticker == null && message.body.isNotEmpty() && (!chat.announcements || me.owner)
     val asks = MessageAsks(
         answerable = !chat.announcements,
@@ -121,7 +128,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
         heart = { message ->
             val heart = reactions.getOrNull(1)
             if (heart != null && message.reactions.none { r -> r.emoji == heart && r.users.any { it.first == me.id } }) {
-                ask { actions.react(message.id, heart) }
+                react(message.id, heart)
             }
         },
         quote = { id ->
@@ -139,7 +146,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
         } else {
             // What was typed stays when the server says no, so that it can be tried again.
             scope.launch {
-                val refused = withContext(Dispatchers.IO) { actions.edit(editing, body) }
+                val refused = withContext(Dispatchers.IO) { readableWords.refusal(chat.id) ?: actions.edit(editing, body) }
                 if (refused == null) writing.cancel() else note = words.say(refused, limits)
             }
         }
@@ -161,6 +168,13 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
         }
     }
     LaunchedEffect(state.messages) { if (state.messages != null) reached = open.thread.from }
+    val sealedSeen = state.messages?.any { it.sealed } == true
+    LaunchedEffect(chat.id, chat.lastMessage?.sealed, sealedSeen, offline) {
+        readable = withContext(Dispatchers.IO) {
+            if (sealedSeen) readableWords.sealed(chat.id)
+            readableWords.judge(chat.id)
+        }
+    }
     // A message that runs out leaves the screen when it does, not at the next thing that happens (MSG-46).
     LaunchedEffect(state.messages) {
         val next = state.messages?.mapNotNull { it.expiresAt }?.minOrNull() ?: return@LaunchedEffect
@@ -194,8 +208,8 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
         }
         note?.let { Toast(it) }
         when {
-            // Encrypted chats are not opened by this app yet: nothing is written into one.
-            state.messages?.any { it.sealed } == true -> NoComposer(words.chat.cannotOpen)
+            // Encrypted chats are not written into by this app yet (E2E-38).
+            sealedSeen || readable == Readable.NO -> NoComposer(words.say(Failure("chat_encrypted")))
             chat.announcements && !me.owner -> NoComposer(words.chat.ownerOnlyPost)
             chat.kind == "direct" && chat.peerId == null -> NoComposer(words.chat.peerDeletedNote)
             !state.gone -> Composer(writing, me.id, upLast = { state.messages?.lastOrNull(::editable) }, send = ::submit)
@@ -210,7 +224,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
         MessageMenu(message, me.id, reactions, may, close = { menu = null }, chosen = { choice ->
             menu = null
             when (choice) {
-                is Choose.React -> ask { actions.react(message.id, choice.emoji) }
+                is Choose.React -> react(message.id, choice.emoji)
                 Choose.Reply -> writing.answer(message, limits.number("quoteChars"))
                 Choose.Edit -> writing.edit(message)
                 Choose.Copy -> {

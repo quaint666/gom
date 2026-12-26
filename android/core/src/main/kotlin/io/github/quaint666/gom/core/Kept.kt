@@ -43,6 +43,11 @@ class Kept(folder: File) {
         get() = get("lift")?.toIntOrNull()
         set(value) = set("lift", value?.toString())
 
+    /** Whether [chat] has been seen to be encrypted: nothing readable is written into it again (E2E-38). */
+    fun isSealed(chat: String): Boolean = get("sealed:$chat") != null
+
+    fun keepSealed(chat: String) = set("sealed:$chat", "1")
+
     @Synchronized
     private fun get(name: String): String? = read().opt(name) as? String
 
