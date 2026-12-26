@@ -264,7 +264,7 @@ function changeOf(before: View, held: Member[], path: { credential: Credential; 
   const kept: Leaf[] = held.filter((m) => !gone.has(m.index) && (path === undefined || m.index !== committer));
   const own = path === undefined ? null : leaf(path);
   return {
-    before, external: committer === undefined, joiner: committer === undefined ? own : null,
+    before, external: committer === undefined, joiner: committer === undefined ? own : null, committer: held.find((m) => m.index === committer) ?? null,
     proposals: all.map((p) => p.proposalType), removed: held.filter((m) => gone.has(m.index)),
     after: { extensions, members: [...kept, ...added, ...(own === null ? [] : [own])], epoch: before.epoch + 1 },
   };

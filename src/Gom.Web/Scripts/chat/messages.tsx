@@ -343,12 +343,18 @@ export function createMessages(page: Page, chat: MessagesContext) {
     return <Kept key={item.key} inputs={shownBy(item, group, seen, mark)} draw={() => bubble(item, group, seen, mark)} />;
   };
 
+  /** What encrypted chats say of their keys at this place in the thread. */
+  const keyLines = (lines: ReadonlyMap<string, readonly string[]> | undefined, at: string | undefined) =>
+    (at === undefined ? [] : lines?.get(at) ?? []).map((line, i) => <div key={`keys:${at}:${i}`} class="notice-row" data-key-line="" role="status"><span>{line}</span></div>);
+
   /** What the thread's scroller holds: what stands above the messages, then each of them. */
-  const content = (items: ThreadItem[], head: ThreadHead, group: boolean, seenText: (msg: Shown) => SeenMark | null, tick: (msg: Shown) => Tick) => (
+  const content = (items: ThreadItem[], head: ThreadHead, group: boolean, seenText: (msg: Shown) => SeenMark | null, tick: (msg: Shown) => Tick,
+    lines?: ReadonlyMap<string, readonly string[]>) => (
     <>
       {head.toMention === null ? null : <button key="to-mention" class="tomention" type="button" data-to-mention="" aria-label={say.chat.toMention} onClick={head.toMention}>@</button>}
       {head.older === null ? null : <button key="older" class="btn secondary small more" type="button" data-older="" disabled={head.older.loading} onClick={head.older.load}>{say.chat.older}</button>}
-      {items.map((i) => threadItem(i, group, seenText, tick))}
+      {items.flatMap((i) => [...keyLines(lines, 'msg' in i ? i.msg.id : undefined), threadItem(i, group, seenText, tick)])}
+      {keyLines(lines, '')}
     </>
   );
 

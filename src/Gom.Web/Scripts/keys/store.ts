@@ -30,6 +30,8 @@ export interface ChatBoxes { chats(userId: string): Box }
 export interface Box {
   get<T>(name: string): Promise<T | undefined>;
   put(name: string, value: unknown): Promise<void>;
+  /** Removes every value whose name starts so. */
+  drop(prefix: string): Promise<void>;
 }
 
 const DATABASE = 'gom-keys';
@@ -84,6 +86,7 @@ export function createKeyStore(factory: IDBFactory = indexedDB, database = DATAB
     chats: (userId) => ({
       get: <T>(name: string) => run('readonly', (c) => c.get([userId, name]) as IDBRequest<T | undefined>, CHATS),
       put: async (name, value) => { await run('readwrite', (c) => c.put(value, [userId, name]), CHATS); },
+      drop: async (prefix) => { await run('readwrite', (c) => c.delete(IDBKeyRange.bound([userId, prefix], [userId, `${prefix}\uffff`])), CHATS); },
     }),
   };
 }

@@ -16,6 +16,8 @@ export interface ServerChat {
   /** The newest step that added this device, where it joins when it is not in the group. */
   welcome?: { number: number; welcome: string | null } | null;
   people: Person[];
+  /** When the newest step was made, as the server says. */
+  stepAt?: string | null;
 }
 export interface NewStep {
   suite: number; commit: string | null; groupInfo: string; devices: string[]; welcome?: string; added?: string[];
@@ -39,7 +41,12 @@ export interface ChatStore {
   peer(chat: string): Promise<string | undefined>;
   savePeer(chat: string, userId: string): Promise<void>;
 }
-export interface Deps { server: ChatServer; store: ChatStore; self: mls.Self; mine?: mls.Package }
+export interface Deps {
+  server: ChatServer; store: ChatStore; self: mls.Self; mine?: mls.Package;
+  /** Whether a step made then is too old to seal under, so that another is made first (E2E-88). */
+  old?: Old | undefined;
+}
+export type Old = (stepAt: string | null | undefined) => boolean;
 
 /**
  * `ready`: messages may be sealed with `key` under `number`. `blocked`: a verified person's key changed and waits for approval.
@@ -160,7 +167,7 @@ export async function keepState(store: Pick<ChatStore, 'keep' | 'saveState'>, ch
   await store.saveState(chat, mls.saveState(next));
 }
 
-async function sync({ server, store, self, mine }: Deps, chat: string): Promise<Sync> {
+async function sync({ server, store, self, mine, old }: Deps, chat: string): Promise<Sync> {
   const changed: string[] = [];
   /** The welcome already tried and not for this package (made for one it has since replaced). */
   let notMine = 0;
@@ -234,7 +241,7 @@ async function sync({ server, store, self, mine }: Deps, chat: string): Promise<
       // Devices that are away are added by their key packages, so they can read what is sealed from here on.
       const missing = addable(now.people, inGroup, pins);
       const away = now.people.flatMap((p) => p.devices.filter((d) => d.live && d.keyPackage != null && !inGroup.some((m) => m.deviceId === d.id)));
-      if (gone.length > 0 || away.length > 0) {
+      if (gone.length > 0 || away.length > 0 || old?.(now.stepAt) === true) {
         const held = state;
         const { next, added: took } = await adding(missing, (add) => mls.step(held, gone.map((m) => m.index), add, (leaf) => added(leaf) || present(leaf)));
         const unusable = away.map((d) => d.id).filter((id) => !took.includes(id));
