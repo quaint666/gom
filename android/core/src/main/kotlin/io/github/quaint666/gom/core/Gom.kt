@@ -2,15 +2,24 @@ package io.github.quaint666.gom.core
 
 import android.content.Context
 import android.os.Build
+import io.github.quaint666.gom.core.send.Tray
+import io.github.quaint666.gom.core.send.scheduleUploads
+import java.io.File
 
 /** One Gom server as this phone holds it: the requests, what is kept and the account. One for the whole app. */
 class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Account, val chats: PhoneStore) {
     val client = ClientAddress(http, kept)
     val doors = Doors(http, account)
     val pictures = Pictures(http)
+    val attachments = AttachmentPictures(http)
+    val tray = Tray(http, File(kept.folder, "tray"))
 
     init {
-        account.onWiped = pictures::forget
+        account.onWiped = {
+            pictures.forget()
+            attachments.forget()
+            tray.clear()
+        }
     }
 
     companion object {
@@ -21,7 +30,10 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
             val codes = phoneBackupCodes(context)
             val chats = LocalCopies(context)
             val account = Account(http, cookies, kept, AndroidWebViewData(context), codes, chats)
-            return Gom(origin.removeSuffix("/"), http, kept, account, chats)
+            val gom = Gom(origin.removeSuffix("/"), http, kept, account, chats)
+            val app = context.applicationContext
+            gom.tray.kick = { scheduleUploads(app) }
+            return gom
         }
     }
 }

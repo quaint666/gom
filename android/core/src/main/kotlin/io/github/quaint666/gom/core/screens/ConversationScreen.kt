@@ -99,6 +99,8 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     val lastRead by rememberSaveable(chat.id) { mutableLongStateOf(chat.lastReadSeq) }
     val unread by rememberSaveable(chat.id) { mutableStateOf(chat.unread) }
     BackHandler(onBack = back)
+    // The picture the viewer shows: kept when the screen turns (MED-38).
+    var viewing by rememberSaveable(chat.id) { mutableStateOf<String?>(null) }
     // The message whose menu is open, the one whose reactions are named, and the one a quote is taking the person to.
     var menu by remember(chat.id) { mutableStateOf<String?>(null) }
     var named by remember(chat.id) { mutableStateOf<String?>(null) }
@@ -129,7 +131,25 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
             if (open.state.messages?.none { it.id == id } == true) scope.launch(Dispatchers.IO) { open.thread.older(to = id) }
         },
         reactors = { named = it.id },
+        view = { viewing = it },
     )
+    val device = LocalContext.current
+    val tray = rememberTray(gom.tray, me.id, chat.id)
+    val pick = rememberPicturePicker { chosen ->
+        note = null
+        scope.launch {
+            val most = limits.number("attachments")
+            val room = if (most > 0) (most - tray.size).coerceAtLeast(0) else chosen.size
+            if (chosen.size > room) note = words.errors.tooManyAttachments(most)
+            withContext(Dispatchers.IO) {
+                gom.tray.addPicked(device.applicationContext, me.id, chat.id, chosen.take(room), limits["imageBytes"] as? Long ?: 0L,
+                    words.chat.fileFallbackName)
+            }
+        }
+    }
+    val attach = Attach(tray, pick) { TrayStrip(tray, gom.tray) { words.saySettings(Failure(it), limits) } }
+    // A conversation that is no longer the person's takes what was chosen for it (MED-39).
+    LaunchedEffect(state.gone) { if (state.gone) withContext(Dispatchers.IO) { gom.tray.forget(chat.id) } }
     fun submit(body: String) {
         val editing = writing.editing
         note = null
@@ -178,10 +198,10 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
         Box(Modifier.weight(1f).fillMaxWidth()) {
             // Composed once there is something to show, so that a redrawn screen finds the place it was reading (MSG-67).
             if (messages != null) {
-                val context = RowsContext(me.id, chat.group, ZoneId.systemDefault(), gom.pictures,
+                val context = RowsContext(me.id, chat.group, ZoneId.systemDefault(), gom.pictures, gom.attachments,
                     avatarOf = { id -> if (id == chat.peerId) chat.avatar else open.avatars[id] },
                     tick = tickOf(open, chat, me.id), retry = retry, discard = discard,
-                    why = { words.say(Failure(it), limits) }, asks = asks)
+                    why = { words.saySettings(Failure(it), limits) }, asks = asks)
                 val pending = open.pending
                 val rows = remember(messages, pending, words, now / 60_000) {
                     threadRows(messages, pending, if (chat.announcements) "" else me.id, lastRead, unread, now, context.zone, words)
@@ -198,12 +218,11 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
             state.messages?.any { it.sealed } == true -> NoComposer(words.chat.cannotOpen)
             chat.announcements && !me.owner -> NoComposer(words.chat.ownerOnlyPost)
             chat.kind == "direct" && chat.peerId == null -> NoComposer(words.chat.peerDeletedNote)
-            !state.gone -> Composer(writing, me.id, upLast = { state.messages?.lastOrNull(::editable) }, send = ::submit)
+            !state.gone -> Composer(writing, me.id, upLast = { state.messages?.lastOrNull(::editable) }, send = ::submit, attach = attach)
         }
     }
 
     fun message(id: String?) = state.messages?.firstOrNull { it.id == id && !it.deleted }
-    val device = LocalContext.current
     message(menu)?.let { message ->
         val may = May(answer = !chat.announcements, edit = editable(message),
             remove = message.senderId != me.id && chat.group && (chat.role == "leader" || (me.owner && me.twoStep)))
@@ -225,6 +244,17 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     }
     message(named)?.takeIf { it.reactions.isNotEmpty() }?.let { message ->
         Reactors(message, me.id, remove = { named = null; ask { actions.react(message.id, null) } }, close = { named = null })
+    }
+    viewing?.let { at ->
+        val shown = viewable(state.messages.orEmpty() + open.pending)
+        // Taken back, removed or run out while it was open: the viewer closes (MED-23).
+        if (shown.none { it.id == at }) {
+            LaunchedEffect(at) { if (state.messages != null) viewing = null }
+        } else {
+            PictureViewer(shown, at, moved = { viewing = it }, gom.attachments,
+                name = { if (it.senderId == me.id) words.common.you else it.senderName },
+                goTo = { viewing = null; sought = it.id }, close = { viewing = null })
+        }
     }
 }
 

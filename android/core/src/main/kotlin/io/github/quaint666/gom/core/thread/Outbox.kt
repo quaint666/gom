@@ -2,9 +2,11 @@ package io.github.quaint666.gom.core.thread
 
 import io.github.quaint666.gom.core.Answer
 import io.github.quaint666.gom.core.OutboxStore
+import io.github.quaint666.gom.core.items
 import io.github.quaint666.gom.core.live.Timers
 import io.github.quaint666.gom.core.text
 import java.util.UUID
+import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
@@ -64,8 +66,10 @@ class Outbox(private val me: String, private val name: String, private val store
      * Keeps a message of yours for [chat], as the answer to [reply] where one is being written. What it gives back sends it: kept
      * in one step and sent in another, so that a slow send does not hold back the next one written.
      */
-    fun hold(chat: String, body: String, reply: Quote? = null): () -> Unit {
+    fun hold(chat: String, body: String, reply: Quote? = null, files: List<Attached> = emptyList()): () -> Unit {
         val item = JSONObject().put("clientId", newId()).put("body", body).put("createdAt", now())
+        // Already uploaded: the message names them, in the order chosen (MED-22).
+        if (files.isNotEmpty()) item.put("attachments", JSONArray(files.map(Attached::json)))
         if (reply != null) item.put("reply", quoteJson(reply))
         synchronized(this) {
             store.hold(chat, item.getString("clientId"), item)
@@ -131,6 +135,8 @@ class Outbox(private val me: String, private val name: String, private val store
                 changed(chat)
                 val body = JSONObject().put("clientId", next.clientId).put("body", next.item.text("body").orEmpty())
                 next.item.optJSONObject("reply")?.let { body.put("replyTo", it.text("id")) }
+                val files = attachedOf(next.item)
+                if (files.isNotEmpty()) body.put("attachments", JSONArray(files.mapNotNull { it.id }))
                 if (!settle(next, send(chat, body.toString()))) return
             }
         } finally {
@@ -196,8 +202,11 @@ class Outbox(private val me: String, private val name: String, private val store
         val item = waiting.item
         return ThreadMessage(id = waiting.clientId, seq = 0, clientId = waiting.clientId, senderId = me, senderName = name,
             body = item.text("body").orEmpty(), createdAt = item.optLong("createdAt"), reply = item.optJSONObject("reply")?.let(::quoteOf),
-            state = waiting.state, error = waiting.error)
+            attachments = attachedOf(item), state = waiting.state, error = waiting.error)
     }
+
+    private fun attachedOf(item: JSONObject): List<Attached> =
+        item.optJSONArray("attachments")?.items()?.filterIsInstance<JSONObject>()?.mapNotNull(Attached::of).orEmpty()
 
     private fun quoteJson(quote: Quote) = JSONObject().put("id", quote.id).put("senderId", quote.senderId).put("senderName", quote.senderName)
         .put("snippet", quote.snippet).put("sticker", quote.sticker).put("attachment", quote.attachment)

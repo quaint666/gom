@@ -92,6 +92,7 @@ private fun isAccountNews(text: String): Boolean = try {
 /** The socket and the list it feeds, one pair for as long as the person's chats are on screen. */
 private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
     private val timers = PhoneTimers()
+    private val owner = me.id
     /** How often the server has said there is news of the account. */
     var news by mutableIntStateOf(0)
         private set
@@ -118,7 +119,11 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
 
     fun send(chat: String, body: String, reply: Quote?) {
         work.launch(kept) {
-            val flush = outbox.hold(chat, body, reply)
+            // The pictures that are up go with it; a second tap finds the tray empty.
+            val files = gom.tray.ready(owner, chat).orEmpty()
+            if (body.isEmpty() && files.isEmpty()) return@launch
+            val flush = outbox.hold(chat, body, reply, files)
+            gom.tray.sent(files)
             work.launch { flush() }
         }
     }
@@ -228,6 +233,9 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
     val app = LocalContext.current.applicationContext
     LifecycleStartEffect(chats) {
         val started = scope.launch(Dispatchers.IO) {
+            // Another person's pictures are not this one's to send; what still waits goes on being sent.
+            gom.tray.belongTo(me.id)
+            gom.tray.wake()
             chats.outbox.restore()
             list.restore()
             chats.live.start()
