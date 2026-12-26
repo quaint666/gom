@@ -390,7 +390,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
                 // The words searched for are words of the chat: an encrypted one's are not learned either (MSG-68).
                 if (searching) NoLearning(readable != Readable.YES) {
                     SearchPanel(gom.http, chat.id, me.id, now, limits, limits.number("searchChars"),
-                        where = { searchIn(gom, me.id, chat.id, sealedSeen, readableWords) }, close = { searching = false }) {
+                        where = { searchIn(gom, me.id, chat.id, chat.group, sealedSeen, readableWords) }, close = { searching = false }) {
                         searching = false
                         asks.quote(it)
                     }
@@ -537,7 +537,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
  * Where [chat] is searched, judged afresh each time: the words go to the server only for a chat known to take readable ones
  * (E2E-8). Blocks.
  */
-private fun searchIn(gom: Gom, me: String, chat: String, sealedSeen: Boolean, readable: ReadableWords): SearchIn =
+private fun searchIn(gom: Gom, me: String, chat: String, group: Boolean, sealedSeen: Boolean, readable: ReadableWords): SearchIn =
     when (if (sealedSeen) Readable.NO else readable.judge(chat)) {
         Readable.YES -> SearchIn.Server
         Readable.UNKNOWN -> SearchIn.Nowhere(Failure("network"))
@@ -547,7 +547,7 @@ private fun searchIn(gom: Gom, me: String, chat: String, sealedSeen: Boolean, re
                 val envelope = message.envelope
                 when {
                     envelope != null ->
-                        (e2e.open(me, chat, message.senderId, message.clientId, envelope)?.content as? Content.Words)?.text
+                        (e2e.open(me, chat, message.senderId, message.clientId, envelope, group)?.content as? Content.Words)?.text
                     message.sealed -> null
                     else -> message.body
                 }
