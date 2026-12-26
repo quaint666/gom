@@ -1,0 +1,342 @@
+package io.github.quaint666.gom.core.e2e
+
+import io.github.quaint666.gom.core.Answer
+import java.util.concurrent.ConcurrentHashMap
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
+
+private const val DAY = 24L * 60 * 60 * 1000
+/** A key number no chat has reached: asking for the steps after it brings the people and none. */
+private const val NO_STEPS = Int.MAX_VALUE.toLong()
+/** The most keys one request hands over, as the server takes them. */
+private const val AT_ONCE = 100
+
+/** What is shown of the other person's key; [waiting]: a verified person's changed key, not yet approved (E2E-59). */
+data class Safety(val number: String?, val verified: Boolean, val waiting: String?)
+
+/** Whose key changed (E2E-45), and who was handed earlier keys (E2E-11), since this was last asked. */
+data class ChatNews(val changed: List<String>, val given: List<String>)
+
+/** What this device sends for a message: what is sealed, or why nothing may be (a code, as the server's). */
+sealed interface Sealing {
+    class Done(val keyNumber: Long, val ciphertext: String, val signature: String) : Sealing
+    class Refused(val code: String) : Sealing
+}
+
+private data class Said(val chat: String, val sender: String, val clientId: String, val sealed: Envelope64)
+
+/**
+ * One device's encrypted one-to-one chats (the web's `session.ts`, `handing.ts` and `pins.ts`): seal a message under the newest
+ * keys, open one with whatever key it needs (kept here, in the person's backup, handed over, or by catching up), and keep the
+ * backup and the pins up to date. Blocks: never on the main thread. Never log what passes through here.
+ */
+internal class Session(val identity: Identity, private val keys: PhoneKeys,
+    private val send: (method: String, path: String, json: String?) -> Answer, private val crypto: E2eCrypto,
+    private val refreshDays: () -> Long?, private val now: () -> Long) {
+
+    private val userId = identity.userId
+    private val accountKey = base64(crypto.publicKey(identity.accountSecret))
+    private val deviceKeys = DeviceKeys(keys, crypto, send, now)
+    /** Each chat's people as last read, to check a message's sender against. Only a list this chat can have (E2E-70). */
+    private val people = ConcurrentHashMap<String, List<ChatPerson>>()
+    /** Each pin as the server last had it, as far as this device knows. */
+    private val there = ConcurrentHashMap<String, String>()
+    private var followed = false
+    private val changed = ConcurrentHashMap<String, Set<String>>()
+    private val given = ConcurrentHashMap<String, Set<String>>()
+    /** Opened words, in memory only (MSG-66). */
+    private val opened = ConcurrentHashMap<Said, Opened>()
+    /** The newest revision of each message looked at since the app started. */
+    private val revisions = ConcurrentHashMap<Triple<String, String, String>, Int>()
+
+    private val store = object : ChatKeyStore {
+        override fun state(chat: String) = keys.state(chat)
+        override fun saveState(chat: String, state: ByteArray) = keys.saveState(chat, state)
+
+        override fun keep(chat: String, number: Long, key: ByteArray) {
+            keys.keep(chat, number, key)
+            backUp(chat, number)
+        }
+
+        override fun pin(userId: String): Pin? {
+            follow(again = false)
+            return keys.pin(userId)
+        }
+
+        override fun savePin(userId: String, pin: Pin) {
+            keys.savePin(userId, pin)
+            sendPin(userId, pin)
+        }
+
+        override fun peer(chat: String): String? {
+            follow(again = false)
+            return keys.peer(chat)
+        }
+
+        override fun savePeer(chat: String, userId: String) = keys.savePeer(chat, userId)
+    }
+
+    private val server = object : KeyServer {
+        private val http = HttpKeyServer(send)
+
+        override fun read(chat: String, after: Long): ServerChat? = http.read(chat, after)?.also {
+            if (otherPerson(store, chat, userId, it.people) == null) people.remove(chat) else people[chat] = it.people
+        }
+
+        override fun step(chat: String, number: Long, step: NewStep) = http.step(chat, number, step)
+    }
+
+    private val chatSync = ChatSync(server, store, crypto.mls(identity),
+        OwnDevice(userId, identity.deviceId, identity.devicePublic, identity.certificate), crypto.verify) { at ->
+        val days = refreshDays()
+        at != null && days != null && now() - at > days * DAY
+    }
+
+    /** Publishes the account's encryption key, so that others can hand this person earlier keys, and the key package. */
+    fun publish() {
+        val public = base64(crypto.hpke.publicKey(encryptionSeed(identity.accountSecret)))
+        val certificate = crypto.sign(identity.accountSecret)(encryptionKeyClaim(userId, public))
+        send("PUT", "/api/keys/encryption",
+            JSONObject().put("accountKey", accountKey).put("publicKey", public).put("certificate", base64(certificate)).toString())
+        packages()
+    }
+
+    @Synchronized
+    private fun packages() = deviceKeys.publishPackage(identity).held
+
+    /** Catches this device up with a chat, then hands the other person the keys they lack (E2E-56). */
+    fun sync(chat: String): Sync {
+        val result = chatSync.sync(chat, packages())
+        if (result is Sync.Ready) {
+            if (result.changed.isNotEmpty()) changed.merge(chat, result.changed.toSet()) { a, b -> a + b }
+            // Keys the backup did not take when they were made.
+            for (number in 1..result.number) backUp(chat, number)
+            give(chat)
+        }
+        return result
+    }
+
+    fun news(chat: String) = ChatNews(changed.remove(chat).orEmpty().toList(), given.remove(chat).orEmpty().toList())
+
+    fun seal(chat: String, clientId: String, content: Content, replyTo: String?): Sealing {
+        val ready = when (val result = sync(chat)) {
+            is Sync.Ready -> result
+            Sync.NoAnswer -> return Sealing.Refused("network")
+            is Sync.Blocked, Sync.Refused -> return Sealing.Refused("chat_blocked")
+        }
+        val header = Header(chat, userId, clientId, replyTo.orEmpty(), ready.number, 0)
+        val sealed = sealMessage(ready.key, header, content, crypto.sign(identity.deviceSecret))
+        val ciphertext = base64(sealed.ciphertext)
+        val signature = base64(sealed.signature)
+        // Known already, so that the sent message is shown at once.
+        opened[Said(chat, userId, clientId, Envelope64(ready.number, identity.deviceId, ciphertext, signature, replyTo, 0))] =
+            Opened(content, false)
+        return Sealing.Done(ready.number, ciphertext, signature)
+    }
+
+    /** What is already known of a message, with no request and no disk: null when it has to be opened. */
+    fun peek(chat: String, sender: String, clientId: String, sealed: Envelope64): Opened? =
+        opened[Said(chat, sender, clientId, sealed)]?.takeIf { sealed.revision >= (revisions[Triple(chat, sender, clientId)] ?: 0) }
+
+    /** Null when it cannot be opened: no key for it here, or it is not what its sender signed. */
+    fun open(chat: String, sender: String, clientId: String, sealed: Envelope64): Opened? {
+        val said = Said(chat, sender, clientId, sealed)
+        val result = opened[said] ?: decrypt(said) ?: return null
+        if (!current(chat, sender, clientId, result.content, sealed.revision)) return null
+        see(chat, sender, clientId, result.content, sealed.revision)
+        revisions.merge(Triple(chat, sender, clientId), sealed.revision) { a, b -> maxOf(a, b) }
+        opened[said] = result
+        return result
+    }
+
+    private fun decrypt(said: Said): Opened? {
+        val (chat, sender, clientId, sealed) = said
+        val signer = deviceKey(chat, sender, sealed.device) ?: return null
+        val open = { key: ByteArray -> openSealed(key, signer, chat, sender, clientId, sealed, crypto.verify) }
+        val key = contentKey(chat, sealed.keyNumber) { open(it) != null } ?: return null
+        return open(key)
+    }
+
+    /** A revision lower than one seen is an old edit offered again (E2E-41); a sticker is never edited, nor edited into. */
+    private fun current(chat: String, sender: String, clientId: String, content: Content, revision: Int): Boolean {
+        val seen = keys.note("rev:$chat:$sender:$clientId")?.split(' ')
+        val newest = seen?.first()?.toIntOrNull() ?: 0
+        return revision >= newest && !(revision > 0 && (content is Content.Sticker || seen?.contains("s") == true))
+    }
+
+    /** Only what a later one is judged by is written down: an edit, and that it is a sticker. */
+    private fun see(chat: String, sender: String, clientId: String, content: Content, revision: Int) {
+        val name = "rev:$chat:$sender:$clientId"
+        val seen = keys.note(name)
+        val sticker = content is Content.Sticker
+        if (revision > (seen?.substringBefore(' ')?.toIntOrNull() ?: 0) || (sticker && seen == null)) {
+            keys.saveNote(name, if (sticker) "$revision s" else "$revision")
+        }
+    }
+
+    /** The sending device's key, as [signerOf] judges it, once the person has been read and met. */
+    private fun deviceKey(chat: String, sender: String, device: String): Signer? {
+        // Someone never met here is pinned first, by catching up.
+        if (store.pin(sender) == null) sync(chat)
+        for (look in 0 until 2) {
+            val person = people[chat]?.firstOrNull { it.id == sender }
+            if (person != null && person.devices.any { it.id == device }) {
+                return signerOf(person, device, store.pin(sender), accountKey.takeIf { sender == userId }, crypto.verify)
+            }
+            if (look == 0) server.read(chat, NO_STEPS)
+        }
+        return null
+    }
+
+    /** [fits]: whether a key opens what it is wanted for, which one handed over must do before it is kept (E2E-86). */
+    private fun contentKey(chat: String, number: Long, fits: (ByteArray) -> Boolean): ByteArray? {
+        keys.contentKey(chat, number)?.let { return it }
+        fromBackup(chat)
+        keys.contentKey(chat, number)?.let { return it }
+        take(chat, number, fits)?.let { return it }
+        sync(chat)
+        return keys.contentKey(chat, number)
+    }
+
+    /** Adds a key to the person's backup; one that could not be added is tried again at the next chance (E2E-32). */
+    private fun backUp(chat: String, number: Long) {
+        val mark = "saved:$chat:$number"
+        if (keys.note(mark) != null) return
+        val key = keys.contentKey(chat, number) ?: return
+        val row = JSONObject().put("conversation", chat).put("number", number)
+            .put("sealed", base64(sealRow(identity.backupKey, userId, chat, number, key)))
+        val body = JSONObject().put("accountKey", accountKey).put("keys", JSONArray().put(row))
+        if (send("POST", "/api/keys/content", body.toString()).ok) keys.saveNote(mark, "1")
+    }
+
+    /** The keys of this chat that the person's other devices have put in their backup. */
+    private fun fromBackup(chat: String) {
+        for (row in rows(send("GET", "/api/keys/content/${safe(chat)}", null), "keys")) {
+            val number = (row.opt("number") as? Number)?.toLong() ?: continue
+            if (keys.contentKey(chat, number) != null) continue
+            // One not sealed under this key is passed over.
+            val sealed = (row.opt("sealed") as? String)?.let(::unbase64) ?: continue
+            val key = openRow(identity.backupKey, userId, chat, number, sealed) ?: continue
+            keys.keep(chat, number, key)
+            keys.saveNote("saved:$chat:$number", "1")
+        }
+    }
+
+    /** Seals to the other person the keys they have no copy of. What is not sent is tried again next time. */
+    private fun give(chat: String) {
+        val person = people[chat]?.firstOrNull { it.id != userId } ?: return
+        val absent = "absent:$chat:${person.id}"
+        // Remembered, to say so once they have come and been given the keys.
+        if (person.accountKey == null) {
+            keys.saveNote(absent, "1")
+            return
+        }
+        if (person.lacks.isEmpty()) return
+        val recipient = givable(person, store.pin(person.id), crypto.verify) ?: return
+        // A device that joined since holds only the newer ones itself: the rest are in the person's backup.
+        if (person.lacks.any { keys.contentKey(chat, it) == null }) fromBackup(chat)
+        val handed = JSONArray()
+        for (number in person.lacks) {
+            if (handed.length() == AT_ONCE) break
+            val key = keys.contentKey(chat, number) ?: continue
+            val out = sealKey(crypto.hpke, recipient, HandedRow(chat, person.id, number), key, crypto.sign(identity.deviceSecret))
+            handed.put(JSONObject().put("number", number).put("sealed", base64(out.sealed)).put("signature", base64(out.signature)))
+        }
+        if (handed.length() == 0) return
+        val body = JSONObject().put("to", person.id).put("accountKey", person.accountKey).put("keys", handed)
+        if (send("POST", "/api/keys/handover/${safe(chat)}", body.toString()).ok && keys.note(absent) == "1") {
+            keys.saveNote(absent, "0")
+            given.merge(chat, setOf(person.id)) { a, b -> a + b }
+        }
+    }
+
+    /** The first key handed to this person for that number that [fits], kept; null: none does. */
+    private fun take(chat: String, number: Long, fits: (ByteArray) -> Boolean): ByteArray? {
+        for (row in rows(send("GET", "/api/keys/handover/${safe(chat)}", null), "keys")) {
+            if ((row.opt("number") as? Number)?.toLong() != number) continue
+            val from = row.opt("from") as? String ?: continue
+            val device = row.opt("device") as? String ?: continue
+            val sealed = (row.opt("sealed") as? String)?.let(::unbase64) ?: continue
+            val signature = (row.opt("signature") as? String)?.let(::unbase64) ?: continue
+            val signer = deviceKey(chat, from, device) ?: continue
+            val key = openKey(crypto.hpke, identity.accountSecret, HandedRow(chat, userId, number), HandedKey(sealed, signature),
+                signer.key, crypto.verify)
+            if (key == null || !fits(key)) continue
+            store.keep(chat, number, key)
+            return key
+        }
+        return null
+    }
+
+    /** Takes in what the person's other devices have kept of their pins; read before the first pin is used (E2E-60). */
+    @Synchronized
+    private fun follow(again: Boolean) {
+        if (followed && !again) return
+        val answer = send("GET", "/api/keys/pins", null)
+        if (!answer.ok) return
+        followed = true
+        for (row in rows(answer, "pins")) {
+            val about = row.opt("about") as? String ?: continue
+            val sealed = (row.opt("sealed") as? String)?.let(::unbase64) ?: continue
+            // Changed, or not sealed under this key: passed over.
+            val remote = openPin(identity.backupKey, userId, about, sealed) ?: continue
+            there[about] = sharedPin(remote)
+            keys.savePin(about, merge(keys.pin(about), remote))
+            // Who the other one of that chat is, as another of the person's devices first saw it (E2E-70).
+            val chat = remote.chat
+            if (chat != null && keys.peer(chat) == null) keys.savePeer(chat, about)
+        }
+    }
+
+    /** Sends what the server does not have yet; one not sent is tried again at the next chance. */
+    private fun sendPin(person: String, pin: Pin) {
+        val plain = sharedPin(pin)
+        // A row about oneself is worth keeping only for the keys had before.
+        if ((person == userId && pin.earlier.isEmpty()) || there[person] == plain) return
+        val body = JSONObject().put("accountKey", accountKey).put("sealed", base64(sealPin(identity.backupKey, userId, person, pin)))
+        if (send("PUT", "/api/keys/pins/${safe(person)}", body.toString()).ok) there[person] = plain
+    }
+
+    /** The other person of a chat as the server describes them now, with what this device has pinned of them; null: no answer. */
+    private fun otherOf(chat: String): String? {
+        val read = server.read(chat, NO_STEPS) ?: return null
+        // A mark made on another device since shows here.
+        follow(again = true)
+        val other = otherPerson(store, chat, userId, read.people) ?: return null
+        val (pin, change) = look(store.pin(other.id), other.accountKey)
+        if (pin != null) store.savePin(other.id, pin.copy(chat = chat))
+        // Seen here first, so the next catching up would find nothing new to say.
+        if (change == Change.CHANGED) changed.merge(chat, setOf(other.id)) { a, b -> a + b }
+        return other.id
+    }
+
+    private fun numberWith(id: String, key: String) = safetyNumber(Side(userId, accountKey), Side(id, key))
+
+    fun safety(chat: String): Safety? {
+        val other = otherOf(chat) ?: return null
+        val pin = store.pin(other) ?: return Safety(null, false, null)
+        return Safety(numberWith(other, pin.key), pin.verified, pin.waiting?.let { numberWith(other, it) })
+    }
+
+    /** Takes a verified person's changed key, the one whose number was shown (E2E-59). */
+    fun approve(chat: String, number: String) {
+        val other = otherOf(chat) ?: return
+        val pin = store.pin(other) ?: return
+        val waiting = pin.waiting ?: return
+        if (numberWith(other, waiting) == number) store.savePin(other, approve(pin))
+    }
+
+    private fun rows(answer: Answer, name: String): List<JSONObject> {
+        if (!answer.ok) return emptyList()
+        val all = try {
+            JSONObject(answer.body).optJSONArray(name)
+        } catch (_: JSONException) {
+            null
+        } ?: return emptyList()
+        return (0 until all.length()).mapNotNull(all::optJSONObject)
+    }
+
+    /** An id is a name, never more of a path. */
+    private fun safe(id: String) = id.filter { it.isLetterOrDigit() || it == '-' }
+}

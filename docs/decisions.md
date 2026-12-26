@@ -634,3 +634,6 @@ One line each: the decision, then the reason.
 - 2026-12-27: in the native app a video in a chat's list of pictures opens its message's card, so that it opens as videos do in the thread; a photo is placed under its window by dragging, two fingers or "Phóng to" and "Thu nhỏ".
 - 2026-12-27: the native app converts video with Android's own MediaCodec, OpenGL and MediaMuxer (no new library; Media3 Transformer was the other way), in the upload job; sound that is not AAC is not converted, so such a video goes as it is or is refused. A received video is streamed into memory, never written to the phone unless saved.
 - 2026-12-27: in the native app, turning notifications off in Settings counts as a refusal, so the chat list does not offer them again; turning them on there brings the offer back should the registration be lost later.
+- 2026-12-27 (H): the native app's words for phone notifications, the waiting reply and "Opens in the browser" are approved.
+- 2026-12-27: the native app's HPKE (X25519), for handing earlier keys on, is the MLS library's: Android has its own only from API 33.
+- 2026-12-27: the native app keeps opened words in memory only, and seals what waits to be sent, in every chat, under the chats' keys' Keystore key.

@@ -5,6 +5,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import androidx.core.database.sqlite.transaction
+import java.util.Base64
 import org.json.JSONObject
 
 /** What the app keeps of the chats it has read. It is one person's at a time. */
@@ -88,7 +89,9 @@ interface ThreadStore : ChatStore {
  * message quotes it, and what is deleted is overwritten in the file. [now] is the time that ends a disappearing message.
  * Blocks: never on the main thread.
  */
-class LocalCopies(context: Context, name: String = "chats.db", private val now: () -> Long = System::currentTimeMillis) :
+class LocalCopies(context: Context, name: String = "chats.db",
+    /** Seals what waits to be sent: the words of an encrypted chat are not written to the disk as they are (MSG-66). */
+    private val seal: Seal? = null, private val now: () -> Long = System::currentTimeMillis) :
     SQLiteOpenHelper(context, context.noBackupFilesDir.resolve(name).path, null, 3), PhoneStore {
 
     override fun onConfigure(db: SQLiteDatabase) {
@@ -240,18 +243,32 @@ class LocalCopies(context: Context, name: String = "chats.db", private val now: 
     override fun sent(chat: String, message: JSONObject) = write { db -> keep(db, chat, message, message.number("seq") ?: 0, deleted = false) }
 
     override fun outbox(): List<Pair<String, JSONObject>> = readableDatabase.rawQuery("SELECT chat, json FROM outbox ORDER BY rowid", null)
-        .use { rows -> buildList { while (rows.moveToNext()) add(rows.getString(0) to JSONObject(rows.getString(1))) } }
+        .use { rows -> buildList { while (rows.moveToNext()) revealed(rows.getString(1))?.let { add(rows.getString(0) to it) } } }
 
     override fun hold(chat: String, clientId: String, item: JSONObject) = write { db ->
-        db.execSQL("INSERT OR IGNORE INTO outbox (client, chat, json) VALUES (?, ?, ?)", arrayOf(clientId, chat, item.toString()))
+        db.execSQL("INSERT OR IGNORE INTO outbox (client, chat, json) VALUES (?, ?, ?)", arrayOf(clientId, chat, hidden(item)))
     }
 
     override fun note(clientId: String, item: JSONObject) = write { db ->
-        db.execSQL("UPDATE outbox SET json = ? WHERE client = ?", arrayOf(item.toString(), clientId))
+        db.execSQL("UPDATE outbox SET json = ? WHERE client = ?", arrayOf(hidden(item), clientId))
     }
 
     override fun drop(clientId: String) = write { db ->
         db.delete("outbox", "client = ?", arrayOf(clientId))
+    }
+
+    private fun hidden(item: JSONObject): String =
+        seal?.let { Base64.getEncoder().encodeToString(it.seal(item.toString().encodeToByteArray())) } ?: item.toString()
+
+    /** A row from before rows were sealed is read as it is; null for one that cannot be read. */
+    private fun revealed(kept: String): JSONObject? {
+        if (kept.startsWith("{")) return JSONObject(kept)
+        val clear = try {
+            seal?.open(Base64.getDecoder().decode(kept))
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+        return clear?.let { JSONObject(it.decodeToString()) }
     }
 
     /** Removes what has run out; done on every read, and by whoever keeps time while a chat is shown. */

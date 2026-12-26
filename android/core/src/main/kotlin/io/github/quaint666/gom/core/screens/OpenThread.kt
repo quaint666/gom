@@ -18,8 +18,10 @@ import org.json.JSONException
 import org.json.JSONObject
 
 /** The conversation on screen: its thread, how far the others have it, and a group's members. Blocks: never on the main thread. */
-class OpenThread(private val gom: Gom, val chat: String) {
+class OpenThread(private val gom: Gom, val chat: String, me: String) {
     val thread = ChatThread(chat, gom.chats) { gom.http.get(it) }
+    /** What its encrypted messages say. */
+    val words = OpenedWords(gom.e2e, me, chat)
 
     var state by mutableStateOf(ChatThread.State())
         private set

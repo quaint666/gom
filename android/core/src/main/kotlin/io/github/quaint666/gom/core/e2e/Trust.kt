@@ -10,8 +10,13 @@ import java.util.Base64
 /** A device as the server describes it; [keyPackage] is what others add it with while it is away. */
 class PublicDevice(val id: String, val publicKey: ByteArray, val certificate: ByteArray, val live: Boolean, val keyPackage: ByteArray?)
 
-/** A member of a chat as the server describes them; [accountKey] is null while they have set up none. */
-class ChatPerson(val id: String, val accountKey: String?, val retiredKeys: List<String>, val devices: List<PublicDevice>)
+/**
+ * A member of a chat as the server describes them; [accountKey] is null while they have set up none. [encryptionKey] is what
+ * earlier keys are sealed to, with the account key's signature over it (E2E-54); [lacks]: the chat's key numbers neither their
+ * backup nor a handover has for them.
+ */
+class ChatPerson(val id: String, val accountKey: String?, val retiredKeys: List<String>, val devices: List<PublicDevice>,
+    val encryptionKey: String? = null, val encryptionCertificate: String? = null, val lacks: List<Long> = emptyList())
 
 /**
  * What this device remembers of a person's account keys. [waiting]: a changed key not yet approved. [mark] counts the person's own

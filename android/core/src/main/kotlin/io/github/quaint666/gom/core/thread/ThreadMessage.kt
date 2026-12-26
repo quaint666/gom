@@ -1,5 +1,6 @@
 package io.github.quaint666.gom.core.thread
 
+import io.github.quaint666.gom.core.e2e.Envelope64
 import io.github.quaint666.gom.core.items
 import io.github.quaint666.gom.core.millis
 import io.github.quaint666.gom.core.number
@@ -10,7 +11,9 @@ import org.json.JSONObject
 enum class SendState { SENDING, QUEUED, FAILED }
 
 /** What a message quotes; with no [snippet] or sender the quoted message is not there for this person (MSG-12). */
-data class Quote(val id: String, val senderId: String?, val senderName: String?, val snippet: String?, val sticker: Boolean, val attachment: String?)
+data class Quote(val id: String, val senderId: String?, val senderName: String?, val snippet: String?, val sticker: Boolean, val attachment: String?,
+    /** The quoted message whole, when it is encrypted, with the id its sender gave it (E2E-42). */
+    val envelope: Envelope64? = null, val clientId: String? = null)
 
 /** One emoji on a message and who chose it, in the order they did. */
 data class Reaction(val emoji: String, val users: List<Pair<String, String>>)
@@ -49,8 +52,12 @@ data class ThreadMessage(
     val deleted: Boolean = false, val removed: Boolean = false, val editedAt: Long? = null, val reply: Quote? = null,
     val reactions: List<Reaction> = emptyList(), val attachments: List<Attached> = emptyList(), val notice: Notice? = null,
     val sticker: String? = null, val expiresAt: Long? = null, val mentions: List<String> = emptyList(), val mentionsAll: Boolean = false,
-    /** Encrypted: this app does not open it yet, and holds none of its words. */
+    /** Encrypted and not opened: there are no words to show. */
     val sealed: Boolean = false,
+    /** For an encrypted message, what the server holds of it; kept when it is opened. */
+    val envelope: Envelope64? = null,
+    /** Opened, from a sender only the server vouches for (E2E-63). */
+    val unchecked: Boolean = false,
     val state: SendState? = null,
     /** Why it has not gone: the server's code, where there is one. */
     val error: String? = null,
@@ -84,13 +91,15 @@ data class ThreadMessage(
                 mentions = json.optJSONArray("mentions")?.items()?.filterIsInstance<String>().orEmpty(),
                 mentionsAll = json.opt("mentionsAll") == true,
                 sealed = json.optJSONObject("sealed") != null,
+                envelope = json.optJSONObject("sealed")?.let(Envelope64::of),
             )
         }
 
         private fun quoteOf(reply: JSONObject): Quote? {
             val sender = reply.optJSONObject("sender")
             return Quote(reply.text("id") ?: return null, sender?.text("id"), sender?.text("displayName"), reply.text("snippet"),
-                reply.text("sticker") != null, reply.text("attachment"))
+                reply.text("sticker") != null, reply.text("attachment"), reply.optJSONObject("sealed")?.let(Envelope64::of),
+                reply.text("clientId"))
         }
 
         private fun reactionOf(reaction: JSONObject): Reaction? {

@@ -58,6 +58,8 @@ fun Words.say(failure: Failure, limits: Map<String, Any> = emptyMap()): String =
     "invalid_report" -> errors.invalidReport
     "report_limit" -> errors.reportLimit
     "chat_encrypted" -> errors.chatEncrypted
+    "chat_blocked" -> errors.chatBlocked
+    "keys_stale" -> errors.keysStale
     "not_friends" -> errors.notFriends
     "owner_only" -> errors.ownerOnly
     "empty_message" -> errors.emptyMessage

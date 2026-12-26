@@ -192,7 +192,9 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - MSG-62  [on: android] The app MUST show the chat list it last had at once, also with no connection, and MUST say when it is not connected, once that has lasted 1 second (PLT-17 then applies only when there is nothing kept to show). (H 2026-12-26)
 - MSG-63  [on: android] The list MUST keep its place when the person comes back from a conversation, and a new message MUST move its conversation up without moving what a person further down is reading. (H 2026-12-26)
 - MSG-67  [on: android] Leaving the app, the screen turning or Android ending the app MUST NOT lose the conversation open, what was typed, what a message answers, or the place being read. (H 2026-12-26)
+- MSG-68  [on: android] A message's words MUST NOT be offered to the keyboard for learning in an encrypted chat. (H 2026-12-26)
 - MSG-65  [on: android] Messages kept on the phone MUST be shown at once on opening a conversation, then brought up to date; a message taken back, removed or run out, or a conversation the person is no longer in, MUST leave the phone's copy when the app learns of it, and sign-out MUST remove every copy. (H 2026-12-26)
+- MSG-66  [on: android] A copy of an encrypted message MUST be kept only as the server holds it; its words MUST NOT be written to the disk. (H 2026-12-26)
 - MSG-64  [on: android] Pulling the list down MUST fetch it again (PLT-24's circle), in place: what is shown stays until the new list replaces it, and nothing typed is lost. (H 2026-12-26)
 
 ## DLV — Live delivery

@@ -33,6 +33,9 @@ fun phoneBackupCodes(context: Context, name: String = "backup-code"): BackupCode
 fun phoneKeys(context: Context, name: String = "e2e"): PhoneKeys =
     PhoneKeys(context.noBackupFilesDir.resolve(name), AesGcmSeal { keystoreKey(KEYS_KEY) })
 
+/** What seals the messages waiting to go, under the chats' keys' Android Keystore key (MSG-66). */
+fun phoneOutboxSeal(): Seal = AesGcmSeal { keystoreKey(KEYS_KEY) }
+
 /** The key that seals the cookies and a backup code. */
 private fun cookieKey(): SecretKey = keystoreKey(COOKIE_KEY)
 

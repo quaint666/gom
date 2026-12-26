@@ -86,6 +86,13 @@ class PhoneKeys(private val folder: File, private val seal: Seal) : ChatKeyStore
     @Synchronized
     fun contentKey(chat: String, number: Long): ByteArray? = get("key:$chat:$number")
 
+    /** Small things beside the keys (a key backed up, a revision seen), sealed as they are. */
+    @Synchronized
+    fun note(name: String): String? = get("note:$name")?.decodeToString()
+
+    @Synchronized
+    fun saveNote(name: String, value: String) = put("note:$name", value.encodeToByteArray())
+
     @Synchronized
     override fun pin(userId: String): Pin? = json("pin:$userId")?.let { pin ->
         val earlier = pin.getJSONArray("earlier")

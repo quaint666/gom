@@ -33,6 +33,18 @@ class LocalCopiesTest {
     private fun onDisk(words: String) = context.noBackupFilesDir.listFiles { found -> found.name.startsWith(name) }!!
         .any { words in it.readBytes().decodeToString() }
 
+    // Requirement: MSG-66
+    @Test
+    fun a_message_waiting_to_be_sent_is_not_readable_on_the_disk() {
+        val sealing = LocalCopies(context, name, testSeal()) { time }
+
+        sealing.hold("c", "k1", JSONObject().put("clientId", "k1").put("body", "dinner at seven"))
+
+        assertEquals("dinner at seven", sealing.outbox().single().second.getString("body"))
+        sealing.close()
+        assertFalse(onDisk("dinner at seven"))
+    }
+
     @Test
     fun messages_are_found_again_after_a_restart_oldest_first_and_never_twice() {
         copies.apply("c", listOf(event(2, "created", "m2", "second"), event(1, "created", "m1", "first")))

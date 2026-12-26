@@ -79,7 +79,9 @@ class HttpKeyServer(private val send: (method: String, path: String, json: Strin
     private fun person(json: JSONObject): ChatPerson {
         val devices = json.optJSONArray("devices")?.objects()?.map(::device).orEmpty()
         return ChatPerson(json.getString("id"), json.text("accountKey"),
-            json.optJSONArray("retiredKeys")?.objects()?.mapNotNull { it.text("publicKey") }.orEmpty(), devices)
+            json.optJSONArray("retiredKeys")?.objects()?.mapNotNull { it.text("publicKey") }.orEmpty(), devices,
+            json.text("encryptionKey"), json.text("encryptionCertificate"),
+            json.optJSONArray("lacks")?.items()?.filterIsInstance<Number>()?.map(Number::toLong).orEmpty())
     }
 
     private fun device(json: JSONObject) = PublicDevice(json.getString("id"), decode(json.getString("publicKey")),
