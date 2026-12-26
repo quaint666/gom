@@ -1,0 +1,685 @@
+{
+ "about": "Encrypted files and messages (docs/encryption.md §7): the bytes the web and the Android app must both make and read. Test-only keys and nonces. Hex unless said.",
+ "inputs": {
+  "fileKey": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+  "contentKey": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
+  "deviceSeed": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+  "messageNonce": "a0a1a2a3a4a5a6a7a8a9aaab",
+  "chat": "11111111-1111-4111-8111-111111111111",
+  "sender": "22222222-2222-4222-8222-222222222222",
+  "clientId": "33333333-3333-4333-8333-333333333333",
+  "messageId": "44444444-4444-4444-8444-444444444444",
+  "replyTo": "",
+  "keyNumber": 3
+ },
+ "blobPlain": "where a blob gives no plainText, byte i is i mod 251",
+ "blobs": [
+  {
+   "n": 9,
+   "plainText": "xin chào",
+   "length": 25,
+   "sealed": "6dbfd1dc279cf3be61c563e87c71f8260afaee8d7c7a56f04b",
+   "sha256": "22f069ed4668421077acae6e644abf164fad32de93010ccc839b2fbeedbadfaa"
+  },
+  {
+   "n": 65536,
+   "length": 65552,
+   "sha256": "102707798acb36a68ea1949a1a54f19968ce89dc01f4697aca6095efeca4a70a",
+   "last24": "b7b39248fe180891c9b3bba3e0ee01878898cc6419d7302d"
+  },
+  {
+   "n": 65537,
+   "length": 65569,
+   "sha256": "c90904db8bef3c2a818c4bb2e03474238942a38aab7956e49706b4f11b677243",
+   "last24": "7b499fee17f6f5719d5819fc393f78e355b94f25edaa3b6c"
+  }
+ ],
+ "devicePublic": "2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d",
+ "messageKey": "3fad469469ac642dcf39d4783028001cf652120e10456bf9f265e12435a10709",
+ "filesKey": "dc89d54079d09b4b7fc6a735bf1041923556d11c54c9ed08277cc3c2b8c0a08d",
+ "files": [
+  {
+   "id": "55555555-5555-4555-8555-555555555555",
+   "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+   "sha": "IvBp7UZoQhB3rK5uZEq/Fk+tMt6TAQzMg5svvu2636o=",
+   "n": 9,
+   "kind": "file",
+   "name": "a.pdf"
+  }
+ ],
+ "messages": [
+  {
+   "revision": 0,
+   "text": "",
+   "boxNonce": "b0b1b2b3b4b5b6b7b8b9babb",
+   "box": "b0b1b2b3b4b5b6b7b8b9babb147efd93036edb7d718d754c0078a7dbbbbcef95e2313e51fae92c33b527bb76154d148e4e33c86f71fe0a093d1c2f58a83f325e90329f99d522ae0107b925b0fcdaba68d7f4889975a7175be93ccdd0e481c0b49c39edcdc475bdc6376f9cc8c2b30272b455b8dc4f82266f1e492b87eee8863238be6556b5c5ba8970a27f6602bfab67700f5b9da829344006c16b65e77ef9f375c2d9cf3e3cc2cb281a7684c26c11f6a4f6252572f3d14516852a9481dfa4496b41531618e0dba351dc8ca40148bd89d6af73c80d14",
+   "plaintext": "{\"v\":1,\"text\":\"\",\"box\":\"sLGys7S1tre4ubq7FH79kwNu231xjXVMAHin27u875XiMT5R+uksM7Unu3YVTRSOTjPIb3H+Cgk9HC9YqD8yXpAyn5nVIq4BB7klsPzaumjX9IiZdacXW+k8zdDkgcC0nDntzcR1vcY3b5zIwrMCcrRVuNxPgiZvHkkrh+7ohjI4vmVWtcW6iXCif2YCv6tncA9bnagpNEAGwWtl537583XC2c8+PMLLKBp2hMJsEfak9iUlcvPRRRaFKpSB36RJa0FTFhjg26NR3IykAUi9idavc8gNFA==\"}",
+   "bound": "0000002431313131313131312d313131312d343131312d383131312d3131313131313131313131310000002432323232323232322d323232322d343232322d383232322d3232323232323232323232320000002433333333333333332d333333332d343333332d383333332d3333333333333333333333330000000000000001330000000130",
+   "ciphertext": "a0a1a2a3a4a5a6a7a8a9aaab1f0e1883a38f7a060ee83c14f601ae1858b5d54bfd58d50ffc2468722891e474b460ec1ee0282685cc423a46dcd6fce4e5d6638b60c67cc575705e962678248a2c2b36e749f3f56dbb9031c6623462b3323e4cab5d4d9587b700a7d6694e432dad5f9fe90a2aa7f920c0406f7e946cfd73124cf87610088a5a6e84eeffdb8f5ff79e93a175c7868e1e1017c03ff5e065b124bb04da9628bd102d61e9a0ea473aa506e631962fae7a88d10710c6d8b3c9c7cd5c8252492b0fe7961a3e877ad9e3fd597c54fa88e40bc79338ac42b5f6b6d005214c9500a6a3a6310d0c12ed575d900f255919a43eb06989e85fed1daa33a397ad2ff479a1157a3b186e54026b479cf25b9ebd2b59a3195e95b37622915fa149018dbc8e62fcf7ea3855aab49f37c92e83f76dabdf8b13de79e5233c773a7f979d125703f3170965e665e20459e4a3b1c710036eb354d246",
+   "signature": "52f1f461d4600a51ba9c6f49600bd13adeb6b93cdb21c1a3e66ac3d5520a61c297457f11094bd31c47197be93f6f09822ece0b69c8079dce859211c9b7f7810f"
+  },
+  {
+   "revision": 1,
+   "text": "đã sửa",
+   "boxNonce": "c0c1c2c3c4c5c6c7c8c9cacb",
+   "box": "c0c1c2c3c4c5c6c7c8c9cacb3388e95881f64fd9a94c81fe770aab8ea848c58b49f2e5ca93f32796d705a0aa296aff33f63fa9ff2966786d72704dfe9be0a14ed2ef01ae146d968b24779a38f46ea59a0ed38575b32e4322d3704ad2236c94d1634f2d9a297254b74c136c30df2bbefa06752cc0d9eca1c2dd920557af50197477b587d4eb629e96ebe71a41964b1651b07f749cd785e0c0dd5833b4dd23e5b823fb9a362fdb725109db8d87b512334d12c379034bb82fbe1bdadf58be930e110ce0ad9783165dd822f40caed8098a514661b8cf539e",
+   "plaintext": "{\"v\":1,\"text\":\"đã sửa\",\"box\":\"wMHCw8TFxsfIycrLM4jpWIH2T9mpTIH+dwqrjqhIxYtJ8uXKk/MnltcFoKopav8z9j+p/ylmeG1ycE3+m+ChTtLvAa4UbZaLJHeaOPRupZoO04V1sy5DItNwStIjbJTRY08tmilyVLdME2ww3yu++gZ1LMDZ7KHC3ZIFV69QGXR3tYfU62KeluvnGkGWSxZRsH90nNeF4MDdWDO03SPluCP7mjYv23JRCduNh7USM00Sw3kDS7gvvhva31i+kw4RDOCtl4MWXdgi9Ayu2AmKUUZhuM9Tng==\"}",
+   "bound": "0000002431313131313131312d313131312d343131312d383131312d3131313131313131313131310000002432323232323232322d323232322d343232322d383232322d3232323232323232323232320000002433333333333333332d333333332d343333332d383333332d3333333333333333333333330000000000000001330000000131",
+   "ciphertext": "a0a1a2a3a4a5a6a7a8a9aaab1f0e1883a38f7a060ee83c14f601aefee5541404f69b5480ee4a032939c9cf67fa30fe67dd09208ade4c750cd1e8cbf2a5a91fc760ee7dc17c0a63c1793f05fb53350af975d5aa4ef8ac22ec5b490fa81f467ed24471aabc802c98d4640d6a70d642cdba6919b1d93de91d51179d4ec12e0c4f857c0968bc542faee3b8de9764e3bfb3b129efa084280404c20791bb699d718c1688b122f9301e5ce993e377418737e632cc6eb95a93da1c1fc1e7a4adc5f417ab400b5a1ef5cc3d01ab0bd9c7dd70063ac5a3e46a8aa128c279dec186d0624e3da853beb8b31e73053bdb63558418175657c3249239fceb27914aa534dec4a657f458981a614e05366539130793c67991f10c64f82f7b88d11423872a817d01f8e8ce46dee0bb4d3085f79e27cf4a89ea1d96cad41fdc48b82d312f0d65dac81d7c099b7f71705205d61f382adeedf1c7b6dc53981d1ade6a9691273287250605",
+   "signature": "1b18b3f30a68f1ba476fb706629a2bb759f1f150eac914dba9b99fccfc54774b138779e05b9e65c12f683237b8645ec029d4c88f7d5cd1235669d9bc9681d80d"
+  }
+ ],
+ "reaction": {
+  "emoji": "👍",
+  "key": "b2b79046e683532a834b8f95a67267a77beb5cc6e399cd5fc00a97d32b9ee3e3",
+  "sealed": "a0a1a2a3a4a5a6a7a8a9aaab14c6a55041f9dd560c97f5df07f84745ce55271b7eb3f02b802729df18034dba",
+  "signature": "8f14eb30ed8ff73fe954e0ecaaf52e7aa844d5cf6b7bb4b83409ef8727c736798adf6349954e1a1911d7db2cde15275e09199fc8b7b6ba0cdf76c4433548e406"
+ },
+ "memberList": {
+  "base": 0,
+  "people": [
+   {
+    "id": "11111111-1111-4111-8111-111111111111",
+    "accountKey": "606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f",
+    "first": 1
+   },
+   {
+    "id": "22222222-2222-4222-8222-222222222222",
+    "accountKey": "",
+    "first": 4
+   }
+  ],
+  "bytes": "010000000000021111111111114111811111111111111120606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f00000001222222222222422282222222222222220000000004"
+ },
+ "reader": {
+  "limits": {
+   "attachments": 3,
+   "imageBytes": 1000,
+   "videoBytes": 2000,
+   "fileBytes": 500,
+   "posterBytes": 100
+  },
+  "cases": [
+   {
+    "says": "every known value is kept",
+    "given": [
+     {
+      "id": "00000001-0000-4000-8000-000000000000",
+      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "n": 2000,
+      "kind": "video",
+      "name": "v.mp4",
+      "w": 640,
+      "h": 480,
+      "ms": 1500,
+      "t": {
+       "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+       "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+       "n": 100
+      }
+     }
+    ],
+    "read": [
+     {
+      "id": "00000001-0000-4000-8000-000000000000",
+      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "n": 2000,
+      "kind": "video",
+      "name": "v.mp4",
+      "w": 640,
+      "h": 480,
+      "ms": 1500,
+      "t": {
+       "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+       "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+       "n": 100
+      }
+     }
+    ]
+   },
+   {
+    "says": "a moving picture",
+    "given": [
+     {
+      "id": "00000001-0000-4000-8000-000000000000",
+      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "n": 10,
+      "kind": "image",
+      "name": "g.gif",
+      "anim": true,
+      "w": 1,
+      "h": 2147483647
+     }
+    ],
+    "read": [
+     {
+      "id": "00000001-0000-4000-8000-000000000000",
+      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "n": 10,
+      "kind": "image",
+      "name": "g.gif",
+      "anim": true,
+      "w": 1,
+      "h": 2147483647
+     }
+    ]
+   },
+   {
+    "says": "unknown values are dropped",
+    "given": [
+     {
+      "id": "00000001-0000-4000-8000-000000000000",
+      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "n": 10,
+      "kind": "file",
+      "name": "a.pdf",
+      "type": "text/html",
+      "url": "x",
+      "t": {
+       "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+       "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+       "n": 100,
+       "x": 1
+      }
+     }
+    ],
+    "read": [
+     {
+      "id": "00000001-0000-4000-8000-000000000000",
+      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "n": 10,
+      "kind": "file",
+      "name": "a.pdf",
+      "t": {
+       "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+       "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+       "n": 100
+      }
+     }
+    ]
+   },
+   {
+    "says": "not a list",
+    "given": {
+     "0": {
+      "id": "00000001-0000-4000-8000-000000000000",
+      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "n": 10,
+      "kind": "file",
+      "name": "a.pdf"
+     }
+    },
+    "read": null
+   },
+   {
+    "says": "a string",
+    "given": "a.pdf",
+    "read": null
+   },
+   {
+    "says": "entries that are not files",
+    "given": [
+     null,
+     1,
+     "x",
+     [],
+     {
+      "id": "00000002-0000-4000-8000-000000000000",
+      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "n": 10,
+      "kind": "file",
+      "name": "a.pdf"
+     }
+    ],
+    "read": [
+     {
+      "id": "00000002-0000-4000-8000-000000000000",
+      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "n": 10,
+      "kind": "file",
+      "name": "a.pdf"
+     }
+    ]
+   },
+   {
+    "says": "no id",
+    "given": [
+     {
+      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "n": 10,
+      "kind": "file",
+      "name": "a.pdf"
+     }
+    ],
+    "read": []
+   },
+   {
+    "says": "an id that is not one",
+    "given": [
+     {
+      "id": "../x",
+      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "n": 10,
+      "kind": "file",
+      "name": "a.pdf"
+     },
+     {
+      "id": "0000000A-0000-4000-8000-000000000000",
+      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "n": 10,
+      "kind": "file",
+      "name": "a.pdf"
+     }
+    ],
+    "read": []
+   },
+   {
+    "says": "no key, a short key, a key that is not base64",
+    "given": [
+     {
+      "id": "00000001-0000-4000-8000-000000000000",
+      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "n": 10,
+      "kind": "file",
+      "name": "a.pdf"
+     },
+     {
+      "id": "00000001-0000-4000-8000-000000000000",
+      "k": "AAECAwQFBgcICQoLDA0O",
+      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "n": 10,
+      "kind": "file",
+      "name": "a.pdf"
+     },
+     {
+      "id": "00000001-0000-4000-8000-000000000000",
+      "k": "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!=",
+      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "n": 10,
+      "kind": "file",
+      "name": "a.pdf"
+     }
+    ],
+    "read": []
+   },
+   {
+    "says": "no hash",
+    "given": [
+     {
+      "id": "00000001-0000-4000-8000-000000000000",
+      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "n": 10,
+      "kind": "file",
+      "name": "a.pdf"
+     },
+     {
+      "id": "00000001-0000-4000-8000-000000000000",
+      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "sha": 1,
+      "n": 10,
+      "kind": "file",
+      "name": "a.pdf"
+     }
+    ],
+    "read": []
+   },
+   {
+    "says": "no length, none, a part of one, a string",
+    "given": [
+     {
+      "id": "00000001-0000-4000-8000-000000000000",
+      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "kind": "file",
+      "name": "a.pdf"
+     },
+     {
+      "id": "00000001-0000-4000-8000-000000000000",
+      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "n": 0,
+      "kind": "file",
+      "name": "a.pdf"
+     },
+     {
+      "id": "00000001-0000-4000-8000-000000000000",
+      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "n": 1.5,
+      "kind": "file",
+      "name": "a.pdf"
+     },
+     {
+      "id": "00000001-0000-4000-8000-000000000000",
+      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "n": "10",
+      "kind": "file",
+      "name": "a.pdf"
+     },
+     {
+      "id": "00000001-0000-4000-8000-000000000000",
+      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "n": -1,
+      "kind": "file",
+      "name": "a.pdf"
+     }
+    ],
+    "read": []
+   },
+   {
+    "says": "each kind has its own limit",
+    "given": [
+     {
+      "id": "00000001-0000-4000-8000-000000000000",
+      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "n": 501,
+      "kind": "file",
+      "name": "a.pdf"
+     },
+     {
+      "id": "00000002-0000-4000-8000-000000000000",
+      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "n": 1001,
+      "kind": "image",
+      "name": "a.pdf"
+     },
+     {
+      "id": "00000003-0000-4000-8000-000000000000",
+      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "n": 2001,
+      "kind": "video",
+      "name": "a.pdf"
+     }
+    ],
+    "read": []
+   },
+   {
+    "says": "at the limit of its kind",
+    "given": [
+     {
+      "id": "00000001-0000-4000-8000-000000000000",
+      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "n": 500,
+      "kind": "file",
+      "name": "a.pdf"
+     },
+     {
+      "id": "00000002-0000-4000-8000-000000000000",
+      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "n": 1000,
+      "kind": "image",
+      "name": "a.pdf"
+     }
+    ],
+    "read": [
+     {
+      "id": "00000001-0000-4000-8000-000000000000",
+      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "n": 500,
+      "kind": "file",
+      "name": "a.pdf"
+     },
+     {
+      "id": "00000002-0000-4000-8000-000000000000",
+      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "n": 1000,
+      "kind": "image",
+      "name": "a.pdf"
+     }
+    ]
+   },
+   {
+    "says": "an unknown kind, and no name",
+    "given": [
+     {
+      "id": "00000001-0000-4000-8000-000000000000",
+      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "n": 10,
+      "kind": "sticker",
+      "name": "a.pdf"
+     },
+     {
+      "id": "00000001-0000-4000-8000-000000000000",
+      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "n": 10,
+      "kind": "file"
+     },
+     {
+      "id": "00000001-0000-4000-8000-000000000000",
+      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "n": 10,
+      "kind": "file",
+      "name": 1
+     }
+    ],
+    "read": []
+   },
+   {
+    "says": "wrong optional values are left out",
+    "given": [
+     {
+      "id": "00000001-0000-4000-8000-000000000000",
+      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "n": 10,
+      "kind": "file",
+      "name": "a.pdf",
+      "w": 0,
+      "h": -1,
+      "ms": 1.5,
+      "anim": "yes",
+      "t": {
+       "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+       "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+       "n": 101
+      }
+     }
+    ],
+    "read": [
+     {
+      "id": "00000001-0000-4000-8000-000000000000",
+      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "n": 10,
+      "kind": "file",
+      "name": "a.pdf"
+     }
+    ]
+   },
+   {
+    "says": "a width past 32 bits, a small version that is not one",
+    "given": [
+     {
+      "id": "00000001-0000-4000-8000-000000000000",
+      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "n": 10,
+      "kind": "file",
+      "name": "a.pdf",
+      "w": 2147483648,
+      "anim": false,
+      "t": "x"
+     }
+    ],
+    "read": [
+     {
+      "id": "00000001-0000-4000-8000-000000000000",
+      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "n": 10,
+      "kind": "file",
+      "name": "a.pdf"
+     }
+    ]
+   },
+   {
+    "says": "the same id twice",
+    "given": [
+     {
+      "id": "00000001-0000-4000-8000-000000000000",
+      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "n": 10,
+      "kind": "file",
+      "name": "first"
+     },
+     {
+      "id": "00000001-0000-4000-8000-000000000000",
+      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "n": 10,
+      "kind": "file",
+      "name": "second"
+     }
+    ],
+    "read": [
+     {
+      "id": "00000001-0000-4000-8000-000000000000",
+      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "n": 10,
+      "kind": "file",
+      "name": "first"
+     }
+    ]
+   },
+   {
+    "says": "no more than a message may carry",
+    "given": [
+     {
+      "id": "00000001-0000-4000-8000-000000000000",
+      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "n": 10,
+      "kind": "file",
+      "name": "a.pdf"
+     },
+     {
+      "id": "00000002-0000-4000-8000-000000000000",
+      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "n": 10,
+      "kind": "file",
+      "name": "a.pdf"
+     },
+     {
+      "id": "00000003-0000-4000-8000-000000000000",
+      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "n": 10,
+      "kind": "file",
+      "name": "a.pdf"
+     },
+     {
+      "id": "00000004-0000-4000-8000-000000000000",
+      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "n": 10,
+      "kind": "file",
+      "name": "a.pdf"
+     }
+    ],
+    "read": [
+     {
+      "id": "00000001-0000-4000-8000-000000000000",
+      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "n": 10,
+      "kind": "file",
+      "name": "a.pdf"
+     },
+     {
+      "id": "00000002-0000-4000-8000-000000000000",
+      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "n": 10,
+      "kind": "file",
+      "name": "a.pdf"
+     },
+     {
+      "id": "00000003-0000-4000-8000-000000000000",
+      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "n": 10,
+      "kind": "file",
+      "name": "a.pdf"
+     }
+    ]
+   }
+  ]
+ },
+ "names": [
+  [
+   "../../etc/passwd",
+   "passwd"
+  ],
+  [
+   "C:\\Users\\x\\ảnh.png",
+   "ảnh.png"
+  ],
+  [
+   "photo‮gpj.exe",
+   "photogpj.exe"
+  ],
+  [
+   "a\u0000b\nc​.txt",
+   "abc.txt"
+  ],
+  [
+   "  ..hidden..  ",
+   "hidden"
+  ],
+  [
+   "...",
+   ""
+  ],
+  [
+   "",
+   ""
+  ],
+  [
+   "a/",
+   ""
+  ],
+  [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.pdf",
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.pdf"
+  ],
+  [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  ],
+  [
+   "x.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "x.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  ],
+  [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé́.txt",
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.txt"
+  ]
+ ]
+}
