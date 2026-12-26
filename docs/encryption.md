@@ -299,7 +299,16 @@ anyone coming or going since the last step; a device or person missing from them
 welcomes made after they joined. Each of their devices is marked `wanted`: in use, its session used within
 `Encryption__UnusedDeviceDays` (30), at most 5 a person, those in the keys first and then the latest used; a key package is given only
 for a wanted device not yet in the keys. `stepAt` is when the newest step was made, for the refresh after 7 days. A sealed message's
-mentions and "@all" travel beside it, and its notification offers no Reply. Starting a stuck group again is not built yet.
+mentions and "@all" travel beside it, and its notification offers no Reply.
+
+**Starting the keys again (server, 2026-12-26; no client does yet).** One bad step (junk from a member's device) would otherwise
+stop a chat for good: nobody can follow it, and the server cannot tell. A step with `restart: true` is a new MLS group of the
+restarting device alone: the next number, no commit, no welcome, `devices` that one device; numbers carry on, so earlier messages
+stay readable. In a one-to-one chat either friend may send it. In a group, a current member whom the newest step lists, or whom a
+step has listed since they joined (`conversation_members.listed`), so that a bad step dropping everyone from the list does not lock
+them out; with no such member left, any current member. `people` names only those. A read gives `restart` (`{number, device}`, the
+newest after the caller joined) and marks the step; a welcome from before it is not given. The suite may change with it. Whether to
+take it is each device's to check. Two at once: the server takes one.
 
 **A group's history on the server (2026-12-26; no client uses it yet).**
 

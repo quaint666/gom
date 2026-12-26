@@ -626,6 +626,12 @@ namespace Gom.Web.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("last_read_seq");
 
+                    b.Property<bool>("Listed")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("listed");
+
                     b.Property<bool>("MarkedUnread")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -1185,6 +1191,12 @@ namespace Gom.Web.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("device_id");
 
+                    b.Property<bool>("Restart")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("restart");
+
                     b.Property<byte[]>("Welcome")
                         .HasColumnType("bytea")
                         .HasColumnName("welcome");
@@ -1194,7 +1206,7 @@ namespace Gom.Web.Migrations
 
                     b.ToTable("key_steps", null, t =>
                         {
-                            t.HasCheckConstraint("ck_key_steps_commit", "number > 0 AND (number = 1) = (commit IS NULL)");
+                            t.HasCheckConstraint("ck_key_steps_commit", "number > 0 AND (number = 1 OR restart) = (commit IS NULL)");
                         });
                 });
 
