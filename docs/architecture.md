@@ -713,7 +713,9 @@ flowchart LR
   write and delete. `PROD_TAG` and `PROD_APP_DIGEST` say what production runs, and the check fails without them. It drives
   sign-in, a page, the WebSocket, messages, requests to join, joining by an invite, a group with a file and a reaction, and a
   notification subscription, so a change that breaks something else for the previous
-  version is not caught. To run it again for an image already published, start `images` by hand with its tag.
+  version is not caught. To run it again for an image already published, start `images` by hand with its tag. A second script
+  (`.github/upgrade-encryption-test.sh`, on a database of its own) switches encryption on after the upgrade, stores keys and
+  encrypted messages, and compares them row by row over a restart, a rollback and the upgrade again.
 - **The image scan** (Trivy, pinned by version and digest in `.github/pins/Dockerfile`) stops the build on a HIGH or CRITICAL
   finding that has a fix, so a newly published one can stop a build that changed no code. Fix it where possible; otherwise add it
   to `.trivyignore.yaml` with a statement and an `expired_at` date, after which it stops the build again. The `scan`

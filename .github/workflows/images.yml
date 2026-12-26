@@ -164,6 +164,12 @@ jobs:
           PROD_APP_DIGEST: ${{ vars.PROD_APP_DIGEST }}
         run: .github/upgrade-test.sh
 
+      - name: Encryption switched on survives an upgrade, a restart and a rollback
+        env:
+          PROD_TAG: ${{ vars.PROD_TAG }}
+          PROD_APP_DIGEST: ${{ vars.PROD_APP_DIGEST }}
+        run: .github/upgrade-encryption-test.sh
+
       - name: Log in and push the image (main only)
         if: github.ref == 'refs/heads/main'
         env:
@@ -220,3 +226,9 @@ jobs:
           PROD_TAG: ${{ vars.PROD_TAG }}
           PROD_APP_DIGEST: ${{ vars.PROD_APP_DIGEST }}
         run: .github/upgrade-test.sh
+
+      - name: Encryption switched on survives that build's upgrade, restart and rollback
+        env:
+          PROD_TAG: ${{ vars.PROD_TAG }}
+          PROD_APP_DIGEST: ${{ vars.PROD_APP_DIGEST }}
+        run: .github/upgrade-encryption-test.sh
