@@ -1,0 +1,145 @@
+package io.github.quaint666.gom.core.thread
+
+import io.github.quaint666.gom.core.Answer
+import io.github.quaint666.gom.core.OutboxStore
+import io.github.quaint666.gom.core.live.FakeTimers
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+/** Messages on their way. */
+class OutboxTest {
+    private class Store : OutboxStore {
+        val held = LinkedHashMap<String, Pair<String, String>>()
+        override fun outbox() = held.values.map { it.first to JSONObject(it.second) }
+        override fun hold(chat: String, clientId: String, item: JSONObject) { held[clientId] = chat to item.toString() }
+        override fun note(clientId: String, item: JSONObject) { held[clientId]?.let { held[clientId] = it.first to item.toString() } }
+        override fun drop(clientId: String) { held.remove(clientId) }
+    }
+
+    private val store = Store()
+    private val timers = FakeTimers()
+    /** What was posted, as "chat body clientId". */
+    private val posted = mutableListOf<String>()
+    private var answers: (String) -> Answer = { ok(it) }
+    private val taken = mutableListOf<String>()
+    private var ids = 0
+
+    private fun ok(body: String) = Answer(200, JSONObject().put("id", "s${posted.size}").put("seq", posted.size).put("body", body).toString())
+
+    private fun outbox() = Outbox("u1", "Minh", store, timers, { chat, json ->
+        val message = JSONObject(json)
+        posted.add("$chat ${message.getString("body")} ${message.getString("clientId")}")
+        answers(message.getString("body"))
+    }, { _, message -> taken.add(message.getString("body")) }, {}, { "k${++ids}" }, { 1_000L })
+
+    private val outbox = outbox().also { it.resume() }
+
+    private fun states() = outbox.pending("c").map { "${it.body} ${it.state}" }
+
+    // Requirement: MSG-7
+    @Test
+    fun with_no_connection_messages_wait_and_then_go_one_at_a_time_in_the_order_written() {
+        answers = { Answer(0, "") }
+        outbox.post("c", "first")
+        outbox.post("c", "second")
+        assertEquals(listOf("first QUEUED", "second QUEUED"), states())
+        assertEquals(listOf("c first k1", "c first k1"), posted)
+
+        answers = { ok(it) }
+        timers.pass(2_000)
+
+        assertEquals(listOf("first", "second"), taken)
+        assertEquals(emptyList<String>(), states())
+        assertEquals(0, store.held.size)
+    }
+
+    // Requirement: MSG-7
+    @Test
+    fun a_waiting_message_is_tried_again_after_longer_and_longer_waits() {
+        answers = { Answer(0, "") }
+        outbox.post("c", "hello")
+
+        timers.pass(999)
+        assertEquals(1, posted.size)
+        timers.pass(1)
+        assertEquals(2, posted.size)
+        timers.pass(1_999)
+        assertEquals(2, posted.size)
+        timers.pass(1)
+        assertEquals(3, posted.size)
+    }
+
+    // Requirement: MSG-7, MSG-8
+    @Test
+    fun one_refused_for_good_fails_with_the_reason_and_the_next_still_goes() {
+        answers = { Answer(0, "") }
+        outbox.post("c", "bad")
+        outbox.post("c", "good")
+
+        answers = { if (it == "bad") Answer(400, """{"error":"invalid_message"}""") else ok(it) }
+        outbox.resume()
+
+        assertEquals(listOf("bad FAILED"), states())
+        assertEquals("invalid_message", outbox.pending("c").single().error)
+        assertEquals(listOf("good"), taken)
+    }
+
+    // Requirement: MSG-8, MSG-2
+    @Test
+    fun send_again_uses_the_same_id_and_delete_takes_it_away() {
+        answers = { Answer(400, """{"error":"invalid_message"}""") }
+        outbox.post("c", "words")
+
+        answers = { ok(it) }
+        outbox.retry("k1")
+
+        assertEquals(listOf("c words k1", "c words k1"), posted)
+        answers = { Answer(400, """{"error":"invalid_message"}""") }
+        outbox.post("c", "other")
+        outbox.drop("k2")
+        assertEquals(0, store.held.size)
+    }
+
+    // Requirement: MSG-9, DLV-14
+    @Test
+    fun what_was_not_sent_is_there_after_the_app_ends_and_goes_once_it_is_in_front_again() {
+        answers = { Answer(0, "") }
+        outbox.post("c", "kept")
+
+        answers = { ok(it) }
+        val again = outbox()
+        again.restore()
+        assertEquals(listOf("kept"), again.pending("c").map { it.body })
+        assertEquals(emptyList<String>(), taken)
+
+        again.resume()
+
+        assertEquals(listOf("kept"), taken)
+        assertEquals("c kept k1", posted.last())
+    }
+
+    // Requirement: DLV-14
+    @Test
+    fun nothing_is_sent_while_the_app_is_not_in_front() {
+        outbox.pause()
+
+        outbox.post("c", "later")
+        timers.pass(60_000)
+
+        assertEquals(emptyList<String>(), posted)
+        assertEquals(listOf("later QUEUED"), states())
+    }
+
+    // Requirement: MSG-7
+    @Test
+    fun a_server_that_keeps_failing_is_given_up_on_after_five_tries() {
+        answers = { Answer(500, "") }
+        outbox.post("c", "words")
+
+        timers.pass(60_000)
+
+        assertEquals(5, posted.size)
+        assertEquals(listOf("words FAILED"), states())
+    }
+}

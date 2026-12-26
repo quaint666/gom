@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -45,11 +46,18 @@ import io.github.quaint666.gom.core.live.dial
 import io.github.quaint666.gom.core.live.watchNetwork
 import io.github.quaint666.gom.core.number
 import io.github.quaint666.gom.core.say
+import io.github.quaint666.gom.core.thread.Outbox
+import io.github.quaint666.gom.core.thread.Quote
 import io.github.quaint666.gom.core.thread.Reporting
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONException
+import org.json.JSONObject
 
 private const val GEAR = "M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1 -2.8 2.8l-.1-.1a1.7 1.7 0 0 0 -1.8 -.3 1.7 1.7 0 0 0 -1 1.5V21" +
     "a2 2 0 1 1 -4 0v-.1a1.7 1.7 0 0 0 -1.1 -1.5 1.7 1.7 0 0 0 -1.8 .3l-.1.1a2 2 0 1 1 -2.8 -2.8l.1-.1a1.7 1.7 0 0 0 .3 -1.8 1.7 1.7 0 0 0 -1.5 -1H3" +
@@ -74,16 +82,82 @@ internal fun lasting(on: Boolean): Boolean {
 /** How often the times of the rows are looked at again, and a mute that has run out ends. */
 private const val CLOCK_MS = 30_000L
 
+/** Whether a frame says that the cards about the account are to be looked at again. */
+private fun isAccountNews(text: String): Boolean = try {
+    JSONObject(text).opt("t") == "notices"
+} catch (_: JSONException) {
+    false
+}
+
 /** The socket and the list it feeds, one pair for as long as the person's chats are on screen. */
 private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
     private val timers = PhoneTimers()
+    /** How often the server has said there is news of the account. */
+    var news by mutableIntStateOf(0)
+        private set
+
     val reporting = Reporting { path, body -> gom.http.send("POST", path, body).ok }
     /** The conversation on screen, which the socket's frames also go to. */
     @Volatile
     var thread: OpenThread? = null
         private set
 
-    fun show(chat: String): OpenThread = thread?.takeIf { it.chat == chat } ?: OpenThread(gom, chat).also { thread = it }
+    /** A conversation as it is opened: read afresh each time. */
+    fun show(chat: String): OpenThread = OpenThread(gom, chat).also {
+        it.pending = outbox.pending(chat)
+        thread = it
+    }
+
+    private val retries = PhoneTimers()
+    private val work = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    /** One at a time, so that messages are kept in the order they were written. */
+    private val kept = Dispatchers.IO.limitedParallelism(1)
+    val outbox: Outbox = Outbox(me.id, me.displayName, gom.chats, retries,
+        { chat, body -> gom.http.send("POST", "/api/conversations/${chat.filter { it.isLetterOrDigit() || it == '-' }}/messages", body) },
+        sent = ::sent, changed = ::waiting)
+
+    fun send(chat: String, body: String, reply: Quote?) {
+        work.launch(kept) {
+            val flush = outbox.hold(chat, body, reply)
+            work.launch { flush() }
+        }
+    }
+
+    fun retry(clientId: String) {
+        work.launch { outbox.retry(clientId) }
+    }
+
+    fun discard(clientId: String) {
+        work.launch { outbox.drop(clientId) }
+    }
+
+    /** The server took a message: into the phone's copies and the list, as if the socket had told of it. */
+    private fun sent(chat: String, message: JSONObject) {
+        gom.chats.sent(chat, message)
+        val number = message.opt("seq") ?: return
+        take(JSONObject().put("t", "event").put("c", chat)
+            .put("event", JSONObject().put("seq", number).put("kind", "created").put("message", message)).toString())
+    }
+
+    private fun waiting(chat: String) {
+        val open = thread?.takeIf { it.chat == chat } ?: return
+        open.thread.reread()
+        open.pending = outbox.pending(chat)
+    }
+
+    private fun take(text: String) {
+        list.frame(text)
+        thread?.frame(text)
+        heard(text)
+    }
+
+    /** The server has a message of yours, however this phone hears of it: it is not unsent any more. */
+    private fun heard(text: String) {
+        val frame = try { JSONObject(text) } catch (_: JSONException) { return }
+        val events = frame.optJSONArray("events")?.let { all -> (0 until all.length()).mapNotNull(all::optJSONObject) }
+            ?: listOfNotNull(frame.optJSONObject("event"))
+        for (event in events) (event.optJSONObject("message")?.opt("clientId") as? String)?.let(outbox::drop)
+    }
     val list: ChatList = ChatList(me.id, gom.chats, { gom.http.get("/api/conversations") }, timers, { live.send(it) },
         { gom.client.kept()?.limits?.number("listPreviewChars") ?: 0 })
     val live: Live = Live(gom.http.dial(), timers, object : LiveListener {
@@ -97,11 +171,13 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
             thread?.takeIf { it.thread.state.failure != null && !it.thread.state.fetched }?.let { open ->
                 open.thread.load(list.state.chats?.firstOrNull { it.id == open.chat }?.lastSeq ?: 0)
             }
+            // What was written with no connection goes out now, while the app is in front (DLV-14).
+            work.launch { outbox.resume() }
         }
 
         override fun frame(text: String) {
-            list.frame(text)
-            thread?.frame(text)
+            if (isAccountNews(text)) news++
+            take(text)
         }
 
         override fun lost() = list.lost()
@@ -113,6 +189,9 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
     })
 
     override fun close() {
+        outbox.pause()
+        work.cancel()
+        retries.close()
         list.close()
         live.stop()
         timers.close()
@@ -120,8 +199,7 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
 }
 
 /**
- * What a signed-in member sees: their chats, a conversation opened from them, and Settings, which has only signing out until it
- * is built. [ended]: the server no longer takes the sign-in, or this app.
+ * What a signed-in member sees: their chats, a conversation opened from them, and Settings. [ended]: the server no longer takes the sign-in, or this app.
  */
 @Composable
 fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, ended: () -> Unit) {
@@ -132,6 +210,8 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
     var state by remember(list) { mutableStateOf(ChatList.State()) }
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     var settings by rememberSaveable { mutableStateOf(false) }
+    // Set when a new sign-in was answered "Not me": Settings then opens at the password.
+    var notMe by rememberSaveable { mutableStateOf(false) }
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     val tab = rememberListTab()
 
@@ -143,6 +223,7 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
     val app = LocalContext.current.applicationContext
     LifecycleStartEffect(chats) {
         val started = scope.launch(Dispatchers.IO) {
+            chats.outbox.restore()
             list.restore()
             chats.live.start()
         }
@@ -151,6 +232,7 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
             started.cancel()
             network.close()
             chats.live.stop()
+            chats.outbox.pause()
         }
     }
     // On coming back the list is asked for again, after what was kept is on screen.
@@ -178,48 +260,31 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
     }
 
     val offline = lasting(state.offline)
+    // What was typed and not sent, and what it answers, for each chat: kept while the app is, also when Android ends it (MSG-67).
+    val writings = rememberSaveable(saver = Writing.SAVER) { mutableMapOf<String, Writing>() }
     val chat = open?.let { id -> state.chats?.firstOrNull { it.id == id } }
     val look = LocalLook.current
     Box(Modifier.fillMaxSize().background(look.colour(look.pair.bg))) {
-        Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-            if (chat != null) {
-                val shown = remember(chats, chat.id) { chats.show(chat.id) }
-                ConversationScreen(gom, me, chat, shown, chats.reporting, offline, now) { open = null }
-                return@Column
-            }
+        // A conversation pads itself, so that its menu's shade reaches the edges.
+        if (chat != null) {
+            val shown = remember(chats, chat.id) { chats.show(chat.id) }
+            ConversationScreen(gom, me, chat, shown, chats.reporting, offline, now, writings.getOrPut(chat.id) { Writing() },
+                back = { open = null }, retry = chats::retry, discard = chats::discard) { body, reply -> chats.send(chat.id, body, reply) }
+        } else Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (settings) {
-                    BackHandler { settings = false }
-                    Account(me, signOut, signedOut)
+                    BackHandler { settings = false; notMe = false }
+                    SettingsScreen(gom, me, chats.outbox::count, signOut, signedOut, start = if (notMe) ACCOUNT else null, notMe = notMe)
                 } else {
-                    ListTab(tab, gom, me, list, state.copy(offline = offline), now) { open = it }
+                    Column {
+                        AccountNotices(gom, chats.news) { notMe = true; settings = true }
+                        ListTab(tab, gom, me, list, state.copy(offline = offline), now) { open = it }
+                    }
                 }
             }
-            Tabs(settings) { settings = it }
+            Tabs(settings) { settings = it; notMe = false }
         }
         if (chat == null && !settings) ListMenu(tab, gom, list, state, now)
-    }
-}
-
-/** Who is signed in, and signing out. */
-@Composable
-private fun Account(me: Me, signOut: () -> Failure?, signedOut: () -> Unit) {
-    val words = LocalWords.current
-    val scope = rememberCoroutineScope()
-    var busy by remember { mutableStateOf(false) }
-    var failure by remember { mutableStateOf<Failure?>(null) }
-    Door(centred = true) {
-        Title(me.displayName)
-        Lead("@${me.gomId}", centred = true)
-        ErrorBox(failure?.let { words.say(it) })
-        Button(words.common.signOut, secondary = true, enabled = !busy) {
-            busy = true
-            failure = null
-            scope.launch {
-                val refused = withContext(Dispatchers.IO) { signOut() }
-                if (refused == null) signedOut() else { failure = refused; busy = false }
-            }
-        }
     }
 }
 
