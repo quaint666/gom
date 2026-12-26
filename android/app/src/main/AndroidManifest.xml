@@ -8,6 +8,9 @@
     <!-- A voice message and scanning a code in the page; what a call needs besides is in the calls module's manifest. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Lint reads this manifest alone: a device without a camera still gets the app from Play. -->
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
 
     <!-- No backup: a session copied to another phone would sign it in. -->
     <application
