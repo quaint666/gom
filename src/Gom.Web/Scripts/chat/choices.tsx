@@ -1,4 +1,6 @@
 import type { Attachment, Conversation, Failure } from '../api.js';
+import { isSealed } from './picture.js';
+import { saveSealed } from './sealedmedia.js';
 import * as icons from '../view/icons.js';
 import { LookPicker, type LookTab } from '../view/lookpicker.js';
 import { ErrorBox, Question, Segmented } from '../view/ui.js';
@@ -94,6 +96,7 @@ export function createChoices(page: Page, chat: ChoicesContext) {
     if (a === null) return null;
     const close = () => dismissDialog(root.querySelector('[data-question]'), () => { appFile$.value = null; });
     const save = () => {
+      if (isSealed(a) && page.deps.files !== undefined) { void saveSealed(page.deps.files, a); close(); return; }
       const link = document.createElement('a');
       link.href = `/api/attachments/${a.id}`;
       link.download = a.name;

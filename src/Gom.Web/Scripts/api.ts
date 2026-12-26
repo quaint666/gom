@@ -29,6 +29,8 @@ export type ErrorCode = (typeof SERVER_CODE_LIST)[number] | 'unauthorized' | 'fo
   | 'recovery_key'
   /** The page's own: nothing is sealed, as a key or a device does not check out (E2E-45). */
   | 'chat_blocked'
+  /** The page's own: a video whose location and times this device cannot take out is not sent into an encrypted chat (E2E-10). */
+  | 'location_stays'
   /** The page's own: a video over the limit that this device could not make smaller. */
   | 'video_cannot_shrink';
 
@@ -431,7 +433,8 @@ export interface Api {
   /** A video's still picture, made on this device, sent after the video and before the message. */
   setPoster(attachment: string, picture: Blob): Promise<Result<void>>;
   /** Sends one picture or file to a conversation (not yet in a message). `onProgress` gets 0 to 1 while the bytes go up. */
-  upload(conversation: string, file: Blob & { name?: string }, onProgress: (fraction: number) => void): Promise<Result<Attachment>>;
+  /** `poster`: a video's still picture, for a chat that seals it with the video (e2e/page.ts); elsewhere it follows with `setPoster`. */
+  upload(conversation: string, file: Blob & { name?: string }, onProgress: (fraction: number) => void, poster?: Blob | null): Promise<Result<Attachment>>;
   /** A file sealed on this device goes up as bytes the server cannot read; its small version follows with `setPoster`. */
   uploadSealed(conversation: string, kind: Attachment['kind'], sealed: Blob, onProgress: (fraction: number) => void): Promise<Result<Attachment>>;
   /** The sealed bytes of one, or of its small version. */

@@ -19,7 +19,7 @@ const MIC_AFTER_SEND_MS = 500;
 export interface ComposerContext {
   me(): User | null;
   openId(): string | null;
-  /** An encrypted conversation: pictures only, no files, no voice, no edits. */
+  /** An encrypted conversation: no edits yet. */
   sealedOnly(conversation: string): boolean;
   /** A verified person's changed key waits there: nothing is sent (E2E-59). */
   blocked(conversation: string): boolean;
@@ -209,14 +209,9 @@ export function createComposer(page: Page, chat: ComposerContext) {
           <form key="composer" class="composer" onSubmit={(e) => { e.preventDefault(); holdMic(); void send(id); }}>
             {t.editing === null ? (
               <>
-                <button class="ib attach" type="button" data-plus="" aria-label={say.chat.plus} aria-haspopup={chat.sealedOnly(id) ? undefined : 'menu'} aria-expanded={chat.sealedOnly(id) ? undefined : attachOpen.value ? 'true' : 'false'}
-                  onMouseDown={keepFocus} onClick={() => {
-                    picker.close();
-                    // An encrypted chat takes pictures only: the plus button opens them at once.
-                    if (chat.sealedOnly(id)) root.querySelector<HTMLInputElement>('input[name="gallery"]')?.click();
-                    else attachOpen.value = !attachOpen.value;
-                  }}>{icons.plus()}</button>
-                {attachOpen.value && !chat.sealedOnly(id) ? (
+                <button class="ib attach" type="button" data-plus="" aria-label={say.chat.plus} aria-haspopup="menu" aria-expanded={attachOpen.value ? 'true' : 'false'}
+                  onMouseDown={keepFocus} onClick={() => { picker.close(); attachOpen.value = !attachOpen.value; }}>{icons.plus()}</button>
+                {attachOpen.value ? (
                   <>
                     <div class="scrim" data-attach-scrim="" onClick={closeAttach} />
                     <div class="attach-menu" role="menu" aria-label={say.chat.plus} onKeyDown={(e) => { if (e.key === 'Escape') closeAttach(); }}>
@@ -224,10 +219,10 @@ export function createComposer(page: Page, chat: ComposerContext) {
                       <button class="mi" type="button" role="menuitem" data-attach="" onClick={() => { closeAttach(); root.querySelector<HTMLInputElement>('input[name="files"]')?.click(); }}>{icons.attach()}<span>{say.chat.attach}</span></button>
                     </div>
                   </>) : null}
-                <input class="file-input" type="file" name="gallery" accept={chat.sealedOnly(id) ? 'image/*' : 'image/*,video/*'} multiple tabIndex={-1} aria-hidden="true"
+                <input class="file-input" type="file" name="gallery" accept="image/*,video/*" multiple tabIndex={-1} aria-hidden="true"
                   onChange={(e) => { const input = e.currentTarget; tray.add(id, [...(input.files ?? [])]); input.value = ''; }} />
-                {chat.sealedOnly(id) ? null : <input class="file-input" type="file" name="files" multiple tabIndex={-1} aria-hidden="true"
-                  onChange={(e) => { const input = e.currentTarget; tray.add(id, [...(input.files ?? [])]); input.value = ''; }} />}
+                <input class="file-input" type="file" name="files" multiple tabIndex={-1} aria-hidden="true"
+                  onChange={(e) => { const input = e.currentTarget; tray.add(id, [...(input.files ?? [])]); input.value = ''; }} />
               </>) : null}
             <div key="field" class="field">
               <textarea name="message" rows={1} data-kept="" aria-label={say.chat.typeMessage} placeholder={say.chat.typeMessage} autocomplete="off" enterkeyhint="enter"
@@ -236,7 +231,7 @@ export function createComposer(page: Page, chat: ComposerContext) {
                 onFocus={() => { if (picker.isOpen()) { picker.close(); } }} />
               {t.editing === null ? picker.button() : null}
             </div>
-            {voice.offered(t) && !chat.sealedOnly(id) ? <button key="voice" class="send" type="button" data-voice="" aria-label={say.chat.recordVoice} onClick={() => { picker.close(); if (micHeld === null) void voice.start(id); }}>{icons.mic()}</button>
+            {voice.offered(t) ? <button key="voice" class="send" type="button" data-voice="" aria-label={say.chat.recordVoice} onClick={() => { picker.close(); if (micHeld === null) void voice.start(id); }}>{icons.mic()}</button>
               : <button key="send" class="send" type="submit" aria-label={say.chat.send} onMouseDown={keepFocus} disabled={t.tray.some((i) => i.state !== 'done')}>{icons.send()}</button>}
           </form>)}
         {t.editing === null ? picker.panel(id) : null}

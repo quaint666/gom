@@ -2,6 +2,7 @@ import type { ComponentChildren } from 'preact';
 import type { Attachment, ChatEvent, ChatMessage, Conversation, GroupMember, MediaItem } from '../api.js';
 import * as icons from '../view/icons.js';
 import { cannotOpen, isSealed, pictureProps, pictureSrc } from './picture.js';
+import { sealedFile } from './sealedmedia.js';
 import { limits } from '../limits.js';
 import { say } from '../say.js';
 import { clip, errorText, formatSize } from '../text.js';
@@ -23,6 +24,7 @@ export interface DetailsContext {
   search(): void;
   reveal(m: ChatMessage): void;
   view(conversation: string, attachment: string): void;
+  appFile(a: Attachment): void;
   /** The viewer's pictures changed under it. */
   picturesChanged(conversation: string): void;
   /** What is inside the panel (`infopane.tsx`). */
@@ -87,7 +89,7 @@ export function createDetails(page: Page, chat: DetailsContext) {
         {file.items.length === 0 ? null : (
           <>
             <h3>{say.chat.filesHeading}</h3>
-            <ul class="info-list" data-info-files="">{file.items.map(({ attachment: a }) => <li key={a.id}>{isSealed(a) ? cannotOpen(a) : <a class="filecard" href={`/api/attachments/${a.id}`} download={a.name}>{icons.file()}<span class="fi"><b>{a.name}</b><small>{formatSize(a.size)}</small></span></a>}</li>)}</ul>
+            <ul class="info-list" data-info-files="">{file.items.map(({ attachment: a }) => <li key={a.id}>{isSealed(a) ? page.deps.files === undefined ? cannotOpen(a) : sealedFile(page.deps.files, a, chat.appFile) : <a class="filecard" href={`/api/attachments/${a.id}`} download={a.name}>{icons.file()}<span class="fi"><b>{a.name}</b><small>{formatSize(a.size)}</small></span></a>}</li>)}</ul>
             {more('file', file)}
           </>)}
       </>
