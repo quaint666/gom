@@ -7,6 +7,7 @@ import io.github.quaint666.gom.core.e2e.Sealing
 import io.github.quaint666.gom.core.live.FakeTimers
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /** Messages on their way. */
@@ -216,7 +217,7 @@ class OutboxTest {
     @Test
     fun a_reply_from_a_notification_that_cannot_go_waits_and_goes_when_the_app_is_in_front() {
         answers = { Answer(0, "") }
-        assertEquals(false, outbox().postOnce("c", "from the shade"))
+        assertEquals(Posted.WAITS, outbox().postOnce("c", "from the shade"))
 
         answers = { ok(it) }
         outbox.restore()
@@ -229,7 +230,7 @@ class OutboxTest {
     // Requirement: NOT-24
     @Test
     fun a_reply_from_a_notification_that_goes_leaves_nothing_waiting() {
-        assertEquals(true, outbox().postOnce("c", "on my way"))
+        assertEquals(Posted.SENT, outbox().postOnce("c", "on my way"))
 
         assertEquals(listOf("on my way"), taken)
         assertEquals(0, store.held.size)
@@ -264,5 +265,23 @@ class OutboxTest {
         sends.post("c", "dinner at seven")
 
         assertEquals("chat_blocked", sends.pending("c").single().error)
+    }
+
+    // Requirement: E2E-53
+    @Test
+    fun a_reply_that_cannot_be_sealed_is_never_sent_and_its_words_wait_for_the_message_field() {
+        judged = Readable.NO
+        fun sealing() = Outbox("u1", "Minh", store, timers, { chat, json ->
+            posted.add("$chat $json")
+            ok("")
+        }, { _, _ -> }, {}, { "k1" }, { 1_000L }, { judged }, { _, _, _, _ -> Sealing.Refused("chat_blocked") })
+
+        assertEquals(Posted.IN_FIELD, sealing().postOnce("c", "on my way"))
+        // The app's next start leaves it alone.
+        sealing().also { it.restore(); it.resume() }
+
+        assertEquals(emptyList<String>(), posted)
+        assertEquals("on my way", takeForField(store, "c"))
+        assertNull(takeForField(store, "c"))
     }
 }

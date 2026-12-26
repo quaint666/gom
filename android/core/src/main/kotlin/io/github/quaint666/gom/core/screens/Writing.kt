@@ -66,6 +66,12 @@ class Writing(text: String = "", reply: Quote? = null, editing: String? = null, 
         mentions = emptySet()
     }
 
+    /** Adds words that could not be sent from a notification after what is typed (E2E-53). */
+    fun waited(words: String) {
+        fun after(typed: String) = if (typed.isBlank()) words else "$typed\n$words"
+        if (editing == null) draft.setTextAndPlaceCursorAtEnd(after(draft.text.toString())) else stash = after(stash)
+    }
+
     /** Puts [emoji] where the cursor was, in place of what was selected (MED-24). */
     fun insert(emoji: String) = draft.edit {
         val at = selection.min

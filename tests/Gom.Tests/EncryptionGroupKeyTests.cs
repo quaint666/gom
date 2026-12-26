@@ -418,7 +418,7 @@ public sealed class EncryptionAppNoticeFixture : CallFixture
 public class EncryptionGroupNoticeTests(EncryptionAppNoticeFixture app) : IClassFixture<EncryptionAppNoticeFixture>
 {
     [Fact]
-    [Trait("Requirement", "E2E-53")]
+    // no requirement: the server's flag for the released web-view app, which can seal nothing
     public async Task A_notification_of_a_group_offers_no_reply_once_the_group_has_keys()
     {
         var a = await Keyed.Make(app);

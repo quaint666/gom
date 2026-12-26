@@ -19,6 +19,19 @@ private const val MOST_WAIT_MS = 30_000L
 /** A proxy answering for a server that is away: waited out like no connection. */
 private val AWAY = setOf(502, 503, 504, 530)
 
+/** Marks a reply that could not be sealed: its words wait for the chat's message field, and it is never sent (E2E-53). */
+private const val FOR_FIELD = "field"
+
+/** What became of a reply from a notification. */
+enum class Posted { SENT, WAITS, IN_FIELD }
+
+/** The words that wait for [chat]'s message field, taken out of what is kept; null when there are none. Blocks. */
+fun takeForField(store: OutboxStore, chat: String): String? {
+    val found = store.outbox().filter { (of, item) -> of == chat && item.has(FOR_FIELD) }.map { it.second }
+    found.forEach { store.drop(it.getString("clientId")) }
+    return found.mapNotNull { it.text("body") }.joinToString("\n").ifEmpty { null }
+}
+
 /**
  * Messages on their way (`chat/outbox.ts`): one at a time for each conversation in the order written, kept on the phone until the
  * server answers, sent again with the same id (MSG-2, 7, 9, DLV-14). Nothing goes out while [pause]d, which is while the app is not
@@ -53,7 +66,9 @@ class Outbox(private val me: String, private val name: String, private val store
     fun restore() {
         val chats = synchronized(this) {
             val held = waiting.mapTo(mutableSetOf()) { it.clientId }
-            val found = store.outbox().filter { (_, item) -> item.has("clientId") && item.getString("clientId") !in held }
+            val found = store.outbox().filter { (_, item) ->
+                item.has("clientId") && !item.has(FOR_FIELD) && item.getString("clientId") !in held
+            }
             for ((chat, item) in found) waiting.add(Waiting(chat, item))
             found.map { it.first }.distinct()
         }
@@ -62,9 +77,10 @@ class Outbox(private val me: String, private val name: String, private val store
 
     /**
      * A reply from a notification: kept as any message of yours before it is sent, and tried once, behind what already waits in
-     * [chat] (NOT-24, MSG-7). False when it still waits: it goes when the app is next in front.
+     * [chat] (NOT-24, MSG-7). One that [waits][Posted.WAITS] goes when the app is next in front. One for an encrypted chat that
+     * is turned away is never sent: its words are kept for the chat's message field (E2E-53).
      */
-    fun postOnce(chat: String, body: String): Boolean {
+    fun postOnce(chat: String, body: String): Posted {
         restore()
         val before = synchronized(this) { waiting.mapTo(mutableSetOf()) { it.clientId } }
         val send = hold(chat, body)
@@ -74,7 +90,16 @@ class Outbox(private val me: String, private val name: String, private val store
         }
         send()
         pause()
-        return synchronized(this) { waiting.none { it.clientId == mine } }
+        val left = synchronized(this) { waiting.firstOrNull { it.clientId == mine } } ?: return Posted.SENT
+        if (left.state != SendState.FAILED || readable(chat) != Readable.NO) return Posted.WAITS
+        synchronized(this) {
+            left.item.put(FOR_FIELD, true)
+            left.item.remove("failed")
+            store.note(mine, left.item)
+            waiting.remove(left)
+        }
+        changed(chat)
+        return Posted.IN_FIELD
     }
 
     /** What is waiting in [chat], as the thread draws it. */

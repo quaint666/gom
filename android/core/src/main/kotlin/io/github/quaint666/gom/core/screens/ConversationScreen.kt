@@ -67,6 +67,7 @@ import io.github.quaint666.gom.core.Me
 import io.github.quaint666.gom.core.calls.call
 import io.github.quaint666.gom.core.calls.offers
 import io.github.quaint666.gom.core.chats.Conversation
+import io.github.quaint666.gom.core.e2e.Content
 import io.github.quaint666.gom.core.e2e.Readable
 import io.github.quaint666.gom.core.e2e.ReadableWords
 import io.github.quaint666.gom.core.e2e.Safety
@@ -75,9 +76,11 @@ import io.github.quaint666.gom.core.thread.Reporting
 import io.github.quaint666.gom.core.thread.SendState
 import io.github.quaint666.gom.core.thread.ThreadMessage
 import io.github.quaint666.gom.core.thread.ThreadRow
+import io.github.quaint666.gom.core.thread.takeForField
 import io.github.quaint666.gom.core.thread.threadRows
 import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -230,6 +233,11 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
             }
         }
     }
+    // A reply from a notification that could not be sealed waits in this field (E2E-53). Once taken it is not lost to leaving.
+    LifecycleResumeEffect(chat.id) {
+        scope.launch(NonCancellable) { withContext(Dispatchers.IO) { takeForField(gom.chats, chat.id) }?.let(writing::waited) }
+        onPauseOrDispose { }
+    }
     // A message taken back is no longer there to answer or change.
     LaunchedEffect(state.messages) { state.messages?.forEach { if (it.deleted) writing.gone(it.id) } }
     LaunchedEffect(note) {
@@ -262,10 +270,10 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     val failed = open.pending.count { it.state == SendState.FAILED }
     LaunchedEffect(chat.id, secret, sealedSeen, offline, failed) {
         val e2e = gom.e2e ?: return@LaunchedEffect
-        if (!secret || chat.kind != "direct") return@LaunchedEffect
+        if (!secret) return@LaunchedEffect
         withContext(Dispatchers.IO) {
             holds = e2e.holds(me.id)
-            if (!holds) return@withContext
+            if (!holds || chat.kind != "direct") return@withContext
             // Opening a chat with messages is a chance to hand the other person what they lack (E2E-56); an empty one gets no
             // keys until something is written.
             val news = if (sealedSeen) e2e.sync(me.id, chat.id) else null
@@ -292,9 +300,9 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         // A press on the messages or the name puts the panel away (MED-24).
         Box(Modifier.closing(panel)) {
-            // An encrypted chat's words are not on the server to be searched (E2E-61).
+            // An encrypted chat is searched on the phone (E2E-61): without this person's keys there is nothing to search.
             Header(chat, gom, back, info, person, call = { gom.calls.call(chat) }.takeIf { gom.calls.offers(chat) },
-                search = { panel.close(); searching = !searching }.takeUnless { sealedSeen || readable == Readable.NO })
+                search = { panel.close(); searching = !searching }.takeUnless { secret && !holds })
         }
         if (offline) Offline(words.chat.offline, reconnect)
         val messages = drawn
@@ -323,8 +331,10 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
                     mention = mention, mentionSeen = { mention = null }, toMention = { mention?.let(asks.quote) })
                 TypingLine(open, chat.kind == "direct", Modifier.align(Alignment.BottomStart))
             }
-            if (searching) {
-                SearchPanel(gom.http, chat.id, me.id, now, limits, limits.number("searchChars"), close = { searching = false }) {
+            // The words searched for are words of the chat: an encrypted one's are not learned either (MSG-68).
+            if (searching) NoLearning(readable != Readable.YES) {
+                SearchPanel(gom.http, chat.id, me.id, now, limits, limits.number("searchChars"),
+                    where = { searchIn(gom, me.id, chat.id, sealedSeen, readableWords) }, close = { searching = false }) {
                     searching = false
                     asks.quote(it)
                 }
@@ -370,9 +380,8 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
             remove = message.senderId != me.id && chat.group && (chat.role == "leader" || (me.owner && me.twoStep)),
             // A message with one picture or file offers to save it (MED-3).
             save = message.state == null && message.attachments.singleOrNull()?.let { it.id != null && !it.removed } == true,
-            // Nothing of your own, nor of the announcements; an encrypted one needs a key this app does not hold (RPT-2).
-            report = message.senderId != me.id && !chat.announcements && message.notice == null &&
-                message.envelope == null && !message.sealed)
+            // Nothing of your own, nor of the announcements; an encrypted one only once it has opened here (RPT-2, E2E-52).
+            report = message.senderId != me.id && !chat.announcements && message.notice == null && !message.sealed)
         MessageMenu(message, me.id, reactions, may, close = { menu = null }, chosen = { choice ->
             menu = null
             when (choice) {
@@ -414,6 +423,28 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     }
 }
 
+/**
+ * Where [chat] is searched, judged afresh each time: the words go to the server only for a chat known to take readable ones
+ * (E2E-8). Blocks.
+ */
+private fun searchIn(gom: Gom, me: String, chat: String, sealedSeen: Boolean, readable: ReadableWords): SearchIn =
+    when (if (sealedSeen) Readable.NO else readable.judge(chat)) {
+        Readable.YES -> SearchIn.Server
+        Readable.UNKNOWN -> SearchIn.Nowhere(Failure("network"))
+        Readable.NO -> {
+            val e2e = gom.e2e?.takeIf { it.holds(me) }
+            if (e2e == null) SearchIn.Nowhere(Failure("chat_encrypted")) else SearchIn.Device { message ->
+                val envelope = message.envelope
+                when {
+                    envelope != null ->
+                        (e2e.open(me, chat, message.senderId, message.clientId, envelope)?.content as? Content.Words)?.text
+                    message.sealed -> null
+                    else -> message.body
+                }
+            }
+        }
+    }
+
 /** A verified person's changed key: the number with the new one, and the way to take it (E2E-59). */
 @Composable
 private fun KeyChanged(name: String, number: String, approve: () -> Unit) {
@@ -421,7 +452,7 @@ private fun KeyChanged(name: String, number: String, approve: () -> Unit) {
     val look = LocalLook.current
     Column(Modifier.fillMaxWidth().background(look.colour(look.pair.surface)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         BasicText(words.safety.waiting(name), Modifier.semantics { liveRegion = LiveRegionMode.Assertive }, style = style(look.pair.text, 14))
-        BasicText(number, style = style(look.pair.text, 16, FontWeight.SemiBold))
+        BasicText(laidOut(number), style = style(look.pair.text, 16, FontWeight.SemiBold))
         Button(words.safety.approve, act = approve)
     }
 }

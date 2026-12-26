@@ -255,7 +255,7 @@ class PushTest {
             Notice.parse("""{"title":"Gom","body":"Tin nhắn mới","url":"/c/$c","tag":"$c","sender":null,"text":null,"seq":7}"""))
     }
 
-    // Requirement: E2E-53
+    // no requirement: the released web-view app can seal nothing, so it offers no Reply where the server says so
     @Test
     fun aNotificationOfAnEncryptedChatOffersNoReply() {
         val notice = Notice.parse("""{"title":"Mẹ","body":"Tin nhắn mới","url":"/c/1","tag":"1","noReply":true}""")

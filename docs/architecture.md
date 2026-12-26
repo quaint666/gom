@@ -404,8 +404,13 @@ message is refused there, never sent readable. Opening a message takes the key f
 by catching up, and the words stay in memory (`screens/OpenedWords.kt`): the phone's copies hold what the server holds, and the
 messages waiting to be sent are sealed under the Keystore key. The keyboard is asked not to learn what is typed there
 (`screens/NoLearning.kt`). Handing earlier keys on uses HPKE from the MLS library (`android/mls/rust/src/handover.rs`), as Android
-has X25519 only from API 33. Not in the app yet: sealed files, edits and reactions, groups, search, reporting an encrypted
-message, marking a person verified.
+has X25519 only from API 33. A one-to-one chat's information shows its safety number, where the other is marked verified
+(`screens/SafetyInfo.kt`). A report of an encrypted message carries that message's key alone. Searching an encrypted chat reads
+its history back on the phone and matches there (`thread/OpenedSearch.kt`); whether a chat is plain is judged before each search,
+so the words go to the server only for one that is. A notification of an encrypted message is opened by the app
+(`notify/SealedNotice.kt`), at the level "words" only; Reply is offered only when its words are shown and the chat is one-to-one,
+and is sealed as any message. One that is refused is not sent: its words are kept under the Keystore key until the chat is next
+opened, and put in its message field. Not in the app yet: sealed files, edits and reactions, and groups' keys.
 
 **The native app's screens** (`android/core/src/main/kotlin/io/github/quaint666/gom/core/screens/`, Compose without Material, drawn in Gom's own look). `GomScreens` is the
 app from its first screen: signed out it is sign-in and nothing of anyone's (ACC-36), the code step and a new backup code after

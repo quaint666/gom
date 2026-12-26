@@ -268,9 +268,9 @@ shows them only at the level "words", never for a chat whose words are hidden, a
   content key and the pinned keys already in browser storage. It writes nothing and carries no MLS, so it does not fetch a missing key
   or meet a new person or a changed key: until a page has done that, the notification says "Tin nhắn mới". So does one that is not
   answered in 5 seconds.
-- The Android app is **not built**: it says "Tin nhắn mới". The plan: the push still carries ids only; the app fetches the message and
-  opens it with a key the page handed it earlier, kept under the Android Keystore **[open: not tried]**.
-- Reply from a notification waits: the app would have to encrypt and sign too.
+- The released Android app says "Tin nhắn mới" and offers no Reply: it has no keys.
+- The native app (built 2026-12-27) takes the same push, fetches the message and opens it with the phone's keys, and offers a
+  sealed Reply in a one-to-one chat **[open: not tried on a phone]**.
 
 **Cost of search, measured on the laptop in Node 26 [verified 2026-12-18]:** 100,000 messages of 234 bytes opened and matched in
 1.4 s. A phone, and the download of that much, are not measured.
