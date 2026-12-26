@@ -6,6 +6,9 @@
 /* The Chats page never scrolls itself (20-shell.css), so what is drawn there instead of the chats scrolls on its own; "safe": a centred screen taller than the window starts at its top. */
 body[data-page="home"] .page:is(.door, .center) { box-sizing: border-box; block-size: 100dvh; min-block-size: 0; overflow-y: auto; justify-content: safe flex-start; }
 body[data-page="home"] .page.center { justify-content: safe center; }
+/* The gate reaches the window's edges, so the screen that scrolls is as wide as the window, its column set in by padding; what a
+   scrollbar takes of the gate is cut off. */
+body[data-page="home"] .page.door { max-inline-size: none; padding-inline: max(18px, calc((100% - 404px) / 2)); overflow-x: hidden; }
 .door-foot { margin-block-start: auto; padding-block-start: 24px; display: flex; flex-direction: column; gap: 8px; }
 .door-foot .btn { inline-size: 100%; }
 /* The language choice at the foot of the pages before sign-in: the Settings switch, not stretched across a wide column. */

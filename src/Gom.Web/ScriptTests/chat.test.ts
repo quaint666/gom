@@ -4863,6 +4863,28 @@ describe('chat: videos', () => {
     expect(root.querySelector('a[data-video-download="v1"]')!.getAttribute('download')).toBe('clip.mp4');
   });
 
+  it('MED-9: a video that loads with no picture to show says it cannot play and offers the download', async () => {
+    open({ history: [{ ...msg(1, 'minh', ''), attachments: [video('v1')] }] });
+    await flush();
+    root.querySelector<HTMLVideoElement>('[data-video="v1"] video')!.dispatchEvent(new Event('loadedmetadata'));
+    await flush();
+    expect(root.querySelector('video')).toBeNull();
+    const card = root.querySelector('a[data-video-download="v1"]')!;
+    expect(text(card)).toContain('Không phát được trên thiết bị này');
+    expect(card.getAttribute('download')).toBe('clip.mp4');
+  });
+
+  it('MED-9: one that does show a picture stays a player', async () => {
+    open({ history: [{ ...msg(1, 'minh', ''), attachments: [video('v1')] }] });
+    await flush();
+    const player = root.querySelector<HTMLVideoElement>('[data-video="v1"] video')!;
+    Object.defineProperty(player, 'videoWidth', { value: 1280 });
+    player.dispatchEvent(new Event('loadedmetadata'));
+    await flush();
+    expect(root.querySelector('[data-video="v1"] video')).not.toBeNull();
+    expect(root.querySelector('a[data-video-download="v1"]')).toBeNull();
+  });
+
   it('MED-9: shows a video in the grid of pictures with a play mark, and plays it in the viewer', async () => {
     const v = video('v1');
     const shown = { ...msg(1, 'minh', ''), attachments: [v] };

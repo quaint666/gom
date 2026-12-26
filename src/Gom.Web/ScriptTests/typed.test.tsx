@@ -1,10 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountSettings } from '../Scripts/pages/settings.js';
 import { draftStore, forgetTyped, outboxStore, watchForget } from '../Scripts/typed.js';
 import { fail, fakeApi, fill, flush, ok, text } from './helpers.js';
 
 let root: HTMLElement;
-beforeEach(() => { root = document.createElement('div'); document.body.replaceChildren(root); });
+beforeEach(() => { localStorage.clear(); sessionStorage.clear(); root = document.createElement('div'); document.body.replaceChildren(root); });
 
 const me = { id: 'u1', gomId: 'mom', displayName: 'Mẹ', isOwner: false };
 const item = (clientId: string) => ({ conversation: 'c1', clientId, body: 'chưa gửi', createdAt: '2026-12-01T09:00:00Z' });
@@ -25,6 +25,30 @@ async function settings(over: Record<string, unknown> = {}, at = '/settings') {
   return { api, go };
 }
 const tap = async (selector: string) => { root.querySelector<HTMLElement>(selector)!.click(); await flush(); };
+
+/** The app is quit and opened again: what lasts only as long as a window is gone. */
+const restart = () => sessionStorage.clear();
+
+describe('a draft over a restart', () => {
+  afterEach(() => { delete document.body.dataset['bundled']; });
+
+  it('PLT-45: in the Linux app, it is still there after the app is restarted, and signing out removes it', () => {
+    document.body.dataset['bundled'] = '';
+    leave('mom', 0);
+    restart();
+    expect(held('mom').draft).toBe('đang gõ dở');
+    forgetTyped('mom');
+    restart();
+    expect(held('mom')).toEqual(nothing);
+  });
+
+  // no requirement: a browser may be shared, so what was typed goes with its tab
+  it('in a browser, it goes with the tab', () => {
+    leave('mom', 0);
+    restart();
+    expect(held('mom').draft).toBe('');
+  });
+});
 
 describe('what was typed, after signing out', () => {
   it('ACC-27: signing out removes that person\'s drafts, and no one else\'s', async () => {

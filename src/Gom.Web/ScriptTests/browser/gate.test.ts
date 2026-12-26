@@ -38,6 +38,20 @@ describe('the screens on the Chats page', () => {
     await page.viewport(393, 700);
   });
 
+  it.each([320, 1000])('UX-12: the recovery-key screen does not scroll sideways at %i px wide, and its gate spans it', async (width) => {
+    const { page } = await import('vitest/browser');
+    await page.viewport(width, 700);
+    const s = server();
+    const api = Object.assign(fakeApi({ me: vi.fn(async () => ok(me)) }), s.api);
+    gateChats(root, { store: browser().store, load: () => Promise.resolve(flow), inApp: false, replace: () => Promise.reject(new Error('unused')), loadLink: () => Promise.reject(new Error('unused')), open: () => undefined }, api, vi.fn(), () => undefined);
+    await vi.waitFor(() => expect(root.querySelector('.recovery')).not.toBeNull());
+
+    const screen = root.querySelector<HTMLElement>('.page')!;
+    expect(screen.scrollWidth).toBeLessThanOrEqual(screen.clientWidth);
+    expect(root.querySelector('.gate')!.getBoundingClientRect().width).toBeGreaterThanOrEqual(screen.clientWidth);
+    await page.viewport(393, 700);
+  });
+
   it('ACC-18: the waiting screen scrolls, so signing out can be reached on a short screen', async () => {
     const { page } = await import('vitest/browser');
     await page.viewport(393, SHORT);

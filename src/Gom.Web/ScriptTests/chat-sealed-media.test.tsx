@@ -126,6 +126,20 @@ describe('a file, a video or a sound in an encrypted chat', () => {
     expect(root.querySelector('[data-file="v"]')).not.toBeNull();
   });
 
+  it.each([['an error', 'error'], ['no picture', 'loadedmetadata']])('MED-9: an opened video that this device cannot play (%s) says so and is saved instead', async (_how, event) => {
+    const { files, came } = device();
+    const { root, press } = await page([sealed('v', 'video', 'clip.mp4')], files);
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(async () => undefined);
+    await press('[data-play="v"]');
+    await came('v', 'video/mp4');
+    root.querySelector('video')!.dispatchEvent(new Event(event));
+    await flush();
+    expect(root.querySelector('video')).toBeNull();
+    expect(root.querySelector('[data-file="v"]')!.textContent).toContain('Không phát được trên thiết bị này');
+    await press('[data-file="v"]');
+    expect(saved).toEqual([{ href: 'blob:v', name: 'clip.mp4' }]);
+  });
+
   it('E2E-77: a sound is played here once opened', async () => {
     const { files, came } = device();
     const { root, press } = await page([sealed('s', 'file', 'ghi âm.wav')], files);

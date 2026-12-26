@@ -13,6 +13,15 @@ import type { createTyping } from './typing.js';
 import type { createVoiceBar } from './voicebar.js';
 import { isApple } from '../push.js';
 
+/**
+ * What the picture chooser asks for (MED-28). An iPhone hands over a HEIC photo as JPEG when HEIC is not asked for. A Linux file
+ * chooser makes its filter from the list and leaves out files whose type the computer does not know, so those are named by their
+ * endings. The Android app's chooser takes only a list's first type.
+ */
+const pickable = (nav: Navigator): string => isApple(nav) ? 'image/jpeg,image/png,image/gif,image/webp,video/*'
+  : /Linux/.test(nav.userAgent) && !/Android/.test(nav.userAgent) ? 'image/*,video/*,.heic,.heif,.avif,.tif,.tiff,.mov,.m4v,.mkv,.webm,.3gp'
+  : 'image/*,video/*';
+
 /** How long the microphone ignores a tap after the send button was in its place. */
 const MIC_AFTER_SEND_MS = 500;
 
@@ -220,8 +229,7 @@ export function createComposer(page: Page, chat: ComposerContext) {
                       <button class="mi" type="button" role="menuitem" data-attach="" onClick={() => { closeAttach(); root.querySelector<HTMLInputElement>('input[name="files"]')?.click(); }}>{icons.attach()}<span>{say.chat.attach}</span></button>
                     </div>
                   </>) : null}
-                {/* An iPhone hands over a HEIC photo as JPEG when HEIC is not asked for (MED-28). The Android app's chooser takes only a list's first type. */}
-                <input class="file-input" type="file" name="gallery" accept={isApple(navigator) ? 'image/jpeg,image/png,image/gif,image/webp,video/*' : 'image/*,video/*'} multiple tabIndex={-1} aria-hidden="true"
+                <input class="file-input" type="file" name="gallery" accept={pickable(navigator)} multiple tabIndex={-1} aria-hidden="true"
                   onChange={(e) => { const input = e.currentTarget; tray.add(id, [...(input.files ?? [])]); input.value = ''; }} />
                 <input class="file-input" type="file" name="files" multiple tabIndex={-1} aria-hidden="true"
                   onChange={(e) => { const input = e.currentTarget; tray.add(id, [...(input.files ?? [])]); input.value = ''; }} />
