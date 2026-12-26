@@ -42,9 +42,10 @@ public sealed record Keyed(User User, string Cookie, Guid Device)
         return (a, b, await app.OpenChat(a.Cookie, b.User.GomId));
     }
 
-    public Task<HttpResponseMessage> Step(AppFixture app, Guid chat, int number, Guid[] devices, byte fill = 1, int suite = 7) =>
+    /// <summary>A key step; a group's says who it is for (<paramref name="people"/>), a one-to-one chat's does not.</summary>
+    public Task<HttpResponseMessage> Step(AppFixture app, Guid chat, int number, Guid[] devices, byte fill = 1, int suite = 7, Guid[]? people = null) =>
         app.Call(HttpMethod.Put, $"/api/keys/chats/{chat}/steps/{number}",
-            new { suite, commit = number == 1 ? null : B64(50, fill), groupInfo = B64(80, fill), devices }, Cookie);
+            new { suite, commit = number == 1 ? null : B64(50, fill), groupInfo = B64(80, fill), devices, people }, Cookie);
 
     public async Task<JsonElement> ChatKeys(AppFixture app, Guid chat, int after = 0)
     {
