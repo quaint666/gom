@@ -41,8 +41,10 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
     val keys: PhoneKeys? = null) {
     val client = ClientAddress(http, kept)
     val doors = Doors(http, account)
-    val pictures = Pictures(http)
-    val attachments = AttachmentPictures(http)
+    /** Files and pictures as they were fetched, in no backup (MED-45). */
+    private val media = MediaKept(File(kept.folder, "media"))
+    val pictures = Pictures(http, media)
+    val attachments = AttachmentPictures(http, media) { (chats as? LocalCopies)?.carries(it) == true }
     private val videos = VideoMaker(AndroidVideoCodec())
     val tray = Tray(http, File(kept.folder, "tray"), videos)
     val player = Player()
@@ -54,7 +56,11 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
     val sharing = Sharing(shares)
     var shortcuts: ShortcutPlace = NoShortcuts
     init {
-        (chats as? WordStore)?.let { words -> keys?.wiped = words::forgetWords }
+        keys?.wiped = {
+            (chats as? WordStore)?.forgetWords()
+            media.clear()
+        }
+        (chats as? LocalCopies)?.left = media::keepOnly
     }
 
     /** The encrypted chats; null where this phone keeps no keys. */
@@ -113,6 +119,7 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
             player.stop()
             voice.clear()
             stickers.forget()
+            media.clear()
             recents.forget()
             notices.wipe()
             calls.end()

@@ -154,6 +154,23 @@ class LocalCopiesTest {
         assertFalse(kept("s-m4"))
     }
 
+    // Requirement: MED-45
+    @Test
+    fun what_is_still_carried_is_told_when_a_message_goes() {
+        var left = setOf("none yet")
+        copies.left = { left = it }
+        val file: (String) -> JSONObject.() -> Unit = { id -> { put("attachments", org.json.JSONArray().put(JSONObject().put("id", id))) } }
+        copies.apply("c", listOf(event(1, "created", "m1", more = file("f1")), event(2, "created", "m2", more = file("f2"))))
+        assertTrue(copies.carries("f1"))
+
+        copies.apply("c", listOf(event(3, "deleted", "m1")))
+        assertEquals(setOf("f2"), left)
+        assertFalse(copies.carries("f1"))
+
+        copies.forget("c")
+        assertEquals(emptySet<String>(), left)
+    }
+
     @Test
     fun an_event_of_a_kind_not_known_still_counts() {
         copies.apply("c", listOf(JSONObject().put("seq", 7).put("kind", "something-new")))

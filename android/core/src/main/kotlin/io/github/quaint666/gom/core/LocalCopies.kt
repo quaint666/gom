@@ -155,6 +155,32 @@ class LocalCopies(context: Context, name: String = "chats.db",
 
     override fun wipe() = write(::empty)
 
+    /** Told after saved messages have gone or changed, with the attachments the saved ones still carry (MED-45). */
+    var left: (Set<String>) -> Unit = {}
+
+    /** Whether a saved message carries [attachment]. */
+    fun carries(attachment: String): Boolean = attachment in carried(
+        readableDatabase.rawQuery("SELECT json FROM messages WHERE json LIKE ?", arrayOf("%$attachment%")))
+
+    private fun carried(rows: android.database.Cursor): Set<String> = rows.use {
+        buildSet { while (rows.moveToNext()) addAll(carriedBy(JSONObject(rows.getString(0)))) }
+    }
+
+    private fun carriedBy(message: JSONObject): List<String> {
+        val all = message.optJSONArray("attachments") ?: return emptyList()
+        return (0 until all.length()).mapNotNull { all.optJSONObject(it) }.filter { it.opt("removed") != true }.mapNotNull { it.text("id") }
+    }
+
+    /** Set when a saved message has gone, or has lost a file it carried: only then is it worth asking what is left. */
+    @Volatile
+    private var lost = false
+
+    private fun tellWhatIsLeft() {
+        if (!lost) return
+        lost = false
+        left(carried(readableDatabase.rawQuery("SELECT json FROM messages", null)))
+    }
+
     override fun keepMe(body: String) = write { db -> if (owner(db) != null) keepHome(db, "me", body) }
 
     override fun keptMe(): String? = home("me")
@@ -183,7 +209,12 @@ class LocalCopies(context: Context, name: String = "chats.db",
      * Takes [chat]'s events (`{seq, kind, message}`), as the socket or a catch-up gives them. A kind the app does not know still
      * counts, so that its number is never taken for a gap (PLT-41).
      */
-    override fun apply(chat: String, events: List<JSONObject>) = write { db ->
+    override fun apply(chat: String, events: List<JSONObject>) {
+        applied(chat, events)
+        tellWhatIsLeft()
+    }
+
+    private fun applied(chat: String, events: List<JSONObject>) = write { db ->
         for (event in events) {
             val number = event.number("seq") ?: continue
             keepCursor(db, chat, number)
@@ -199,21 +230,25 @@ class LocalCopies(context: Context, name: String = "chats.db",
         db.execSQL("INSERT OR IGNORE INTO cursors (chat, seq) VALUES (?, ?)", arrayOf<Any>(chat, at))
     }
 
-    override fun page(chat: String, messages: List<JSONObject>, asOf: Long, before: Long?, hasMore: Boolean) = write { db ->
-        val ids = messages.mapNotNull { it.text("id") }.toSet()
-        val lowest = messages.mapNotNull { it.number("seq") }.minOrNull() ?: 0
-        val from = if (hasMore) lowest else 0
-        val held = db.rawQuery("SELECT id, seq, event FROM messages WHERE chat = ?", arrayOf(chat)).use { rows ->
-            buildList { while (rows.moveToNext()) add(Triple(rows.getString(0), rows.getLong(1), rows.getLong(2))) }
+    override fun page(chat: String, messages: List<JSONObject>, asOf: Long, before: Long?, hasMore: Boolean) {
+        write { db ->
+            val ids = messages.mapNotNull { it.text("id") }.toSet()
+            val lowest = messages.mapNotNull { it.number("seq") }.minOrNull() ?: 0
+            val from = if (hasMore) lowest else 0
+            val held = db.rawQuery("SELECT id, seq, event FROM messages WHERE chat = ?", arrayOf(chat)).use { rows ->
+                buildList { while (rows.moveToNext()) add(Triple(rows.getString(0), rows.getLong(1), rows.getLong(2))) }
+            }
+            // The newest page that shares nothing with what is held leaves a hole under it: what is older is asked for again.
+            val apart = before == null && hasMore && held.none { it.first in ids }
+            val gone = held.filter { (id, seq, event) ->
+                id !in ids && event <= asOf && ((seq >= from && (before == null || seq < before)) || (apart && seq < lowest))
+            }.map { it.first }.toSet()
+            if (gone.isNotEmpty()) lost = true
+            for (id in gone) db.delete("messages", "chat = ? AND id = ?", arrayOf(chat, id))
+            unquote(db, chat, gone)
+            for (message in messages) keep(db, chat, message, asOf, deleted = false)
         }
-        // The newest page that shares nothing with what is held leaves a hole under it: what is older is asked for again.
-        val apart = before == null && hasMore && held.none { it.first in ids }
-        val gone = held.filter { (id, seq, event) ->
-            id !in ids && event <= asOf && ((seq >= from && (before == null || seq < before)) || (apart && seq < lowest))
-        }.map { it.first }.toSet()
-        for (id in gone) db.delete("messages", "chat = ? AND id = ?", arrayOf(chat, id))
-        unquote(db, chat, gone)
-        for (message in messages) keep(db, chat, message, asOf, deleted = false)
+        tellWhatIsLeft()
     }
 
     /** Keeps [message] as it was at event [number], unless a later one already wrote it. */
@@ -222,6 +257,10 @@ class LocalCopies(context: Context, name: String = "chats.db",
         val seq = message.number("seq") ?: return
         if ((held(db, chat, id) ?: 0) > number) return
         val gone = deleted || message.opt("deleted") == true || message.opt("removed") == true
+        val before = db.rawQuery("SELECT json FROM messages WHERE chat = ? AND id = ?", arrayOf(chat, id)).use { rows ->
+            if (rows.moveToFirst()) carriedBy(JSONObject(rows.getString(0))) else emptyList()
+        }
+        if (before.isNotEmpty() && (gone || !carriedBy(message).containsAll(before))) lost = true
         val tag = if (gone) null else message.optJSONObject("sealed")?.text("signature")
         // The same envelope fetched again keeps what was opened from it; a changed or deleted message takes it away.
         val opened = tag?.let { words(chat, it) }
@@ -265,18 +304,29 @@ class LocalCopies(context: Context, name: String = "chats.db",
         buildMap { while (rows.moveToNext()) put(rows.getString(0), rows.getLong(1)) }
     }
 
-    override fun remove(chat: String, message: String) = write { db ->
-        db.delete("messages", "chat = ? AND id = ?", arrayOf(chat, message))
-        unquote(db, chat, setOf(message))
+    override fun remove(chat: String, message: String) {
+        lost = true
+        write { db ->
+            db.delete("messages", "chat = ? AND id = ?", arrayOf(chat, message))
+            unquote(db, chat, setOf(message))
+        }
+        tellWhatIsLeft()
     }
 
-    override fun forget(chat: String) = write { db ->
-        db.delete("messages", "chat = ?", arrayOf(chat))
-        db.delete("cursors", "chat = ?", arrayOf(chat))
-        db.delete("outbox", "chat = ?", arrayOf(chat))
+    override fun forget(chat: String) {
+        lost = true
+        write { db ->
+            db.delete("messages", "chat = ?", arrayOf(chat))
+            db.delete("cursors", "chat = ?", arrayOf(chat))
+            db.delete("outbox", "chat = ?", arrayOf(chat))
+        }
+        tellWhatIsLeft()
     }
 
-    override fun sent(chat: String, message: JSONObject) = write { db -> keep(db, chat, message, message.number("seq") ?: 0, deleted = false) }
+    override fun sent(chat: String, message: JSONObject) {
+        write { db -> keep(db, chat, message, message.number("seq") ?: 0, deleted = false) }
+        tellWhatIsLeft()
+    }
 
     override fun outbox(): List<Pair<String, JSONObject>> = readableDatabase.rawQuery("SELECT chat, json FROM outbox ORDER BY rowid", null)
         .use { rows -> buildList { while (rows.moveToNext()) revealed(rows.getString(1))?.let { add(rows.getString(0) to it) } } }
@@ -308,7 +358,19 @@ class LocalCopies(context: Context, name: String = "chats.db",
     }
 
     /** Removes what has run out; done on every read, and by whoever keeps time while a chat is shown. */
-    fun endExpired() = write { db ->
+    fun endExpired() {
+        if (!ended()) return
+        lost = true
+        tellWhatIsLeft()
+    }
+
+    private fun ended(): Boolean {
+        var any = false
+        write { db -> any = ran(db) }
+        return any
+    }
+
+    private fun ran(db: SQLiteDatabase): Boolean {
         val run = db.rawQuery("SELECT chat, id FROM messages WHERE expires IS NOT NULL AND expires <= ?", arrayOf(now().toString())).use { rows ->
             buildList { while (rows.moveToNext()) add(rows.getString(0) to rows.getString(1)) }
         }
@@ -316,6 +378,7 @@ class LocalCopies(context: Context, name: String = "chats.db",
             for (id in ids) db.delete("messages", "chat = ? AND id = ?", arrayOf(chat, id))
             unquote(db, chat, ids.toSet())
         }
+        return run.isNotEmpty()
     }
 
     private fun keepCursor(db: SQLiteDatabase, chat: String, number: Long) {
