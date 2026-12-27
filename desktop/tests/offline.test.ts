@@ -89,7 +89,7 @@ describe('offlinePage', () => {
 /** The page's own script run over what the page holds: as much of a window as it uses, made from the page's own markup. */
 function opened(wait: number, onLine = true, bridge = true) {
   const page = html('https://gom.example.org', wait);
-  const script = /<script>([\s\S]*)<\/script>/.exec(page)![1]!;
+  const script = page.slice(page.indexOf('<script>') + '<script>'.length, page.lastIndexOf('</script>'));
   const cases = [...page.matchAll(/data-case="(\w+)"( hidden)?/g)].map((m) => ({ dataset: { case: m[1]! }, hidden: m[2] !== undefined }));
   const button = () => { const run: (() => void)[] = []; return { addEventListener: (_: string, f: () => void) => run.push(f), click: () => run.forEach((f) => f()) }; };
   const [retry, server] = [button(), button()];
