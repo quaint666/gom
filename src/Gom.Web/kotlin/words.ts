@@ -35,7 +35,7 @@ const capital = (key: string): string => key.charAt(0).toUpperCase() + key.slice
 /** One language's file, read: its words, and its helpers as private functions. */
 export interface Table { words: Value & { kind: 'section' }; helpers: string[] }
 
-function read(language: Language, source: SourceFile): Table {
+function read(language: Language, source: SourceFile, skip: readonly string[] = []): Table {
   const object = OBJECT[language];
   const text = source.text;
   const refuse = (node: Node, why = 'cannot translate this'): never => {
@@ -55,6 +55,7 @@ function read(language: Language, source: SourceFile): Table {
   declared.delete(language);
   // app.ts holds both languages in one file: the other one's table is not a helper.
   declared.delete(language === 'vi' ? 'en' : 'vi');
+  for (const key of skip) declared.delete(key);
 
   const parameter = (p: ParameterDeclaration): Parameter => {
     if (!isIdentifier(p.name) || p.initializer !== undefined || p.dotDotDotToken !== undefined) return refuse(p);
@@ -287,23 +288,32 @@ function merged(base: Section, more: Section, path: string): Section {
   return { ...base, entries: [...entries] };
 }
 
-export function translateWords(sources: Record<Language, string>, app?: string): { files: Record<string, string>; vi: Table } {
+/** A file of its own on the web (`Scripts/strings/groups.ts`), one section here. */
+function section(name: string, table: Table): Table {
+  return { words: { kind: 'section', entries: [[name, table.words]] }, helpers: table.helpers };
+}
+
+export function translateWords(sources: Record<Language, string>, app?: string, groups?: string): { files: Record<string, string>; vi: Table } {
   const api = new API();
   try {
     // A function's body is translated while its file is open, so both stay open until everything is written.
     const leases = { vi: api.createSourceFile('/words/vi.ts', sources.vi), en: api.createSourceFile('/words/en.ts', sources.en) };
     try {
       let vi = read('vi', leases.vi.sourceFile), en = read('en', leases.en.sourceFile);
-      if (app !== undefined) {
-        const lease = api.createSourceFile('/words/app.ts', app);
+      /** Another file's words, put in with the pages'. */
+      const put = (path: string, source: string, as: (table: Table) => Table, skip: string[] = []) => {
+        const lease = api.createSourceFile(path, source);
         try {
           const add = (table: Table, extra: Table): Table => ({ words: merged(table.words, extra.words, ''), helpers: [...table.helpers, ...extra.helpers] });
-          vi = add(vi, read('vi', lease.sourceFile));
-          en = add(en, read('en', lease.sourceFile));
+          vi = add(vi, as(read('vi', lease.sourceFile, skip)));
+          en = add(en, as(read('en', lease.sourceFile, skip)));
         } finally {
           lease.dispose();
         }
-      }
+      };
+      if (app !== undefined) put('/words/app.ts', app, (table) => table);
+      // groupWords picks a language by the page's: the app picks by the account's.
+      if (groups !== undefined) put('/words/groups.ts', groups, (table) => section('groupKeys', table), ['groupWords']);
       const object = (language: Language, table: Table): string => file(`Scripts/strings/${language}.ts`,
         `object ${OBJECT[language]} : Words {\n${table.helpers.map((h) => `${h}\n`).join('')}${members(vi.words, table.words, language, '', '    ')}}\n`);
       return {

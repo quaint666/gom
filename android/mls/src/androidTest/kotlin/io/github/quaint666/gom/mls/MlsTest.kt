@@ -34,7 +34,7 @@ class MlsTest {
         val an = device("1", 11, 1)
         val package_ = newPackage(device("2", 21, 2))
         val step = step(an, create(an, direct, null), direct, emptyList(), listOf(package_.published), null)
-        val joined = welcomed(direct, step.welcome!!, package_, 0uL)
+        val joined = welcomed(direct, step.welcome!!, package_, 0uL, null)
         assertArrayEquals(sealingKey(step.state, direct).key, contentKey(joined))
         assertEquals(2uL, keyNumber(joined))
         assertEquals(listOf("phone-1", "phone-2"), members(joined).map { it.leaf.deviceId })

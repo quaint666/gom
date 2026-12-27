@@ -57,8 +57,9 @@ png(tile(True, 1), 192, web / 'icons/icon-192.png')
 png(tile(False, .8), 180, web / 'icons/apple-touch-icon.png')
 png(tile(False, .62), 512, web / 'icons/icon-maskable-512.png')
 
-res = ROOT / 'android/app/src/main/res/drawable'
 # The adaptive icon is 108 units with a 66-unit safe circle: the mark at 0.6 (60 units across), centred.
-(res / 'ic_launcher_foreground.xml').write_text(android('foreground', 108, 108, .6, 24, 'The launcher icon: the mark at 0.6, centred in the safe zone.'))
+for module in ('app', 'native'):
+    (ROOT / f'android/{module}/src/main/res/drawable/ic_launcher_foreground.xml').write_text(
+        android('foreground', 108, 108, .6, 24, 'The launcher icon: the mark at 0.6, centred in the safe zone.'))
 (ROOT / 'android/notices/src/main/res/drawable/ic_notification.xml').write_text(android('notification', 24, 24, .24, 0, 'The status bar icon: only its shape shows.'))
-print('wrote icon.svg, 4 PNGs, 2 Android icons')
+print('wrote icon.svg, 4 PNGs, 3 Android icons')

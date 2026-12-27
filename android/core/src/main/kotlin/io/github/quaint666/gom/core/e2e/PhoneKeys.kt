@@ -16,6 +16,9 @@ class Identity(val userId: String, val deviceId: String, val deviceSecret: ByteA
 /** A key package this device made, and when (milliseconds). */
 class MadePackage(val held: HeldPackage, val made: Long)
 
+/** What a replacement makes this phone's once the server has taken it: its keys, its key package and the person's own pin. */
+class NextKeys(val identity: Identity, val made: MadePackage, val self: Pin)
+
 /** Something kept cannot be read. It says nothing of what. */
 class KeysUnreadable : IOException("the keys cannot be read")
 
@@ -47,16 +50,40 @@ class PhoneKeys(private val folder: File, private val seal: Seal) : ChatKeyStore
     }
 
     @Synchronized
-    fun identity(): Identity? = json("identity")?.let {
-        Identity(it.getString("user"), it.getString("device"), it.bytes("secret"), it.bytes("public"), it.bytes("certificate"),
-            it.bytes("account"), it.bytes("backup"))
+    fun identity(): Identity? = json("identity")?.let(::identityOf)
+
+    @Synchronized
+    fun saveIdentity(identity: Identity) = put("identity", written(identity).toString().encodeToByteArray())
+
+    @Synchronized
+    fun next(): NextKeys? = json("next")?.let {
+        val made = it.getJSONObject("package")
+        NextKeys(identityOf(it.getJSONObject("identity")),
+            MadePackage(HeldPackage(made.bytes("published"), made.bytes("secret")), made.getLong("made")), pinOf(it.getJSONObject("self")))
     }
 
     @Synchronized
-    fun saveIdentity(identity: Identity) = put("identity", JSONObject().put("user", identity.userId).put("device", identity.deviceId)
-        .put("secret", encode(identity.deviceSecret)).put("public", encode(identity.devicePublic))
-        .put("certificate", encode(identity.certificate)).put("account", encode(identity.accountSecret))
-        .put("backup", encode(identity.backupKey)).toString().encodeToByteArray())
+    fun saveNext(next: NextKeys) = put("next", JSONObject().put("identity", written(next.identity)).put("package", written(next.made))
+        .put("self", written(next.self)).toString().encodeToByteArray())
+
+    /**
+     * The replacement's keys become this phone's. What it has of the chats and of others stays, as every earlier message is still
+     * to open (E2E-67). The identity last but one: a stop halfway is taken up again from what is still there.
+     */
+    @Synchronized
+    fun takeNext() {
+        val next = next() ?: return
+        savePackages(listOf(next.made))
+        savePin(next.identity.userId, next.self)
+        saveIdentity(next.identity)
+        dropNext()
+    }
+
+    @Synchronized
+    fun dropNext() {
+        val file = file("next")
+        if (file.exists() && !file.delete()) throw IOException("a key was not deleted")
+    }
 
     /** The published one first, then those it has since replaced. */
     @Synchronized
@@ -67,9 +94,8 @@ class PhoneKeys(private val folder: File, private val seal: Seal) : ChatKeyStore
     }
 
     @Synchronized
-    fun savePackages(packages: List<MadePackage>) = put("packages", JSONObject().put("all", JSONArray(packages.map {
-        JSONObject().put("published", encode(it.held.published)).put("secret", encode(it.held.secret)).put("made", it.made)
-    })).toString().encodeToByteArray())
+    fun savePackages(packages: List<MadePackage>) =
+        put("packages", JSONObject().put("all", JSONArray(packages.map { written(it) })).toString().encodeToByteArray())
 
     @Synchronized
     override fun state(chat: String): ByteArray? = get("state:$chat")
@@ -81,22 +107,32 @@ class PhoneKeys(private val folder: File, private val seal: Seal) : ChatKeyStore
     @Synchronized
     override fun keep(chat: String, number: Long, key: ByteArray) {
         if (!file("key:$chat:$number").exists()) put("key:$chat:$number", key)
+        if (number > (note("highest:$chat")?.toLongOrNull() ?: 0L)) saveNote("highest:$chat", number.toString())
     }
 
     @Synchronized
     fun contentKey(chat: String, number: Long): ByteArray? = get("key:$chat:$number")
 
+    /** A group this person is no longer in: its keys leave this device (E2E-106). */
     @Synchronized
-    override fun pin(userId: String): Pin? = json("pin:$userId")?.let { pin ->
-        val earlier = pin.getJSONArray("earlier")
-        Pin(pin.getString("key"), pin.getBoolean("verified"), (0 until earlier.length()).map(earlier::getString),
-            pin.opt("waiting") as? String, pin.getInt("mark"), pin.opt("chat") as? String)
+    fun forget(chat: String) {
+        val highest = note("highest:$chat")?.toLongOrNull() ?: 0L
+        val names = (1..highest).flatMap { listOf("key:$chat:$it", "note:saved:$chat:$it") } + listOf("state:$chat", "note:highest:$chat", "note:lines:$chat")
+        for (file in names.map(::file)) if (file.exists() && !file.delete()) throw IOException("a key was not deleted")
     }
 
+    /** Small things beside the keys (a key backed up, a revision seen), sealed as they are. */
     @Synchronized
-    override fun savePin(userId: String, pin: Pin) = put("pin:$userId", JSONObject().put("key", pin.key).put("verified", pin.verified)
-        .put("earlier", JSONArray(pin.earlier)).put("waiting", pin.waiting).put("mark", pin.mark).put("chat", pin.chat)
-        .toString().encodeToByteArray())
+    fun note(name: String): String? = get("note:$name")?.decodeToString()
+
+    @Synchronized
+    fun saveNote(name: String, value: String) = put("note:$name", value.encodeToByteArray())
+
+    @Synchronized
+    override fun pin(userId: String): Pin? = json("pin:$userId")?.let(::pinOf)
+
+    @Synchronized
+    override fun savePin(userId: String, pin: Pin) = put("pin:$userId", written(pin).toString().encodeToByteArray())
 
     @Synchronized
     override fun peer(chat: String): String? = get("peer:$chat")?.decodeToString()
@@ -140,6 +176,26 @@ class PhoneKeys(private val folder: File, private val seal: Seal) : ChatKeyStore
             throw KeysUnreadable()
         }
     }
+
+    private fun identityOf(it: JSONObject) = Identity(it.getString("user"), it.getString("device"), it.bytes("secret"),
+        it.bytes("public"), it.bytes("certificate"), it.bytes("account"), it.bytes("backup"))
+
+    private fun written(identity: Identity) = JSONObject().put("user", identity.userId).put("device", identity.deviceId)
+        .put("secret", encode(identity.deviceSecret)).put("public", encode(identity.devicePublic))
+        .put("certificate", encode(identity.certificate)).put("account", encode(identity.accountSecret))
+        .put("backup", encode(identity.backupKey))
+
+    private fun written(made: MadePackage) =
+        JSONObject().put("published", encode(made.held.published)).put("secret", encode(made.held.secret)).put("made", made.made)
+
+    private fun pinOf(pin: JSONObject): Pin {
+        val earlier = pin.getJSONArray("earlier")
+        return Pin(pin.getString("key"), pin.getBoolean("verified"), (0 until earlier.length()).map(earlier::getString),
+            pin.opt("waiting") as? String, pin.getInt("mark"), pin.opt("chat") as? String)
+    }
+
+    private fun written(pin: Pin) = JSONObject().put("key", pin.key).put("verified", pin.verified).put("earlier", JSONArray(pin.earlier))
+        .put("waiting", pin.waiting).put("mark", pin.mark).put("chat", pin.chat)
 
     private fun JSONObject.bytes(name: String): ByteArray = Base64.getDecoder().decode(getString(name))
 

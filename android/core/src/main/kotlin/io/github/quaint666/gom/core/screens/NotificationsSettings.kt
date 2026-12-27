@@ -4,6 +4,15 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -59,6 +68,68 @@ private fun summary(words: Words, card: PushCard): String = when (card) {
     is PushCard.Unavailable -> words.settings.pushSummaryNone
 }
 
+/**
+ * The chat list's offer of notifications, once per device: "Bật" turns them on from here, "Để sau" or a refusal hides it for good;
+ * it comes back when a registration is lost (NOT-1, 10).
+ */
+@Composable
+internal fun PushOffer(gom: Gom) {
+    // Nothing is asked of the server where they cannot work, or once it has been put away.
+    val wanted = remember(gom) { gom.notices.available && gom.notices.service && !gom.kept.pushLater }
+    if (!wanted) return
+    val words = LocalWords.current
+    val look = LocalLook.current
+    val view = rememberPush(gom)
+    val setting = view.setting
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var put by rememberSaveable { mutableStateOf(false) }
+    var failed by remember { mutableStateOf<String?>(null) }
+    fun away() {
+        gom.kept.pushLater = true
+        put = true
+    }
+    fun register() {
+        busy = true
+        val level = (view.server as? PushServer.Device)?.level ?: "words"
+        setting.registration { id ->
+            scope.launch {
+                val refused = id?.let { withContext(Dispatchers.IO) { setting.save(it, level) } }
+                when {
+                    id == null -> failed = words.app.phoneFailed
+                    refused != null -> failed = words.say(refused)
+                    else -> {
+                        view.server = PushServer.Device(true, level)
+                        put = true
+                    }
+                }
+                busy = false
+            }
+        }
+    }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) register() else away()
+    }
+    // Looked at again each time the app comes to the front, as Android's settings may have changed.
+    val offered = view.looked >= 0 && view.server?.let(setting::offers) == true
+    if (put || (!offered && failed == null && !busy)) return
+    Column(Modifier.fillMaxWidth().background(look.colour(look.pair.tint)).padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        BasicText(failed ?: words.chat.pushOffer, style = style(look.pair.tintText, 14))
+        if (failed == null) Button(words.chat.turnOn, enabled = !busy) {
+            when (setting.step()) {
+                PushStep.READY -> register()
+                PushStep.ASK -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    gom.notices.asked()
+                    permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+                PushStep.DENIED -> away()
+            }
+        }
+        Button(if (failed == null) words.chat.later else words.common.close, secondary = true, enabled = !busy) { away() }
+    }
+}
+
 /** The row in Settings' list, saying how notifications are set now (SET-14). */
 @Composable
 internal fun NotificationsRow(gom: Gom, open: () -> Unit) {
@@ -80,7 +151,11 @@ internal fun NotificationsPart(gom: Gom, back: () -> Unit) {
     fun save(id: String, level: String, done: String) {
         scope.launch {
             val refused = withContext(Dispatchers.IO) { setting.save(id, level) }
-            if (refused == null) view.server = PushServer.Device(true, level)
+            if (refused == null) {
+                view.server = PushServer.Device(true, level)
+                // Turned on after all: a registration lost later is asked about again (NOT-1).
+                gom.kept.pushLater = false
+            }
             status = refused?.let { words.say(it) } ?: done
             busy = false
         }
@@ -110,7 +185,11 @@ internal fun NotificationsPart(gom: Gom, back: () -> Unit) {
             busy = true
             scope.launch {
                 val refused = withContext(Dispatchers.IO) { setting.off() }
-                if (refused == null) view.server = PushServer.Device(false, level)
+                if (refused == null) {
+                    view.server = PushServer.Device(false, level)
+                    // Turned off by hand is a refusal too: the chat list does not offer them again.
+                    gom.kept.pushLater = true
+                }
                 status = refused?.let { words.say(it) } ?: words.settings.pushTurnedOff
                 busy = false
             }

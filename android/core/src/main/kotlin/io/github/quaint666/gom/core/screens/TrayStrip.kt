@@ -52,6 +52,7 @@ import io.github.quaint666.gom.core.number
 import io.github.quaint666.gom.core.send.Tray
 import io.github.quaint666.gom.core.send.TrayItem
 import io.github.quaint666.gom.core.send.Upload
+import io.github.quaint666.gom.core.video.isVideo
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -73,7 +74,9 @@ private val REDRAWN = setOf("image/heic", "image/heif", "image/avif", "image/tif
 private const val JPEG_QUALITY = 90
 
 /** What the field needs of the tray. */
-class Attach(val items: List<TrayItem>, val pick: () -> Unit, val strip: @Composable () -> Unit)
+class Attach(val items: List<TrayItem>, val pick: () -> Unit,
+    /** Pictures that were pasted, dropped or given by the keyboard (MED-22). */
+    val given: (List<Uri>) -> Unit = {}, val strip: @Composable () -> Unit)
 
 /** [owner]'s tray of [chat], as it changes. */
 @Composable
@@ -94,12 +97,16 @@ internal fun rememberTray(tray: Tray, owner: String, chat: String): List<TrayIte
     return items
 }
 
-/** Opens the photo picker, which asks for no permission: the app is given only what is chosen. */
+/**
+ * Opens the photo picker, which asks for no permission: the app is given only what is chosen. [videos] offers them beside the
+ * pictures.
+ */
 @Composable
-internal fun rememberPicturePicker(picked: (List<Uri>) -> Unit): () -> Unit {
+internal fun rememberPicturePicker(videos: Boolean = false, picked: (List<Uri>) -> Unit): () -> Unit {
     val given by rememberUpdatedState(picked)
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { if (it.isNotEmpty()) given(it) }
-    return { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+    val wanted = if (videos) ActivityResultContracts.PickVisualMedia.ImageAndVideo else ActivityResultContracts.PickVisualMedia.ImageOnly
+    return { picker.launch(PickVisualMediaRequest(wanted)) }
 }
 
 /** Opens Android's file picker, which likewise gives the app only what is chosen. */
@@ -141,7 +148,7 @@ internal fun Tray.addPicked(context: Context, owner: String, chat: String, uris:
 
 /**
  * Copies one into the tray, of a known name and type: at most [most] bytes of it, 0 setting no limit. A picture the server does
- * not read is drawn again first. Blocks: never on the main thread.
+ * not read is drawn again first; a video is made ready as it is sent up (MED-9). Blocks: never on the main thread.
  */
 internal fun Tray.addOne(context: Context, owner: String, chat: String, uri: Uri, name: String, type: String, most: Long) {
     try {
@@ -154,7 +161,10 @@ internal fun Tray.addOne(context: Context, owner: String, chat: String, uri: Uri
         val source: InputStream = if (redrawn != null) ByteArrayInputStream(redrawn) else
             context.contentResolver.openInputStream(uri) ?: throw IOException("not opened")
         val kept = if (redrawn != null) name.substringBeforeLast('.') + ".jpg" else name
-        source.use { add(owner, chat, kept, most, it) }
+        // Source code is called video/mp2t by some phones: without a transport stream's first byte it is no video.
+        val video = isVideo(type, name) &&
+            (type != "video/mp2t" || context.contentResolver.openInputStream(uri)?.use { it.read() } == 0x47)
+        source.use { add(owner, chat, kept, most, it, isVideo = video) }
     } catch (_: IOException) {
         fail(owner, chat, name, "invalid_image")
     } catch (_: SecurityException) {
@@ -193,14 +203,17 @@ internal fun TrayStrip(items: List<TrayItem>, tray: Tray, why: (String) -> Strin
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (item in items) {
                 key(item.key) {
-                    val shown by produceState<Bitmap?>(null, item.key) { value = withContext(Dispatchers.IO) { preview(tray.file(item.key)) } }
+                    // A video has no picture to show until it has been made ready.
+                    val shown by produceState<Bitmap?>(null, item.key, item.state) {
+                        value = withContext(Dispatchers.IO) { preview(tray.file(item.key)) ?: preview(tray.still(item.key)) }
+                    }
                     Box(Modifier.size(TILE).clip(RoundedCornerShape(10.dp)).background(look.colour(look.pair.tint))) {
                         shown?.let { Image(it.asImageBitmap(), item.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
                         // A file has no picture to show: its name.
                         if (shown == null) BasicText(item.name, Modifier.align(Alignment.Center).padding(4.dp),
                             style = style(look.pair.tintText, 12), maxLines = 3, overflow = TextOverflow.Ellipsis)
-                        if (item.state == Upload.WAITING || item.state == Upload.SENDING) {
-                            val said = words.chat.uploading(item.name)
+                        if (item.state == Upload.WAITING || item.state == Upload.PREPARING || item.state == Upload.SENDING) {
+                            val said = if (item.state == Upload.PREPARING) words.chat.preparingVideo(item.name) else words.chat.uploading(item.name)
                             Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(6.dp).background(look.colour(look.pair.border))
                                 .semantics {
                                     contentDescription = said

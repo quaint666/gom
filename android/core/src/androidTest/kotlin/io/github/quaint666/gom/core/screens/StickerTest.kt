@@ -119,6 +119,21 @@ class StickerTest {
 
     // Requirement: MED-16
     @Test
+    fun the_gear_opens_my_stickers_and_going_back_returns_to_the_conversation() {
+        server.route(PACKS, 200, "[]")
+        open(history(message(1, "the last one")))
+
+        press("Emoji and stickers")
+        awaitThere("Manage stickers")
+        press("Manage stickers")
+        screen.await("No sticker packs yet")
+        press("Back")
+
+        screen.await("the last one")
+    }
+
+    // Requirement: MED-16
+    @Test
     fun a_saved_pack_taken_out_of_the_panel_can_be_brought_back_before_the_server_is_told() {
         server.route(PACKS, 200, JSONArray(listOf(pack(saved = true))).toString())
         open(history(message(1, "the last one")))

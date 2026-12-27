@@ -1,6 +1,7 @@
 package io.github.quaint666.gom.core.contacts
 
 import io.github.quaint666.gom.core.Failure
+import io.github.quaint666.gom.core.e2e.Envelope64
 import io.github.quaint666.gom.core.GomHttp
 import io.github.quaint666.gom.core.chats.Person
 import io.github.quaint666.gom.core.chats.fold
@@ -57,9 +58,14 @@ data class Card(val id: String, val name: String, val gomId: String?, val avatar
     }
 }
 
+/** What an encrypted message's key is found by. */
+data class ReportedSealed(val sender: String, val clientId: String, val envelope: Envelope64)
+
 /** What a report is about (RPT-1): a person, or one message of a conversation. [canBlock]: a friend, so "also block" may be offered (RPT-4). */
 data class ReportTarget(val name: String, val canBlock: Boolean, val userId: String? = null, val conversationId: String? = null,
-    val messageId: String? = null)
+    val messageId: String? = null,
+    /** Set for an encrypted message. */
+    val sealed: ReportedSealed? = null)
 
 /** What the server answered to a request to be friends: they are friends now, or one is waiting. Or why neither. */
 sealed interface Asked {
@@ -121,11 +127,13 @@ class ContactsApi(private val http: GomHttp) {
         return id to (if (id != null) null else Failure.of(answer))
     }
 
-    fun report(target: ReportTarget, note: String, alsoBlock: Boolean): Failure? {
+    /** [messageKey] goes with a report of an encrypted message: the server takes none without it (E2E-52). */
+    fun report(target: ReportTarget, note: String, alsoBlock: Boolean, messageKey: String? = null): Failure? {
         val body = JSONObject()
         target.userId?.let { body.put("userId", it) }
         target.conversationId?.let { body.put("conversationId", it) }
         target.messageId?.let { body.put("messageId", it) }
+        messageKey?.let { body.put("messageKey", it) }
         if (note.isNotBlank()) body.put("note", note)
         if (alsoBlock && target.canBlock) body.put("block", true)
         return act("POST", "/api/reports", body.toString())

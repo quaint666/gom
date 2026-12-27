@@ -74,20 +74,18 @@ class SettingsApi(private val http: GomHttp) {
     fun about(words: String) = ask("PUT", "/api/me/about", JSONObject().put("about", words))
 
     /**
-     * Sends [picture], the bytes of a picture of [type], as the profile picture or the cover; [most] is the largest one read, so that
-     * a huge file is refused before it is held in memory.
+     * Sends [picture], the bytes of a picture of [type], to [path]: a person's picture or cover, or a group's (GRP-12), with the
+     * part of it to keep where one was chosen; with [method] "POST", one added to a list, as a pack's sticker is. [most] is the
+     * largest one read, so that a huge file is refused before it is held in memory.
      */
-    fun setPicture(kind: PictureKind, type: String?, picture: () -> InputStream?, most: Int) = setPictureAt(kind.path, type, picture, most)
-
-    /** The picture at [path], a person's or a group's (GRP-12). */
-    fun setPictureAt(path: String, type: String?, picture: () -> InputStream?, most: Int): Doors.Answered {
+    fun setPictureAt(path: String, type: String?, picture: () -> InputStream?, most: Int, method: String = "PUT"): Doors.Answered {
         val bytes = try {
             picture()?.use { read(it, most) } ?: return Doors.Answered.Refused(Failure("invalid_image"))
         } catch (_: IOException) {
             return Doors.Answered.Refused(Failure("invalid_image"))
         }
         if (bytes.size > most) return Doors.Answered.Refused(Failure("too_large"))
-        val request = http.request(path).put(bytes.toRequestBody(type?.toMediaTypeOrNull())).build()
+        val request = http.request(path).method(method, bytes.toRequestBody(type?.toMediaTypeOrNull())).build()
         // A picture on a slow line: more time than a request of words.
         val patient = http.client.newBuilder().writeTimeout(SLOW_SECONDS, TimeUnit.SECONDS).readTimeout(SLOW_SECONDS, TimeUnit.SECONDS).build()
         return try {

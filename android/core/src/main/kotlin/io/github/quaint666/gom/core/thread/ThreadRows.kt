@@ -18,6 +18,8 @@ sealed interface ThreadRow {
         override val key: String get() = "new"
     }
     data class Notice(override val key: String, val message: ThreadMessage) : ThreadRow
+    /** What this phone says of an encrypted chat's keys (E2E-90). */
+    data class Line(override val key: String, val text: String) : ThreadRow
     /** [first] and [last] of a run by one sender. */
     data class Said(override val key: String, val message: ThreadMessage, val mine: Boolean, val first: Boolean, val last: Boolean) : ThreadRow
 }
@@ -46,7 +48,9 @@ fun dayLabel(at: Long, now: Long, zone: ZoneId, words: Words): String {
  * after [lastReadAtOpen] that is not [me]'s, when [unreadAtOpen] said there was one.
  */
 fun threadRows(messages: List<ThreadMessage>, pending: List<ThreadMessage>, me: String, lastReadAtOpen: Long, unreadAtOpen: Int, now: Long,
-    zone: ZoneId, words: Words): List<ThreadRow> {
+    zone: ZoneId, words: Words,
+    /** The lines of the chat's keys, as [keyLines] places them. */
+    lines: Map<String, List<String>> = emptyMap()): List<ThreadRow> {
     val rows = mutableListOf<ThreadRow>()
     var divided = false
     var previous: Pair<String, Long>? = null
@@ -57,6 +61,10 @@ fun threadRows(messages: List<ThreadMessage>, pending: List<ThreadMessage>, me: 
         if (lastDay != day) {
             rows.add(ThreadRow.Day("d:$day", dayLabel(message.createdAt, now, zone, words)))
             lastDay = day
+            previous = null
+        }
+        lines[message.key]?.forEachIndexed { at, line ->
+            rows.add(ThreadRow.Line("k:${message.key}:$at", line))
             previous = null
         }
         if (message.notice != null) {
@@ -79,6 +87,7 @@ fun threadRows(messages: List<ThreadMessage>, pending: List<ThreadMessage>, me: 
         rows.add(ThreadRow.Said(message.key, message, mine, first = !continues, last = true))
         previous = message.senderId to message.createdAt
     }
+    lines[""]?.forEachIndexed { at, line -> rows.add(ThreadRow.Line("k::$at", line)) }
     return rows
 }
 

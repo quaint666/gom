@@ -14,6 +14,16 @@ enum class Readable { YES, NO, UNKNOWN }
 private const val NO_STEPS = Int.MAX_VALUE
 
 /**
+ * Whether the first thing sent to [chat] makes a group's keys, so that it goes sealed though the group still takes readable
+ * words: only from a phone that holds this person's keys, with encryption on (E2E-107).
+ */
+fun beginsKeys(chat: Conversation?, encryption: Boolean, holds: () -> Boolean): Boolean =
+    chat != null && chat.group && !chat.announcements && encryption && holds()
+
+/** As judged, but sealed where the send itself [makes] the keys. */
+fun Readable.orSealedBy(makes: () -> Boolean): Readable = if (this == Readable.YES && makes()) Readable.NO else this
+
+/**
  * Says before anything readable leaves the phone whether its chat takes it (E2E-38): the server's refusal would come only after
  * the words had reached it. With encryption on, a one-to-one chat takes none, and a group none once it has keys. A chat seen to be
  * encrypted is remembered in [kept] and stays so, whatever the server says later. [encryption] is null while the server's facts

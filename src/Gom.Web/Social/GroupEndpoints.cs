@@ -283,14 +283,16 @@ public static class GroupEndpoints
     }
 
     /// <summary>What waits for an answer: who is to be added and who asked. For the leader and the deputies; the people to add are shown by name, not by Gom ID.</summary>
-    private static async Task<IResult> ListRequests(Guid id, HttpContext http, GomDbContext db, CancellationToken ct)
+    private static async Task<IResult> ListRequests(Guid id, bool? mine, HttpContext http, GomDbContext db, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
         var access = await Access.Of(db, id, me, ct);
         if (access is null) return Results.NotFound();
         if (access.Kind != ConversationKind.Group) return Error(StatusCodes.Status400BadRequest, "not_a_group");
-        if (access.Role == GroupRole.Member) return Error(StatusCodes.Status403Forbidden, "not_allowed");
-        var rows = await (from r in db.JoinRequests.AsNoTracking() where r.ConversationId == id
+        // A plain member sees only what they asked themself, and only when that is what they ask for: to take it back (GRP-8).
+        var own = mine == true;
+        if (!own && access.Role == GroupRole.Member) return Error(StatusCodes.Status403Forbidden, "not_allowed");
+        var rows = await (from r in db.JoinRequests.AsNoTracking() where r.ConversationId == id && (!own || r.RequestedBy == me)
                           join u in db.Users on r.UserId equals u.Id
                           join asker in db.Users on r.RequestedBy equals asker.Id
                           orderby r.CreatedAt

@@ -329,19 +329,18 @@ class SignInTest {
         screen.words("Minh Tâm").assertDoesNotExist()
     }
 
-    // Requirement: UX-17
+    // Requirement: UX-17, PLT-17
     @Test
-    fun signed_in_with_no_answer_it_says_so_and_tries_again_on_a_tap() {
+    fun signed_in_with_no_answer_it_says_so_and_tries_again() {
         phone.cookies.put("__Host-gom", "s1")
         server.forget("GET /api/me")
         server.route("GET /api/me", 502)
         open()
-        screen.await("Gom has a problem. Please try again in a few minutes.")
+        screen.await("Gom is taking a short rest")
         server.forget("GET /api/me")
         server.route("GET /api/me", 200, ME)
 
-        screen.tap("Try again")
-
+        // It asks again by itself after a second.
         screen.awaitSignedIn()
     }
 

@@ -1,10 +1,14 @@
 package io.github.quaint666.gom.core.e2e
 
+import io.github.quaint666.gom.mls.Before
 import io.github.quaint666.gom.mls.Chat
+import io.github.quaint666.gom.mls.Listed
 import io.github.quaint666.gom.mls.Me
+import io.github.quaint666.gom.mls.MemberList
 import io.github.quaint666.gom.mls.MlsException
 import io.github.quaint666.gom.mls.Package
 import io.github.quaint666.gom.mls.Person
+import io.github.quaint666.gom.mls.Restarted
 import java.util.Base64
 import io.github.quaint666.gom.mls.active as mlsActive
 import io.github.quaint666.gom.mls.apply as mlsApply
@@ -12,8 +16,13 @@ import io.github.quaint666.gom.mls.certify as mlsCertify
 import io.github.quaint666.gom.mls.contentKey as mlsContentKey
 import io.github.quaint666.gom.mls.create as mlsCreate
 import io.github.quaint666.gom.mls.groupInfo as mlsGroupInfo
+import io.github.quaint666.gom.mls.hpkeOpen as mlsHpkeOpen
+import io.github.quaint666.gom.mls.hpkePublicKey as mlsHpkePublicKey
+import io.github.quaint666.gom.mls.hpkeSeal as mlsHpkeSeal
+import io.github.quaint666.gom.mls.infoList as mlsInfoList
 import io.github.quaint666.gom.mls.join as mlsJoin
 import io.github.quaint666.gom.mls.keyNumber as mlsKeyNumber
+import io.github.quaint666.gom.mls.memberList as mlsMemberList
 import io.github.quaint666.gom.mls.members as mlsMembers
 import io.github.quaint666.gom.mls.newPackage as mlsNewPackage
 import io.github.quaint666.gom.mls.packageFitsGroups as mlsPackageFitsGroups
@@ -48,10 +57,24 @@ private fun key(text: String): ByteArray = try {
     throw MlsRefused(e)
 }
 
-/** A one-to-one chat's: nothing waits for approval here, [ChatSync] stops before the library is asked. */
-private fun direct(chat: MlsChat) = Chat(chat.id, false, chat.people.map {
-    Person(it.userId, key(it.accountKey), it.earlierKeys.map(::key), it.liveDevices, null)
+/**
+ * The chat as the library takes it. A changed key that waits is told only to a group's catching up: every step of this device's own
+ * is stopped before the library is asked.
+ */
+private fun chatOf(chat: MlsChat) = Chat(chat.id, chat.group, chat.people.map {
+    Person(it.userId, key(it.accountKey), it.earlierKeys.map(::key), it.liveDevices, it.waitingKey?.let(::key))
 })
+
+private fun keyList(list: MemberList) = KeyList(list.base.toLong(), list.people.associate { person ->
+    person.userId to ListEntry(person.accountKey?.let { Base64.getEncoder().encodeToString(it) }, person.first.toLong())
+})
+
+private fun memberList(list: KeyList) = MemberList(list.base.toUInt(), list.people.map { (id, entry) ->
+    Listed(id, entry.key?.let(::key), entry.first.toUInt())
+})
+
+private fun heldBefore(held: Held) =
+    Before(held.list?.let(::memberList), held.restart?.let { Restarted(it.number.toULong(), it.by) })
 
 /** The keys of a new device, by the MLS library. */
 object PhoneDeviceCrypto : DeviceCrypto {
@@ -67,26 +90,55 @@ object PhoneDeviceCrypto : DeviceCrypto {
     override fun fitsGroups(published: ByteArray): Boolean = mlsPackageFitsGroups(published)
 }
 
+/** HPKE by the MLS library's Rust: Android has X25519 only from API 33. */
+object PhoneHpke : Hpke {
+    override fun publicKey(seed: ByteArray): ByteArray = checked { mlsHpkePublicKey(seed) }
+
+    override fun seal(recipient: ByteArray, info: ByteArray, plain: ByteArray): ByteArray = checked { mlsHpkeSeal(recipient, info, plain) }
+
+    override fun open(seed: ByteArray, info: ByteArray, sealed: ByteArray): ByteArray? = try {
+        mlsHpkeOpen(seed, info, sealed)
+    } catch (_: MlsException) {
+        null
+    }
+}
+
+/** The library as the encrypted chats use it. */
+object PhoneCrypto : E2eCrypto, DeviceCrypto by PhoneDeviceCrypto {
+    override val verify: Verify get() = phoneVerify
+    override val hpke: Hpke get() = PhoneHpke
+    override fun sign(secret: ByteArray): Sign = phoneSign(secret)
+    override fun mls(identity: Identity): ChatMls = PhoneMls(identity)
+}
+
 /** [ChatMls] on `android/mls/`, for the device [identity] names. */
 class PhoneMls(private val identity: Identity) : ChatMls {
     override val suite: Int get() = mlsSuite().toInt()
 
-    override fun create(chat: MlsChat): ByteArray = checked { mlsCreate(me(identity), direct(chat), null) }
-
-    override fun join(chat: MlsChat, info: ByteArray, floor: Long): MlsJoined = checked {
-        mlsJoin(me(identity), direct(chat), info, floor.toULong()).let { MlsJoined(it.state, it.commit) }
+    override fun create(chat: MlsChat, list: KeyList?): ByteArray = checked {
+        mlsCreate(me(identity), chatOf(chat), list?.let(::memberList))
     }
 
-    override fun welcomed(chat: MlsChat, welcome: ByteArray, held: HeldPackage, floor: Long): ByteArray = checked {
-        mlsWelcomed(direct(chat), welcome, Package(held.published, held.secret), floor.toULong())
+    override fun join(chat: MlsChat, info: ByteArray, floor: Long, before: Held?): MlsJoined = checked {
+        mlsJoin(me(identity), chatOf(chat), info, floor.toULong(), before?.let(::heldBefore))
+            .let { MlsJoined(it.state, it.commit, it.resync) }
     }
 
-    override fun apply(state: ByteArray, chat: MlsChat, commit: ByteArray): ByteArray =
-        checked { mlsApply(state, direct(chat), commit).state }
-
-    override fun step(state: ByteArray, chat: MlsChat, remove: List<Long>, add: List<ByteArray>): MlsStep = checked {
-        mlsStep(me(identity), state, direct(chat), remove.map { it.toUInt() }, add, null).let { MlsStep(it.state, it.commit, it.welcome) }
+    override fun welcomed(chat: MlsChat, welcome: ByteArray, held: HeldPackage, floor: Long, before: Held?): ByteArray = checked {
+        mlsWelcomed(chatOf(chat), welcome, Package(held.published, held.secret), floor.toULong(), before?.let(::heldBefore))
     }
+
+    override fun apply(state: ByteArray, chat: MlsChat, commit: ByteArray): MlsApplied =
+        checked { mlsApply(state, chatOf(chat), commit).let { MlsApplied(it.state, it.by) } }
+
+    override fun step(state: ByteArray, chat: MlsChat, remove: List<Long>, add: List<ByteArray>, list: KeyList?): MlsStep = checked {
+        mlsStep(me(identity), state, chatOf(chat), remove.map { it.toUInt() }, add, list?.let(::memberList))
+            .let { MlsStep(it.state, it.commit, it.welcome) }
+    }
+
+    override fun list(state: ByteArray): KeyList? = checked { mlsMemberList(state)?.let(::keyList) }
+
+    override fun infoList(chat: String, info: ByteArray): KeyList? = checked { mlsInfoList(chat, info)?.let(::keyList) }
 
     override fun active(state: ByteArray): Boolean = checked { mlsActive(state) }
 

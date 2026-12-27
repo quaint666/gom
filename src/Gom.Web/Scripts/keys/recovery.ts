@@ -2,7 +2,7 @@
  * The recovery key (docs/encryption.md §3, §6): 40 random bytes a person keeps, written as 64 characters in 16 groups of 4. The
  * alphabet is Crockford's base 32, which has no I, L, O or U, so a copy by hand is hard to get wrong. It never leaves the device.
  */
-const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+export const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const BYTES = 40;
 const CHARACTERS = BYTES * 8 / 5;
 

@@ -3,6 +3,7 @@ package io.github.quaint666.gom.core.screens
 import io.github.quaint666.gom.core.Failure
 import io.github.quaint666.gom.core.number
 import io.github.quaint666.gom.core.say
+import io.github.quaint666.gom.core.video.longestVideo
 import io.github.quaint666.gom.shared.Words
 import java.util.Locale
 
@@ -19,12 +20,18 @@ internal fun Words.saySettings(failure: Failure, limits: Map<String, Any> = empt
     "too_large" -> errors.tooLarge(size(limits.number("imageBytes")), size(limits.number("fileBytes")))
     "animated_avatar_too_large" -> errors.animatedAvatarTooLarge(size(limits.number("avatarAnimatedBytes")))
     "animated_cover" -> errors.animatedCover
+    "animated_too_large" -> errors.animatedTooLarge(size(limits.number("animatedBytes")))
     "image_dimensions" -> errors.imageDimensions
     "invalid_image" -> errors.invalidImage
+    "video_too_large" -> limits.number("videoBytes").let { errors.videoTooLarge(size(it), longestVideo(it.toLong()) / 60) }
+    "video_cannot_shrink" -> errors.videoCannotShrink
+    "location_stays" -> errors.locationStays
     "too_many_uploads" -> errors.tooManyUploads
     "busy" -> errors.busy
     "daily_upload_limit" -> errors.dailyUploadLimit(size(limits.number("uploadDailyBytes")))
     "empty_upload" -> errors.emptyUpload
+    "pack_full" -> errors.packFull(limits.number("stickersPerPack"))
+    "too_many_packs" -> errors.tooManyPacks(limits.number("stickerPacksPerPerson"))
     else -> say(failure, limits)
 }
 

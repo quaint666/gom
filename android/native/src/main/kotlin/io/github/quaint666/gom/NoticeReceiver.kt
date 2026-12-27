@@ -1,28 +1,19 @@
 package io.github.quaint666.gom
 
 import android.content.Context
-import io.github.quaint666.gom.core.Gom
-import io.github.quaint666.gom.core.chats.Conversation
 import io.github.quaint666.gom.core.e2e.ReadableWords
+import io.github.quaint666.gom.core.e2e.Sealing
 import io.github.quaint666.gom.core.live.Timers
 import io.github.quaint666.gom.core.thread.Outbox
+import io.github.quaint666.gom.core.thread.Posted
 import io.github.quaint666.gom.core.wordsFor
 import io.github.quaint666.gom.nativeapp.NativeApp
 import io.github.quaint666.gom.notices.R
-import org.json.JSONArray
-import org.json.JSONException
 
 /** Nothing is tried again from here: what did not go waits for the app (NOT-24). */
 private object NoRetry : Timers {
     override fun now() = 0L
     override fun later(ms: Long, task: () -> Unit) = AutoCloseable {}
-}
-
-/** The chat's row as the list last kept it: what says whether it takes readable words. */
-private fun keptRow(gom: Gom, chat: String): Conversation? {
-    val list = gom.account.keptMe()?.let { gom.chats.keptList(it.id) } ?: return null
-    val rows = try { JSONArray(list) } catch (_: JSONException) { return null }
-    return (0 until rows.length()).firstNotNullOfOrNull { at -> rows.optJSONObject(at)?.let(Conversation::of)?.takeIf { it.id == chat } }
 }
 
 /**
@@ -40,27 +31,39 @@ class NoticeReceiver : NoticeActions() {
             Notices.clear(context, conversation)
             return
         }
-        if (gom.account.keptMe() == null) {
+        val me = gom.account.keptMe()
+        if (me == null) {
             val failed = context.getString(R.string.reply_failed)
             afterFailedReply(words, failed, { Notices.addOwnLine(context, conversation, it) }) { Notices.restore(context, conversation) }
             return
         }
         var lifetime: Long? = null
         // As in the app: nothing readable goes into an encrypted chat (E2E-38).
-        val readable = ReadableWords(gom.kept, { gom.client.kept()?.let { it.limits["encryption"] == true } }, { keptRow(gom, it) },
+        val readable = ReadableWords(gom.kept, { gom.client.kept()?.let { it.limits["encryption"] == true } }, gom::keptRow,
             { gom.http.get(it) })
-        val outbox = Outbox("", "", gom.chats, NoRetry,
+        val outbox = Outbox(me.id, "", gom.chats, NoRetry,
             { chat, body -> gom.http.send("POST", "/api/conversations/$chat/messages", body) },
             sent = { chat, message ->
                 gom.chats.sent(chat, message)
                 lifetime = Expiry.lifetime(message.toString())
-            }, changed = {}, readable = readable::judge)
-        if (outbox.postOnce(conversation, words)) {
-            markRead(conversation, seq)
-            if (!Notices.addOwnLine(context, conversation, words, lifetime)) Notices.clear(context, conversation)
-        } else {
-            val note = wordsFor(gom.account.keptMe()?.language, context.resources.configuration.locales[0]).app.replyWaits
-            afterFailedReply(words, note, { Notices.addOwnLine(context, conversation, it) }) { Notices.restore(context, conversation) }
+            }, changed = {}, readable = readable::judge, begins = { gom.begins(me.id, gom.keptRow(it)) },
+            // As in the app: a one-to-one chat's or a group's keys, never the announcements, and no chat of a kind not known.
+            seal = { chat, clientId, content, replyTo, files ->
+                val row = gom.keptRow(chat)?.takeUnless { it.announcements }
+                val sealing = row?.let { gom.e2e?.seal(me.id, chat, clientId, content, replyTo, files, group = it.group) }
+                if (row?.group == true && sealing is Sealing.Done) readable.sealed(chat)
+                sealing ?: Sealing.Refused("chat_encrypted")
+            })
+        val note = when (outbox.postOnce(conversation, words)) {
+            Posted.SENT -> {
+                markRead(conversation, seq)
+                if (!Notices.addOwnLine(context, conversation, words, lifetime)) Notices.clear(context, conversation)
+                return
+            }
+            Posted.WAITS -> wordsFor(me.language, context.resources.configuration.locales[0]).app.replyWaits
+            // Not sealed, so not sent: the words are in the chat's message field, and this says it did not go (E2E-53).
+            Posted.IN_FIELD -> context.getString(R.string.reply_failed)
         }
+        afterFailedReply(words, note, { Notices.addOwnLine(context, conversation, it) }) { Notices.restore(context, conversation) }
     }
 }

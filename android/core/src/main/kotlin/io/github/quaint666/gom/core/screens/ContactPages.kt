@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -141,8 +142,8 @@ private fun FriendPage(gom: Gom, contacts: ContactsHolder, friend: Person, aroun
     Button(words.chat.message) { around.message(friend.gomId) }
     around.call?.let { call -> Button(words.calls.callShort, secondary = true) { call(friend.gomId) } }
     Divider()
-    Button(words.common.unfriend, secondary = true) { contacts.sure = Sure(friend, block = false) }
-    Button(words.common.block, secondary = true) { contacts.sure = Sure(friend, block = true) }
+    DangerButton(words.common.unfriend, solid = false) { contacts.sure = Sure(friend, block = false) }
+    DangerButton(words.common.block, solid = false) { contacts.sure = Sure(friend, block = true) }
 }
 
 /** The cover (a plain band where there is none), the picture, the name and what is under it. */
@@ -153,10 +154,14 @@ internal fun PersonHead(gom: Gom, name: String, avatar: String?, cover: String?,
         value = cover?.let { withContext(Dispatchers.IO) { gom.pictures.load(it, "covers") } }
     }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.fillMaxWidth().height(120.dp).clip(RoundedCornerShape(12.dp)).background(look.colour(look.pair.tint))) {
+        val words = LocalWords.current.chat
+        Box(Modifier.fillMaxWidth().height(120.dp).clip(RoundedCornerShape(12.dp)).background(look.colour(look.pair.tint))
+            .opensLarge(cover?.let { LargePicture(it, name, cover = true) }, words.viewCover)) {
             picture?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
         }
-        Avatar(name, avatar, gom.pictures, 80.dp)
+        Box(Modifier.clip(CircleShape).opensLarge(avatar?.let { LargePicture(it, name) }, words.viewAvatar)) {
+            Avatar(name, avatar, gom.pictures, 80.dp)
+        }
         BasicText(name, Modifier.semantics { heading() }, style = style(look.pair.text, 20, FontWeight.Bold, TextAlign.Center))
         under?.let { BasicText(it, style = style(look.pair.muted, 14, align = TextAlign.Center)) }
     }

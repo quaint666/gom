@@ -1,5 +1,13 @@
 package io.github.quaint666.gom.core.screens
 
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.foundation.content.hasMediaType
+import androidx.compose.foundation.content.contentReceiver
+import androidx.compose.foundation.content.consume
+import androidx.compose.foundation.content.ReceiveContentListener
+import androidx.compose.foundation.content.MediaType
+import androidx.compose.foundation.ExperimentalFoundationApi
+import android.net.Uri
 import android.view.KeyEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -62,19 +70,27 @@ private fun sends(event: KeyEvent): Boolean = event.keyCode in listOf(KeyEvent.K
     !event.isShiftPressed && event.flags and KeyEvent.FLAG_SOFT_KEYBOARD == 0
 
 /** What answers or changes a message, the field and the send button. The button takes no focus, so that the keyboard stays up. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun Composer(writing: Writing, me: String, upLast: () -> ThreadMessage?, send: (String) -> Unit, attach: Attach? = null,
-    recorder: Recorder? = null, smile: Smile? = null) {
+    recorder: Recorder? = null, smile: Smile? = null,
+    /** The "@" list, while one is open. */
+    mentioning: Mentioning? = null,
+    /** Nothing goes for now: what is typed stays. */
+    held: Boolean = false) {
     val words = LocalWords.current
     val look = LocalLook.current
     val draft = writing.draft
+    // A change to a message takes no pictures: they are left to the keyboard or the clipboard.
+    val receive by rememberUpdatedState(attach?.given.takeIf { writing.editing == null })
+    val pictures = remember { pictureReceiver { receive } }
     // Pictures wait for the next new message, not for a change to one; it goes once all of them are up (MED-22).
     val files = if (writing.editing == null) attach?.items.orEmpty().filterNot { it.voice } else emptyList()
     val up = files.all { it.state == Upload.UP }
-    val ready = up && (draft.text.isNotBlank() || files.isNotEmpty())
+    val ready = !held && up && (draft.text.isNotBlank() || files.isNotEmpty())
     fun go() {
         val body = draft.text.toString().trim()
-        if (up && (body.isNotEmpty() || files.isNotEmpty())) send(body)
+        if (!held && up && (body.isNotEmpty() || files.isNotEmpty())) send(body)
     }
     val reply = writing.reply
     if (writing.editing != null) Bar(words.chat.editing, null, words.chat.cancelEdit, writing::cancel)
@@ -92,14 +108,14 @@ fun Composer(writing: Writing, me: String, upLast: () -> ThreadMessage?, send: (
     val voice = recorder?.takeIf { writing.editing == null && draft.text.isBlank() && files.isEmpty() }
     // For a moment after what was there has gone, a tap is the send's second one, not a recording.
     var sendable by remember { mutableStateOf(voice == null) }
-    var held by remember { mutableStateOf(false) }
+    var ignored by remember { mutableStateOf(false) }
     LaunchedEffect(voice == null) {
         if (voice != null && sendable) {
-            held = true
+            ignored = true
             delay(IGNORE_MS)
         }
         sendable = voice == null
-        held = false
+        ignored = false
     }
     Row(Modifier.fillMaxWidth().background(look.colour(look.pair.surface)).padding(horizontal = 12.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
@@ -108,7 +124,7 @@ fun Composer(writing: Writing, me: String, upLast: () -> ThreadMessage?, send: (
         if (smile != null) SmileButton(smile)
         BasicTextField(
             draft,
-            Modifier.weight(1f).heightIn(min = 44.dp).onFocusChanged { if (it.isFocused) smile?.typing?.invoke() }
+            Modifier.weight(1f).heightIn(min = 44.dp).contentReceiver(pictures).onFocusChanged { if (it.isFocused) smile?.typing?.invoke() }
                 .clip(shape).background(look.colour(look.pair.bg))
                 .border(1.dp, look.colour(look.pair.edge), shape)
                 .onPreviewKeyEvent { pressed ->
@@ -117,6 +133,7 @@ fun Composer(writing: Writing, me: String, upLast: () -> ThreadMessage?, send: (
                     when {
                         // A word still being composed is left to the keyboard.
                         draft.composition != null -> false
+                        mentioning?.takes(event) == true -> true
                         event.keyCode == KeyEvent.KEYCODE_ESCAPE && (writing.editing != null || writing.reply != null) -> {
                             if (down) writing.cancel()
                             true
@@ -148,7 +165,7 @@ fun Composer(writing: Writing, me: String, upLast: () -> ThreadMessage?, send: (
         )
         if (voice != null) Box(
             Modifier.size(48.dp).clip(CircleShape).background(look.colour(look.pair.btn))
-                .clickable(role = Role.Button) { if (!held) voice.record() }.semantics { contentDescription = words.chat.recordVoice },
+                .clickable(role = Role.Button) { if (!ignored) voice.record() }.semantics { contentDescription = words.chat.recordVoice },
             contentAlignment = Alignment.Center,
         ) { Icon(look.colour(Colours.onBtn), *MIC) }
         else Box(
@@ -156,6 +173,18 @@ fun Composer(writing: Writing, me: String, upLast: () -> ThreadMessage?, send: (
                 .clickable(enabled = ready, role = Role.Button) { go() }.semantics { contentDescription = words.chat.send },
             contentAlignment = Alignment.Center,
         ) { Icon(look.colour(Colours.onBtn), *SEND) }
+    }
+}
+
+/** Takes the pictures out of what is pasted or given by the keyboard; words are left to the field. */
+@OptIn(ExperimentalFoundationApi::class)
+private fun pictureReceiver(to: () -> ((List<Uri>) -> Unit)?) = ReceiveContentListener { content ->
+    val give = to()
+    if (give == null || !content.hasMediaType(MediaType.Image)) content else {
+        val given = mutableListOf<Uri>()
+        val rest = content.consume { item -> item.uri?.also(given::add) != null }
+        if (given.isNotEmpty()) give(given)
+        rest
     }
 }
 

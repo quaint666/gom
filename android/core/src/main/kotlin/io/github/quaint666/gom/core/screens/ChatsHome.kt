@@ -16,6 +16,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,13 +40,19 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
+import io.github.quaint666.gom.core.e2e.Envelope64
+import io.github.quaint666.gom.core.e2e.Opened
+import io.github.quaint666.gom.core.e2e.Readable
 import io.github.quaint666.gom.core.e2e.ReadableWords
+import io.github.quaint666.gom.core.e2e.Sealing
+import io.github.quaint666.gom.core.e2e.orSealedBy
 import io.github.quaint666.gom.core.Answer
 import io.github.quaint666.gom.core.Failure
 import io.github.quaint666.gom.core.Gom
 import io.github.quaint666.gom.core.Me
 import io.github.quaint666.gom.core.chats.ChatList
 import io.github.quaint666.gom.core.contacts.ReportTarget
+import io.github.quaint666.gom.core.contacts.ReportedSealed
 import io.github.quaint666.gom.core.live.Live
 import io.github.quaint666.gom.core.live.LiveListener
 import io.github.quaint666.gom.core.live.PhoneTimers
@@ -56,10 +63,15 @@ import io.github.quaint666.gom.core.notify.tappedChat
 import io.github.quaint666.gom.core.notify.tappedPage
 import io.github.quaint666.gom.core.number
 import io.github.quaint666.gom.core.say
+import io.github.quaint666.gom.core.thread.Attached
+import io.github.quaint666.gom.core.thread.Forwarder
 import io.github.quaint666.gom.core.thread.Outbox
+import io.github.quaint666.gom.core.thread.Passed
+import io.github.quaint666.gom.core.thread.Passing
 import io.github.quaint666.gom.core.thread.Quote
 import io.github.quaint666.gom.core.thread.Reporting
 import io.github.quaint666.gom.shared.Colours
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -126,7 +138,7 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
         private set
 
     /** A conversation as it is opened: read afresh each time. */
-    fun show(chat: String): OpenThread = OpenThread(gom, chat).also {
+    fun show(chat: String): OpenThread = OpenThread(gom, chat, owner).also {
         it.pending = outbox.pending(chat)
         thread = it
     }
@@ -137,9 +149,25 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
     private val kept = Dispatchers.IO.limitedParallelism(1)
     /** Asked before anything readable is sent (E2E-38). */
     val readable: ReadableWords = ReadableWords(gom.kept, { gom.client.kept()?.let { it.limits["encryption"] == true } },
-        { id -> list.state.chats?.firstOrNull { it.id == id } }, { gom.http.get(it) })
+        { id -> list.state.chats?.firstOrNull { it.id == id } ?: gom.keptRow(id) }, { gom.http.get(it) })
     val outbox: Outbox = Outbox(me.id, me.displayName, gom.chats, retries, ::post,
-        sent = ::sent, changed = ::waiting, readable = readable::judge)
+        sent = ::sent, changed = ::waiting, readable = readable::judge, begins = ::begins) { chat, clientId, content, replyTo, files ->
+        // The announcements are never sealed, and a chat this phone does not know the kind of is not guessed at.
+        val row = list.state.chats?.firstOrNull { it.id == chat }
+        if (row == null || row.announcements) Sealing.Refused("chat_encrypted")
+        else {
+            val sealing = gom.e2e?.seal(owner, chat, clientId, content, replyTo, files, group = row.group)
+                ?: Sealing.Refused("chat_encrypted")
+            // A group's first keys may have just been made: nothing readable goes there from now on.
+            if (row.group && sealing is Sealing.Done) readable.sealed(chat)
+            sealing
+        }
+    }
+
+    private fun begins(chat: String): Boolean = gom.begins(owner, list.state.chats?.firstOrNull { it.id == chat } ?: gom.keptRow(chat))
+
+    /** How what is sent to [chat] now would go: one whose first send makes its keys takes nothing readable already (E2E-107). */
+    private fun way(chat: String): Readable = readable.judge(chat).orSealedBy { begins(chat) }
 
     private fun post(chat: String, body: String): Answer {
         val answer = gom.http.send("POST", "/api/conversations/${chat.filter { it.isLetterOrDigit() || it == '-' }}/messages", body)
@@ -147,12 +175,17 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
         return answer
     }
 
-    fun send(chat: String, body: String, reply: Quote?) {
+    /** Says that this person is typing in [chat] (MSG-22). */
+    fun typing(chat: String) {
+        work.launch { live.send(JSONObject().put("t", "typing").put("c", chat).toString()) }
+    }
+
+    fun send(chat: String, body: String, reply: Quote?, mentions: List<String>) {
         work.launch(kept) {
             // The pictures that are up go with it; a second tap finds the tray empty.
             val files = gom.tray.ready(owner, chat).orEmpty()
             if (body.isEmpty() && files.isEmpty()) return@launch
-            val flush = outbox.hold(chat, body, reply, files)
+            val flush = outbox.hold(chat, body, reply, files, mentions = mentions)
             gom.tray.sent(files)
             work.launch { flush() }
         }
@@ -183,6 +216,33 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
                 .forEach { flush -> work.launch { flush() } }
         }
     }
+
+    private val forwarder = Forwarder(outbox, { target, from ->
+        gom.http.send("POST", "/api/conversations/${target.filter { it.isLetterOrDigit() || it == '-' }}/attachments/copy",
+            JSONObject().put("from", from).toString())
+    }, ::way, resend = ::resend)
+
+    /** A file passed on by way of this phone: fetched, opened where sealed, and sent up as one picked for [target] (E2E-97). */
+    private fun resend(target: String, file: Attached): Answer {
+        val id = file.id ?: return Answer(0, "")
+        gom.attachments.hold(file)
+        // A video's still picture goes with it; without one it is passed on all the same.
+        val still = if (file.kind == "video" && file.sealed?.let { it.t != null } != false) {
+            gom.attachments.fetch(id, small = true)?.bytes
+        } else null
+        var answer = Answer(0, "")
+        gom.attachments.stream(id, play = false) { _, bytes ->
+            answer = gom.tray.passOn(owner, target, file.name.orEmpty(), bytes, still)
+            true
+        }
+        return answer
+    }
+
+    /** Whether [chat] takes readable things, so that what leaves an encrypted chat for it is warned about (E2E-76). Blocks. */
+    fun takesReadable(chat: String): Boolean = way(chat) != Readable.NO
+
+    /** Passes a message on to [chat], with [note] after it (MSG-49). Blocks. */
+    fun forward(what: Passing, chat: String, note: String): Passed = forwarder.send(what, chat, note)
 
     fun retry(clientId: String) {
         work.launch { outbox.retry(clientId) }
@@ -224,6 +284,11 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
     val live: Live = Live(gom.http.dial(), timers, object : LiveListener {
         override fun ready() {
             work.launch { gom.notices.connected() }
+            // Whether the server still knows this device and its keys; one removed elsewhere wipes them (E2E-15).
+            work.launch {
+                gom.e2e?.start(owner)
+                thread?.words?.again()
+            }
             // The server may have been restarted with other limits, or serve this app no longer.
             gom.client.read()
             list.connected()
@@ -231,6 +296,7 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
             changes++
             // What the others have read and received may have moved while there was no connection.
             thread?.loadReads()
+            thread?.loadPins()
             // A conversation that could not be fetched when it was opened is fetched now.
             thread?.takeIf { it.thread.state.failure != null && !it.thread.state.fetched }?.let { open ->
                 open.thread.load(list.state.chats?.firstOrNull { it.id == open.chat }?.lastSeq ?: 0)
@@ -275,24 +341,39 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
  */
 @Composable
 fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, ended: () -> Unit, tapped: String? = null,
-    tappedDone: () -> Unit = {}) {
+    tappedDone: () -> Unit = {}, toPicture: Boolean = false, atPicture: () -> Unit = {}) {
     val words = LocalWords.current
     val scope = rememberCoroutineScope()
     val chats = remember(me.id) { Chats(gom, me) }
     val list = chats.list
     var state by remember(list) { mutableStateOf(ChatList.State()) }
+    // The last lines of encrypted chats, opened on this phone and kept nowhere else.
+    var lines by remember(list) { mutableStateOf(emptyMap<String, Pair<Envelope64, Opened>>()) }
+    val unopened = remember(list, state.offline) { ConcurrentHashMap.newKeySet<Envelope64>() }
+    LaunchedEffect(state.chats) {
+        val all = state.chats ?: return@LaunchedEffect
+        lines = withContext(Dispatchers.IO) {
+            gom.e2e?.listed(me.id, all.map { it.id }.toSet())
+            previews(gom.e2e, me.id, all, unopened)
+        }
+    }
+    // A picture chosen before its chat was in the list could not be judged, and waited (E2E-38).
+    LaunchedEffect(state.chats) { if (state.chats != null) withContext(Dispatchers.IO) { gom.tray.wake() } }
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
-    var settings by rememberSaveable { mutableStateOf(false) }
+    var settings by rememberSaveable { mutableStateOf(toPicture) }
     // Set when a new sign-in was answered "Not me": Settings then opens at the password.
     var notMe by rememberSaveable { mutableStateOf(false) }
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     var people by rememberSaveable { mutableStateOf(false) }
     // The open conversation's information is over it (GRP-21).
     var info by rememberSaveable { mutableStateOf(false) }
+    // "My stickers" over the conversation: empty for the list, else the pack to edit; null when not there.
+    var packs by rememberSaveable { mutableStateOf<String?>(null) }
     // A new group being made: the Gom ID of the friend it was begun from, or empty; null when none is.
     var making by rememberSaveable { mutableStateOf<String?>(null) }
     // The part of Settings a tapped notification names (NOT-23).
-    var settingsAt by rememberSaveable { mutableStateOf<String?>(null) }
+    var settingsAt by rememberSaveable { mutableStateOf(if (toPicture) PROFILE else null) }
+    LaunchedEffect(Unit) { atPicture() }
     // The open conversation's place, kept while its information covers it.
     val places = rememberSaveableStateHolder()
     /** Another conversation, or none: nothing of the one before stays over it. */
@@ -300,6 +381,7 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
         if (id != open) open?.let(places::removeState)
         open = id
         info = false
+        packs = null
         making = null
     }
     val tab = rememberListTab()
@@ -437,7 +519,10 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
         if (chat != null) there = chat.id else if (open != null && open == there) show(null)
     }
     fun reload() = list.refresh()
-    Box(Modifier.fillMaxSize().background(look.colour(look.pair.bg))) {
+    // A profile, cover or group picture being looked at, over everything (MED-19).
+    var large by remember { mutableStateOf<LargePicture?>(null) }
+    val enlarge = remember { { picture: LargePicture -> large = picture } }
+    CompositionLocalProvider(LocalLarge provides enlarge) { Box(Modifier.fillMaxSize().background(look.colour(look.pair.bg))) {
         // What another app shared is asked about first, in place of whatever was open (PLT-51).
         val sharing = gom.sharing.waiting
         // A conversation pads itself, so that its menu's shade reaches the edges.
@@ -458,19 +543,37 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
             // A card can open another conversation from this one: nothing of the first screen is carried over.
             key(chat.id) {
                 val shown = remember(chats) { chats.show(chat.id) }
-                if (info) {
-                    ChatInfo(gom, chat, chats.changes, now, ::reload, newGroup = { making = it }, close = { info = false })
+                val editing = packs
+                if (editing != null) {
+                    Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+                        BackHandler { packs = null }
+                        MyStickersScreen(gom, editing.ifEmpty { null }, LocalWords.current.common.back, back = { packs = null })
+                    }
+                } else if (info) {
+                    ChatInfo(gom, me, chat, shown, chats.changes, now, ::reload, newGroup = { making = it }, report = { title ->
+                        contacts.report = ReportTarget(title, canBlock = false, conversationId = chat.id)
+                    }, close = { info = false }, person = contacts::openCard,
+                        search = {
+                            shown.seeking = true
+                            info = false
+                        })
                 } else places.SaveableStateProvider(chat.id) {
                     ConversationScreen(gom, me, chat, shown, chats.readable, chats.reporting, offline, now,
                         writings.getOrPut(chat.id) { Writing() }, back = { show(null) }, retry = chats::retry, discard = chats::discard,
                         reconnect = chats::reconnect, sticker = { code, reply -> chats.sendSticker(chat.id, code, reply) },
-                        info = { info = true }, person = contacts::openCard, report = { said ->
+                        info = { info = true }, myStickers = { packs = it.orEmpty() }, person = contacts::openCard, report = { said ->
                             val friend = contacts.lists?.friends?.any { it.id == said.senderId } == true
-                            contacts.report = ReportTarget(said.senderName, friend, conversationId = chat.id, messageId = said.id)
-                        }) { body, reply -> chats.send(chat.id, body, reply) }
+                            contacts.report = ReportTarget(said.senderName, friend, conversationId = chat.id, messageId = said.id,
+                                sealed = said.envelope?.let { ReportedSealed(said.senderId, said.clientId, it) })
+                        }, forwards = Forwards(state.chats.orEmpty(), chats::forward, chats::takesReadable),
+                            typing = { chats.typing(chat.id) }) { body, reply, mentions ->
+                            chats.send(chat.id, body, reply, mentions)
+                        }
                 }
             }
         } else Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+            // The chat list draws its own; this is for the other two places.
+            if (offline && (settings || people)) Offline(words.chat.offline, chats::reconnect)
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (settings) {
                     BackHandler { settings = false; settingsAt = null; notMe = false }
@@ -483,8 +586,12 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
                 } else {
                     Column {
                         AccountNotices(gom, chats.news) { notMe = true; settings = true }
-                        ListTab(tab, gom, me, list, state.copy(offline = offline), now, chats::reconnect,
-                            addFriend = { contactsAt(ContactsPages.ADD) }) { open = it }
+                        PushOffer(gom)
+                        val chars = gom.client.kept()?.limits?.number("listPreviewChars") ?: 0
+                        ListTab(tab, gom, me, list, state.copy(offline = offline, chats = state.chats?.map { it.reading(lines[it.id], chars) }),
+                            now, chats::reconnect,
+                            addFriend = { contactsAt(ContactsPages.ADD) },
+                            unsent = { id -> writings[id]?.takeIf { it.editing == null }?.draft?.text?.toString().orEmpty() }) { open = it }
                     }
                 }
             }
@@ -498,7 +605,8 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
         if (!sharing && chat == null && !settings && !people && making == null) ListMenu(tab, gom, list, state, now) { making = it }
         ContactOverlays(gom, contacts, state.chats.orEmpty().map { it.id to it.memberCount }, open = { show(it) },
             message = { message(it) }, requests = { contactsAt(ContactsPages.REQUESTS) }, call = call)
-    }
+        large?.let { LargeViewer(gom.pictures, it) { large = null } }
+    } }
 }
 
 private enum class Place { CHATS, CONTACTS, SETTINGS }

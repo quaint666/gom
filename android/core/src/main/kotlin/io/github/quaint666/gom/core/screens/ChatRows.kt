@@ -1,5 +1,7 @@
 package io.github.quaint666.gom.core.screens
 
+import android.animation.ValueAnimator
+import android.widget.ImageView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -23,6 +25,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,11 +39,16 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import io.github.quaint666.gom.core.Pictures
 import io.github.quaint666.gom.core.chats.Conversation
 import io.github.quaint666.gom.core.chats.Person
@@ -49,6 +57,9 @@ import io.github.quaint666.gom.core.chats.initials
 import io.github.quaint666.gom.core.chats.listTime
 import io.github.quaint666.gom.core.chats.missedBy
 import io.github.quaint666.gom.core.chats.preview
+import io.github.quaint666.gom.core.stickers.Art
+import io.github.quaint666.gom.core.stickers.decodeSticker
+import io.github.quaint666.gom.core.stickers.play
 import io.github.quaint666.gom.shared.Colours
 import io.github.quaint666.gom.shared.Tone
 import java.time.ZoneId
@@ -67,7 +78,27 @@ private val MEGAPHONE = arrayOf("M4 10v4h3l7 4V6L7 10z", "M17.5 9a4 4 0 0 1 0 6"
 
 /** What a row needs beside its conversation. */
 class RowContext(val me: String, val now: Long, val zone: ZoneId, val pictures: Pictures, val open: (Conversation) -> Unit,
-    val menu: (Conversation) -> Unit)
+    val menu: (Conversation) -> Unit,
+    /** What is typed and not sent in a chat, by its id (MSG-50). */
+    val unsent: (String) -> String = { "" })
+
+/** What is typed and not sent there: not said where the words are hidden. */
+private fun draftOf(chat: Conversation, context: RowContext): String =
+    if (chat.wordsHidden && !chat.announcements) "" else context.unsent(chat.id).trim()
+
+/** The line under a chat's name: the words typed and not sent, in place of the last message (MSG-50). */
+@Composable
+private fun line(chat: Conversation, context: RowContext): AnnotatedString {
+    val words = LocalWords.current
+    val typed = draftOf(chat, context)
+    return buildAnnotatedString {
+        if (typed.isEmpty()) append(preview(chat, context.me, words))
+        else {
+            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(words.chat.draft) }
+            append(" $typed")
+        }
+    }
+}
 
 /** A conversation's name: the announcements have none of their own, each language names them (GRP-16). */
 @Composable
@@ -91,8 +122,10 @@ fun Avatar(name: String, id: String?, pictures: Pictures, size: Dp, square: Bool
         5 -> Colours.av5Bg to Colours.av5Ink
         else -> Colours.av6Bg to Colours.av6Ink
     }
-    val picture by produceState(id?.let(pictures::held), id) {
-        if (value == null && id != null) value = withContext(Dispatchers.IO) { pictures.load(id) }
+    // A moving one moves, unless the phone asks for less motion (MED-13).
+    val moves = ValueAnimator.areAnimatorsEnabled()
+    val picture by produceState(id?.let { pictures.heldFace(it, moves) }, id, moves) {
+        if (id != null) value = withContext(Dispatchers.IO) { pictures.face(id, moves) } ?: value
     }
     val shape = if (square) RoundedCornerShape(8.dp) else CircleShape
     // Decoration: the name beside it says who it is.
@@ -100,7 +133,15 @@ fun Avatar(name: String, id: String?, pictures: Pictures, size: Dp, square: Bool
         val shown = picture
         when {
             megaphone -> Icon(look.colour(ink), *MEGAPHONE, size = size / 2)
-            shown != null -> Image(shown.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            shown is Art.Still -> Image(shown.bitmap.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            shown is Art.Moving -> {
+                val drawable = remember(shown) { decodeSticker(shown.bytes) }
+                // A moving one is kept as sent, so it is cut to the circle here.
+                AndroidView({ ImageView(it).apply { scaleType = ImageView.ScaleType.CENTER_CROP } }, Modifier.fillMaxSize(), update = { view ->
+                    view.setImageDrawable(drawable)
+                    play(drawable)
+                })
+            }
             else -> BasicText(initials(name), style = style(ink, if (size > 40.dp) 16 else 15, FontWeight.SemiBold), maxLines = 1, softWrap = false)
         }
     }
@@ -207,7 +248,7 @@ fun PinnedCard(chat: Conversation, context: RowContext, modifier: Modifier) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Avatar(chat, context.pictures, 40.dp, square = chat.group, onSurface = true)
             BasicText(titleOf(chat), style = style(look.pair.text, 16, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            BasicText(preview(chat, context.me, words), style = style(if (unread) look.pair.text else look.pair.muted, 14, weight),
+            BasicText(line(chat, context), style = style(if (unread) look.pair.text else look.pair.muted, 14, weight),
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Row(Modifier.align(Alignment.TopEnd).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -225,7 +266,8 @@ fun ChatRow(chat: Conversation, context: RowContext) {
     val muted = chat.isMuted(context.now)
     val unread = chat.unread > 0 || chat.markedUnread
     val weight = if (unread) FontWeight.SemiBold else FontWeight.Normal
-    val call = chat.lastMessage?.takeUnless { it.deleted }?.call?.takeUnless { chat.wordsHidden }
+    val typed = draftOf(chat, context)
+    val call = chat.lastMessage?.takeUnless { it.deleted }?.call?.takeUnless { chat.wordsHidden || typed.isNotEmpty() }
     Row(
         Modifier.fillMaxWidth().presses(chat, context).heightIn(min = 72.dp).padding(horizontal = 14.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
@@ -246,7 +288,7 @@ fun ChatRow(chat: Conversation, context: RowContext) {
                         *(if (call.callerId == context.me) CALL_OUT else CALL_IN), size = 16.dp)
                 }
                 val tone = if (call != null && missedBy(context.me, call)) Colours.errText else if (unread) look.pair.text else look.pair.muted
-                BasicText(preview(chat, context.me, words), Modifier.weight(1f), style = style(tone, 14, weight), maxLines = 1,
+                BasicText(line(chat, context), Modifier.weight(1f), style = style(tone, 14, weight), maxLines = 1,
                     overflow = TextOverflow.Ellipsis)
                 if (muted) Mark(words.chat.mutedMark, 16.dp, *BELL_OFF)
                 if (chat.mentioned) Badge("@", words.chat.mentionedYou, look.colour(Colours.gold), Colours.viewerBar)

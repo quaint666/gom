@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
@@ -34,6 +35,7 @@ import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import io.github.quaint666.gom.core.Crop
 import io.github.quaint666.gom.core.Gom
 import io.github.quaint666.gom.core.number
 import io.github.quaint666.gom.core.settings.PictureKind
@@ -76,12 +78,14 @@ private fun Pictured(gom: Gom, data: SettingsData, profile: Profile, sending: Se
     val look = LocalLook.current
     val context = LocalContext.current.applicationContext
 
-    fun send(kind: PictureKind, uri: Uri?) {
-        if (uri == null) return
+    fun send(kind: PictureKind, uri: Uri, crop: Crop?) {
         val most = data.limits.number("imageBytes").takeIf { it > 0 } ?: MOST_PICTURE_BYTES
         said(words.settings.saving)
         sending.send(
-            { data.api.setPicture(kind, context.contentResolver.getType(uri), { context.contentResolver.openInputStream(uri) }, most) },
+            {
+                data.api.setPictureAt(kind.path + crop?.query().orEmpty(), context.contentResolver.getType(uri),
+                    { context.contentResolver.openInputStream(uri) }, most)
+            },
             stay = true, refused = { said(null); false },
         ) { answer ->
             data.profile = data.profile?.let {
@@ -96,17 +100,28 @@ private fun Pictured(gom: Gom, data: SettingsData, profile: Profile, sending: Se
         said(words.settings.pictureRemoved)
     }
 
-    val avatarPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { send(PictureKind.AVATAR, it) }
-    val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { send(PictureKind.COVER, it) }
+    // Before it is sent, the part to keep is chosen (MED-13); a cover is a wide strip of the server's shape.
+    val coverWide = data.limits.number("coverWidth")
+    val coverHigh = data.limits.number("coverHeight")
+    val avatarCrop = rememberCropping(ratio = 1f) { uri, crop -> send(PictureKind.AVATAR, uri, crop) }
+    val coverCrop = rememberCropping(
+        ratio = if (coverWide > 0 && coverHigh > 0) coverWide.toFloat() / coverHigh else null, cover = true,
+    ) { uri, crop -> send(PictureKind.COVER, uri, crop) }
+    val avatarPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let(avatarCrop) }
+    val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let(coverCrop) }
     val pictures = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
     // A plain band where there is no cover.
     val cover by produceState<android.graphics.Bitmap?>(null, profile.cover) {
         value = profile.cover?.let { withContext(Dispatchers.IO) { gom.pictures.load(it, "covers") } }
     }
-    Box(Modifier.fillMaxWidth().aspectRatio(3f).clip(RoundedCornerShape(12.dp)).background(look.colour(look.pair.tint))) {
+    Box(Modifier.fillMaxWidth().aspectRatio(3f).clip(RoundedCornerShape(12.dp)).background(look.colour(look.pair.tint))
+        .opensLarge(profile.cover?.let { LargePicture(it, profile.displayName, cover = true) }, words.chat.viewCover)) {
         cover?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
     }
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Avatar(profile.displayName, profile.avatar, gom.pictures, 96.dp) }
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val large = profile.avatar?.let { LargePicture(it, profile.displayName) }
+        Box(Modifier.clip(CircleShape).opensLarge(large, words.chat.viewAvatar)) { Avatar(profile.displayName, profile.avatar, gom.pictures, 96.dp) }
+    }
     Title(profile.displayName)
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
         LinkWords(if (profile.avatar == null) words.settings.choosePicture else words.settings.changePicture) { avatarPicker.launch(pictures) }

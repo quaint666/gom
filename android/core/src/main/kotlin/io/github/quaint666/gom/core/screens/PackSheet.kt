@@ -39,7 +39,8 @@ import kotlinx.coroutines.withContext
  * go. [canSend] is false where nothing can be written.
  */
 @Composable
-internal fun PackSheet(gom: Gom, code: String, limits: Map<String, Any>, canSend: Boolean, send: (String) -> Unit, close: () -> Unit) {
+internal fun PackSheet(gom: Gom, code: String, limits: Map<String, Any>, canSend: Boolean, send: (String) -> Unit, edit: (String) -> Unit,
+    close: () -> Unit) {
     val words = LocalWords.current
     val look = LocalLook.current
     val scope = rememberCoroutineScope()
@@ -71,7 +72,8 @@ internal fun PackSheet(gom: Gom, code: String, limits: Map<String, Any>, canSend
                 ) { StickerPicture(stickerArt(gom.stickers, one, 56.dp), 56.dp) }
             }
             if (saved && !pack.mine) Hint(words.stickers.savedNote)
-            if (!pack.mine) Button(if (saved) words.stickers.unsave else words.stickers.save, secondary = saved, enabled = !busy) {
+            if (pack.mine) Button(words.stickers.edit, secondary = true) { close(); edit(pack.id) }
+            else Button(if (saved) words.stickers.unsave else words.stickers.save, secondary = saved, enabled = !busy) {
                 busy = true
                 refused = null
                 scope.launch {

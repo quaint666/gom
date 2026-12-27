@@ -4,6 +4,9 @@ import androidx.compose.foundation.background
 import kotlin.math.roundToInt
 import kotlin.math.abs
 import io.github.quaint666.gom.core.thread.links
+import io.github.quaint666.gom.core.thread.MENTION_ALL
+import io.github.quaint666.gom.core.thread.namedIn
+import io.github.quaint666.gom.core.thread.onlyEmoji
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.buildAnnotatedString
@@ -53,13 +56,13 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.layout.layout
 import io.github.quaint666.gom.core.AttachmentPictures
 import io.github.quaint666.gom.core.Pictures
 import io.github.quaint666.gom.core.stickers.StickerArt
 import io.github.quaint666.gom.core.stickers.stickerName
-import io.github.quaint666.gom.core.chats.CallLine
-import io.github.quaint666.gom.core.chats.missedBy
 import io.github.quaint666.gom.core.thread.Quote
 import io.github.quaint666.gom.core.thread.SendState
 import io.github.quaint666.gom.core.thread.ThreadMessage
@@ -82,7 +85,11 @@ class RowsContext(val me: String, val group: Boolean, val zone: ZoneId, val pict
     val tick: (ThreadMessage) -> Tick?, val retry: (String) -> Unit, val discard: (String) -> Unit, val why: (String) -> String,
     val asks: MessageAsks, val files: Files, val stickers: StickerArt, val pack: (String) -> Unit,
     /** Calls them back, as a video call if that was one; null where they cannot be called (CAL-39). */
-    val callBack: ((video: Boolean) -> Unit)? = null)
+    val callBack: ((video: Boolean) -> Unit)? = null,
+    /** A member's name now, for where a message mentions them; null for one who is not one. */
+    val nameOf: (String) -> String? = { null },
+    /** The line under your newest message once it is read (MSG-37). */
+    val seen: SeenMark? = null)
 
 /** What a message on screen can ask of the conversation; [answerable] where messages can be answered here. */
 class MessageAsks(val answerable: Boolean, val menu: (ThreadMessage) -> Unit, val reply: (ThreadMessage) -> Unit,
@@ -131,10 +138,10 @@ internal val CHECKS = arrayOf("M2 12.5l4.5 4.5L16 7.5", "M12.5 16.5l.5.5 9.5-9.5
 internal val CLOCK = arrayOf("M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", "M12 7v5l3 2")
 
 /** What a message carried that this app does not show yet, in words. */
-private fun carried(message: ThreadMessage, words: Words): List<String> = buildList {
+internal fun carried(message: ThreadMessage, words: Words): List<String> = buildList {
     message.sticker?.let { add(words.common.stickerNamed(stickerName(it))) }
     for (attached in message.attachments) {
-        add(when (attached.kind) {
+        add(if (attached.shut) words.chat.cannotOpen else when (attached.kind) {
             "image" -> if (attached.removed) words.chat.pictureGone else words.common.picture
             "video" -> if (attached.removed) words.chat.videoGone else words.common.video
             else -> if (attached.removed) words.chat.fileGone else listOfNotNull(words.common.file, attached.name).joinToString(": ")
@@ -167,7 +174,8 @@ private fun spoken(row: ThreadRow.Said, context: RowsContext, words: Words, tick
         message.deleted -> listOf(goneLine(row, context.group, words))
         message.sealed -> listOf(words.chat.cannotOpen)
         else -> listOfNotNull(message.reply?.let { quoted(it.snippet, it.sticker, it.attachment, words).ifEmpty { null } }) +
-            carried(message, words) + message.body + message.reactions.map { "${it.emoji} ${it.users.size}" }
+            carried(message, words) + message.body + listOfNotNull(words.chat.unchecked.takeIf { message.unchecked }) +
+            message.reactions.map { "${it.emoji} ${it.users.size}" }
     }
     val state = when (tick) {
         Tick.SENT -> words.chat.sent
@@ -175,7 +183,8 @@ private fun spoken(row: ThreadRow.Said, context: RowsContext, words: Words, tick
         null -> null
     }
     val who = if (row.mine) words.common.you else message.senderName
-    return (listOf(who) + what + listOfNotNull(clock(message.createdAt, context.zone), state)).filter { it.isNotEmpty() }.joinToString(". ")
+    val seen = context.seen?.takeIf { it.message == message.id }?.text
+    return (listOf(who) + what + listOfNotNull(clock(message.createdAt, context.zone), state, seen)).filter { it.isNotEmpty() }.joinToString(". ")
 }
 
 @Composable
@@ -184,16 +193,11 @@ fun ThreadRowView(row: ThreadRow, context: RowsContext) {
     when (row) {
         is ThreadRow.Day -> Pill(row.label, LocalLook.current.pair.surface, LocalLook.current.pair.muted)
         is ThreadRow.New -> Pill(words.chat.newMessages(row.count), LocalLook.current.pair.tint, LocalLook.current.pair.tintText)
+        is ThreadRow.Line -> Pill(row.text, LocalLook.current.pair.bg, LocalLook.current.pair.muted)
         is ThreadRow.Notice -> {
-            Pill(noticeText(row.message, context.me, context.zone, words), LocalLook.current.pair.bg, LocalLook.current.pair.muted)
-            // Only a missed call offers to call back, and only to the one who missed it (CAL-7).
             val call = row.message.notice?.call
-            val back = context.callBack
-            if (call != null && back != null && missedBy(context.me, CallLine(call.callerId, call.outcome, call.video, call.seconds))) {
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    LinkWords(words.calls.callBack, strong = true) { back(call.video) }
-                }
-            }
+            if (call != null) CallCard(row.message, call, context)
+            else Pill(noticeText(row.message, context.me, context.zone, words), LocalLook.current.pair.bg, LocalLook.current.pair.muted)
         }
         is ThreadRow.Said -> Said(row, context)
     }
@@ -250,11 +254,36 @@ private fun Said(row: ThreadRow.Said, context: RowsContext) {
                         if (sticker != null) StickerMessage(row, sticker, context, tick) else Bubble(row, context, tick)
                     }
                 }
-                if (message.reactions.isNotEmpty()) Reactions(message, context)
+                if (message.reactions.isNotEmpty()) {
+                    // The left corner of your own, the right of another's: on the corner of a bubble, else below the time (MSG-32).
+                    Box(Modifier.align(if (row.mine) Alignment.Start else Alignment.End).padding(horizontal = 10.dp)
+                        .then(if (bare(message)) Modifier else Modifier.raised(OVERLAP))) { Reactions(message, context) }
+                }
                 Waiting(message, context)
+                context.seen?.takeIf { it.message == message.id }?.let { SeenLine(it, context.pictures) }
             }
         }
     }
+}
+
+/** How far a reaction stands up over its bubble's corner, and the room a bubble leaves under its time for that. */
+private val OVERLAP = 8.dp
+private val UNDER_REACTION = 14.dp
+
+/** A sticker or pictures alone: nothing may stand over the time under them (MSG-32). */
+private fun bare(message: ThreadMessage): Boolean = !message.deleted && !message.sealed &&
+    (large(message) || message.sticker != null ||
+        (message.body.isEmpty() && message.attachments.isNotEmpty() && message.attachments.all { it.drawn() }))
+
+/** One to three emoji and nothing else, drawn large (MED-12). */
+private fun large(message: ThreadMessage): Boolean =
+    !message.deleted && !message.sealed && message.reply == null && message.attachments.isEmpty() && onlyEmoji(message.body)
+
+/** Drawn [by] higher than its place, taking that much less room. */
+private fun Modifier.raised(by: Dp): Modifier = layout { measurable, constraints ->
+    val placed = measurable.measure(constraints)
+    val up = by.roundToPx()
+    layout(placed.width, (placed.height - up).coerceAtLeast(0)) { placed.place(0, -up) }
 }
 
 @Composable
@@ -264,13 +293,19 @@ private fun Bubble(row: ThreadRow.Said, context: RowsContext, tick: Tick?) {
     val message = row.message
     val shape = bubbleShape(row)
     val plain = message.deleted
-    val ink = if (plain) look.pair.muted else if (row.mine) Colours.onBtn else look.pair.text
-    val faint = if (plain || !row.mine) look.pair.muted else Colours.glass
+    // One to three emoji and nothing else: large, with no bubble, the time on the wall under them (MED-12).
+    val large = large(message)
+    val ink = if (plain) look.pair.muted else if (row.mine && !large) Colours.onBtn else look.pair.text
+    val faint = if (plain || !row.mine || large) look.pair.muted else Colours.glass
     val fill = look.colour(if (row.mine) look.pair.out else look.pair.surface)
-    val edge = look.colour(if (plain || !row.mine) look.pair.border else look.pair.out)
+    // A message that names you is ringed (MSG-23).
+    val mentioned = !row.mine && !plain && (message.mentionsAll || context.me in message.mentions)
+    val edge = look.colour(if (mentioned) look.pair.btn else if (plain || !row.mine) look.pair.border else look.pair.out)
     Column(
-        Modifier.clip(shape).background(if (plain) look.colour(look.pair.bg) else fill).border(1.dp, edge, shape)
-            .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 6.dp).width(IntrinsicSize.Max),
+        (if (large) Modifier else Modifier.clip(shape).background(if (plain) look.colour(look.pair.bg) else fill)
+            .border(if (mentioned) 2.dp else 1.dp, edge, shape).padding(start = 12.dp, end = 12.dp, top = 8.dp,
+                bottom = if (message.reactions.isNotEmpty() && !bare(message)) UNDER_REACTION else 6.dp))
+            .width(IntrinsicSize.Max),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         if (context.group && !row.mine && row.first) {
@@ -291,7 +326,11 @@ private fun Bubble(row: ThreadRow.Said, context: RowsContext, tick: Tick?) {
                 for (line in carried(message.copy(attachments = message.attachments - drawn.toSet() - cards.toSet()), words)) {
                     BasicText(line, style = style(ink, 15, FontWeight.SemiBold))
                 }
-                if (message.body.isNotEmpty()) BasicText(linked(message.body), style = style(ink, 15))
+                if (message.body.isNotEmpty()) {
+                    BasicText(linked(message, row.mine, context), style = style(ink, if (large) 44 else 15))
+                }
+                // Only the server vouches for whoever sent it (E2E-63).
+                if (message.unchecked) BasicText(words.chat.unchecked, style = style(faint, 13).copy(fontStyle = FontStyle.Italic))
             }
         }
         val edited = message.editedAt != null && !message.deleted
@@ -330,11 +369,30 @@ internal fun QuoteBox(quote: Quote, mine: Boolean, me: String, go: (String) -> U
     }
 }
 
-/** A message's words with their addresses made links, which open outside the app (MSG-19). */
-private fun linked(body: String): AnnotatedString = buildAnnotatedString {
-    append(body)
-    for (link in links(body)) {
-        addLink(LinkAnnotation.Url(link.url, TextLinkStyles(SpanStyle(textDecoration = TextDecoration.Underline))), link.start, link.end)
+/**
+ * A message's words with their addresses made links, which open outside the app (MSG-19), and whom it mentions marked: you and
+ * everyone lit, another member a name that opens their card (MSG-23).
+ */
+@Composable
+private fun linked(message: ThreadMessage, mine: Boolean, context: RowsContext): AnnotatedString {
+    val look = LocalLook.current
+    val lit = SpanStyle(fontWeight = FontWeight.SemiBold, background = look.colour(if (mine) Colours.shadeSoft else look.pair.tint),
+        color = look.colour(if (mine) Colours.onBtn else look.pair.tintText))
+    val other = SpanStyle(fontWeight = FontWeight.SemiBold, color = look.colour(if (mine) Colours.onBtn else look.pair.link))
+    val names = buildMap<String, String?> {
+        if (message.mentionsAll) put(MENTION_ALL, null)
+        for (id in message.mentions) context.nameOf(id)?.let { put("@$it", id) }
+    }
+    return buildAnnotatedString {
+        append(message.body)
+        for (link in links(message.body)) {
+            addLink(LinkAnnotation.Url(link.url, TextLinkStyles(SpanStyle(textDecoration = TextDecoration.Underline))), link.start, link.end)
+        }
+        for (named in namedIn(message.body, names)) {
+            val id = named.id
+            if (id == null || id == context.me) addStyle(lit, named.start, named.end)
+            else addLink(LinkAnnotation.Clickable(id, TextLinkStyles(other)) { context.asks.person(id) }, named.start, named.end)
+        }
     }
 }
 

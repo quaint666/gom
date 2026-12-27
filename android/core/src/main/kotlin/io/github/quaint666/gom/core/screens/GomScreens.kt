@@ -22,11 +22,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.quaint666.gom.core.Account
 import io.github.quaint666.gom.core.DoorLink
-import io.github.quaint666.gom.core.Failure
 import io.github.quaint666.gom.core.Gom
 import io.github.quaint666.gom.core.UpdateGate
 import io.github.quaint666.gom.core.UpdateScreen
-import io.github.quaint666.gom.core.say
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -51,6 +49,8 @@ fun GomScreens(gom: Gom, browse: (Uri) -> Unit, update: () -> Unit, link: DoorLi
     var joining by rememberSaveable { mutableStateOf(false) }
     // The group of the welcome screen still to be seen, empty for none named; null when there is no welcome to show.
     var welcome by rememberSaveable { mutableStateOf<String?>(null) }
+    // The welcome screen's way to the person's picture was taken: Settings opens at the profile (INV-11).
+    var toPicture by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val kept = rememberSaveableStateHolder()
 
@@ -79,6 +79,7 @@ fun GomScreens(gom: Gom, browse: (Uri) -> Unit, update: () -> Unit, link: DoorLi
     fun signedOut() {
         tappedDone()
         welcome = null
+        toPicture = false
         shown = Shown(Account.State.SignedOut)
     }
 
@@ -178,9 +179,8 @@ fun GomScreens(gom: Gom, browse: (Uri) -> Unit, update: () -> Unit, link: DoorLi
                         }
                     }
                 }
-                is Account.State.Unreachable -> Door(centred = true) {
-                    ErrorBox(words.say(state.failure))
-                    Button(words.common.retry) { scope.launch { check() } }
+                is Account.State.Unreachable -> CannotReachScreen(retry = { check() }) {
+                    LanguageChoice(LocalLanguage.current) { appearance.speak(it) }
                 }
                 is Account.State.SignedIn -> {
                     val code = now.backupCode
@@ -194,12 +194,18 @@ fun GomScreens(gom: Gom, browse: (Uri) -> Unit, update: () -> Unit, link: DoorLi
                     } else if (state.me.termsNeeded) {
                         TermsScreen(gom, accepted = { scope.launch { refresh() } }, gone = ::signedOut) { page = it }
                     } else if (into != null) {
-                        WelcomeScreen(gom, state.me.displayName, into, help = { page = "help" }) { welcome = null }
+                        WelcomeScreen(gom, state.me.displayName, into, help = { page = "help" }, picture = {
+                            toPicture = true
+                            welcome = null
+                        }) { welcome = null }
                     } else if (link is DoorLink.Add) {
                         BackHandler(onBack = ::closeLink)
                         kept.SaveableStateProvider(link.toString()) { AddScreen(gom, link.gomId, leave = ::closeLink) }
                     } else {
-                        ChatsHome(gom, state.me, gom.account::signOut, ::signedOut, { scope.launch { check() } }, tapped, tappedDone)
+                        KeyGate(gom, state.me, gom.account::signOut, ::signedOut) {
+                            ChatsHome(gom, state.me, gom.account::signOut, ::signedOut, { scope.launch { check() } }, tapped, tappedDone,
+                                toPicture = toPicture, atPicture = { toPicture = false })
+                        }
                     }
                 }
             }

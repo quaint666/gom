@@ -125,7 +125,7 @@ private fun RequestSheet(gom: Gom, contacts: ContactsHolder, from: Request) {
         } else {
             Button(words.friends.accept) { contacts.accept(from) }
             Button(words.friends.decline, secondary = true) { contacts.decline(from) }
-            Button(words.common.block, secondary = true) { asking = true }
+            DangerButton(words.common.block, solid = false) { asking = true }
         }
         Choice(words.common.close, close)
     }
@@ -189,8 +189,8 @@ private fun CardSheet(gom: Gom, contacts: ContactsHolder, userId: String, versio
                             }
                         }
                     }
-                    if (friends && shown.gomId != null) Button(words.common.unfriend, secondary = true) { asks = CardAsks.UNFRIEND }
-                    if (!shown.blocked) Button(words.common.block, secondary = true) { asks = CardAsks.BLOCK }
+                    if (friends && shown.gomId != null) DangerButton(words.common.unfriend, solid = false) { asks = CardAsks.UNFRIEND }
+                    if (!shown.blocked) DangerButton(words.common.block, solid = false) { asks = CardAsks.BLOCK }
                 }
             }
             if (!shown.deleted) LinkWords(words.common.report) {
@@ -236,13 +236,23 @@ private fun ReportSheet(gom: Gom, contacts: ContactsHolder, target: ReportTarget
             Button(words.common.close, act = close)
         } else {
             Hint(words.report.note)
-            if (target.messageId != null) Hint(words.report.copyNote)
+            // Said before sending: the owner can then read an encrypted message's words (E2E-79).
+            if (target.messageId != null) Hint(if (target.sealed != null) words.report.wordsOnly else words.report.copyNote)
             Field(words.report.what, note, ContentType("note"), KeyboardType.Text, most = most.takeIf { it > 0 }, lines = 3)
             if (target.canBlock) Tick(words.report.block(target.name), block) { block = it }
             Button(words.report.send, enabled = !sending) {
                 sending = true
                 scope.launch {
-                    failure = withContext(Dispatchers.IO) { contacts.api.report(target, note.text.toString(), block) }
+                    failure = withContext(Dispatchers.IO) {
+                        // The key of this one message, so that the owner can read it and nothing else (E2E-52).
+                        val key = target.sealed?.let { sealed ->
+                            val me = gom.account.keptMe()?.id
+                            val chat = target.conversationId
+                            if (me == null || chat == null) null
+                            else gom.e2e?.reportKey(me, chat, sealed.sender, sealed.clientId, sealed.envelope)
+                        }
+                        contacts.api.report(target, note.text.toString(), block, key)
+                    }
                     sending = false
                     if (failure == null) {
                         sent = true

@@ -1,5 +1,6 @@
 package io.github.quaint666.gom.core.chats
 
+import io.github.quaint666.gom.core.e2e.Envelope64
 import io.github.quaint666.gom.core.millis
 import io.github.quaint666.gom.core.number
 import io.github.quaint666.gom.core.text
@@ -12,7 +13,9 @@ data class CallLine(val callerId: String, val outcome: String, val video: Boolea
 data class LastMessage(val seq: Long, val body: String, val createdAt: Long?, val deleted: Boolean, val removed: Boolean, val attachment: String?,
     val sticker: Boolean, val senderId: String?, val senderName: String?, val call: CallLine?, val sealed: Boolean,
     /** Its words are not kept on the phone: nothing is said of them until the server is asked again. */
-    val withheld: Boolean)
+    val withheld: Boolean,
+    /** An encrypted one as the server holds it, with the id its sender gave it (E2E-42). */
+    val envelope: Envelope64? = null, val clientId: String? = null)
 
 /** One conversation of `GET /api/conversations`, as far as the list draws it. */
 data class Conversation(
@@ -35,6 +38,10 @@ data class Conversation(
     val disappearSeconds: Long? = null,
     /** In a group: whether a plain member's addition waits for the leader or a deputy (GRP-8). */
     val joinApproval: Boolean = false,
+    /** The colour and background everyone in it sees, and this person's own in their place (SET-7); null where none is chosen. */
+    val sharedPalette: String? = null, val sharedPattern: String? = null, val ownPalette: String? = null, val ownPattern: String? = null,
+    /** The first unread message that mentions this person (MSG-26). */
+    val firstMentionId: String? = null,
 ) {
     val announcements: Boolean get() = kind == "announce"
     val group: Boolean get() = kind == "group"
@@ -57,6 +64,8 @@ data class Conversation(
                 row.optJSONObject("lastMessage")?.let(::lastOf),
                 peer?.takeIf { it.opt("deleted") != true }?.text("id"), row.text("role"), (row.number("memberCount") ?: 0).toInt(),
                 row.number("deliveredSeq"), row.number("disappearSeconds"), row.opt("joinApproval") == true,
+                row.text("palette"), row.text("pattern"), row.text("myPalette"), row.text("myPattern"),
+                row.text("firstMentionId"),
             )
         }
 
@@ -71,6 +80,7 @@ data class Conversation(
                 last.number("seq") ?: 0, last.text("body").orEmpty(), last.text("createdAt")?.let(::millis), last.opt("deleted") == true,
                 last.opt("removed") == true, last.text("attachment"), last.text("sticker") != null, sender?.text("id"),
                 sender?.text("displayName"), call, last.optJSONObject("sealed") != null, last.opt("withheld") == true,
+                last.optJSONObject("sealed")?.let(Envelope64::of), last.text("clientId"),
             )
         }
     }

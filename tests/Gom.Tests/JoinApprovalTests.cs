@@ -225,6 +225,23 @@ public class JoinApprovalTests(AppFixture app) : IClassFixture<AppFixture>
 
     [Fact]
     [Trait("Requirement", "GRP-8")]
+    public async Task A_member_can_list_what_they_asked_themself_and_nobody_elses()
+    {
+        var t = await NewTeam();
+        (await Add(t, t.CB, t.D)).Dispose();
+        var (g, cg) = await app.Member();
+        await app.Befriend(t.A, g);
+        (await Add(t, t.CA, g)).Dispose();
+        var (h, _) = await app.Member();
+        await app.Befriend(g, h);
+        (await Add(t, cg, h)).Dispose();   // another member's request
+        using var r = await app.Call(Get, $"/api/conversations/{t.Chat}/requests?mine=true", cookie: t.CB);
+        var one = (await AppFixture.Json(r)).GetProperty("requests").EnumerateArray().Single();
+        Assert.Equal(t.D.Id, one.GetProperty("id").GetGuid());
+    }
+
+    [Fact]
+    [Trait("Requirement", "GRP-8")]
     public async Task Turning_approval_off_drops_what_was_waiting()
     {
         var t = await NewTeam();

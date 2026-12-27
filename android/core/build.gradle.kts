@@ -107,6 +107,8 @@ dependencies {
     api(project(":shared"))
     // The keys of encrypted chats (OpenMLS, in Rust).
     implementation(project(":mls"))
+    // The QR codes of linking a device; the camera is Android's own.
+    implementation(libs.zxing.core)
     // As the call screens: Compose without Material, drawn in Gom's own look.
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.foundation)

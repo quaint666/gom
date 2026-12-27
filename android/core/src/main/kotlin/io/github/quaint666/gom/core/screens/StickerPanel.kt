@@ -73,6 +73,9 @@ import kotlinx.coroutines.withContext
 
 private val SMILE = arrayOf("M12 3a9 9 0 100 18 9 9 0 000-18z", "M8 14.5s1.5 2 4 2 4-2 4-2", "M9 9.5h.01", "M15 9.5h.01")
 
+private val GEAR = arrayOf("M12 15a3 3 0 100-6 3 3 0 000 6z",
+    "M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z")
+
 /** "Gần đây", where a pack or a group is chosen by its place. */
 private const val RECENT = -1
 
@@ -182,7 +185,7 @@ private fun Words.groupName(group: Group): String = when (group.key) {
 
 /** The panel, where the keyboard would be: a tab of emoji and a tab of stickers. Back puts it away. */
 @Composable
-internal fun PickerPanel(gom: Gom, me: String, panel: Panel, sticker: (String) -> Unit, emoji: (String) -> Unit) {
+internal fun PickerPanel(gom: Gom, me: String, panel: Panel, sticker: (String) -> Unit, emoji: (String) -> Unit, manage: (String?) -> Unit) {
     val words = LocalWords.current
     val look = LocalLook.current
     BackHandler { panel.close() }
@@ -193,7 +196,7 @@ internal fun PickerPanel(gom: Gom, me: String, panel: Panel, sticker: (String) -
             PanelTab("Emoji", panel.emoji) { panel.tab(true) }
             PanelTab(words.common.sticker, !panel.emoji) { panel.tab(false) }
         }
-        if (panel.emoji) Emoji(gom, me, panel, emoji) else Stickers(gom, me, panel, sticker)
+        if (panel.emoji) Emoji(gom, me, panel, emoji) else Stickers(gom, me, panel, sticker, manage)
     }
 }
 
@@ -257,7 +260,7 @@ private fun Emoji(gom: Gom, me: String, panel: Panel, put: (String) -> Unit) {
 }
 
 @Composable
-private fun Stickers(gom: Gom, me: String, panel: Panel, send: (String) -> Unit) {
+private fun Stickers(gom: Gom, me: String, panel: Panel, send: (String) -> Unit, manage: (String?) -> Unit) {
     val words = LocalWords.current
     // Asked each time the tab is opened; with no connection, what was held before and Gom's own.
     LaunchedEffect(panel) { withContext(Dispatchers.IO) { panel.api.panel() }?.let { panel.packs = it } }
@@ -276,23 +279,34 @@ private fun Stickers(gom: Gom, me: String, panel: Panel, send: (String) -> Unit)
     val shown = if (at == RECENT) recent else packs[at].second
     val name = if (at == RECENT) words.common.recent else packs[at].first
     val here = if (at == RECENT) null else packs[at].third
-    LazyRow(Modifier.fillMaxWidth().selectableGroup(), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
-        if (recent.isNotEmpty()) item(key = "recent") {
-            Chooser(words.common.recent, at == RECENT, { panel.pack = RECENT }) { Face("🕘") }
-        }
-        items(packs.size) { index ->
-            val pack = packs[index]
-            Chooser(pack.first, at == index, { panel.pack = index }) {
-                StickerPicture(stickerArt(gom.stickers, pack.second.first(), 26.dp), 26.dp)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        LazyRow(Modifier.weight(1f).selectableGroup(), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
+            if (recent.isNotEmpty()) item(key = "recent") {
+                Chooser(words.common.recent, at == RECENT, { panel.pack = RECENT }) { Face("🕘") }
+            }
+            items(packs.size) { index ->
+                val pack = packs[index]
+                Chooser(pack.first, at == index, { panel.pack = index }) {
+                    StickerPicture(stickerArt(gom.stickers, pack.second.first(), 26.dp), 26.dp)
+                }
             }
         }
+        // The gear stays in sight beside the row, however many packs there are.
+        Box(
+            Modifier.padding(end = 8.dp).size(44.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { manage(null) }
+                .semantics { contentDescription = words.stickers.manage },
+            contentAlignment = Alignment.Center,
+        ) { Icon(LocalLook.current.colour(LocalLook.current.pair.muted), *GEAR) }
     }
     val grid = remember(at) { LazyGridState() }
     LazyVerticalGrid(GridCells.Adaptive(64.dp), Modifier.fillMaxWidth(), grid, PaddingValues(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { PanelHeading(name) }
-                if (here != null && !here.mine) {
+                if (here != null && here.mine) {
+                    val edit = words.stickers.edit
+                    LinkWords(words.stickers.editShort, Modifier.semantics { contentDescription = edit }) { manage(here.id) }
+                } else if (here != null) {
                     if (here.saved) LinkWords(words.stickers.unsave) { panel.take(here, hidden = false) }
                     else if (here.standard) LinkWords(words.stickers.hide) { panel.take(here, hidden = true) }
                 }

@@ -5,6 +5,7 @@ import java.io.File
 import java.io.IOException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -91,6 +92,22 @@ class PhoneKeysTest {
 
         assertNull(keys.identity())
         assertNull(keys.state("c"))
+    }
+
+    // Requirement: E2E-106
+    @Test
+    fun a_group_that_was_left_keeps_no_keys_and_another_keeps_its_own() {
+        val keys = keys().apply { belongTo("person-one") }
+        for (chat in listOf("gone", "kept")) {
+            keys.saveState(chat, "state".encodeToByteArray())
+            keys.keep(chat, 3, "content key".encodeToByteArray())
+        }
+
+        keys.forget("gone")
+
+        assertNull(keys.state("gone"))
+        assertNull(keys.contentKey("gone", 3))
+        assertNotNull(keys.contentKey("kept", 3))
     }
 
     // Requirement: E2E-113

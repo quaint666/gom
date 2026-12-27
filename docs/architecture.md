@@ -342,8 +342,11 @@ A group's calls also take the member list's rules (`rules.rs`, the web's `rules.
 context extension `0xF0A0`, which every key package of the library says it has, and every step, welcome and group information
 is judged by it before it is kept, its own steps too. The caller says whether the chat is a group (`Chat`), so a server cannot
 offer a group without a list; a device joins nothing at a key number it has passed (`floor`). To read a group before joining it,
-a throwaway key joins it and nothing of that is kept, as OpenMLS shows the tree only to one inside. Taking a new start of a
-chat's keys is not built. `tests/vectors/group-keys.json` is the web's and the library's.
+a throwaway key joins it and nothing of that is kept, as OpenMLS shows the tree only to one inside. A device joining by itself
+takes out at most its own person's place, in a one-to-one chat too. Keys taken in place of ones the device held and could not
+follow, joined again or started again (E2E-89), are judged by the list it last held and the new start the server tells of
+(`Before`), as the web's `inPlaceOf` does; the app does not do either yet. `tests/vectors/group-keys.json` is the web's and the
+library's.
 
 **How the app asks Gom** (`android/net/`, a module of its own so that the released app needs no Node). `GomHttp` is the client:
 the server's own `Origin`, the app's release (`Gom-App-Version`, and `?app=` on a socket) and a user agent that names the Android
@@ -378,24 +381,77 @@ shortcuts, and places in its share sheet (`res/xml/shortcuts.xml`), never a hidd
 again whenever the list changes and removed at sign-out, so a chat that goes while the app is closed keeps its shortcut until
 the list is next read.
 
-**The core's sealed formats** (`android/core/src/main/kotlin/io/github/quaint666/gom/core/e2e/`, no screen uses them yet) read and write an encrypted chat's bytes as
+**The core's sealed formats** (`android/core/src/main/kotlin/io/github/quaint666/gom/core/e2e/`) read and write an encrypted chat's bytes as
 the web does (`docs/encryption.md` §7): sealed files, messages, the list of a message's files with its strict reader and name
 cleaning, and reactions, checked against the web's own `tests/vectors/encrypted-files.json`. The JSON inside them has its own
 small reader and writer, so a unit test and a phone judge it alike. The device's Ed25519 signature is passed in, as Android
 has no Ed25519 of its own before API 33.
+
+**Recovery keys and linking in the app** (`e2e/KeyFlows.kt`, `screens/KeyGate.kt`, `screens/EncryptionSettings.kt`). With
+encryption on, a gate stands before the chats as the web's does; Settings › Encryption links a device, checks the recovery key and
+makes a new one. A new key lives in the app's memory only. Linking is sealed with HPKE in `android/mls/`, its code drawn and read
+with ZXing, the camera run with camera2.
+
+**Replacing the keys for a lost device in the app** (`e2e/Replace.kt`, `screens/ReplaceKeys.kt`), as the web's `replace.ts`:
+catch up, gather every key and pin from the backup, the handovers and the phone, seal them under new keys and send one request.
+The new keys are kept beside the old until the server's answer is known, and the recovery-key question at the next start settles
+a lost one. A replaced phone still holds each chat's group as the old device: it joins again as the new one, judging what it
+joins by the number it last held.
 
 **Nothing readable into an encrypted chat** (`e2e/Readable.kt`). The server's refusal would come after the words had reached it,
 so the app asks itself before each waiting message is posted, and before an edit or a reaction: with encryption on, never in a
 one-to-one chat, and in a group only while `GET /api/keys/chats/{id}` says it has no keys. While that cannot be told, a message
 waits. A chat seen to be encrypted is remembered on the phone and stays so, whatever the server says later.
 
-**A one-to-one chat's keys** (`e2e/ChatSync.kt`, not used by a screen yet) are the web's `chat.ts` and `trust.ts` in Kotlin:
-pin each person's account key, apply the steps, join or make the group, take out and add devices, and keep a step only once the
-server has taken it. The key API (`e2e/KeyServer.kt`), the store and the MLS library are passed in; on the phone the library is
-`android/mls/` (`e2e/PhoneMls.kt`, so building `core/` needs Rust and the NDK) and the store is `e2e/PhoneKeys.kt`: the person's
-and this device's keys, group states, content keys and pins, one file each, sealed with its name under an Android Keystore key,
-where no backup reaches (E2E-113); signing out wipes them. `e2e/DeviceKeys.kt` takes the person's keys onto the phone (its own
-certified device key, joined on the server) and keeps a key package published (E2E-71). No screen calls either yet.
+**A one-to-one chat's keys** (`e2e/ChatSync.kt`) are the web's `chat.ts` and `trust.ts` in Kotlin: pin each person's account
+key, apply the steps, join or make the group, take out and add devices, and keep a step only once the server has taken it. The key
+API (`e2e/KeyServer.kt`), the store and the MLS library are passed in; on the phone the library is `android/mls/`
+(`e2e/PhoneMls.kt`, so building `core/` needs Rust and the NDK) and the store is `e2e/PhoneKeys.kt`: the person's and this
+device's keys, group states, content keys and pins, one file each, sealed with its name under an Android Keystore key, where no
+backup reaches (E2E-113); signing out wipes them. `e2e/DeviceKeys.kt` takes the person's keys onto the phone (its own certified
+device key, joined on the server) and keeps a key package published (E2E-71); no screen gives the phone keys yet.
+
+**A group's keys in the app** (`e2e/GroupSync.kt`, the web's `group.ts`; `screens/GroupKeysBar.kt`). The signed member list is
+read through the library, which judges every step, welcome and group by it, also a changed key that waits. A device follows,
+joins again (by the list it last held and the new start the server tells of), lists whom a member lets in or adds, takes off who
+has gone, hands earlier keys on from each person's first number, checks what former members said, and deletes a left group's
+keys. A group's first keys are made only to seal the first thing sent from a phone with its person's keys (the outbox asks;
+opening a chat makes none), and stuck keys are started again after a confirmation (`e2e/Restart.kt`, the web's `restart.ts`). The
+lines of the thread (first keys, who added whom as the library names the step's maker, a changed key, a new start) are kept
+sealed on the phone (`e2e/KeyLines.kt`); the group's information lists whom the keys are for with their safety numbers. A sealed
+message's mentions of you or "@all" are lit only where its opened words hold them.
+
+**Sending and reading** (`e2e/E2e.kt`, `e2e/Session.kt`, the web's `session.ts`, `handing.ts` and `pins.ts`). At each start and
+each new connection the app asks whether the server still knows this device: one removed elsewhere wipes its keys, one whose keys
+no longer match keeps them unused. The outbox seals what goes into a one-to-one chat, stickers and pictures too; a group, a
+file or a voice message is refused there, never sent readable. Opening a message takes the key from the phone, the person's backup, a handover or
+by catching up, and the words stay in memory (`screens/OpenedWords.kt`): the phone's copies hold what the server holds, and the
+messages waiting to be sent are sealed under the Keystore key. The keyboard is asked not to learn what is typed there
+(`screens/NoLearning.kt`). Handing earlier keys on uses HPKE from the MLS library (`android/mls/rust/src/handover.rs`), as Android
+has X25519 only from API 33. A one-to-one chat's information shows its safety number, where the other is marked verified
+(`screens/SafetyInfo.kt`). A report of an encrypted message carries that message's key alone. Searching an encrypted chat reads
+its history back on the phone and matches there (`thread/OpenedSearch.kt`); whether a chat is plain is judged before each search,
+so the words go to the server only for one that is. A notification of an encrypted message is opened by the app
+(`notify/SealedNotice.kt`), at the level "words" only; Reply is offered only when its words are shown and the chat is one-to-one,
+and is sealed as any message. One that is refused is not sent: its words are kept under the Keystore key until the chat is next
+opened, and put in its message field. Not in the app yet: making a group's first keys, mentions beside a new sealed message,
+playing a sealed video (it is saved), and sharing from another app into an encrypted chat.
+
+**Changing what was sent** (`thread/Changes.kt`, the web's `changes.ts`): an edit of a sealed message is sealed again under the
+newest key as the next revision, with the same list of files, and a reaction is sealed for its message and person, in a
+one-to-one chat and in a group with keys alike. The server's
+sealed reactions are opened with the messages and put with the readable ones.
+
+**Sealed uploads.** The upload tray asks `ReadableWords` before each upload. For a chat that takes nothing readable it first
+catches up with the chat's keys, so that one nothing can be sealed for is refused before a file is read or a video made ready.
+It then draws a
+still picture again (`send/SealedPicture.kt`), or takes what is beside its frames out of a moving one (`e2e/MovingStrip.kt`,
+checked against `tests/vectors/moving-pictures.json`), seals it and its small version, and sends only those. A video is first
+made ready as for any chat (below); it and any other file have their location taken out or are refused (`send/SealedMedia.kt`,
+the web's `media.ts`), and are sealed into a second file a chunk at a time, so that they are never held whole in memory.
+Receiving, what opens
+each file comes from inside its message and is held in memory by `AttachmentPictures`, which fetches, checks and opens it; a
+video or file received this way can be saved. Those keys are let go with the message, at sign-out and with the app.
 
 **The native app's screens** (`android/core/src/main/kotlin/io/github/quaint666/gom/core/screens/`, Compose without Material, drawn in Gom's own look). `GomScreens` is the
 app from its first screen: signed out it is sign-in and nothing of anyone's (ACC-36), the code step and a new backup code after
@@ -410,6 +466,20 @@ the three kinds of link, only of the build's own server, and the activity keeps 
 terms' words and version are the server's (`/api/client`), so an acceptance names the words that were shown (TRM-5). `android/native/` is the app around them, under an id
 of its own (`io.github.quaint666.gom.next`), so it installs beside the released app; it is never published, and at the release the
 screens take the released app's id and signing key.
+
+A chat's information (`ChatInfo`) also holds its pins (`PinBar.kt`, under the header too), its lists of pictures and files
+(`ChatMedia.kt`, `thread/Media.kt`; held in memory, asked again when something new is said), its colours and background
+(`LookSheet.kt`, which the thread is drawn in) and a group's report. A picked profile, cover or group picture is placed under
+its window (`Cropping.kt`, the arithmetic in `Crop.kt`, the pages' own) and the part chosen goes in the upload's address, so
+the server cuts the original.
+
+**Passing on and moving pictures in the native app.** `core/thread/Forward.kt` passes a message on as the pages do: the server copies its
+pictures and files for each chosen chat, then the message and the note go through the outbox, and one refused for good is taken
+out and named with why (MSG-49). Where a file is sealed, or the chat it goes to is encrypted, the server cannot copy it: the app
+fetches it, opens it and sends it up again as one picked for that chat (E2E-97). Out of an encrypted chat, the chosen chats that
+are not encrypted are named and asked about before anything goes (E2E-76). A moving picture's small version is still; the whole one is fetched into memory only once it is to
+move (MED-8, MED-42). Pasted and keyboard-given pictures join the tray as picked ones do (MED-22). The chat list offers
+notifications once per device and again for a lost registration (`PushOffer`, NOT-1).
 
 **Notifications** (`android/notices/`, a module both apps are built on, needing no Node). `Notices` makes the notification from
 a push, `NoticeActions` answers its buttons and `Registration` holds the FCM address; each app gives them a `NoticeHost` (its
@@ -438,15 +508,25 @@ to put its words here. A message taken back, removed or run out keeps only who a
 deleted content is overwritten in the file and no write-ahead log keeps old pages. Sign-out and a session the person ended remove
 everything; another person signing in does too. No screen reads the copies yet.
 
-**The chat list** (`core/chats/`, `screens/ChatListScreen.kt`). `ChatList` holds the rows of `GET /api/conversations` as the server wrote them: first the ones `LocalCopies` kept, then the server's, so the list is on screen with no connection (the screen says there is none). The kept rows carry no words for a chat whose words are hidden or whose messages disappear. A lazy list draws only the rows in view; a chat that moves up does not take along a person reading further down. A row's menu (held finger or right click) offers only what the app can do; each choice is a request, after which the list is read again. The search looks through chat names and friends on the phone, never messages. People's pictures are held in memory only. A conversation's header opens its information (`screens/ChatInfo.kt`, what it asks in `core/groups/`): for a group the members, roles, requests and leaving, each a request after which the list and the members are read again; the socket's `conversations` frame reads them again for what others did, and a chat that leaves the list closes with whatever is over it. A new group (`NewGroupScreen.kt`) is begun from a friend's chat.
+**The chat list** (`core/chats/`, `screens/ChatListScreen.kt`). `ChatList` holds the rows of `GET /api/conversations` as the server wrote them: first the ones `LocalCopies` kept, then the server's, so the list is on screen with no connection (the screen says there is none). The kept rows carry no words for a chat whose words are hidden or whose messages disappear. A lazy list draws only the rows in view; a chat that moves up does not take along a person reading further down. A row's menu (held finger or right click) offers only what the app can do; each choice is a request, after which the list is read again. The search looks through chat names and friends on the phone, never messages. People's pictures are held in memory only. A conversation's header opens its information (`screens/ChatInfo.kt`, what it asks in `core/groups/`): for a group the members, roles, requests and leaving, each a request after which the list and the members are read again; the socket's `conversations` frame reads them again for what others did, and a chat that leaves the list closes with whatever is over it. A new group (`NewGroupScreen.kt`) is begun from a friend's chat. A tap on a member opens their card; "⋯" holds what a leader or deputy may do. A plain member sees what they asked to add (`GET …/requests?mine=true`, their own only) and can take it back.
+
+**Gom out of reach.** With nothing kept to show, `CannotReachScreen` says whether the phone has no network or Gom gave no answer, and asks again after `RETRY_STEPS` (`:net`, also the released app's), at once on a tap or a returning network, never while the app is not in front.
 
 **Pictures in the app** (unencrypted chats). A message's pictures take their place from the size the server says, then load into
 memory only (`AttachmentPictures`): nothing received is written to the phone unless the person saves it, into `Pictures/Gom`.
-The viewer (`PictureViewer`) steps through the pictures of the messages loaded in the conversation. A picture picked with
+The viewer (`PictureViewer`) steps through the pictures of the messages loaded in the conversation. A profile, cover or group picture opens alone in `LargeViewer`, with the same zoom (`Zoom.kt`); a moving profile picture moves in the round ones too, unless the phone's animations are off. A picture picked with
 Android's photo picker is copied into a private folder that is never backed up (`Tray`, `android/core/src/main/kotlin/io/github/quaint666/gom/core/send/`; a HEIC, AVIF or TIFF is
 drawn again as a JPEG first) and goes up two at a time by a job of Android's `JobScheduler` (`UploadJob`), which carries on
 after the app is left and is run again when the server was not reached. Once all are up, Send puts them in the outbox with the
 words, and the message names its uploads.
+
+**Video in the app** ( `android/core/src/main/kotlin/io/github/quaint666/gom/core/video/`). A picked video is
+copied whole into the tray and made ready by the upload job, one at a time, before it goes up (`VideoMaker`): planned by its
+length as the pages plan it (`VideoPlan.kt`), then decoded, drawn smaller with OpenGL and encoded again with Android's own codecs
+(`AndroidVideoCodec`; AAC sound is copied as it is). Where the phone cannot, the original goes if it fits, one that is not an MP4
+only as a copy in a new MP4. Whatever goes is cleaned of location and times on the phone (`Mp4Clean.kt`, the pages' vectors). A
+still picture follows the upload. In a message a video is its still picture with its length; it plays full screen in the viewer
+(`screens/VideoPage.kt`, Android's `MediaPlayer`), asked a piece at a time and held in memory only (`StreamedVideo`).
 
 **Files and voice messages in the app** (unencrypted chats). "+" offers Android's photo picker or its file picker; a file waits
 in the same tray. A received file is a card (`android/core/src/main/kotlin/io/github/quaint666/gom/core/screens/FileRows.kt`) and is written to the phone only when saved, streamed into a
@@ -461,7 +541,9 @@ the outbox once it is up, without waiting for the words being typed.
 the pages' SVG files, drawn as WebP (384 px) into the app's assets by its build (`src/Gom.Web/kotlin/stickers.mjs`, with sharp; the
 pictures are not committed), so the app needs no SVG library and they need no connection. Anyone else's picture (WebP or GIF) is asked of the server and kept in private storage that is never backed
 up, so that one once shown still draws with no connection; once a run the app asks again, and drops one whose pack was removed.
-What was used lately is a small file beside it. Both go at sign-out. Making and editing packs is not in the app.
+What was used lately is a small file beside it. Both go at sign-out. `screens/MyStickers.kt` is "My stickers": packs are made and
+changed there as on the web, the picture sent as picked for the server to make; it opens from Settings, and over a conversation
+from the panel's gear, a pack's "Edit" or a sent sticker of one's own.
 
 **Live delivery in the app** (`core/live/`). `Live` holds the socket while the app is in front and closes it on leaving; it replaces it after a minute of silence or on another network, tries again after 1, 2, 4 … 30 seconds, and stops for good on 4401 or 4426. On every connect the list is asked for again, and `CatchUp` asks, one chat at a time, for what the phone's copies of messages have missed; an event that skips a number is not kept but asked for. Events that arrive while the list is being fetched are laid over the answer, so an older answer cannot undo them.
 

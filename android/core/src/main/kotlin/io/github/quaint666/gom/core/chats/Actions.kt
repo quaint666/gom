@@ -46,6 +46,13 @@ class ChatActions(private val http: GomHttp) {
 
     fun unmute(chat: String) = send("PUT", "${of(chat)}/mute", JSONObject().put("muted", false))
 
+    /**
+     * The chat's colour and background (SET-7): [own] is only this person's choice, else everyone's. Null is "each person's own",
+     * or for [own] "as the chat".
+     */
+    fun look(chat: String, own: Boolean, palette: String?, pattern: String?) = send("PUT", "${of(chat)}/${if (own) "my-look" else "look"}",
+        JSONObject().put("palette", palette ?: JSONObject.NULL).put("pattern", pattern ?: JSONObject.NULL))
+
     fun clear(chat: String) = send("POST", "${of(chat)}/clear", null)
 
     fun leave(chat: String) = send("DELETE", "${of(chat)}/members/me", null)

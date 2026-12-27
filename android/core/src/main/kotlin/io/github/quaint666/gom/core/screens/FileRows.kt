@@ -54,8 +54,8 @@ import kotlinx.coroutines.withContext
 
 // The files of a message: a card for each, and for a sound Gom's player (MED-3, MED-7, MED-10).
 
-private const val PLAY = "M8 5l11 7-11 7z"
-private val PAUSE = arrayOf("M9 5v14", "M15 5v14")
+internal const val PLAY = "M8 5l11 7-11 7z"
+internal val PAUSE = arrayOf("M9 5v14", "M15 5v14")
 private const val DOWNLOAD = "M12 4v11M7 11l5 5 5-5M5 20h14"
 /** How often a playing sound says where it is. */
 private const val LOOK_MS = 200L
@@ -64,7 +64,8 @@ private const val LOOK_MS = 200L
 class Files(val player: Player, val play: (String) -> Unit, val save: (Attached) -> Unit)
 
 /** Whether this one is shown as a card: a picture is drawn, and one that is gone is said in words. */
-internal fun Attached.carded(): Boolean = (kind == "file" || kind == "video") && !removed && id != null
+// A sealed video is not played here: it is saved.
+internal fun Attached.carded(): Boolean = (kind == "file" || (kind == "video" && sealed != null)) && !removed && !shut && id != null
 
 /** A time as a player shows it: "0:07", "3:24", "1:02:03". */
 internal fun timeOf(seconds: Int): String {

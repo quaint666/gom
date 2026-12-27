@@ -62,6 +62,8 @@ fun PublicPageScreen(origin: String, name: String, language: String, close: () -
                     settings.allowFileAccess = false
                     settings.allowContentAccess = false
                     CookieManager.getInstance().setAcceptCookie(false)
+                    // The help page puts the part of the device it is named first: here the Android app's (PLT-31).
+                    settings.userAgentString = "${settings.userAgentString} GomAndroid"
                     webViewClient = object : WebViewClient() {
                         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                             val address = request.url.toString()

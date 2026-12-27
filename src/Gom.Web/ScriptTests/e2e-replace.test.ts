@@ -228,6 +228,35 @@ describe('replacing the keys for a lost or stolen device', () => {
     expect(await read(b, reply)).toEqual({ text: 'got it' });
   });
 
+  /** She replaces her keys and writes before he has done anything more; the same storage still holds what the old device kept. */
+  async function writesFirst({ server, alice, a, b }: Awaited<ReturnType<typeof two>>) {
+    await read(b, await say(a, 'alice', 'before'));
+    await read(a, await say(b, 'bob', 'his before'));
+    const page = await browserOf(server, alice, a);
+    expect((await page.replace()).ok).toBe(true);
+    const { identity } = (await page.store.load('alice'))!;
+    const same = createSession({ api: sessionApi(server, alice.backup, { device: identity.deviceId, person: 'alice' }), identity, userId: 'alice', box: a.kept });
+    return say({ ...a, ...same, id: identity.deviceId }, 'alice', 'me first');
+  }
+
+  it('E2E-45: the new keys writing first are taken by the friend, said in the chat, and the message opens', async () => {
+    const all = await two();
+    const first = await writesFirst(all);
+
+    expect(await read(all.b, first)).toEqual({ text: 'me first' });
+    expect(all.b.changed).toEqual(['alice']);
+  });
+
+  it('E2E-45: from a person marked verified they wait for approval, and the message stays shut', async () => {
+    const all = await two();
+    await all.b.verify(CHAT, (await all.b.safety(CHAT))!.number);
+    const first = await writesFirst(all);
+
+    expect(await read(all.b, first)).toBeNull();
+    expect((await all.b.safety(CHAT))!.waiting).not.toBeNull();
+    expect(all.b.changed).toEqual([]);
+  });
+
   it('E2E-65: each replacement makes a new account key, device key, backup key and recovery key', async () => {
     const { server, alice, a } = await two();
     const page = await browserOf(server, alice, a);

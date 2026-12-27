@@ -268,9 +268,9 @@ shows them only at the level "words", never for a chat whose words are hidden, a
   content key and the pinned keys already in browser storage. It writes nothing and carries no MLS, so it does not fetch a missing key
   or meet a new person or a changed key: until a page has done that, the notification says "Tin nhắn mới". So does one that is not
   answered in 5 seconds.
-- The Android app is **not built**: it says "Tin nhắn mới". The plan: the push still carries ids only; the app fetches the message and
-  opens it with a key the page handed it earlier, kept under the Android Keystore **[open: not tried]**.
-- Reply from a notification waits: the app would have to encrypt and sign too.
+- The released Android app says "Tin nhắn mới" and offers no Reply: it has no keys.
+- The native app (built 2026-12-27) takes the same push, fetches the message and opens it with the phone's keys, and offers a
+  sealed Reply in a one-to-one chat **[open: not tried on a phone]**.
 
 **Cost of search, measured on the laptop in Node 26 [verified 2026-12-18]:** 100,000 messages of 234 bytes opened and matched in
 1.4 s. A phone, and the download of that much, are not measured.
@@ -359,7 +359,7 @@ writes there as before until then.
   device whose group information cannot be read offers no new start in a group; and a device that was away while someone was let in
   and the keys then started again refuses that start, if it could not follow the steps up to it.
 
-**Starting the keys again (2026-12-26; the server and the web page, not yet the app).** One bad step (junk from a member's device) would otherwise
+**Starting the keys again (2026-12-26; the server and the web page; the app's MLS library judges one, the app does not yet start or take one).** One bad step (junk from a member's device) would otherwise
 stop a chat for good: nobody can follow it, and the server cannot tell. A step with `restart: true` is a new MLS group of the
 restarting device alone: the next number, no commit, no welcome, `devices` that one device; numbers carry on, so earlier messages
 stay readable. In a one-to-one chat either friend may send it. In a group, a current member whom the newest step lists, or whom a

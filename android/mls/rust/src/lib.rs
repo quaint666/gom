@@ -4,12 +4,16 @@
 //! taken it, and a refused one leaves nothing behind. OpenMLS has no callback that judges a credential, so every call that takes a
 //! group, a welcome or a step checks the resulting devices itself (`trust.rs`).
 
+mod handover;
+mod link;
 mod list;
 mod rules;
 mod state;
 mod trust;
 
 use ed25519_dalek::{Signer, SigningKey};
+pub use handover::{hpke_open, hpke_public_key, hpke_seal};
+pub use link::{LinkPair, link_open, link_pair, link_seal};
 use list::LIST;
 pub use list::{Listed, MemberList, decode_list, encode_list};
 use openmls::group::LeafNodeLifetimePolicy;
@@ -58,6 +62,24 @@ pub struct Chat {
     pub people: Vec<Person>,
 }
 
+/// A new start of a chat's keys, as the server tells of it.
+#[derive(uniffi::Record, Clone)]
+pub struct Restarted {
+    /// The key number the new keys began at.
+    pub number: u64,
+    /// The person whose device made it, where that is known.
+    pub by: Option<String>,
+}
+
+/// What this device last held of a chat's keys, by which a welcome or group taken in their place is judged (E2E-89). The last
+/// number held is the call's `floor`.
+#[derive(uniffi::Record, Clone)]
+pub struct Before {
+    /// `member_list` of the keys last held; nothing for a one-to-one chat whose keys were never started again.
+    pub list: Option<MemberList>,
+    pub restart: Option<Restarted>,
+}
+
 /// This device: its ids, its signing key and its account key's certificate.
 #[derive(uniffi::Record)]
 pub struct Me {
@@ -97,6 +119,8 @@ pub struct Applied {
     pub state: Vec<u8>,
     /// False once a step has taken this device out.
     pub active: bool,
+    /// Whose device made the step: for the line that says who added whom (E2E-90).
+    pub by: String,
 }
 
 #[derive(uniffi::Record)]
@@ -331,9 +355,15 @@ fn external(
     Ok((group, bundle.into_commit()))
 }
 
+/// Whether a welcome or group may be taken at all, and, with `before`, in place of what was held.
+fn judge(chat: &Chat, view: &View, floor: u64, before: Option<&Before>) -> Result<()> {
+    rules::offered(chat, view)?;
+    before.map_or(Ok(()), |before| rules::in_place(chat, before, floor, view))
+}
+
 /// The checks `join` makes of a group as it is offered, without joining it.
-pub fn check_offer(chat: Chat, info: Vec<u8>) -> Result<()> {
-    rules::offered(&chat, &offer(&chat.id, &info)?)
+pub fn check_offer(chat: Chat, info: Vec<u8>, floor: u64, before: Option<Before>) -> Result<()> {
+    judge(&chat, &offer(&chat.id, &info)?, floor, before.as_ref())
 }
 
 /// The member list group information says it holds, before anything is joined or checked against its members: by it a device
@@ -366,16 +396,17 @@ pub fn group_info(me: Me, state: Vec<u8>) -> Result<Vec<u8>> {
 
 /// This device adds itself from what the server holds (an external commit). One that is in the group already, as when its welcome
 /// is gone, takes its old place out in the same commit (`resync`). `floor`: the last key number this device held, 0 for none; a
-/// group that is not past it is an old one offered again.
+/// group that is not past it is an old one offered again. `before`: given when the group is taken in place of keys this device
+/// held and could not follow; nothing for a first join, and for a person who left the group and came back.
 #[uniffi::export]
-pub fn join(me: Me, chat: Chat, info: Vec<u8>, floor: u64) -> Result<Joined> {
+pub fn join(me: Me, chat: Chat, info: Vec<u8>, floor: u64, before: Option<Before>) -> Result<Joined> {
     trust::unblocked(&chat.people)?;
     let resync = offer(&chat.id, &info)?.leaves().any(|m| m.public_key == me.device_public);
     let provider = Provider::default();
     let (group, commit) = external(&provider, &me.signer(), me.credential(), group_information(&info)?)?;
     ours(&group, &chat.id)?;
     let joined = view(&group)?;
-    rules::offered(&chat, &joined)?;
+    judge(&chat, &joined, floor, before.as_ref())?;
     mine(&me, &chat, &joined)?;
     if number(&group)? <= floor {
         return Err(MlsError::Refused);
@@ -481,9 +512,9 @@ pub fn step(me: Me, state: Vec<u8>, chat: Chat, remove: Vec<u32>, add: Vec<Vec<u
     })
 }
 
-/// Joins at the step that added this device. `floor`: as `join`'s, so an old welcome offered again is refused.
+/// Joins at the step that added this device. `floor` and `before`: as `join`'s, so an old welcome offered again is refused.
 #[uniffi::export]
-pub fn welcomed(chat: Chat, welcome: Vec<u8>, package: Package, floor: u64) -> Result<Vec<u8>> {
+pub fn welcomed(chat: Chat, welcome: Vec<u8>, package: Package, floor: u64, before: Option<Before>) -> Result<Vec<u8>> {
     let MlsMessageBodyIn::Welcome(welcome) = read(&welcome)? else {
         return Err(invalid("not a welcome"));
     };
@@ -496,7 +527,7 @@ pub fn welcomed(chat: Chat, welcome: Vec<u8>, package: Package, floor: u64) -> R
         .into_group(&provider)
         .map_err(invalid)?;
     ours(&group, &chat.id)?;
-    rules::offered(&chat, &view(&group)?)?;
+    judge(&chat, &view(&group)?, floor, before.as_ref())?;
     if number(&group)? <= floor {
         return Err(MlsError::Refused);
     }
@@ -545,6 +576,12 @@ pub fn apply(state: Vec<u8>, chat: Chat, commit: Vec<u8>) -> Result<Applied> {
     // The group the step would make, worked out before it is taken.
     let gone: Vec<u32> = staged.remove_proposals().map(|p| p.remove_proposal().removed().u32()).collect();
     let path = staged.update_path_leaf_node().map(leaf).transpose()?;
+    // A member's own place, or, for a device adding itself, the one it brings.
+    let by = match (committer, &path) {
+        (Some(index), _) => before.at(index)?.user_id,
+        (None, Some(joiner)) => joiner.user_id.clone(),
+        (None, None) => return Err(invalid("not a step")),
+    };
     let mut members = before
         .members
         .iter()
@@ -565,6 +602,7 @@ pub fn apply(state: Vec<u8>, chat: Chat, commit: Vec<u8>) -> Result<Applied> {
     Ok(Applied {
         state: provider.save(Some(&group))?,
         active: group.is_active(),
+        by,
     })
 }
 

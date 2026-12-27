@@ -118,12 +118,15 @@ struct Three {
 fn three() -> Three {
     let list = list_of(&[ALICE, BOB, CAROL]);
     let made = create(alice(), everyone(), Some(list.clone())).unwrap();
-    let joined = join(bob(), everyone(), group_info(alice(), made.clone()).unwrap(), 0).unwrap();
-    let alone = apply(made, everyone(), joined.commit).unwrap().state;
+    let joined = join(bob(), everyone(), group_info(alice(), made.clone()).unwrap(), 0, None).unwrap();
+    let alone = apply(made, everyone(), joined.commit).unwrap();
+    // Who made a step is told: a device adding itself is its own person's (E2E-90).
+    assert_eq!(alone.by, BOB);
+    let alone = alone.state;
     let package = new_package(carol()).unwrap();
     let added = step(alice(), alone, everyone(), vec![], vec![package.published.clone()], None).unwrap();
     let bob = apply(joined.state, everyone(), added.commit).unwrap().state;
-    let carol = welcomed(everyone(), added.welcome.unwrap(), package, 0).unwrap();
+    let carol = welcomed(everyone(), added.welcome.unwrap(), package, 0, None).unwrap();
     Three {
         alice: added.state,
         bob,
@@ -233,6 +236,49 @@ fn list_commit(state: &[u8], list: &MemberList, remove: &[u32], add: &[Vec<u8>])
     forced(&alice(), state, remove, add, both(list)).unwrap().0
 }
 
+/// A device adding itself that also takes out the leaf at `leaf`, which the wrapper never does.
+fn joins_removing(joiner: &Me, info: Vec<u8>, leaf: u32) -> Vec<u8> {
+    let MlsMessageBodyIn::GroupInfo(info) = MlsMessageIn::tls_deserialize_exact(info).unwrap().extract() else {
+        panic!()
+    };
+    let provider = OpenMlsRustCrypto::default();
+    let identity = format!(
+        r#"{{"u":"{}","d":"{}","c":"{}"}}"#,
+        joiner.user_id,
+        joiner.device_id,
+        STANDARD.encode(&joiner.certificate)
+    );
+    let credential = CredentialWithKey {
+        credential: BasicCredential::new(identity.into_bytes()).into(),
+        signature_key: joiner.device_public.clone().into(),
+    };
+    let remove = RemoveProposal::tls_deserialize_exact(leaf.to_be_bytes()).unwrap();
+    let capabilities = Capabilities::new(
+        None,
+        Some(&[Ciphersuite::MLS_128_MLKEM768X25519_AES128GCM_SHA256_Ed25519]),
+        Some(&[ExtensionType::Unknown(LIST)]),
+        None,
+        Some(&[CredentialType::Basic]),
+    );
+    let (_, bundle) = MlsGroup::external_commit_builder()
+        .with_config(
+            MlsGroupJoinConfig::builder()
+                .wire_format_policy(PURE_PLAINTEXT_WIRE_FORMAT_POLICY)
+                .build(),
+        )
+        .build_group(&provider, info, credential)
+        .unwrap()
+        .leaf_node_parameters(LeafNodeParameters::builder().with_capabilities(capabilities).build())
+        .add_proposals([Proposal::Remove(Box::new(remove))])
+        .load_psks(provider.storage())
+        .unwrap()
+        .build(provider.rand(), provider.crypto(), &signer(joiner), |_| true)
+        .unwrap()
+        .finalize(&provider)
+        .unwrap();
+    bytes(bundle.commit())
+}
+
 // Requirement: E2E-81
 #[test]
 fn an_honest_change_of_the_list_is_taken_and_gives_everyone_the_same_list() {
@@ -249,7 +295,7 @@ fn an_honest_change_of_the_list_is_taken_and_gives_everyone_the_same_list() {
     )
     .unwrap();
     let taken = apply(t.bob, everyone(), added.commit).unwrap().state;
-    let joined = welcomed(everyone(), added.welcome.unwrap(), package, 0).unwrap();
+    let joined = welcomed(everyone(), added.welcome.unwrap(), package, 0, None).unwrap();
     for state in [added.state, taken, joined] {
         assert_eq!(member_list(state.clone()).unwrap().unwrap(), now);
         assert_eq!(key_number(state).unwrap(), 4);
@@ -311,9 +357,9 @@ fn a_device_of_someone_not_listed_is_refused_however_it_comes() {
     assert!(refused(step(alice(), t.alice.clone(), everyone(), vec![], published.clone(), None)));
     let (commit, welcome) = forced(&alice(), &t.alice, &[], &published, None).unwrap();
     assert!(refused(apply(t.bob.clone(), everyone(), commit)));
-    assert!(refused(welcomed(everyone(), welcome.unwrap(), package, 0)));
+    assert!(refused(welcomed(everyone(), welcome.unwrap(), package, 0, None)));
     let info = group_info(alice(), t.alice).unwrap();
-    assert!(refused(join(dan(), everyone(), info, 0)));
+    assert!(refused(join(dan(), everyone(), info, 0, None)));
 }
 
 // Requirement: E2E-81
@@ -354,48 +400,27 @@ fn a_device_joining_by_itself_cannot_take_out_another_persons_device() {
     let without = step(alice(), t.alice, everyone(), vec![index_of(&t.bob, BOB)], vec![], Some(left)).unwrap();
     let carols = apply(t.carol, everyone(), without.commit).unwrap().state;
     let joiner = device(ALICE, 12);
-    let MlsMessageBodyIn::GroupInfo(info) = MlsMessageIn::tls_deserialize_exact(group_info(alice(), without.state).unwrap())
-        .unwrap()
-        .extract()
-    else {
-        panic!()
-    };
-    let provider = OpenMlsRustCrypto::default();
-    let identity = format!(
-        r#"{{"u":"{ALICE}","d":"{}","c":"{}"}}"#,
-        joiner.device_id,
-        STANDARD.encode(&joiner.certificate)
-    );
-    let credential = CredentialWithKey {
-        credential: BasicCredential::new(identity.into_bytes()).into(),
-        signature_key: joiner.device_public.clone().into(),
-    };
-    let carol_leaf = index_of(&carols, CAROL);
-    let remove = RemoveProposal::tls_deserialize_exact(carol_leaf.to_be_bytes()).unwrap();
-    let capabilities = Capabilities::new(
-        None,
-        Some(&[Ciphersuite::MLS_128_MLKEM768X25519_AES128GCM_SHA256_Ed25519]),
-        Some(&[ExtensionType::Unknown(LIST)]),
-        None,
-        Some(&[CredentialType::Basic]),
-    );
-    let (_, bundle) = MlsGroup::external_commit_builder()
-        .with_config(
-            MlsGroupJoinConfig::builder()
-                .wire_format_policy(PURE_PLAINTEXT_WIRE_FORMAT_POLICY)
-                .build(),
-        )
-        .build_group(&provider, info, credential)
-        .unwrap()
-        .leaf_node_parameters(LeafNodeParameters::builder().with_capabilities(capabilities).build())
-        .add_proposals([Proposal::Remove(Box::new(remove))])
-        .load_psks(provider.storage())
-        .unwrap()
-        .build(provider.rand(), provider.crypto(), &signer(&joiner), |_| true)
-        .unwrap()
-        .finalize(&provider)
-        .unwrap();
-    assert!(refused(apply(carols, everyone(), bytes(bundle.commit()))));
+    let commit = joins_removing(&joiner, group_info(alice(), without.state).unwrap(), index_of(&carols, CAROL));
+    assert!(refused(apply(carols, everyone(), commit)));
+}
+
+// Requirement: E2E-89
+#[test]
+fn in_a_one_to_one_chat_too_a_device_joining_by_itself_cannot_take_out_the_other_persons() {
+    // Another device of Alice's comes and goes, to leave an empty place before Bob's: OpenMLS does not come back from
+    // making a step that removes one before the first.
+    let made = create(alice(), direct(), None).unwrap();
+    let (second, third) = (new_package(device(ALICE, 12)).unwrap(), new_package(bob()).unwrap());
+    let both = vec![second.published.clone(), third.published.clone()];
+    let added = step(alice(), made, direct(), vec![], both, None).unwrap();
+    let bobs = welcomed(direct(), added.welcome.unwrap(), third, 0, None).unwrap();
+    let gone = vec![index_of(&added.state, ALICE) + 1];
+    let without = step(alice(), added.state, direct(), gone, vec![], None).unwrap();
+    let bobs = apply(bobs, direct(), without.commit).unwrap().state;
+    let offered = group_info(alice(), without.state.clone()).unwrap();
+    let commit = joins_removing(&device(ALICE, 13), offered, index_of(&bobs, BOB));
+    assert!(refused(apply(without.state, direct(), commit.clone())));
+    assert!(refused(apply(bobs, direct(), commit)));
 }
 
 // Requirement: E2E-84
@@ -411,7 +436,7 @@ fn a_device_not_listed_with_the_key_it_holds_sends_no_step() {
     };
     let new_device = device_under(BOB, 22, 7);
     let info = group_info(alice(), t.alice.clone()).unwrap();
-    assert!(refused(join(new_device, now.clone(), info, 0)));
+    assert!(refused(join(new_device, now.clone(), info, 0, None)));
     assert!(refused(step(device_under(BOB, 21, 7), t.bob, now, vec![], vec![], None)));
     assert!(refused(create(dan(), everyone(), Some(t.list))));
 }
@@ -463,12 +488,12 @@ fn nothing_is_sealed_while_someone_gone_is_listed() {
 #[test]
 fn a_device_already_in_the_keys_joins_in_its_old_place() {
     let t = three();
-    let again = join(bob(), everyone(), group_info(alice(), t.alice.clone()).unwrap(), 3).unwrap();
+    let again = join(bob(), everyone(), group_info(alice(), t.alice.clone()).unwrap(), 3, None).unwrap();
     assert!(again.resync);
     let taken = apply(t.alice.clone(), everyone(), again.commit).unwrap().state;
     let places = |state: Vec<u8>| members(state).unwrap().iter().map(|m| m.index).collect::<Vec<_>>();
     assert_eq!(places(taken.clone()), places(t.alice));
-    let first = join(device(BOB, 22), everyone(), group_info(alice(), taken).unwrap(), 0).unwrap();
+    let first = join(device(BOB, 22), everyone(), group_info(alice(), taken).unwrap(), 0, None).unwrap();
     assert!(!first.resync);
 }
 
@@ -478,8 +503,8 @@ fn an_old_welcome_or_old_group_information_is_refused() {
     let t = three();
     let info = group_info(alice(), t.alice.clone()).unwrap();
     // Joining makes number 4.
-    assert!(refused(join(device(BOB, 22), everyone(), info.clone(), 4)));
-    assert!(join(device(BOB, 22), everyone(), info, 3).is_ok());
+    assert!(refused(join(device(BOB, 22), everyone(), info.clone(), 4, None)));
+    assert!(join(device(BOB, 22), everyone(), info, 3, None).is_ok());
     let package = new_package(dan()).unwrap();
     let listed = changed(&t.list, |p| p.push(entry(DAN, 4)));
     let added = step(alice(), t.alice, everyone(), vec![], vec![package.published.clone()], Some(listed)).unwrap();
@@ -488,8 +513,8 @@ fn an_old_welcome_or_old_group_information_is_refused() {
         published: package.published.clone(),
         secret: package.secret.clone(),
     };
-    assert!(refused(welcomed(everyone(), welcome.clone(), again, 4)));
-    assert!(welcomed(everyone(), welcome, package, 3).is_ok());
+    assert!(refused(welcomed(everyone(), welcome.clone(), again, 4, None)));
+    assert!(welcomed(everyone(), welcome, package, 3, None).is_ok());
 }
 
 // Requirement: E2E-95
@@ -503,11 +528,68 @@ fn a_proposal_sent_on_its_own_is_not_taken_as_a_step() {
     assert!(apply(t.bob, everyone(), bytes(&proposal)).is_err());
 }
 
+fn held(list: &MemberList, restart: Option<(u64, &str)>) -> Option<Before> {
+    Some(Before {
+        list: Some(list.clone()),
+        restart: restart.map(|(number, by)| Restarted {
+            number,
+            by: Some(by.into()),
+        }),
+    })
+}
+
+// Requirement: E2E-89
+#[test]
+fn a_new_start_is_taken_by_group_information_and_by_welcome() {
+    // Held up to number 3; Alice starts again as number 4, then adds Bob's other device.
+    let t = three();
+    let again = MemberList { base: 3, ..t.list.clone() };
+    let made = create(alice(), everyone(), Some(again)).unwrap();
+    let before = held(&t.list, Some((4, ALICE)));
+    let info = group_info(alice(), made.clone()).unwrap();
+    let joined = join(bob(), everyone(), info, 3, before.clone()).unwrap();
+    assert_eq!(key_number(joined.state).unwrap(), 5);
+    let package = new_package(device(BOB, 22)).unwrap();
+    let added = step(alice(), made, everyone(), vec![], vec![package.published.clone()], None).unwrap();
+    let welcomed = welcomed(everyone(), added.welcome.unwrap(), package, 3, before).unwrap();
+    assert_eq!(key_number(welcomed).unwrap(), 5);
+}
+
+// Requirement: E2E-89
+#[test]
+fn a_new_start_may_list_only_someone_listed_since_the_last_number_held() {
+    // This device held number 3 and Carol was not listed; her first number says whether a later step listed her.
+    let held_then = list_of(&[ALICE, BOB]);
+    for (first, taken) in [(3, false), (4, true)] {
+        let list = MemberList {
+            base: 8,
+            people: vec![entry(ALICE, 1), entry(BOB, 1), entry(CAROL, first)],
+        };
+        let made = create(alice(), everyone(), Some(list)).unwrap();
+        let info = group_info(alice(), made).unwrap();
+        let joined = join(bob(), everyone(), info, 3, held(&held_then, Some((9, ALICE))));
+        assert_eq!(joined.is_ok(), taken, "first {first}");
+    }
+}
+
+// Requirement: E2E-89
+#[test]
+fn a_welcome_taken_in_place_of_held_keys_is_judged_by_them() {
+    let t = three();
+    let package = new_package(dan()).unwrap();
+    let listed = changed(&t.list, |p| p.push(entry(DAN, 4)));
+    let added = step(alice(), t.alice, everyone(), vec![], vec![package.published.clone()], Some(listed)).unwrap();
+    // The list held gave Bob more to wait for than this one does.
+    let other = changed(&t.list, |p| p[1].first = 3);
+    let welcome = added.welcome.unwrap();
+    assert!(refused(welcomed(everyone(), welcome, package, 3, held(&other, None))));
+}
+
 // Requirement: E2E-101
 #[test]
 fn a_one_to_one_chats_group_takes_nothing_into_its_context() {
     let made = create(alice(), direct(), None).unwrap();
-    let joined = join(bob(), direct(), group_info(alice(), made.clone()).unwrap(), 0).unwrap();
+    let joined = join(bob(), direct(), group_info(alice(), made.clone()).unwrap(), 0, None).unwrap();
     let alices = apply(made, direct(), joined.commit).unwrap().state;
     for list in [list_of(&[ALICE, BOB]), MemberList { base: 100, people: vec![] }] {
         let (commit, _) = forced(&alice(), &alices, &[], &[], both(&list)).unwrap();
@@ -517,7 +599,7 @@ fn a_one_to_one_chats_group_takes_nothing_into_its_context() {
     assert!(refused(create(alice(), direct(), Some(MemberList { base: 0, people: vec![] }))));
     let listed = create(alice(), everyone(), Some(list_of(&[ALICE, BOB]))).unwrap();
     let offered = group_info(alice(), listed).unwrap();
-    assert!(refused(join(bob(), direct(), offered, 0)));
+    assert!(refused(join(bob(), direct(), offered, 0, None)));
 }
 
 // Requirement: E2E-101
@@ -526,7 +608,7 @@ fn a_restarted_one_to_one_chat_counts_on_from_its_base() {
     let base = MemberList { base: 100, people: vec![] };
     let made = create(alice(), direct(), Some(base.clone())).unwrap();
     assert_eq!(key_number(made.clone()).unwrap(), 101);
-    let joined = join(bob(), direct(), group_info(alice(), made.clone()).unwrap(), 100).unwrap();
+    let joined = join(bob(), direct(), group_info(alice(), made.clone()).unwrap(), 100, None).unwrap();
     assert_eq!(key_number(joined.state.clone()).unwrap(), 102);
     let alices = apply(made, direct(), joined.commit).unwrap().state;
     assert_eq!(sealing_key(alices.clone(), direct()).unwrap().number, 102);
@@ -610,7 +692,7 @@ fn the_shared_group_information_is_taken_or_refused_as_the_vectors_say() {
     for offered in all["groupInfos"].as_array().unwrap() {
         let info = STANDARD.decode(offered["info"].as_str().unwrap()).unwrap();
         let taken = offered["taken"].as_bool().unwrap();
-        assert_eq!(check_offer(chat.clone(), info).is_ok(), taken, "{}", offered["says"]);
+        assert_eq!(check_offer(chat.clone(), info, 0, None).is_ok(), taken, "{}", offered["says"]);
     }
 }
 
@@ -645,4 +727,55 @@ fn a_members_step_that_does_more_than_add_remove_and_replace_the_list_is_refused
         .stage_commit(&provider)
         .unwrap();
     assert!(refused(apply(t.bob, everyone(), bytes(bundle.commit()))));
+}
+
+// Requirement: E2E-89
+#[test]
+fn keys_offered_in_place_of_held_ones_are_taken_or_refused_as_the_vectors_say() {
+    let all = vectors();
+    let shared = &all["inPlace"];
+    let people: Vec<Person> = shared["accounts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|a| Person {
+            user_id: a[0].as_str().unwrap().into(),
+            account_key: STANDARD.decode(a[1].as_str().unwrap()).unwrap(),
+            earlier_keys: vec![],
+            live_devices: vec![],
+            waiting_key: None,
+        })
+        .collect();
+    let key_of = |id: &str| people.iter().find(|p| p.user_id == id).map(|p| p.account_key.clone());
+    for case in shared["cases"].as_array().unwrap() {
+        let group = case["group"].as_bool().unwrap();
+        let chat = Chat {
+            id: all["chat"].as_str().unwrap().into(),
+            group,
+            people: people.clone(),
+        };
+        let info = STANDARD
+            .decode(shared[if group { "group" } else { "direct" }].as_str().unwrap())
+            .unwrap();
+        let held = &case["held"];
+        let list = (!held["list"].is_null()).then(|| MemberList {
+            base: held["list"]["base"].as_u64().unwrap() as u32,
+            people: held["list"]["people"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|p| Listed {
+                    user_id: p[0].as_str().unwrap().into(),
+                    account_key: key_of(p[0].as_str().unwrap()),
+                    first: p[1].as_u64().unwrap() as u32,
+                })
+                .collect(),
+        });
+        let restart = (!case["restart"].is_null()).then(|| Restarted {
+            number: case["restart"]["number"].as_u64().unwrap(),
+            by: case["restart"]["by"].as_str().map(str::to_owned),
+        });
+        let taken = check_offer(chat, info, held["number"].as_u64().unwrap(), Some(Before { list, restart }));
+        assert_eq!(taken.is_ok(), case["taken"].as_bool().unwrap(), "{}", case["says"]);
+    }
 }

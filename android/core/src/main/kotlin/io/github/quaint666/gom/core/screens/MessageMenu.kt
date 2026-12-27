@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import io.github.quaint666.gom.core.Pictures
 import io.github.quaint666.gom.core.thread.ThreadMessage
 import io.github.quaint666.gom.shared.Colours
 
@@ -35,19 +36,24 @@ sealed interface Choose {
     data object Reply : Choose
     data object Copy : Choose
     data object Save : Choose
+    data object Forward : Choose
     data object Edit : Choose
     data object Recall : Choose
     data object Hide : Choose
     data object Remove : Choose
     data object Report : Choose
+    data class Pin(val on: Boolean) : Choose
 }
 
 /** What this person may do with the message, beside copying it. */
-class May(val answer: Boolean, val edit: Boolean, val remove: Boolean, val save: Boolean = false, val report: Boolean = false)
+class May(val answer: Boolean, val edit: Boolean, val remove: Boolean, val save: Boolean = false, val report: Boolean = false,
+    /** Whether it is pinned now; null where pinning is not offered. */
+    val pinned: Boolean? = null,
+    val forward: Boolean = false)
 
 private enum class Asks { CHOICES, OWN, HIDE, REMOVE }
 
-/** The menu of one message (MSG-13, 15, 38, 56, 57, 60). [reactions] are the ones the server takes. */
+/** The menu of one message (MSG-13, 14, 15, 38, 56, 57, 60). [reactions] are the ones the server takes. */
 @Composable
 fun MessageMenu(message: ThreadMessage, me: String, reactions: List<String>, may: May, chosen: (Choose) -> Unit, close: () -> Unit) {
     val words = LocalWords.current
@@ -61,7 +67,9 @@ fun MessageMenu(message: ThreadMessage, me: String, reactions: List<String>, may
                 Emojis(reactions, yours) { chosen(Choose.React(if (it == yours) null else it)) }
                 if (may.answer) Choice(said.reply) { chosen(Choose.Reply) }
                 if (message.body.isNotEmpty()) Choice(said.copy) { chosen(Choose.Copy) }
+                if (may.forward) Choice(said.forward) { chosen(Choose.Forward) }
                 if (may.save) Choice(said.save) { chosen(Choose.Save) }
+                may.pinned?.let { pinned -> Choice(if (pinned) said.unpin else said.pin) { chosen(Choose.Pin(!pinned)) } }
                 if (may.edit) Choice(said.edit) { chosen(Choose.Edit) }
                 if (mine) Choice(said.removeMessage, Colours.errText) { asks = Asks.OWN }
                 else Choice(said.deleteForMe, Colours.errText) { asks = Asks.HIDE }
@@ -101,15 +109,20 @@ private fun Emojis(reactions: List<String>, yours: String?, choose: (String) -> 
 
 /** Who chose what on a message; your own row takes yours back (MSG-33). */
 @Composable
-fun Reactors(message: ThreadMessage, me: String, remove: () -> Unit, close: () -> Unit) {
+fun Reactors(message: ThreadMessage, me: String, pictures: Pictures, avatarOf: (String) -> String?, remove: () -> Unit,
+    close: () -> Unit) {
     val words = LocalWords.current
     Sheet(words.chat.react, close) {
         for (reaction in message.reactions) {
             BasicText("${reaction.emoji} ${reaction.users.size}", Modifier.padding(8.dp).semantics { heading() },
                 style = style(LocalLook.current.pair.text, 18))
             for ((id, name) in reaction.users) {
-                if (id == me) Choice("${words.common.you} · ${words.chat.tapToRemove}", remove)
-                else BasicText(name, Modifier.padding(8.dp), style = style(LocalLook.current.pair.text, 16))
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Avatar(name, avatarOf(id), pictures, 32.dp)
+                    if (id == me) Choice("${words.common.you} · ${words.chat.tapToRemove}", remove)
+                    else BasicText(name, Modifier.padding(horizontal = 8.dp), style = style(LocalLook.current.pair.text, 16))
+                }
             }
         }
         Divider()

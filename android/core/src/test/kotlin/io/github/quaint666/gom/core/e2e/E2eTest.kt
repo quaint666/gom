@@ -1,0 +1,292 @@
+package io.github.quaint666.gom.core.e2e
+
+import io.github.quaint666.gom.core.Answer
+import io.github.quaint666.gom.core.Kept
+import io.github.quaint666.gom.core.thread.Changes
+import io.github.quaint666.gom.core.thread.MessageActions
+import io.github.quaint666.gom.core.thread.ThreadMessage
+import io.github.quaint666.gom.core.testSeal
+import java.io.File
+import java.util.Base64
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+/**
+ * A phone's encrypted chat with the real keys store and message formats, against a server and an MLS library of the test's own:
+ * a key pair's two halves are the same bytes, and a signature is a hash of them and what was signed.
+ */
+class E2eTest {
+    @get:Rule val folder = TemporaryFolder()
+
+    private fun b64(bytes: ByteArray) = Base64.getEncoder().encodeToString(bytes)
+
+    private val accounts = mapOf("me" to "my account".encodeToByteArray(), "lan" to "her account".encodeToByteArray())
+
+    private fun vouch(account: ByteArray, user: String, device: String, public: ByteArray) =
+        sha256(account + "gom/device/v1\n$user\n$device\n${b64(public)}".encodeToByteArray())
+
+    private fun leaf(user: String) = Leaf(user, "d-$user", "key of $user".encodeToByteArray(),
+        vouch(accounts.getValue(user), user, "d-$user", "key of $user".encodeToByteArray()))
+
+    private val crypto = object : E2eCrypto {
+        override val verify: Verify = { key, message, signature -> signature.contentEquals(sha256(key + message)) }
+        override val hpke: Hpke = object : Hpke {
+            override fun publicKey(seed: ByteArray) = seed
+            override fun seal(recipient: ByteArray, info: ByteArray, plain: ByteArray) = plain
+            override fun open(seed: ByteArray, info: ByteArray, sealed: ByteArray) = sealed
+        }
+        override fun sign(secret: ByteArray): Sign = { message -> sha256(secret + message) }
+        override fun publicKey(secret: ByteArray) = secret
+        override fun certify(accountSecret: ByteArray, userId: String, deviceId: String, devicePublic: ByteArray) =
+            vouch(accountSecret, userId, deviceId, devicePublic)
+        override fun newPackage(identity: Identity) = HeldPackage("me".encodeToByteArray(), "secret".encodeToByteArray())
+        override fun fitsGroups(published: ByteArray) = true
+        override fun mls(identity: Identity): ChatMls = Mls()
+    }
+
+    /** A group's state is its number and its people. */
+    private inner class Mls : ChatMls {
+        override val suite = 16
+        private fun state(number: Long, people: List<String>) = "$number;${people.joinToString(",")}".encodeToByteArray()
+        private fun people(state: ByteArray) = state.decodeToString().substringAfter(';').split(',')
+        override fun create(chat: MlsChat, list: KeyList?) = state(1, listOf("me"))
+        override fun join(chat: MlsChat, info: ByteArray, floor: Long, before: Held?): MlsJoined = throw MlsRefused()
+        override fun welcomed(chat: MlsChat, welcome: ByteArray, held: HeldPackage, floor: Long, before: Held?): ByteArray =
+            throw MlsRefused()
+        override fun apply(state: ByteArray, chat: MlsChat, commit: ByteArray) = MlsApplied(commit, "lan")
+        override fun step(state: ByteArray, chat: MlsChat, remove: List<Long>, add: List<ByteArray>, list: KeyList?) = MlsStep(
+            state(keyNumber(state) + 1, people(state) + add.map { it.decodeToString() }), "step".encodeToByteArray(),
+            "welcome".encodeToByteArray())
+        override fun list(state: ByteArray): KeyList? = null
+        override fun infoList(chat: String, info: ByteArray): KeyList? = null
+        override fun active(state: ByteArray) = true
+        override fun keyNumber(state: ByteArray) = state.decodeToString().substringBefore(';').toLong()
+        override fun contentKey(state: ByteArray) = sha256("key ${keyNumber(state)}".encodeToByteArray())
+        override fun groupInfo(state: ByteArray) = state
+        override fun members(state: ByteArray) = people(state).mapIndexed { at, user -> MlsMember(at.toLong(), leaf(user)) }
+        override fun packageLeaf(published: ByteArray) = leaf(published.decodeToString())
+    }
+
+    private var number = 0L
+    private var info = ""
+    private var device = "known"
+    private var accountKey = b64(accounts.getValue("me"))
+    private var herAccount = b64(accounts.getValue("lan"))
+
+    private fun person(user: String, key: String) = JSONObject().put("id", user).put("accountKey", key).put("retiredKeys", JSONArray())
+        .put("devices", JSONArray().put(JSONObject().put("id", "d-$user").put("publicKey", b64(leaf(user).publicKey))
+            .put("certificate", b64(vouch(Base64.getDecoder().decode(key), user, "d-$user", leaf(user).publicKey))).put("live", true).put("keyPackage", b64(user.encodeToByteArray()))))
+
+    private fun server(method: String, path: String, json: String?): Answer {
+        val body = when {
+            path.startsWith("/api/keys?device=") -> JSONObject().put("accountKey", accountKey).put("device", device)
+            path.startsWith("/api/keys/chats/") && method == "GET" -> JSONObject().put("number", number)
+                .put("suite", if (number == 0L) JSONObject.NULL else 16).put("groupInfo", if (number == 0L) JSONObject.NULL else info)
+                .put("steps", JSONArray()).put("people", JSONArray().put(person("me", accountKey)).put(person("lan", herAccount)))
+            path.startsWith("/api/keys/chats/") -> {
+                number = path.substringAfterLast('/').toLong()
+                info = JSONObject(json.orEmpty()).getString("groupInfo")
+                JSONObject()
+            }
+            path.startsWith("/api/keys/pins") && method == "GET" -> JSONObject().put("pins", JSONArray())
+            else -> JSONObject()
+        }
+        return Answer(200, body.toString())
+    }
+
+    private val keys by lazy { PhoneKeys(File(folder.root, "e2e"), testSeal()) }
+
+    private fun phone() = E2e(keys, ::server, crypto)
+
+    @Before
+    fun holdingKeys() {
+        keys.belongTo("me")
+        keys.saveIdentity(Identity("me", "d-me", "key of me".encodeToByteArray(), "key of me".encodeToByteArray(), leaf("me").certificate,
+            accounts.getValue("me"), ByteArray(32)))
+    }
+
+    private fun send(words: String) = phone().seal("me", "c", "client-1", Content.Words(words), null)
+
+    private fun envelope(sealed: Sealing.Done, ciphertext: String = sealed.ciphertext) =
+        Envelope64(sealed.keyNumber, "d-me", ciphertext, sealed.signature, null, 0)
+
+    // Requirement: E2E-38
+    @Test
+    fun what_is_written_leaves_sealed_and_reads_back() {
+        val sealed = send("dinner at seven") as Sealing.Done
+
+        assertTrue("dinner" !in Base64.getDecoder().decode(sealed.ciphertext).decodeToString())
+        // A new start of the app, with nothing opened yet in memory.
+        val opened = phone().open("me", "c", "me", "client-1", envelope(sealed))
+        assertEquals(Content.Words("dinner at seven"), opened?.content)
+    }
+
+    private val photo = FileRef("44444444-4444-4444-8444-444444444444", SealedPart(b64(ByteArray(32)), b64(ByteArray(32)), 5),
+        FileKind.Image, "cat.webp", w = 4, h = 3)
+
+    private val asked = mutableListOf<String>()
+
+    private fun changes(e2e: E2e) = Changes("me", "c", false,
+        MessageActions("c") { method, path, body -> Answer(200, "{}").also { asked.add("$method $path $body") } },
+        ReadableWords(Kept(folder.newFolder()).also { it.keepSealed("c") }, { true }, { null }, { Answer(0, "") }), e2e)
+
+    private fun mine(sealed: Envelope64) = ThreadMessage("m1", 1, "client-1", "me", "Me", "", 0, envelope = sealed)
+
+    // Requirement: E2E-41
+    @Test
+    fun new_words_go_sealed_under_the_next_revision_with_the_same_files_and_an_older_one_is_then_refused() {
+        val phone = phone()
+        val first = phone.seal("me", "c", "client-1", Content.Words("at seven"), null, listOf(photo)) as Sealing.Done
+
+        assertNull(changes(phone).edit(mine(envelope(first)), "at eight"))
+
+        val (method, path, json) = asked.single().split(' ', limit = 3)
+        assertEquals("PATCH /api/conversations/c/messages/m1", "$method $path")
+        assertTrue("eight" !in json)
+        val sent = JSONObject(json).getJSONObject("sealed")
+        assertEquals(1, sent.getInt("revision"))
+        val edited = Envelope64(sent.getLong("keyNumber"), "d-me", sent.getString("ciphertext"), sent.getString("signature"), null, 1)
+        val later = phone()
+        val opened = later.open("me", "c", "me", "client-1", edited)
+        assertEquals("at eight", (opened?.content as Content.Words).text)
+        assertEquals(listOf(photo), opened.files)
+        assertNull(later.open("me", "c", "me", "client-1", envelope(first)))
+    }
+
+    // Requirement: E2E-78
+    @Test
+    fun a_reaction_leaves_sealed_and_opens_for_its_message_alone() {
+        val phone = phone()
+
+        assertNull(changes(phone).react("m1", "like"))
+
+        val json = asked.single().substringAfter("reaction ")
+        val sent = JSONObject(json)
+        assertTrue(!sent.has("emoji") && "like" !in json)
+        fun open(message: String, allowed: List<String>) = phone().openReaction("me", "c", message, "me", sent.getLong("keyNumber"),
+            "d-me", sent.getString("sealed"), sent.getString("signature"), allowed)
+        assertEquals("like", open("m1", listOf("like")))
+        assertNull(open("m2", listOf("like")))
+        assertNull(open("m1", listOf("love")))
+    }
+
+    // Requirement: E2E-45
+    @Test
+    fun no_reaction_is_sent_while_a_verified_persons_changed_key_waits() {
+        keys.savePin("lan", Pin(herAccount, verified = true))
+        herAccount = b64("another account".encodeToByteArray())
+
+        assertEquals("chat_blocked", changes(phone()).react("m1", "like")?.code)
+        assertTrue(asked.isEmpty())
+    }
+
+    // Requirement: E2E-48
+    @Test
+    fun a_message_that_was_altered_or_moved_to_another_does_not_open() {
+        val sealed = send("dinner at seven") as Sealing.Done
+        val altered = Base64.getDecoder().decode(sealed.ciphertext).also { it[it.size - 1] = (it[it.size - 1] + 1).toByte() }
+
+        assertNull(phone().open("me", "c", "me", "client-1", envelope(sealed, b64(altered))))
+        assertNull(phone().open("me", "c", "me", "client-2", envelope(sealed)))
+    }
+
+    // Requirement: E2E-45
+    @Test
+    fun nothing_is_sealed_while_a_verified_persons_changed_key_waits() {
+        keys.savePin("lan", Pin(herAccount, verified = true))
+        herAccount = b64("another account".encodeToByteArray())
+
+        assertEquals("chat_blocked", (send("words") as Sealing.Refused).code)
+        assertNotNull(phone().safety("me", "c")?.waiting)
+    }
+
+    // Requirement: E2E-15
+    @Test
+    fun a_device_removed_elsewhere_wipes_its_keys_at_its_next_start() {
+        device = "removed"
+
+        phone().start("me")
+
+        assertNull(keys.identity())
+    }
+
+    // Requirement: E2E-45
+    @Test
+    fun a_message_from_keys_replaced_before_this_phone_caught_up_opens_and_the_new_key_is_taken() {
+        send("first")
+        herAccount = b64("another account".encodeToByteArray())
+        val sealed = sealMessage(keys.contentKey("c", 1)!!, Header("c", "lan", "client-2", "", 1, 0), Content.Words("new phone"),
+            crypto.sign("key of lan".encodeToByteArray()))
+
+        val opened = phone().open("me", "c", "lan", "client-2",
+            Envelope64(1, "d-lan", b64(sealed.ciphertext), b64(sealed.signature), null, 0))
+
+        assertEquals(Content.Words("new phone"), opened?.content)
+        assertEquals(herAccount, keys.pin("lan")?.key)
+    }
+
+    // Requirement: E2E-25
+    @Test
+    fun keys_the_server_no_longer_matches_are_kept_and_not_used() {
+        val before = send("dinner") as Sealing.Done
+        number = 0
+        accountKey = b64("replaced".encodeToByteArray())
+
+        assertTrue(send("words") is Sealing.Refused)
+        assertNull(phone().open("me", "c", "me", "client-1", envelope(before)))
+        assertEquals(0L, number)
+        assertNotNull(keys.identity())
+    }
+
+    // Requirement: E2E-58
+    @Test
+    fun the_other_person_is_marked_verified_only_for_the_number_compared() {
+        val phone = phone()
+        val number = checkNotNull(phone.safety("me", "c")?.number)
+
+        phone.verify("me", "c", "another number")
+        assertEquals(false, phone.safety("me", "c")?.verified)
+
+        phone.verify("me", "c", number)
+        assertEquals(true, phone.safety("me", "c")?.verified)
+
+        phone.verify("me", "c", null)
+        assertEquals(false, phone.safety("me", "c")?.verified)
+    }
+
+    // Requirement: E2E-57
+    @Test
+    fun the_safety_number_changes_when_the_others_key_does() {
+        val phone = phone()
+        val before = phone.safety("me", "c")?.number
+        herAccount = b64("another account".encodeToByteArray())
+
+        val after = phone.safety("me", "c")?.number
+
+        assertNotNull(before)
+        assertNotNull(after)
+        assertTrue(before != after)
+    }
+
+    // Requirement: E2E-52
+    @Test
+    fun a_report_carries_the_key_of_that_message_alone() {
+        val first = send("dinner at seven") as Sealing.Done
+        val second = phone().seal("me", "c", "client-2", Content.Words("bring rice"), null) as Sealing.Done
+
+        val key = Base64.getDecoder().decode(checkNotNull(phone().reportKey("me", "c", "me", "client-1", envelope(first))))
+
+        fun opened(clientId: String, sealed: Sealing.Done) = openWithMessageKey(key,
+            Header("c", "me", clientId, "", sealed.keyNumber, 0), Base64.getDecoder().decode(sealed.ciphertext))
+        assertEquals(Content.Words("dinner at seven"), opened("client-1", first))
+        assertNull(opened("client-2", second))
+    }
+}

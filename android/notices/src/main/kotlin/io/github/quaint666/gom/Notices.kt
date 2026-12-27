@@ -31,6 +31,9 @@ interface NoticeHost {
     /** The colour of the notification's icon. */
     fun colour(context: Context): Int
 
+    /** A message's [notice] with what this device alone can say of it: the native app opens an encrypted one (E2E-62). Blocks. */
+    fun opened(push: Push.Message, notice: Notice): Notice = notice
+
     /** Whether Reply may be offered for this chat: the native app asks (NOT-25). Blocks. */
     fun mayReply(conversation: String): Boolean = true
 }
@@ -77,7 +80,8 @@ object Notices {
     fun show(context: Context, push: Push) {
         if (push is Push.Message && push.conversation == viewing) return   // on screen: the page has it already
         if (push is Push.Account) return account(context, push)
-        val notice = words(push.noticePath) ?: when (push) {
+        val said = words(push.noticePath)
+        val notice = if (said != null && push is Push.Message) host.opened(push, said) else said ?: when (push) {
             is Push.Message -> Notice("Gom", context.getString(R.string.new_message), "/c/${push.conversation}", push.conversation)
             is Push.Owner -> if (push.kind == "join") Notice("Gom", context.getString(R.string.new_notice), "/settings/requests", "join-requests")
                 else Notice("Gom", context.getString(R.string.new_notice), "/settings/contact", "contact")
