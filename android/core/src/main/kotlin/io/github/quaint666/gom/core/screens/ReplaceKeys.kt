@@ -123,7 +123,7 @@ internal fun ReplaceContent(gom: Gom, me: Me, state: Replacing, close: (unused: 
     }
     val held = state.replacement
     if (state.showing && held != null) {
-        NewKeyContent(held.new.recoveryKey, busy, failure) {
+        NewKeyContent(held.new.recoveryKey, words.keyName(me.gomId, held.new.made), busy, failure) {
             state.saved = true
             act { send(held) }
         }

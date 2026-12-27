@@ -1,5 +1,6 @@
 package io.github.quaint666.gom.core.screens
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -127,6 +128,9 @@ private fun KeyDoor(gom: Gom, me: Me, flows: KeyFlows, state: KeyState?, again: 
     var failure by remember { mutableStateOf<Failure?>(null) }
     var wrong by remember { mutableStateOf(false) }
     var losing by remember { mutableStateOf<Int?>(null) }
+    var untaken by remember { mutableStateOf<String?>(null) }
+    val passwords = LocalPasswords.current
+    val activity = LocalActivity.current
     val typed = remember { TextFieldState() }
     val password = remember { TextFieldState() }
 
@@ -136,6 +140,7 @@ private fun KeyDoor(gom: Gom, me: Me, flows: KeyFlows, state: KeyState?, again: 
         busy = true
         failure = null
         wrong = false
+        untaken = null
         scope.launch {
             run()
             busy = false
@@ -208,7 +213,9 @@ private fun KeyDoor(gom: Gom, me: Me, flows: KeyFlows, state: KeyState?, again: 
                 Leave()
             }
             state == KeyState.Setup -> {
-                if (new != null) NewKeyContent(new.recoveryKey, busy, failure) { act { ended(withKeys(failed) { flows.setUp(new) }) } }
+                if (new != null) NewKeyContent(new.recoveryKey, words.keyName(me.gomId, new.made), busy, failure) {
+                    act { ended(withKeys(failed) { flows.setUp(new) }) }
+                }
                 Leave()
             }
             step == SHOW -> {
@@ -216,7 +223,7 @@ private fun KeyDoor(gom: Gom, me: Me, flows: KeyFlows, state: KeyState?, again: 
                 Button(words.common.back, secondary = true) { step = ENTER }
             }
             step == OVER && new != null && screens.password != null -> {
-                NewKeyContent(new.recoveryKey, busy, failure) {
+                NewKeyContent(new.recoveryKey, words.keyName(me.gomId, new.made), busy, failure) {
                     act {
                         val done = withKeys(failed) { flows.startOver(new, screens.replaces, screens.password.orEmpty()) }
                         ended(done)
@@ -263,6 +270,18 @@ private fun KeyDoor(gom: Gom, me: Me, flows: KeyFlows, state: KeyState?, again: 
                 SecretField(words.keys.recoveryKey, typed, ::open)
                 Hint(words.keys.enterHint)
                 Button(words.keys.open, enabled = !busy, act = ::open)
+                // Saved there on the old phone (E2E-3): what is picked is tried as a typed one is, and only here (E2E-14, E2E-18).
+                Button(words.app.keyFromManager, secondary = true, enabled = !busy) {
+                    act {
+                        when (val taken = activity?.let { passwords.take(it) }) {
+                            is Taken.Key -> ended(withKeys(failed) { flows.restore(me.id, taken.key) })
+                            Taken.None -> untaken = words.app.keyNoneSaved
+                            Taken.NoManager -> untaken = words.app.keyNoManager
+                            Taken.Cancelled, null -> {}
+                        }
+                    }
+                }
+                untaken?.let { Hint(it) }
                 Button(words.link.get, secondary = true) { step = SHOW }
                 Button(words.keys.later, secondary = true, act = later)
                 // The keys to be replaced are the ones held now: the key made here replaces those, and none set up after.

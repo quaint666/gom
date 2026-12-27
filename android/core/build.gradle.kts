@@ -109,6 +109,9 @@ dependencies {
     implementation(project(":mls"))
     // The QR codes of linking a device; the camera is Android's own.
     implementation(libs.zxing.core)
+    // Saving the recovery key in the phone's password manager (E2E-3).
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play)
     // As the call screens: Compose without Material, drawn in Gom's own look.
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.foundation)

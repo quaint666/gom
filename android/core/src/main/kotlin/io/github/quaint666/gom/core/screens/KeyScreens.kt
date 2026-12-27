@@ -1,5 +1,6 @@
 package io.github.quaint666.gom.core.screens
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -34,6 +36,7 @@ import io.github.quaint666.gom.core.say
 import io.github.quaint666.gom.shared.Words
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -47,6 +50,7 @@ class KeyScreens {
     var replaces: String? = null
     /** A new recovery key for the same keys, shown in Settings and not yet taken. */
     var changing by mutableStateOf<String?>(null)
+    var changingMade = 0L
     var changePassword: String = ""
     /** Replacing the keys for a lost or stolen device, from the button in Settings until it is left. */
     internal var replacing by mutableStateOf<Replacing?>(null)
@@ -96,10 +100,10 @@ internal fun SecretField(label: String, state: TextFieldState, onDone: () -> Uni
 
 /**
  * A new recovery key, shown once and then proved saved by typing its last four characters (E2E-3): before the chats and in
- * Settings. [saved] may be asked again after a [failure].
+ * Settings. The password manager saves it as [name]. [saved] may be asked again after a [failure].
  */
 @Composable
-internal fun NewKeyContent(recoveryKey: String, busy: Boolean, failure: Failure?, saved: () -> Unit) {
+internal fun NewKeyContent(recoveryKey: String, name: String, busy: Boolean, failure: Failure?, saved: () -> Unit) {
     val words = LocalWords.current
     val look = LocalLook.current
     val context = LocalContext.current
@@ -107,6 +111,11 @@ internal fun NewKeyContent(recoveryKey: String, busy: Boolean, failure: Failure?
     val last = remember(recoveryKey) { TextFieldState() }
     var wrong by remember { mutableStateOf(false) }
     var copied by remember { mutableStateOf(false) }
+    val passwords = LocalPasswords.current
+    val activity = LocalActivity.current
+    val scope = rememberCoroutineScope()
+    var saving by remember { mutableStateOf(false) }
+    var kept by remember(recoveryKey) { mutableStateOf<Saved?>(null) }
     Hidden()
     if (proving) {
         fun prove() {
@@ -132,7 +141,24 @@ internal fun NewKeyContent(recoveryKey: String, busy: Boolean, failure: Failure?
         }
         Button(words.keys.copy, secondary = true) { copySecret(context, recoveryKey); copied = true }
         if (copied) Hint(words.keys.copied)
-        Hint(words.app.keyByHand)
+        Button(words.keys.manager, secondary = true, enabled = !saving) {
+            // One sheet at a time (UX-2).
+            if (!saving && activity != null) {
+                saving = true
+                kept = null
+                scope.launch {
+                    kept = passwords.save(activity, name, recoveryKey)
+                    saving = false
+                }
+            }
+        }
+        when (kept) {
+            Saved.Yes -> Hint(words.app.keySaved)
+            Saved.No -> Hint(words.app.keyNotSaved)
+            Saved.NoManager -> Hint(words.app.keyNoManager)
+            null -> {}
+        }
+        if (kept == Saved.No || kept == Saved.NoManager) Hint(words.app.keyByHand)
         Hint(words.keys.neverAsks)
         Button(words.keys.saved) { proving = true }
     }

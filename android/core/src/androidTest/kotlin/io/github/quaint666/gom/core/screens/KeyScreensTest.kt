@@ -1,5 +1,6 @@
 package io.github.quaint666.gom.core.screens
 
+import android.app.Activity
 import android.content.ClipboardManager
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -135,6 +136,73 @@ class KeyScreensTest {
         assertEquals(key, shownKey())
         val written = phone.folder.walk().filter { it.isFile }.map { it.readText(Charsets.ISO_8859_1) }
         assertTrue(written.none { key.substringBefore(' ') in it && key.substringAfterLast(' ') in it })
+    }
+
+    /** A password manager that answers as it is told and remembers what it was given. */
+    private class Manager(var saves: Saved = Saved.Yes, var gives: Taken = Taken.None) : PasswordManager {
+        val saved = mutableListOf<Pair<String, String>>()
+        override suspend fun save(activity: Activity, name: String, key: String): Saved {
+            saved += name to key
+            return saves
+        }
+        override suspend fun take(activity: Activity) = gives
+    }
+
+    private fun gate(manager: Manager) = screen.setContent {
+        Look {
+            CompositionLocalProvider(LocalPasswords provides manager) {
+                KeyGate(gom, Me("u1", "minh_tam", "Minh Tâm"), signOut = { null }, signedOut = {}) { BasicText("The chats") }
+            }
+        }
+    }
+
+    // Requirement: E2E-3
+    @Test
+    fun a_new_key_is_saved_in_the_password_manager_under_the_gom_id_and_its_date() {
+        serverHolds(null)
+        val manager = Manager()
+        gate(manager)
+        screen.await("Save your recovery key")
+        val key = shownKey()
+
+        screen.tap("Save to password manager")
+
+        screen.await("The key is saved in your password manager.")
+        val (name, saved) = manager.saved.single()
+        assertTrue(name.startsWith("minh_tam (recovery key "))
+        assertTrue(name.any { it.isDigit() })
+        assertEquals(key.filter { it.isLetterOrDigit() }, saved.filter { it.isLetterOrDigit() })
+    }
+
+    // Requirement: E2E-3
+    @Test
+    fun a_key_not_saved_is_said_and_can_still_be_copied() {
+        serverHolds(null)
+        val manager = Manager(saves = Saved.No)
+        gate(manager)
+        screen.await("Save your recovery key")
+
+        screen.tap("Save to password manager")
+        screen.await("Not saved to the password manager.")
+        manager.saves = Saved.NoManager
+        screen.tap("Save to password manager")
+        screen.await("This phone has no password manager Gom can use.")
+        screen.tap("Copy")
+
+        screen.await("Copied.")
+    }
+
+    // Requirement: E2E-14
+    @Test
+    fun an_account_password_taken_from_the_password_manager_is_said_to_be_wrong_and_is_not_sent() {
+        serverHolds(PhoneDeviceCrypto.publicKey(accountSecret))
+        gate(Manager(gives = Taken.Key("correct horse battery")))
+        screen.await("Enter your recovery key")
+
+        screen.tap("Get the key from your password manager")
+
+        screen.await("That is not the key. Check each group of 4 characters.")
+        assertTrue(server.arrived.none { "correct horse battery" in it.second })
     }
 
     // Requirement: E2E-23
