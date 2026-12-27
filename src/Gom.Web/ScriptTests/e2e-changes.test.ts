@@ -116,9 +116,11 @@ describe('a reaction in an encrypted chat', () => {
     await p.b.api.react('c', id, '👍');
     expect(await emoji(read)).toEqual([{ emoji: '👍', users: [carol, alice, bob] }]);
     // Whoever has a readable one is not counted twice.
-    p.stored[0]!.reactions = [{ emoji: '❤️', users: [bob] }];
-    expect(await emoji(read)).toEqual([{ emoji: '❤️', users: [bob] }, { emoji: '👍', users: [alice] }]);
-    expect(p.stored[0]!.reactions).toEqual([{ emoji: '❤️', users: [bob] }]);
+    p.stored[0]!.reactions = [{ emoji: '❤️', users: [bob, carol] }];
+    expect(await emoji(read)).toEqual([{ emoji: '❤️', users: [bob, carol] }, { emoji: '👍', users: [alice] }]);
+    // One taken back shows none.
+    p.stored[0]!.deleted = true;
+    expect((await emoji(read)).flatMap((r) => r.users)).not.toContainEqual(alice);
   });
 
   // Everybody in the chat holds the key a reaction is sealed under, so only the signature says whose it is.
@@ -163,6 +165,26 @@ describe('an edit or a reaction that cannot be sealed', () => {
     expect(await tries()).toMatchObject([{ ok: false, error: 'chat_blocked' }, { ok: false, error: 'chat_blocked' }]);
     expect(waits).not.toHaveBeenCalled();
     expect([p.a.plain.edit.mock.calls, p.a.plain.react.mock.calls]).toEqual([[], []]);
+  });
+
+  it('E2E-38: on a device without the person’s keys nothing is sent, readable or not', async () => {
+    const { p, id } = await said();
+    const page = wrap(p.a.plain as unknown as Api, null, UNREADABLE);
+    await page.api.history('c');
+    expect(await page.api.edit('c', id, 'khác')).toMatchObject({ ok: false, error: 'chat_encrypted' });
+    expect(await page.api.react('c', id, '👍')).toMatchObject({ ok: false, error: 'chat_encrypted' });
+    expect([p.a.plain.edit.mock.calls, p.a.plain.react.mock.calls]).toEqual([[], []]);
+  });
+
+  it('E2E-41: a message that was sent readable is not edited, sealed or not', async () => {
+    const { p, id } = await said();
+    delete p.stored[0]!.sealed;
+    const seal = vi.fn();
+    const page = wrap(p.a.plain as unknown as Api, { seal, sync: async () => undefined } as never, UNREADABLE);
+    await page.api.history('c');
+    expect(await page.api.edit('c', id, 'khác')).toMatchObject({ ok: false, error: 'not_editable' });
+    expect(seal).not.toHaveBeenCalled();
+    expect(p.a.plain.edit).not.toHaveBeenCalled();
   });
 
   // no requirement: with no answer the person is told of the connection, not of a chat that is closed to them

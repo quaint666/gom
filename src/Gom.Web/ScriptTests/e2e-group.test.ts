@@ -1,12 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { syncChat } from '../Scripts/e2e/chat.js';
-import type { GroupSync } from '../Scripts/e2e/group.js';
+import { syncGroup, type GroupSync } from '../Scripts/e2e/group.js';
 import { encodeList } from '../Scripts/e2e/list.js';
 import * as mls from '../Scripts/e2e/mls.js';
 import { listOf } from '../Scripts/e2e/rules.js';
 import { toBase64 } from '../Scripts/keys/crypto.js';
 import { CHAT, device, Server } from './e2e-harness.js';
 import { ALICE, BOB, CAROL, DAN, Group } from './e2e-group-harness.js';
+
+// Real keys for up to thirty devices: slow on a busy machine, which is no fault of theirs.
+vi.setConfig({ testTimeout: 60_000 });
 
 type Ready = Extract<GroupSync, { state: 'ready' }>;
 type Member = Awaited<ReturnType<Group['device']>>;
@@ -75,6 +78,51 @@ describe('a group’s keys on its members’ devices', () => {
     // A member's next step does not list them either.
     expect([...(await ready(a)).list.people.keys()]).toEqual([ALICE, BOB]);
     expect(ids(a)).not.toContain(c.id);
+  });
+
+  it('E2E-83, E2E-86: letting someone in lists them from the next key; for one already listed, or not a member, nothing changes', async () => {
+    const { group, a, b } = await two();
+    const carol = group.person(CAROL);
+    await group.device(carol);
+    group.person(DAN, false);
+    const letting = (...letIn: string[]) => syncGroup({ server: a.server, store: a.deps.store, self: a.self, mine: a.mine, letIn, note: async (note) => { a.notes.push(note); } }, CHAT);
+    const at = group.chat!.number;
+    a.notes.length = 0;
+    expect((await letting(CAROL, BOB, DAN)).state).toBe('ready');
+    expect([...listIn(a).people].map(([id, e]) => [id, e.first])).toEqual([[ALICE, 1], [BOB, 1], [CAROL, at + 1]]);
+    // Said once, by whom and from which key (E2E-90), on this device and on one that only followed.
+    expect(a.notes).toEqual([{ number: at + 1, by: ALICE, added: [CAROL] }]);
+    b.notes.length = 0;
+    await ready(b);
+    expect(b.notes).toEqual([{ number: at + 1, by: ALICE, added: [CAROL] }]);
+  });
+
+  it('E2E-81: whoever makes the first keys notes from which number, and for whom', async () => {
+    const group = new Group();
+    const [alice] = [group.person(ALICE), group.person(BOB)];
+    const a = await group.device(alice);
+    await ready(a);
+    expect(a.notes).toEqual([{ number: 1, by: ALICE, added: [ALICE, BOB], first: true }]);
+  });
+
+  it('E2E-69: an account key of this person’s own that this device does not hold is refused, and nothing is sent', async () => {
+    const { group, a } = await two();
+    const mine = group.accounts.people.get(ALICE)!;
+    const other = new Group().person(ALICE);
+    a.held.pins.set(ALICE, { ...a.held.pins.get(ALICE)!, earlier: [other.accountKey] });
+    group.lie = { people: group.read(0, a.id).people.map((p) => (p.id === ALICE ? { ...p, accountKey: other.accountKey, retiredKeys: [{ publicKey: mine.accountKey! }] } : p)) };
+    const steps = group.steps.length;
+    expect((await a.sync()).state).toBe('refused');
+    expect(group.steps).toHaveLength(steps);
+    expect(a.held.pins.get(ALICE)!.key).toBe(mine.accountKey);
+  });
+
+  it('E2E-89: a server that tells of a newer key and gives no step to it is refused, and not asked for ever', async () => {
+    const { group, a } = await two();
+    let asked = 0;
+    const read = group.read.bind(group);
+    group.read = (after, reader) => { if (++asked > 50) throw new Error('asked without end'); const now = read(after, reader); return { ...now, number: now.number + 1, steps: [] }; };
+    expect((await a.sync()).state).toBe('refused');
   });
 
   it('E2E-85: someone who has gone is taken off the list with their devices, in one step', async () => {

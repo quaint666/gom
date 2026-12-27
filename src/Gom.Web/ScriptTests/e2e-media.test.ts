@@ -80,6 +80,44 @@ describe('a video or a file made ready for an encrypted chat', () => {
     expect(await prepare(file(data, 'a.pdf'))).toBe('invalid_image');
   });
 
+  // Half of what marks a video or a photo is not one: the file goes as it is.
+  it.each([
+    ['a sound in the box AVI uses', bytes('RIFF', 0, 0, 0, 0, 'WAVE')], ['AVI’s name in another box', bytes('FORM', 0, 0, 0, 0, 'AVI ')],
+    ['the first byte of a WebM', bytes(0x1a, 0x46, 0xdf, 0xa3)], ['the second', bytes(0x1b, 0x45, 0xdf, 0xa3)], ['the third', bytes(0x1a, 0x45, 0xdf, 0xa4)],
+    ['words that hold FLV', bytes('xFLV')], ['words that begin as TIFF does', bytes('II*', 1, 8, 0, 0, 0)],
+  ])('E2E-77: %s is a file as any other', async (_, data) => {
+    expect(await prepare(file(data, 'a.bin'))).toMatchObject({ kind: 'file', main: data });
+  });
+
+  it.each([['FLV', bytes('FLV', 1, 5)], ['TIFF the other way round', bytes('MM', 0, '*', 0, 0, 0, 8)]])('E2E-10: %s is not sent', async (_, data) => {
+    expect(['location_stays', 'invalid_image']).toContain(await prepare(file(data, 'a.bin')));
+  });
+
+  it('E2E-77: a sound that says so is not taken for a video, whatever its name', async () => {
+    expect(await prepare(file(bytes('xxxxxxxxxxxx'), 'a.webm', 'audio/webm'))).toMatchObject({ kind: 'file' });
+  });
+
+  it('MED-2: a video’s still picture is a JPEG where the browser writes no WebP, and none where it cannot be drawn', async () => {
+    const asked: string[] = [];
+    const old: Draw = async (_source, _edge, type) => { asked.push(type); return { bytes: bytes('jpg'), type: type === 'image/webp' ? 'image/png' : type, width: 1, height: 1 }; };
+    const video = file(vector('a phone video').given, 'a.mp4');
+    expect(await prepareMedia(video, new Blob(['p']), limits, old)).toMatchObject({ kind: 'video', small: bytes('jpg') });
+    expect(asked).toEqual(['image/webp', 'image/jpeg']);
+    const none = await prepareMedia(video, new Blob(['p']), limits, async () => null);
+    expect(none).toMatchObject({ kind: 'video' });
+    expect(none).not.toHaveProperty('small');
+  });
+
+  it('E2E-77: a video and a file at their limits go, and one byte over do not', async () => {
+    const video = vector('a phone video').given;
+    const at = (videoBytes: number) => prepareMedia(file(video, 'a.mp4'), null, { ...limits, videoBytes }, draw);
+    expect([await at(video.length), await at(video.length - 1)]).toMatchObject([{ kind: 'video' }, 'video_too_large']);
+    expect([await prepare(file(new Uint8Array(4_000), 'a.bin')), await prepare(file(new Uint8Array(4_001), 'a.bin'))]).toMatchObject([{ kind: 'file' }, 'too_large']);
+    // The server may one day take more than the format holds: the format's own ceiling stands.
+    const huge = Object.defineProperty(file('x', 'a.bin'), 'size', { value: 256 * 1024 * 1024 + 1 });
+    expect(await prepareMedia(huge, null, { ...limits, videoBytes: 1e12, fileBytes: 1e12 }, draw)).toBe('too_large');
+  });
+
   it('E2E-77: anything else is a file as it is, under its cleaned name', async () => {
     const data = bytes('%PDF-1.7 ...');
     expect(await prepare(file(data, '..\u202esổ.pdf'))).toEqual({ kind: 'file', main: data, name: 'sổ.pdf' });
