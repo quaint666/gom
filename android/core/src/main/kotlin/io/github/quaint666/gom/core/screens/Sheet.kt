@@ -78,6 +78,10 @@ internal fun Divider() {
     Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).heightIn(min = 1.dp).background(look.colour(look.pair.border)))
 }
 
+/** A choice with no icon, its action given in place. */
+@Composable
+internal fun Choice(label: String, act: () -> Unit) = Choice(label, null, null, act)
+
 @Composable
 internal fun Choice(label: String, icon: Array<String>? = null, danger: Tone? = null, act: () -> Unit) {
     val look = LocalLook.current
