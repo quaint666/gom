@@ -110,7 +110,7 @@ class AttachmentPictures(private val http: GomHttp,
     fun range(id: String, from: Long, to: Long): Ranged? {
         if (!id.all { it.isLetterOrDigit() || it == '-' }) return null
         val name = kept?.attached(id, "$from-$to")
-        name?.let { kept?.get(it) }?.let { held ->
+        name?.let { kept.get(it) }?.let { held ->
             val (total, whole) = held.said.split(' ').let { it.first().toLong() to (it.last() == "whole") }
             return Ranged(held.bytes.use { it.readBytes() }, total, whole)
         }
@@ -121,7 +121,7 @@ class AttachmentPictures(private val http: GomHttp,
                 val bytes = answer.body.bytes()
                 val total = answer.header("Content-Range")?.substringAfterLast('/')?.toLongOrNull()
                 val got = if (answer.code == 206 && total != null) Ranged(bytes, total, false) else Ranged(bytes, bytes.size.toLong(), true)
-                if (name != null && carried(id)) kept?.put(name, "${got.total} ${if (got.whole) "whole" else "part"}", bytes.inputStream())
+                if (name != null && carried(id)) kept.put(name, "${got.total} ${if (got.whole) "whole" else "part"}", bytes.inputStream())
                 got
             }
         } catch (_: IOException) {
@@ -156,19 +156,19 @@ class AttachmentPictures(private val http: GomHttp,
         if (!id.all { it.isLetterOrDigit() || it == '-' }) return false
         val name = kept?.attached(id, part(rest))
         return try {
-            name?.let { kept?.get(it) }?.let { held -> return held.bytes.use { take(held.said, it) } }
+            name?.let { kept.get(it) }?.let { held -> return held.bytes.use { take(held.said, it) } }
             val keeps = name != null && carried(id)
             http.execute(http.request("/api/attachments/$id$rest").header("Accept", "*/*").build()).use { answer ->
                 if (!answer.isSuccessful) return false
                 val type = answer.header("Content-Type")?.substringBefore(';').orEmpty()
-                if (!keeps || !kept!!.put(name!!, type, answer.body.byteStream())) {
+                if (!keeps || !kept.put(name, type, answer.body.byteStream())) {
                     // Too large to keep is told only while it is read: it is then asked for again, to be used.
                     if (keeps) return@use null
                     return take(type, answer.body.byteStream())
                 }
                 null
             }
-            kept?.get(name!!)?.let { held -> return held.bytes.use { take(held.said, it) } }
+            kept.get(name)?.let { held -> return held.bytes.use { take(held.said, it) } }
             http.execute(http.request("/api/attachments/$id$rest").header("Accept", "*/*").build()).use { answer ->
                 answer.isSuccessful && take(answer.header("Content-Type")?.substringBefore(';').orEmpty(), answer.body.byteStream())
             }
