@@ -144,7 +144,7 @@ public class AccountDeletionTests(AppFixture app) : IClassFixture<AppFixture>
     [Trait("Requirement", "ACC-13")]
     public async Task Requests_either_way_blocks_and_group_requests_bans_and_hides_go()
     {
-        var (a, ca) = await app.Member(); var (b, cb) = await app.Member(); var (c, cc) = await app.Member();
+        var (a, ca) = await app.Member(); var (b, cb) = await app.Member(); var (c, cc) = await app.Member(); var (d, _) = await app.Member();
         (await app.Call(Post, "/api/friends/requests", new { gomId = b.GomId }, ca)).Dispose();
         (await app.Call(Post, "/api/friends/requests", new { gomId = a.GomId }, cc)).Dispose();
         (await app.Call(Post, $"/api/blocks/{a.GomId}", null, cb)).Dispose();
@@ -154,13 +154,16 @@ public class AccountDeletionTests(AppFixture app) : IClassFixture<AppFixture>
         await using (var setup = app.Db.NewContext())
         {
             setup.JoinRequests.Add(new JoinRequest { ConversationId = g, UserId = a.Id, RequestedBy = b.Id, CreatedAt = app.Clock.Now });
+            // What they did themselves goes as well: someone they asked for, someone they blocked.
+            setup.JoinRequests.Add(new JoinRequest { ConversationId = g, UserId = d.Id, RequestedBy = a.Id, CreatedAt = app.Clock.Now });
+            setup.Blocks.Add(new Block { BlockerId = a.Id, BlockedId = d.Id, CreatedAt = app.Clock.Now });
             setup.Bans.Add(new GroupBan { ConversationId = g, UserId = a.Id, BannedBy = c.Id, CreatedAt = app.Clock.Now });
             setup.Hides.Add(new MessageHide { UserId = a.Id, MessageId = said, CreatedAt = app.Clock.Now });
             await setup.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
         (await DeleteMe(ca, a.GomId)).Dispose();
         await using var db = app.Db.NewContext();
-        Assert.False(await db.JoinRequests.AnyAsync(j => j.UserId == a.Id, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.False(await db.JoinRequests.AnyAsync(j => j.UserId == a.Id || j.RequestedBy == a.Id, cancellationToken: TestContext.Current.CancellationToken));
         Assert.False(await db.Bans.AnyAsync(x => x.UserId == a.Id, cancellationToken: TestContext.Current.CancellationToken));
         Assert.False(await db.Hides.AnyAsync(h => h.UserId == a.Id, cancellationToken: TestContext.Current.CancellationToken));
         Assert.False(await db.Friendships.AnyAsync(f => f.UserLow == a.Id || f.UserHigh == a.Id, cancellationToken: TestContext.Current.CancellationToken));
