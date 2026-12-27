@@ -257,6 +257,19 @@ describe('replacing the keys for a lost or stolen device', () => {
     expect(all.b.changed).toEqual([]);
   });
 
+  it('E2E-70: after replacing, the person’s next device still knows who the other one of the chat is', async () => {
+    const { server, alice, a, b } = await two();
+    await say(a, 'alice', 'x');
+    const page = await browserOf(server, alice, a);
+    expect((await page.replace()).ok).toBe(true);
+    // The new device writes, which keeps a row about the person themselves as well as one about the friend.
+    const first = await page.another();
+    await say(first, 'alice', 'y');
+    const later = await page.another();
+    expect((await later.sync(CHAT)).state).toBe('ready');
+    expect(await read(b, await say(later, 'alice', 'z'))).toEqual({ text: 'z' });
+  });
+
   it('E2E-65: each replacement makes a new account key, device key, backup key and recovery key', async () => {
     const { server, alice, a } = await two();
     const page = await browserOf(server, alice, a);

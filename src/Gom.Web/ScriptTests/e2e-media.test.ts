@@ -118,6 +118,23 @@ describe('what an opened video or file is shown as', () => {
     expect(shownType('file', data)).toBe(type);
   });
 
+  // An MP3 frame's header, one thing wrong at a time: each alone is enough for bytes to save.
+  it.each([
+    ['a frame that is right', [0xff, 0xfb, 0x90, 0x00], 'audio/mpeg'],
+    ['no first byte of the sync', [0xfe, 0xfb, 0x90, 0x00], 'application/octet-stream'],
+    ['no rest of the sync', [0xff, 0x7b, 0x90, 0x00], 'application/octet-stream'],
+    ['a version that does not exist', [0xff, 0xeb, 0x90, 0x00], 'application/octet-stream'],
+    ['a layer that does not exist', [0xff, 0xe1, 0x90, 0x00], 'application/octet-stream'],
+    ['layer I, as UTF-16 text begins', [0xff, 0xff, 0x90, 0x00], 'application/octet-stream'],
+    ['a bad bitrate', [0xff, 0xfb, 0xf0, 0x00], 'application/octet-stream'],
+    ['a rate that does not exist', [0xff, 0xfb, 0x9c, 0x00], 'application/octet-stream'],
+  ])('E2E-5: %s', (_, head, type) => { expect(shownType('file', bytes(...head, 0, 0, 0, 0, 0, 0, 0, 0))).toBe(type); });
+
+  it('E2E-5: half of a sound’s name, or a file too short to be one, is bytes to save', () => {
+    for (const data of [bytes('RIFF', 0, 0, 0, 0, 'WEBP'), bytes('FORM', 0, 0, 0, 0, 'WAVE'), bytes('ID3', 3, 0, 0, 0, 0, 0, 0, 0), bytes('OggS'), bytes()])
+      expect(shownType('file', data)).toBe('application/octet-stream');
+  });
+
   it('E2E-5: a video is an MP4 or only bytes to save', () => {
     expect(shownType('video', vector('a phone video').client)).toBe('video/mp4');
     expect(shownType('video', bytes('<html>........'))).toBe('application/octet-stream');

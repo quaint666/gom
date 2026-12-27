@@ -1,6 +1,7 @@
 /** Edits, reactions and forwarding in an encrypted chat, and what is drawn of a sticker there. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Attachment, ChatMessage, HeldAttachment } from '../Scripts/api.js';
+import type { Api, Attachment, ChatMessage, HeldAttachment, User } from '../Scripts/api.js';
+import { wrap } from '../Scripts/e2e/page.js';
 import { openReaction, sealReaction } from '../Scripts/e2e/reaction.js';
 import { fromBase64, type Bytes } from '../Scripts/keys/crypto.js';
 import { ed25519 } from '@noble/curves/ed25519.js';
@@ -105,9 +106,69 @@ describe('a reaction in an encrypted chat', () => {
     expect(await openReaction(count(0x20, 32), about, out.sealed, out.signature, ed25519.getPublicKey(count(0x40, 32)))).toBe('👍');
   });
 
+  it('E2E-78: are shown together by emoji, one for each person, beside readable ones', async () => {
+    const { p, id, read } = await said();
+    const [alice, bob, carol] = ['alice', 'bob', 'carol'].map((name) => ({ id: name, displayName: name })) as [User, User, User];
+    p.stored[0]!.reactions = [{ emoji: '👍', users: [carol] }];
+    await p.a.api.react('c', id, '👍');
+    await p.b.api.react('c', id, '❤️');
+    expect(await emoji(read)).toEqual([{ emoji: '👍', users: [carol, alice] }, { emoji: '❤️', users: [bob] }]);
+    await p.b.api.react('c', id, '👍');
+    expect(await emoji(read)).toEqual([{ emoji: '👍', users: [carol, alice, bob] }]);
+    // Whoever has a readable one is not counted twice.
+    p.stored[0]!.reactions = [{ emoji: '❤️', users: [bob] }];
+    expect(await emoji(read)).toEqual([{ emoji: '❤️', users: [bob] }, { emoji: '👍', users: [alice] }]);
+    expect(p.stored[0]!.reactions).toEqual([{ emoji: '❤️', users: [bob] }]);
+  });
+
+  // Everybody in the chat holds the key a reaction is sealed under, so only the signature says whose it is.
+  it('E2E-78: is not shown when another device signed it, or nobody did', async () => {
+    const [key, device] = [count(0x20, 32), ed25519.getPublicKey(count(0x40, 32))];
+    const forged = await sealReaction(key, about, '👍', count(0x41, 32));
+    expect(await openReaction(key, about, forged.sealed, forged.signature, device)).toBeNull();
+    expect(await openReaction(key, about, forged.sealed, new Uint8Array(64), device)).toBeNull();
+    const real = await sealReaction(key, about, '👍', count(0x40, 32));
+    expect(await openReaction(key, about, real.sealed, forged.signature, device)).toBeNull();
+    for (const change of [{ chat: 'another' }, { messageId: 'another' }, { reactor: 'another' }, { keyNumber: 4 }])
+      expect(await openReaction(key, { ...about, ...change }, real.sealed, real.signature, device)).toBeNull();
+    expect(await openReaction(key, about, real.sealed, real.signature, device)).toBe('👍');
+  });
+
   it('E2E-78: shows only the six, whatever was sealed', async () => {
     const out = await sealReaction(count(0x20, 32), about, '💩', count(0x40, 32));
     expect(await openReaction(count(0x20, 32), about, out.sealed, out.signature, ed25519.getPublicKey(count(0x40, 32)))).toBeNull();
+  });
+});
+
+describe('an edit or a reaction that cannot be sealed', () => {
+  /** Alice's page over a device whose keys answer this, in a chat with one sealed message of hers. */
+  async function answering(sealing: object) {
+    const { p, id } = await said();
+    const waits = vi.fn();
+    const device = { open: async () => ({ text: 'chào' }), sync: async () => undefined, seal: async () => sealing, sealReaction: async () => sealing };
+    const page = wrap(p.a.plain as unknown as Api, device as never, UNREADABLE, waits);
+    await page.api.history('c');
+    return { p, page, waits, tries: () => Promise.all([page.api.edit('c', id, 'khác'), page.api.react('c', id, '👍')]) };
+  }
+
+  it('E2E-45, E2E-59: while a verified person’s changed key waits, neither is sent and the chat says so', async () => {
+    const { p, waits, tries } = await answering({ ok: false, why: 'blocked' });
+    expect(await tries()).toMatchObject([{ ok: false, error: 'chat_blocked' }, { ok: false, error: 'chat_blocked' }]);
+    expect(waits.mock.calls).toEqual([['c'], ['c']]);
+    expect([p.a.plain.edit.mock.calls, p.a.plain.react.mock.calls]).toEqual([[], []]);
+  });
+
+  it('E2E-46: with keys that cannot be trusted neither is sent, and no approval is asked for', async () => {
+    const { p, waits, tries } = await answering({ ok: false, why: 'refused' });
+    expect(await tries()).toMatchObject([{ ok: false, error: 'chat_blocked' }, { ok: false, error: 'chat_blocked' }]);
+    expect(waits).not.toHaveBeenCalled();
+    expect([p.a.plain.edit.mock.calls, p.a.plain.react.mock.calls]).toEqual([[], []]);
+  });
+
+  // no requirement: with no answer the person is told of the connection, not of a chat that is closed to them
+  it('a server that does not answer is said as that', async () => {
+    const { tries } = await answering({ ok: false, status: 0, error: 'network' });
+    expect(await tries()).toMatchObject([{ ok: false, error: 'network' }, { ok: false, error: 'network' }]);
   });
 });
 
