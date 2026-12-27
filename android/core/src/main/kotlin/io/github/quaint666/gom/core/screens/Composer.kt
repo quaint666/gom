@@ -54,7 +54,7 @@ import io.github.quaint666.gom.shared.Colours
 private val SEND = arrayOf("M4 12l16-8-6 16-3-7z", "M11 13l9-9")
 private val CLOSE = arrayOf("M6 6l12 12M18 6L6 18")
 
-private val MIC = arrayOf("M12 4a3 3 0 0 1 3 3v4a3 3 0 0 1-6 0V7a3 3 0 0 1 3-3z", "M6 11a6 6 0 0 0 12 0", "M12 17v3")
+private val MIC = arrayOf("M12 4a3 3 0 0 1 3 3v4a3 3 0 0 1 -6 0V7a3 3 0 0 1 3-3z", "M6 11a6 6 0 0 0 12 0", "M12 17v3")
 
 /** How long a tap on the microphone is ignored after it takes the send button's place (MSG-48). */
 private const val IGNORE_MS = 500L

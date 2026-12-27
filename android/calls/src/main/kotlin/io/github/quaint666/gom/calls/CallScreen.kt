@@ -97,25 +97,25 @@ internal fun palette(): Palette = Palette(colorResource(R.color.page), colorReso
 /** The page's icons (`Scripts/view/icons.tsx`, and the mockups' for the sound routes): 24-unit strokes. */
 internal object Icons {
     val chat = listOf("M4 5h16v11H11l-4 4v-4H4z")
-    val call = listOf("M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z")
-    val mic = listOf("M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3z", "M5 11a7 7 0 0014 0", "M12 18v3")
+    val call = listOf("M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1 -2 2A16 16 0 0 1 3 6a2 2 0 0 1 2 -2z")
+    val mic = listOf("M12 3a3 3 0 0 0 -3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0 -3 -3z", "M5 11a7 7 0 0 0 14 0", "M12 18v3")
     val micOff = mic + "M3 3l18 18"
     val chevronDown = listOf("M6 9l6 6 6-6")
-    val camera = listOf("M4 7h10a1 1 0 011 1v8a1 1 0 01-1 1H4a1 1 0 01-1-1V8a1 1 0 011-1z", "M15 10.5l6-3.5v10l-6-3.5")
+    val camera = listOf("M4 7h10a1 1 0 0 1 1 1v8a1 1 0 0 1 -1 1H4a1 1 0 0 1 -1 -1V8a1 1 0 0 1 1 -1z", "M15 10.5l6-3.5v10l-6-3.5")
     val cameraOff = camera + "M3 3l18 18"
-    val flip = listOf("M20 8a8 8 0 00-14-2L4 8", "M4 3v5h5", "M4 16a8 8 0 0014 2l2-2", "M20 21v-5h-5")
-    val wifiOff = listOf("M2 8.8a15 15 0 0120 0", "M5 12.5a10 10 0 0114 0", "M8.5 16a5 5 0 017 0", "M12 19.5h.01", "M3 3l18 18")
+    val flip = listOf("M20 8a8 8 0 0 0 -14 -2L4 8", "M4 3v5h5", "M4 16a8 8 0 0 0 14 2l2-2", "M20 21v-5h-5")
+    val wifiOff = listOf("M2 8.8a15 15 0 0 1 20 0", "M5 12.5a10 10 0 0 1 14 0", "M8.5 16a5 5 0 0 1 7 0", "M12 19.5h.01", "M3 3l18 18")
     val check = listOf("M5 12.5l4.5 4.5L19 7.5")
     val close = listOf("M6 6l12 12", "M18 6L6 18")
-    val speaker = listOf("M4 9h4l5-4v14l-5-4H4z", "M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12")
+    val speaker = listOf("M4 9h4l5-4v14l-5-4H4z", "M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12")
     val bluetooth = listOf("M7 7l10 10-5 4V3l5 4L7 17")
-    val phone = listOf("M8 3h8a1 1 0 011 1v16a1 1 0 01-1 1H8a1 1 0 01-1-1V4a1 1 0 011-1z", "M11 18h2")
-    val headset = listOf("M4 15v-3a8 8 0 0116 0v3", "M4 15h3v5H4z", "M17 15h3v5h-3z")
-    val lock = listOf("M6 11h12v9H6z", "M8.5 11V8a3.5 3.5 0 017 0v3")
+    val phone = listOf("M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1 -1 1H8a1 1 0 0 1 -1 -1V4a1 1 0 0 1 1 -1z", "M11 18h2")
+    val headset = listOf("M4 15v-3a8 8 0 0 1 16 0v3", "M4 15h3v5H4z", "M17 15h3v5h-3z")
+    val lock = listOf("M6 11h12v9H6z", "M8.5 11V8a3.5 3.5 0 0 1 7 0v3")
     private val monitor = listOf("M3 5h18v11H3z", "M8 20h8M12 16v4")
     val screenShare = monitor + "M12 13V8M9.5 10.5L12 8l2.5 2.5"
     val screenStop = monitor + "M9.5 8l5 5M14.5 8l-5 5"
-    val turn = listOf("M7 7h10a1 1 0 011 1v8a1 1 0 01-1 1H7a1 1 0 01-1-1V8a1 1 0 011-1z", "M3 9a9 9 0 016-6M9 3H6M9 3v3", "M21 15a9 9 0 01-6 6M15 21h3M15 21v-3")
+    val turn = listOf("M7 7h10a1 1 0 0 1 1 1v8a1 1 0 0 1 -1 1H7a1 1 0 0 1 -1 -1V8a1 1 0 0 1 1 -1z", "M3 9a9 9 0 0 1 6 -6M9 3H6M9 3v3", "M21 15a9 9 0 0 1 -6 6M15 21h3M15 21v-3")
 }
 
 @Composable
