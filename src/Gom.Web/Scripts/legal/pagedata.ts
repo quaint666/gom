@@ -1,7 +1,7 @@
 /**
  * The words of the public pages (privacy, terms, account deletion, setup guide, what's new) as data, in both languages, taken
- * from where the pages take them. Not part of any page: build.mjs writes them beside the built files (page-words.json), which the server fills
- * in and gives to a client that draws these pages itself (GET /api/pages/{language}, PageWords.cs). A number the server decides,
+ * from where the pages take them. Not part of any page: build.mjs writes them beside the built files, and the server fills
+ * them in and gives them to a client that draws these pages itself (GET /api/pages/{language}, PageWords.cs). A number the server decides,
  * and whoever runs it, are left as `{name}`.
  */
 import type { Limits } from '../limits.js';
