@@ -268,6 +268,9 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     }
 
     LaunchedEffect(open) {
+        // Made here, on the screen's own thread: what one holds cannot be read by the screen if another thread made it.
+        val safetyPart = open.safety(gom, chat)
+        val memberSafety = open.theirs(gom, chat)
         withContext(Dispatchers.IO) {
             open.thread.restore(reached)
             open.thread.load(chat.lastSeq)
@@ -275,8 +278,8 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
             open.loadPins()
             if (chat.group) open.loadMembers()
             // For the chat's information, so that its rows are there when it opens.
-            open.safety(gom, chat).load()
-            open.theirs(gom, chat).load()
+            safetyPart.load()
+            memberSafety.load()
         }
     }
     LaunchedEffect(state.messages) { if (state.messages != null) reached = open.thread.from }
