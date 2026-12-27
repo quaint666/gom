@@ -82,7 +82,8 @@ function written(t: Tone): string {
   return `Tone(${colours.map(literal).join(', ')}${t.lifted ? ', lifted = true' : ''})`;
 }
 
-export function kotlinColours(css: string): string {
+/** The stylesheet's tokens: those the same in every pair, the names each pair has, and each pair's own. */
+function tokens(css: string): { commonTones: Array<readonly [string, Tone]>; names: string[]; tones: Array<readonly [string, Array<readonly [string, Tone]>]> } {
   const all = blocks(css);
   const of = (kind: Kind, pair: string): Map<string, string> => new Map(all.filter((b) => b.kind === kind && b.pair === pair).flatMap((b) => [...b.declarations]));
   // --lift is the slider's depth, not a colour: its default is theme.ts's.
@@ -100,6 +101,32 @@ export function kotlinColours(css: string): string {
     if (unused.length > 0) throw new Error(`Colours: no token of ${pair} uses ${unused.join(', ')}`);
     return [pair, read] as const;
   });
+  return { commonTones, names, tones };
+}
+
+/**
+ * The colours of the Android app's opening screen (SET-17), as resources, by each pair's code: the page's, light and dark, and the
+ * buttons', which stand behind the mark.
+ */
+export function splashColours(css: string): Record<string, string> {
+  const { tones } = tokens(css);
+  const of = (mode: 'light' | 'dark'): string => [
+    '<?xml version="1.0" encoding="utf-8"?>',
+    '<!-- Written by the build from Styles/00-tokens.css (src/Gom.Web/kotlin). -->',
+    '<resources>',
+    ...tones.flatMap(([pair, read]) => ['bg', 'btn'].map((name) => {
+      const tone = read.find(([n]) => n === name)?.[1];
+      if (tone === undefined) throw new Error(`Colours: the pair ${pair} has no --${name}`);
+      return `    <color name="splash_${name}_${pair}">#${tone[mode]}</color>`;
+    })),
+    '</resources>',
+    '',
+  ].join('\n');
+  return { 'values/splash.xml': of('light'), 'values-night/splash.xml': of('dark') };
+}
+
+export function kotlinColours(css: string): string {
+  const { commonTones, names, tones } = tokens(css);
   return file('Styles/00-tokens.css', [
     '/** One colour pair\'s whole set, by the stylesheet\'s names. */',
     `class PairColours(\n${names.map((n) => `    val ${camel(n)}: Tone,`).join('\n')}\n)`,

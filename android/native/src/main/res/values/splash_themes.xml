@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The opening screen in each colour pair (SET-17): the page's colour, the mark on the pair's buttons' colour. -->
+<resources>
+    <style name="Theme.Native.ngoc">
+        <item name="android:windowSplashScreenBackground">@color/splash_bg_ngoc</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/splash_btn_ngoc</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+    </style>
+    <style name="Theme.Native.la">
+        <item name="android:windowSplashScreenBackground">@color/splash_bg_la</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/splash_btn_la</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+    </style>
+    <style name="Theme.Native.troi">
+        <item name="android:windowSplashScreenBackground">@color/splash_bg_troi</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/splash_btn_troi</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+    </style>
+    <style name="Theme.Native.man">
+        <item name="android:windowSplashScreenBackground">@color/splash_bg_man</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/splash_btn_man</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+    </style>
+    <style name="Theme.Native.nghe">
+        <item name="android:windowSplashScreenBackground">@color/splash_bg_nghe</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/splash_btn_nghe</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+    </style>
+</resources>

@@ -3,7 +3,7 @@ import * as app from '../Scripts/strings/app.js';
 import { en } from '../Scripts/strings/en.js';
 import * as groups from '../Scripts/strings/groups.js';
 import { vi } from '../Scripts/strings/vi.js';
-import { kotlinColours } from './colours.js';
+import { kotlinColours, splashColours } from './colours.js';
 import { kotlinLists } from './lists.js';
 import { kotlinPatterns } from './patterns.js';
 import { kotlinSamples } from './samples.js';
@@ -16,9 +16,10 @@ function both(pages: object, own: object): object {
   return out;
 }
 
-export function generated(sources: { tokens: string; vi: string; en: string; app: string; groups: string; patterns: Record<string, string> }): { main: Record<string, string>; test: Record<string, string> } {
+export function generated(sources: { tokens: string; vi: string; en: string; app: string; groups: string; patterns: Record<string, string> }): { main: Record<string, string>; test: Record<string, string>; res: Record<string, string> } {
   const words = translateWords({ vi: sources.vi, en: sources.en }, sources.app, sources.groups);
   return {
+    res: splashColours(sources.tokens),
     main: { 'Colours.kt': kotlinColours(sources.tokens), 'Lists.kt': kotlinLists(), 'Patterns.kt': kotlinPatterns(sources.patterns), ...words.files },
     test: { 'ViWordsSamplesTest.kt': kotlinSamples('vi', words.vi, both(vi, { ...app.vi, groupKeys: groups.vi })),
       'EnWordsSamplesTest.kt': kotlinSamples('en', words.vi, both(en, { ...app.en, groupKeys: groups.en })) },
