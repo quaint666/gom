@@ -277,10 +277,14 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
     }
 
     private fun take(text: String) {
+        // Before the thread hears of it, so that what it then opens asks anew.
+        if (keysChanged(text)) gom.e2e?.lookAgain()
         list.frame(text)
         thread?.frame(text)
         heard(text)
     }
+
+    private fun keysChanged(text: String) = try { JSONObject(text).optString("t") == "keys" } catch (_: JSONException) { false }
 
     /** The server has a message of yours, however this phone hears of it: it is not unsent any more. */
     private fun heard(text: String) {

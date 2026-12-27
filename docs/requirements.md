@@ -644,6 +644,7 @@ These are decided but not built; no test is expected until they are, and the che
 - E2E-116 [on: android] A copied recovery key MUST be marked to Android as sensitive, so that no preview shows it. (H 2026-12-26)
 - E2E-117 [on: android] The camera MUST be asked for only when a code is to be scanned; a refusal leads to E2E-29, with a way to Android's settings. (H 2026-12-26)
 - E2E-118 [on: android] While a code is shown the screen MUST stay on, and the code MUST be black on white in every look. (H 2026-12-26)
+- E2E-119 [on: android] What was looked for to open a message and not found MUST NOT be asked for again for each further message that needs it, until the connection or the chat's keys change. (H 2026-12-27)
 - ~~THR-4  [planned] Big rooms (up to 12) MUST go through a self-hosted media server over IPv6 only.~~ Dropped: rooms are peer to peer only, at most 6 (H 2026-12-23).
 - THR-5  [planned] One-to-one chats and the announcement channel MUST have no threads. Every group member MUST be able to read and write in every thread; a thread follows its group's settings. (threads-and-rooms Threads 1, 5)
 - THR-6  [planned] A thread's notifications MUST go only to people who wrote in it or are mentioned; a group's mute MUST cover its threads. A thread ends when its starter, the leader or a deputy closes it: read-only, can be reopened, never by itself. (threads-and-rooms Settled)

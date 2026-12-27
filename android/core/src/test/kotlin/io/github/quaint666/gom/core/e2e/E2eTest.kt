@@ -85,12 +85,18 @@ class E2eTest {
         .put("devices", JSONArray().put(JSONObject().put("id", "d-$user").put("publicKey", b64(leaf(user).publicKey))
             .put("certificate", b64(vouch(Base64.getDecoder().decode(key), user, "d-$user", leaf(user).publicKey))).put("live", true).put("keyPackage", b64(user.encodeToByteArray()))))
 
+    /** Each request on the server, and whether it lists the other person's device. */
+    private var requests = 0
+    private var herDeviceListed = true
+
     private fun server(method: String, path: String, json: String?): Answer {
+        requests++
         val body = when {
             path.startsWith("/api/keys?device=") -> JSONObject().put("accountKey", accountKey).put("device", device)
             path.startsWith("/api/keys/chats/") && method == "GET" -> JSONObject().put("number", number)
                 .put("suite", if (number == 0L) JSONObject.NULL else 16).put("groupInfo", if (number == 0L) JSONObject.NULL else info)
-                .put("steps", JSONArray()).put("people", JSONArray().put(person("me", accountKey)).put(person("lan", herAccount)))
+                .put("steps", JSONArray()).put("people", JSONArray().put(person("me", accountKey))
+                    .put(person("lan", herAccount).apply { if (!herDeviceListed) put("devices", JSONArray()) }))
             path.startsWith("/api/keys/chats/") -> {
                 number = path.substringAfterLast('/').toLong()
                 info = JSONObject(json.orEmpty()).getString("groupInfo")
@@ -120,6 +126,44 @@ class E2eTest {
 
     private fun envelope(sealed: Sealing.Done, ciphertext: String = sealed.ciphertext) =
         Envelope64(sealed.keyNumber, "d-me", ciphertext, sealed.signature, null, 0)
+
+    /** The requests the second to thirtieth messages make, each sealed by [device] under key [number], none of which opens. */
+    private fun requestsAfterTheFirst(device: String, number: Long): Int {
+        val e2e = phone()
+        fun open(id: String) = assertNull(e2e.open("me", "c", "lan", id, Envelope64(number, device, "AA==", "AA==", null, 0)))
+        open("m1")
+        requests = 0
+        (2..30).forEach { open("m$it") }
+        return requests
+    }
+
+    // Requirement: E2E-119
+    @Test
+    fun a_device_found_to_be_gone_is_not_asked_about_for_each_further_message() {
+        assertEquals(0, requestsAfterTheFirst("d-gone", 1))
+    }
+
+    // Requirement: E2E-119
+    @Test
+    fun a_key_found_not_to_be_there_is_not_asked_for_with_each_further_message() {
+        assertEquals(0, requestsAfterTheFirst("d-lan", 7))
+    }
+
+    // Requirement: E2E-119
+    @Test
+    fun once_the_connection_or_the_keys_change_what_was_missing_is_asked_for_again() {
+        val e2e = phone()
+        fun open(id: String) = e2e.open("me", "c", "lan", id, Envelope64(1, "d-gone", "AA==", "AA==", null, 0))
+        open("m1")
+        requests = 0
+        open("m2")
+        assertEquals(0, requests)
+
+        e2e.lookAgain()
+        open("m3")
+
+        assertTrue(requests > 0)
+    }
 
     // Requirement: E2E-38
     @Test

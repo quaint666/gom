@@ -70,6 +70,7 @@ class E2e(private val keys: PhoneKeys, private val send: (method: String, path: 
         }
         // The one there is stays, with what it has opened, unless the keys are others.
         val next = session?.takeIf { it.identity.deviceId == identity.deviceId } ?: Session(identity, keys, send, crypto, refreshDays, now)
+        next.lookAgain()
         next.publish()
         session = next
         true
@@ -141,6 +142,9 @@ class E2e(private val keys: PhoneKeys, private val send: (method: String, path: 
         ready.sync(chat)
         ready.news(chat)
     }
+
+    /** What was not found while opening is asked for again: the chat's keys have changed (E2E-119). */
+    fun lookAgain() = session?.lookAgain() ?: Unit
 
     /** Catches up with a chat and leaves what there is to tell of it for the chat's own screen. */
     fun catchUp(userId: String, chat: String): Unit = attempt(Unit) { session(userId)?.sync(chat) }

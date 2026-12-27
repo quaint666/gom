@@ -73,6 +73,8 @@ internal class Session(val identity: Identity, private val keys: PhoneKeys,
     private val mls = crypto.mls(identity)
     /** Opened words, in memory only (MSG-66). */
     private val opened = ConcurrentHashMap<Said, Opened>()
+    /** What was looked for to open a message and not found, so that the next message needing it does not ask again (E2E-119). */
+    private val missing: MutableSet<String> = ConcurrentHashMap.newKeySet()
     /** The newest revision of each message looked at since the app started. */
     private val revisions = ConcurrentHashMap<Triple<String, String, String>, Int>()
 
@@ -338,10 +340,12 @@ internal class Session(val identity: Identity, private val keys: PhoneKeys,
      */
     private fun deviceKey(chat: String, sender: String, device: String, left: Boolean = true): Signer? {
         val own = accountKey.takeIf { sender == userId }
+        val name = "device $chat $sender $device"
         fun member() = people[chat]?.firstOrNull { it.id == sender }
         fun gone() = former[chat]?.firstOrNull { it.id == sender }
         // Someone never met here is pinned first, by catching up; one who has left never is.
         if (store.pin(sender) == null && gone() == null) sync(chat)
+        var answered = false
         for (look in 0 until 2) {
             val person = member()
             if (person != null && person.devices.any { it.id == device }) {
@@ -354,22 +358,34 @@ internal class Session(val identity: Identity, private val keys: PhoneKeys,
                 sync(chat)
                 return signerOf(person, device, store.pin(sender), own, crypto.verify)
             }
-            if (look == 0) server.read(chat, NO_STEPS)
+            if (look == 0) {
+                if (name in missing) return null
+                answered = server.read(chat, NO_STEPS) != null
+            }
         }
-        if (!left || member() != null || !isGroup(chat)) return null
+        // Only an answered read says it is not listed: with no connection nothing is known.
+        fun notListed(): Signer? = null.also { if (answered) missing.add(name) }
+        if (!left || member() != null || !isGroup(chat)) return notListed()
         if (gone()?.devices?.none { it.id == device } != false) http.former(chat)?.let { former[chat] = it }
-        return gone()?.let { signerOf(it, device, store.pin(sender), own, crypto.verify) }
+        return gone()?.let { signerOf(it, device, store.pin(sender), own, crypto.verify) } ?: notListed()
     }
 
     /** [fits]: whether a key opens what it is wanted for, which one handed over must do before it is kept (E2E-86). */
     private fun contentKey(chat: String, number: Long, fits: (ByteArray) -> Boolean): ByteArray? {
         keys.contentKey(chat, number)?.let { return it }
+        val name = "key $chat $number"
+        if (name in missing) return null
         fromBackup(chat)
         keys.contentKey(chat, number)?.let { return it }
-        take(chat, number, fits)?.let { return it }
+        var noneHanded = false
+        take(chat, number, fits) { noneHanded = true }?.let { return it }
         sync(chat)
-        return keys.contentKey(chat, number)
+        // One that was handed over and did not fit this message may fit the next.
+        return keys.contentKey(chat, number).also { if (it == null && noneHanded) missing.add(name) }
     }
+
+    /** Asks again for what was not there: after a new connection, or when the chat's keys have changed. */
+    fun lookAgain() = missing.clear()
 
     /** Adds a key to the person's backup; one that could not be added is tried again at the next chance (E2E-32). */
     private fun backUp(chat: String, number: Long) {
@@ -438,10 +454,12 @@ internal class Session(val identity: Identity, private val keys: PhoneKeys,
         }
     }
 
-    /** The first key handed to this person for that number that [fits], kept; null: none does. */
-    private fun take(chat: String, number: Long, fits: (ByteArray) -> Boolean): ByteArray? {
-        for (row in rows(send("GET", "/api/keys/handover/${safe(chat)}", null), "keys")) {
-            if ((row.opt("number") as? Number)?.toLong() != number) continue
+    /** The first key handed to this person for that number that [fits], kept; null: none does. [none]: none was handed over. */
+    private fun take(chat: String, number: Long, fits: (ByteArray) -> Boolean, none: () -> Unit): ByteArray? {
+        val answer = send("GET", "/api/keys/handover/${safe(chat)}", null)
+        val handed = rows(answer, "keys").filter { (it.opt("number") as? Number)?.toLong() == number }
+        if (answer.ok && handed.isEmpty()) none()
+        for (row in handed) {
             val from = row.opt("from") as? String ?: continue
             val device = row.opt("device") as? String ?: continue
             val sealed = (row.opt("sealed") as? String)?.let(::unbase64) ?: continue
