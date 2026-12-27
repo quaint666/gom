@@ -82,6 +82,20 @@ class SettingsTest {
         screen.words("Read receipts: off").assertExists()
     }
 
+    // Requirement: UX-21
+    @Test
+    fun the_owners_rows_say_what_was_last_counted_before_the_server_answers() {
+        phone.copies.belongTo("u1")
+        phone.copies.keepAnswer("/api/me", profile { put("isOwner", true).put("twoStep", true) })
+        phone.copies.keepAnswer("owner-waiting", "2 open")
+        server.route("GET /api/client", 503)
+        server.route("GET /api/me", 503)
+
+        screen.setContent { app.Settings() }
+
+        screen.words("2 waiting").assertExists()
+    }
+
     // Requirement: SET-3, SET-14
     @Test
     fun a_member_is_shown_no_owners_part() {

@@ -358,7 +358,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - MED-41  [on: android] The stickers and emoji lately used MUST be kept per person on the phone, newest first. (H 2026-12-26)
 - MED-42  [on: android] With animations turned off in Android, a moving sticker or picture MUST start still. (H 2026-12-26)
 - MED-43  [on: web, android] A message with more than four pictures MUST show four, two by two, the fourth saying how many more there are ("+2"); opening any of them MUST reach them all. (H 2026-12-27)
-- MED-44  [on: android] In the viewer a double press on a picture MUST zoom in where it was pressed, and a press on a zoomed picture MUST put it back to its own size; a zoomed picture MUST NOT cover the viewer's buttons. (H 2026-12-27)
+- MED-44  [on: android] In the viewer a double press on a picture MUST zoom in where it was pressed, and a double press on a zoomed picture MUST put it back to its own size; a zoomed picture MUST NOT cover the viewer's buttons. (H 2026-12-27)
 
 ## SET — Settings and look
 

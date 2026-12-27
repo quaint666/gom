@@ -67,6 +67,20 @@ class SettingsApi(private val http: GomHttp,
 
     fun keptPacks(): Int? = copies?.keptAnswer(PACKS)?.toIntOrNull()
 
+    /** The owner's rows' counts only, never what was written: how many wait and whether asking is open; how many messages. */
+    fun keptWaiting(): Pair<Int, Boolean>? = copies?.keptAnswer(WAITING)?.split(' ')
+        ?.let { words -> words.first().toIntOrNull()?.let { it to (words.last() == "open") } }
+
+    fun keepWaiting(waiting: Int, open: Boolean) {
+        copies?.keepAnswer(WAITING, "$waiting ${if (open) "open" else "closed"}")
+    }
+
+    fun keptContacts(): Int? = copies?.keptAnswer(CONTACTS)?.toIntOrNull()
+
+    fun keepContacts(count: Int) {
+        copies?.keepAnswer(CONTACTS, count.toString())
+    }
+
     fun keepPacks(mine: Int) {
         copies?.keepAnswer(PACKS, mine.toString())
     }
@@ -200,6 +214,8 @@ class SettingsApi(private val http: GomHttp,
         const val SLOW_SECONDS = 60L
         /** Not a path of the server's: how many sticker packs are the person's own. */
         const val PACKS = "my-packs"
+        const val WAITING = "owner-waiting"
+        const val CONTACTS = "owner-contacts"
         const val PART_BYTES = 64 * 1024
     }
 }

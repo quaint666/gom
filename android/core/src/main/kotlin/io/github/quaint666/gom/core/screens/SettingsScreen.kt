@@ -49,6 +49,9 @@ internal class SettingsData(val api: SettingsApi) {
     var myPacks by mutableStateOf<Int?>(null)
     /** The server's limits, as last heard. */
     var limits by mutableStateOf<Map<String, Any>>(emptyMap())
+    /** For the owner's rows: how many ask to join and whether asking is open, and how many wrote; null until known. */
+    var waiting by mutableStateOf<Pair<Int, Boolean>?>(null)
+    var contactCount by mutableStateOf<Int?>(null)
 
     /** Fills in what was last heard, before anything is asked (UX-21). Reads the phone's own disk. */
     fun seed(gom: Gom): SettingsData {
@@ -57,6 +60,8 @@ internal class SettingsData(val api: SettingsApi) {
         blocked = api.keptBlocked()
         sessions = api.keptSessions()
         myPacks = api.keptPacks()
+        waiting = api.keptWaiting()
+        contactCount = api.keptContacts()
         return this
     }
 
@@ -118,7 +123,16 @@ internal fun SettingsScreen(gom: Gom, me: Me, unsent: () -> Int, signOut: () -> 
             // For what the owner's rows say.
             if (data.profile?.let { it.owner && it.twoStep } == true) {
                 owner.loadRequests()
+                owner.requests?.let { list ->
+                    val count = list.requests.count { !it.refused }
+                    data.waiting = count to list.open
+                    withContext(Dispatchers.IO) { data.api.keepWaiting(count, list.open) }
+                }
                 owner.loadContacts()
+                owner.contacts?.let { all ->
+                    data.contactCount = all.size
+                    withContext(Dispatchers.IO) { data.api.keepContacts(all.size) }
+                }
             }
         }
         onPauseOrDispose { asked.cancel() }
@@ -178,12 +192,16 @@ private fun Menu(gom: Gom, me: Me, data: SettingsData, owner: OwnerData, unsent:
         SectionTitle(words.settings.ownerHeading)
         if (!profile.twoStep) Hint(words.settings.ownerNeedsTwoStep)
         WebPart(gom, "invites", words.owner.invites)
-        SettingsRow(words.owner.signUp, owner.requests?.let { list ->
-            words.settings.requestsSummary(list.requests.count { !it.refused }, list.open)
-        }) { choose(REQUESTS) }
+        // What the screen itself has read is newer than what the menu last counted.
+        val waiting = owner.requests?.let { list -> list.requests.count { !it.refused } to list.open } ?: data.waiting
+        SettingsRow(words.owner.signUp, waiting?.let { (count, open) -> words.settings.requestsSummary(count, open) } ?: " ") {
+            choose(REQUESTS)
+        }
         WebPart(gom, "members", words.owner.members)
         WebPart(gom, "stickers", words.owner.stickers)
-        SettingsRow(words.owner.contactHeading, owner.contacts?.let { words.settings.contactSummary(it.size) }) { choose(CONTACT) }
+        SettingsRow(words.owner.contactHeading, (owner.contacts?.size ?: data.contactCount)?.let { words.settings.contactSummary(it) } ?: " ") {
+            choose(CONTACT)
+        }
         WebPart(gom, "reports", words.owner.reports)
         WebPart(gom, "storage", words.settings.storage)
     }

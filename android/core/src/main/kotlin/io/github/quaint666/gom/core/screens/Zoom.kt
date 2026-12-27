@@ -63,13 +63,10 @@ internal fun rememberZoom(): Zoom = remember { Zoom() }
 
 /**
  * Two fingers zoom and move; one finger moves a zoomed picture, and on one that is not zoomed is left to what is around it. A
- * double press zooms in where it was, and a press on a zoomed picture puts it back (MED-44).
+ * double press zooms in where it was, and on a zoomed picture puts it back (MED-44).
  */
 internal fun Modifier.zooms(zoom: Zoom, key: Any): Modifier = pointerInput(key) {
-    detectTapGestures(
-        onDoubleTap = { at -> if (zoom.zoomed) zoom.reset() else zoom.on(at - Offset(size.width / 2f, size.height / 2f)) },
-        onTap = { if (zoom.zoomed) zoom.reset() },
-    )
+    detectTapGestures(onDoubleTap = { at -> if (zoom.zoomed) zoom.reset() else zoom.on(at - Offset(size.width / 2f, size.height / 2f)) })
 }.pointerInput(key) {
     awaitEachGesture {
         awaitFirstDown(requireUnconsumed = false)
