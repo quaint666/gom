@@ -234,11 +234,13 @@ class SettingsTest {
         server.route("PUT /api/me/pattern", 204)
         open()
         screen.press("Appearance and language")
+        screen.press("Jade", scroll = false)
         screen.await("Jade · Plain")
 
         screen.press("Sky")
         assertEquals("troi", sent("PUT /api/me/palette").getString("palette"))
         screen.await("Sky · Plain")
+        screen.press("Background")
         screen.press("Lotus")
 
         assertEquals("lotus", sent("PUT /api/me/pattern").getString("pattern"))
@@ -252,6 +254,8 @@ class SettingsTest {
         server.route("PUT /api/me/palette", 500)
         open()
         screen.press("Appearance and language")
+
+        screen.press("Jade", scroll = false)
 
         screen.press("Plum")
 
@@ -351,6 +355,8 @@ class SettingsTest {
     fun the_chosen_background_is_marked() {
         open(profile { put("pattern", "rice") })
         screen.press("Appearance and language")
+        screen.press("Jade", scroll = false)
+        screen.press("Background")
 
         screen.onNode(isSelectable() and hasContentDescription("Rice bowl")).assertIsSelected()
     }
