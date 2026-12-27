@@ -204,6 +204,9 @@ public class ResetTests(AppFixture app) : IClassFixture<AppFixture>
 
         Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
         Assert.Equal("owner_two_step", (await AppFixture.Json(r)).GetProperty("error").GetString());
+        // One that leaves it on is the owner's to make, as anyone's is.
+        using var kept = await app.Call(HttpMethod.Post, $"/api/users/{owner.GomId}/reset-link", new { turnOffTwoStep = false }, cookie);
+        Assert.Equal(HttpStatusCode.OK, kept.StatusCode);
     }
 
     [Fact]
