@@ -6,6 +6,7 @@ import { givable, sealKey } from '../Scripts/e2e/handover.js';
 import { fromBase64, newIdentity, toBase64 } from '../Scripts/keys/crypto.js';
 import { createSession } from '../Scripts/e2e/session.js';
 import { discard, keyState } from '../Scripts/keys/flow.js';
+import { pinName } from '../Scripts/e2e/opening.js';
 import { CHAT, owner, Server, session, sessionApi, type Owner } from './e2e-harness.js';
 import { browser, no, ok } from './keys-fake.js';
 
@@ -141,6 +142,46 @@ describe('replacing the keys for a lost or stolen device', () => {
     expect((await page.replace()).ok).toBe(true);
 
     expect(await read(await page.another(), hers)).toEqual({ text: 'only here' });
+  });
+
+  it('E2E-67: the key of the chat’s first number goes too when only this device holds it', async () => {
+    const server = new Server();
+    const [alice, bob] = [owner(server, 'alice'), owner(server, 'bob')];
+    // Bob has no device yet, so what she writes is under the first number there is.
+    const a = session(server, alice, { addContentKeys: async () => no('server', 500) });
+    await a.start();
+    const hers = await say(a, 'alice', 'the very first');
+    expect(hers.sealed.keyNumber).toBe(1);
+    expect(bob.backup.size).toBe(0);
+    const page = await browserOf(server, alice, a);
+    page.api.addContentKeys = async () => no('server', 500);
+    expect((await page.replace()).ok).toBe(true);
+
+    expect(await read(await page.another(), hers)).toEqual({ text: 'the very first' });
+  });
+
+  it('E2E-68: replaced twice, the person’s own row goes once, one mark on, with both earlier keys', async () => {
+    const { server, alice, a } = await two();
+    await say(a, 'alice', 'x');
+    const page = await browserOf(server, alice, a);
+    expect((await page.replace()).ok).toBe(true);
+    await (await page.another()).sync(CHAT);
+    expect((await page.replace()).ok).toBe(true);
+
+    expect(page.sent[1]!.pins.filter((p) => p.about === 'alice')).toHaveLength(1);
+    const own = (await page.store.chats('alice').get<{ mark: number; earlier: string[] }>(pinName('alice')))!;
+    expect(own.mark).toBe(2);
+    expect(own.earlier).toEqual([alice.accountKey, page.sent[0]!.accountKey]);
+  });
+
+  // no requirement: a server that answers wrongly is not asked for ever
+  it('a server that says there are more keys and gives none is asked no further', async () => {
+    const { server, alice, a } = await two();
+    const page = await browserOf(server, alice, a);
+    let asked = 0;
+    page.api.allContentKeys = async () => (++asked > 3 ? no('server', 500) : ok({ keys: [], more: true }));
+    expect((await page.replace()).ok).toBe(true);
+    expect(asked).toBe(1);
   });
 
   it('E2E-67: a key only handed to the person, never opened, goes too', async () => {

@@ -280,6 +280,41 @@ describe('the keys on a device', () => {
     expect(first.kept.get(user)!.identity.accountSecret).not.toEqual(mine.accountSecret);
   });
 
+  it('E2E-25: a setup not taken, made over keys that were set aside, leaves those still set aside once acknowledged', async () => {
+    const s = server();
+    const { first } = await set(s);
+    const mine = first.kept.get(user)!.identity;
+    s.forget();
+    expect(await keyState(first, user)).toBe('setup');
+    const setup = beginSetup(first, user);
+    s.goDown(true);
+    await setup.finish();
+    s.goDown(false);
+    await discard(first, user);
+    expect(first.kept.get(user)).toEqual({ userId: user, identity: mine, aside: true });
+  });
+
+  it('E2E-24: acknowledging a replacement that was not taken forgets its keys and keeps the device’s own', async () => {
+    const s = server();
+    const { first } = await set(s);
+    const mine = first.kept.get(user)!;
+    await first.store.save({ ...mine, next: { ...mine.identity, deviceId: 'made-to-replace' } });
+    await discard(first, user);
+    expect(first.kept.get(user)).toEqual(mine);
+  });
+
+  // no requirement: what a missing answer does
+  it('with a replacement’s answer lost and the server not reachable, nothing is decided and both sets stay', async () => {
+    const s = server();
+    const { first } = await set(s);
+    const mine = first.kept.get(user)!;
+    await first.store.save({ ...mine, next: { ...mine.identity, deviceId: 'made-to-replace' } });
+    s.goDown(true);
+    expect(await keyState(first, user)).toMatchObject({ ok: false, error: 'network' });
+    expect(first.kept.get(user)!.next).toBeDefined();
+    expect(first.kept.get(user)!.identity).toEqual(mine.identity);
+  });
+
   it('E2E-26: opening for one person wipes every other person\'s keys', async () => {
     const s = server();
     const { first } = await set(s);
