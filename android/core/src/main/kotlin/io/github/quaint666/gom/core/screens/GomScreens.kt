@@ -92,7 +92,7 @@ fun GomScreens(gom: Gom, browse: (Uri) -> Unit, update: () -> Unit, link: DoorLi
     }
 
     LaunchedEffect(Unit) {
-        withContext(Dispatchers.IO) { gom.client.read() }
+        withContext(Dispatchers.IO) { gom.client.opening() }
         tooOld = gom.http.tooOld
     }
     // On coming back: a session ended meanwhile leads to sign-in (ACC-36).

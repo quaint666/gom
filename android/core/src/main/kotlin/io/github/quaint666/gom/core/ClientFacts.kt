@@ -59,11 +59,19 @@ class ClientAddress(private val http: GomHttp, private val kept: Kept) {
 
     fun kept(): ClientFacts? = kept.client?.let(ClientFacts::parse)
 
+    private var answered: ClientFacts? = null
+
+    /** For what is asked on opening, by whoever comes first: the server's answer once it has given one (PLT-57). */
+    @Synchronized
+    fun opening(): ClientFacts? = answered ?: read()
+
     /** The server's answer now; the kept one when it gives none that can be read. */
+    @Synchronized
     fun read(): ClientFacts? {
         val answer = http.get("/api/client")
         val facts = if (answer.ok) ClientFacts.parse(answer.body) else null
         if (facts == null) return kept()
+        answered = facts
         kept.client = answer.body
         http.served(facts.minApp)
         return facts

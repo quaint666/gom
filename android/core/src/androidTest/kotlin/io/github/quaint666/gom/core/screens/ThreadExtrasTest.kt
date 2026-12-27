@@ -62,7 +62,7 @@ class ThreadExtrasTest {
         override fun unregister() = Unit
         override fun level(level: String) = Unit
         override fun viewing(chat: String?) = Unit
-        override fun connected() = Unit
+        override fun connected(list: String) = Unit
         override fun wipe() = Unit
     }
 

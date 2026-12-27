@@ -79,6 +79,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.first
+import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONException
@@ -105,6 +108,8 @@ internal fun lasting(on: Boolean): Boolean {
 }
 
 /** How often the times of the rows are looked at again, and a mute that has run out ends. */
+/** How long opening waits for the socket before it asks without it. */
+private const val LINE_WAIT_MS = 2_000L
 private const val CLOCK_MS = 30_000L
 
 /** Whether a frame says that something beside the chats is to be read again: [what] is its type. */
@@ -132,6 +137,28 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
     /** How often the server has said that conversations or who is in them changed, or may have while unheard (GRP-22). */
     var changes by mutableIntStateOf(0)
         private set
+
+    /** The socket has said how it stands, connected or not: what it asks again on connecting waits for that (PLT-57). */
+    var settled by mutableStateOf(false)
+        private set
+    @Volatile
+    var up = false
+        private set
+    private var readied = false
+    @Volatile
+    private var listAnswer: String? = null
+
+    /** No answer from the socket in time: what waited is asked for without it. */
+    fun settle() {
+        settled = true
+    }
+
+    /** Off the screen: the socket stops, and what is asked on coming back waits for it again. */
+    fun stop() {
+        live.stop()
+        up = false
+        settled = false
+    }
 
     val reporting = Reporting { path, body -> gom.http.send("POST", path, body).ok }
     /** The conversation on screen, which the socket's frames also go to. */
@@ -293,19 +320,22 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
             ?: listOfNotNull(frame.optJSONObject("event"))
         for (event in events) (event.optJSONObject("message")?.opt("clientId") as? String)?.let(outbox::drop)
     }
-    val list: ChatList = ChatList(me.id, gom.chats, { gom.http.get("/api/conversations") }, timers, { live.send(it) },
+    val list: ChatList = ChatList(me.id, gom.chats, { gom.http.get("/api/conversations").also { if (it.ok) listAnswer = it.body } }, timers, { live.send(it) },
         { gom.client.kept()?.limits?.number("listPreviewChars") ?: 0 })
     val live: Live = Live(gom.http.dial(), timers, object : LiveListener {
         override fun ready() {
-            work.launch { gom.notices.connected() }
+            up = true
             // Whether the server still knows this device and its keys; one removed elsewhere wipes them (E2E-15).
             work.launch {
                 gom.e2e?.start(owner)
                 thread?.words?.again()
             }
             // The server may have been restarted with other limits, or serve this app no longer.
-            gom.client.read()
+            // Connected for the first time, the app has only just opened and asked (PLT-57).
+            if (readied) gom.client.read() else gom.client.opening()
+            readied = true
             list.connected()
+            listAnswer?.let { answered -> work.launch { gom.notices.connected(answered) } }
             friendNews++
             changes++
             // What the others have read and received may have moved while there was no connection.
@@ -317,6 +347,7 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
             }
             // What was written with no connection goes out now, while the app is in front (DLV-14).
             work.launch { outbox.resume() }
+            settled = true
         }
 
         override fun frame(text: String) {
@@ -326,7 +357,11 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
             if (isConversationNews(text)) changes++
         }
 
-        override fun lost() = list.lost()
+        override fun lost() {
+            up = false
+            list.lost()
+            settled = true
+        }
 
         override fun ended(tooOld: Boolean) {
             if (tooOld) gom.http.refusedAsTooOld()
@@ -412,11 +447,12 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
     }
     val tab = rememberListTab()
     val contacts = rememberContacts(gom)
+    val notices = rememberAccountNotices(gom, chats.news)
     val settingsData = remember(me.id) { SettingsData(SettingsApi(gom.http, gom.chats)).seed(gom) }
     val painted = LocalAppearance.current
     // Asked for at the start, so that Settings has it when it is first opened.
-    LaunchedEffect(settingsData) { settingsData.load(gom, painted) }
-    LaunchedEffect(chats.friendNews, contacts.news) { contacts.load() }
+    LaunchedEffect(settingsData) { settingsData.load(gom, painted, askWho = false) }
+    LaunchedEffect(chats.friendNews, contacts.news, chats.settled) { if (chats.settled) contacts.load() }
 
     // A tapped notification: what it names, else Chats; Back then leads to Chats (NOT-23).
     LaunchedEffect(tapped) {
@@ -471,7 +507,7 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
         onStopOrDispose {
             started.cancel()
             network.close()
-            chats.live.stop()
+            chats.stop()
             chats.outbox.pause()
         }
     }
@@ -488,9 +524,16 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
     // On coming back the list is asked for again, after what was kept is on screen.
     LifecycleResumeEffect(list) {
         gom.sharing.sweep()
+        val stayed = chats.up
         val asked = scope.launch(Dispatchers.IO) {
             list.restore()
-            list.refresh()
+            // Before the socket has said how it stands, connecting asks for the list: once is enough (PLT-57).
+            if (!chats.up) {
+                withTimeoutOrNull(LINE_WAIT_MS) { snapshotFlow { chats.settled }.first { it } }
+                chats.settle()
+            }
+            // Still connected from before, or with no connection, nothing else asks for it.
+            if (!chats.up || stayed) list.refresh()
         }
         onPauseOrDispose { asked.cancel() }
     }
@@ -615,7 +658,7 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
                     ContactsScreen(gom, contacts, state.chats, around)
                 } else {
                     Column {
-                        AccountNotices(gom, chats.news) { notMe = true; settings = true }
+                        AccountNotices(notices) { notMe = true; settings = true }
                         PushOffer(gom)
                         val chars = gom.client.kept()?.limits?.number("listPreviewChars") ?: 0
                         ListTab(tab, gom, me, list, state.copy(offline = offline, chats = state.chats?.map { it.reading(lines[it.id], chars, it.lastMessage?.envelope in tried) }),

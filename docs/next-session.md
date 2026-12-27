@@ -22,6 +22,13 @@ pages. Encryption stays off in production until then; the order of the release i
 - Linux: the app carries its own pages, with encryption always on.
 - CI: the web in real Safari on macOS and an iPhone simulator; an upgrade and a rollback with encryption on.
 
+**Night of 2026-12-27, on the `native-look` branch, not merged** **[verified on the build VM's emulator, not on a phone]**:
+
+- Settings, Profile, conversation info and the friend's page drawn as the web draws them; a video call button in a chat's header.
+- The public pages drawn by the app. They need the server's `GET /api/pages/{language}` (pull request #788); until that is on a
+  server the app shows the web pages there, so the native ones **have not been seen on a phone or against a real server**.
+- "Files on this phone"; the opening screen in the chosen colour; one request for each thing on opening.
+
 **Left to build:**
 
 - Android: in groups the app makes the first keys, starts stuck ones again, shows the lines of the keys and members' safety numbers

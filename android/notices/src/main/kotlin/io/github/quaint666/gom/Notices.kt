@@ -203,9 +203,13 @@ object Notices {
     /** FCM dropped what it held for this phone: asks which chats have nothing unread and closes theirs. Blocks. */
     fun catchUp(context: Context) {
         val answer = host.get("/api/conversations")
-        if (!answer.ok) return
+        if (answer.ok) catchUp(context, answer.body)
+    }
+
+    /** The same from [list], the conversations as the server just answered them. */
+    fun catchUp(context: Context, list: String) {
         try {
-            val chats = org.json.JSONArray(answer.body)
+            val chats = org.json.JSONArray(list)
             for (i in 0 until chats.length()) {
                 val chat = chats.getJSONObject(i)
                 if (chat.getInt("unread") == 0) clear(context, chat.getString("id"), read = true)

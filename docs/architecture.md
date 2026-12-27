@@ -459,8 +459,11 @@ app from its first screen: signed out it is sign-in and nothing of anyone's (ACC
 it, and until the chat list is built, who is signed in. It asks `Account`, which holds what each screen sends; a new backup code is
 sealed under the cookies' Keystore key until the person says it is saved (ACC-40). What is typed is the screen's saved state,
 which Android holds in memory and never writes to disk (ACC-37), and the activity redraws itself for a turned screen, so a
-request under way goes on. The privacy, terms and help pages are a web view over the screen they were opened from, with no
-bridge and no cookie, which leaves for the browser anything else (ACC-39). The other doors are screens of the
+request under way goes on. The privacy, terms, account-deletion, help and what's-new pages are drawn by the app
+(`PublicPageScreen`) over the screen they were opened from, from the words `GET /api/pages/{language}` gives (PLT-56); with a
+server that does not give them, they are the web pages in a web view with no bridge and no cookie, which leaves for the browser
+anything else (ACC-39). Opening the app asks the server for each thing once: what would be asked again when the socket connects
+waits until the socket has said how it stands, two seconds at most (PLT-57). The other doors are screens of the
 same kind: joining by invite and the welcome after it, asking to join and waiting, the terms gate, a reset link and a friend link.
 `Doors` sends what they send, an invite's or reset link's secret in the `Gom-Link` header as the pages do (INV-14). `DoorLink` reads
 the three kinds of link, only of the build's own server, and the activity keeps the link until its screen is done with (ACC-38). The

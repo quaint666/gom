@@ -53,9 +53,13 @@ class Account(private val http: GomHttp, private val cookies: CookieStore, priva
         val me = (if (answer.ok) Me.parse(answer.body) else null) ?: return State.Unreachable(Failure.of(answer))
         kept.language = me.language
         kept.palette = me.palette
+        val said = JSONObject(answer.body)
+        said.text("pattern")?.let { kept.pattern = it }
         // Another person's copies are not this one's to see.
         copies.belongTo(me.id)
         copies.keepMe(answer.body)
+        // Settings reads who this is from here, with no request of its own (PLT-57).
+        copies.keepAnswer("/api/me", answer.body)
         return State.SignedIn(me)
     }
 

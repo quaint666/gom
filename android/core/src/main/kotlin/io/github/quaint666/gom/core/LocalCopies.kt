@@ -21,6 +21,11 @@ interface Copies {
 
     /** The last [keepMe] of the person these copies belong to. */
     fun keptMe(): String? = null
+
+    /** Keeps an answer of the server's, so that a screen opens with what was last heard (UX-21). */
+    fun keepAnswer(path: String, body: String) {}
+
+    fun keptAnswer(path: String): String? = null
 }
 
 /** The copies the chat list reads and keeps. */
@@ -33,11 +38,6 @@ interface ChatStore : Copies {
 
     /** The conversation each saved attachment is in, by its id. */
     fun fileChats(): Map<String, String> = emptyMap()
-
-    /** Keeps an answer of the server's, so that a screen opens with what was last heard (UX-21). */
-    fun keepAnswer(path: String, body: String) {}
-
-    fun keptAnswer(path: String): String? = null
 
     /** For each chat the phone holds messages of, the number of the last event taken. */
     fun cursors(): Map<String, Long>

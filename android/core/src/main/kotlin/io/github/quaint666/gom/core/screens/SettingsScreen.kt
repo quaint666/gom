@@ -81,14 +81,15 @@ internal class SettingsData(val api: SettingsApi) {
         withContext(Dispatchers.IO) { api.sessions() }?.let { sessions = it }
     }
 
-    suspend fun load(gom: Gom, appearance: Appearance) {
+    /** [askWho] is false on opening the app, which has just asked who this is (PLT-57). */
+    suspend fun load(gom: Gom, appearance: Appearance, askWho: Boolean = true) {
         // Asked at the start and when the socket connects, so what is kept is it.
-        withContext(Dispatchers.IO) { gom.client.kept() ?: gom.client.read() }?.let { told(it) }
+        withContext(Dispatchers.IO) { gom.client.kept() ?: gom.client.opening() }?.let { told(it) }
         // Each on its own, so that none waits for another.
         coroutineScope {
             launch { filesSize = withContext(Dispatchers.IO) { gom.media.size() } }
             launch {
-                withContext(Dispatchers.IO) { api.profile() }?.let {
+                withContext(Dispatchers.IO) { if (askWho) api.profile() else api.keptProfile() }?.let {
                     profile = it
                     appearance.paint(it.palette)
                     appearance.background(it.pattern)

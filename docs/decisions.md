@@ -650,3 +650,4 @@ One line each: the decision, then the reason.
 - 2026-12-27 (H): the offline screen's words and "Sao chép khóa rồi tự dán vào trình quản lý mật khẩu của bạn, hoặc chép ra giấy." are approved.
 - 2026-12-27 (H): the native app keeps ZXing for QR codes and uses Credential Manager for the password manager.
 - 2026-12-27 (H): the password manager's five sentences on the recovery-key screens are approved.
+- 2026-12-27 (H): the native app draws the public pages itself with the server's words, shows "Files on this phone" (MED-46 to MED-51), opens in the person's colour (SET-17) and asks the server for nothing twice on opening (PLT-57).
