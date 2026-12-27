@@ -122,7 +122,9 @@ class ConversationTest {
     // Requirement: UX-20
     @Test
     fun a_press_on_a_message_closes_the_keyboard_and_a_drag_does_not() {
-        server.route(MESSAGES, 200, history(message(1, "first words"), message(2, "second words")))
+        server.route(MESSAGES, 200, history(message(1, "first words"), message(2, "second words") {
+            put("reply", JSONObject().put("id", "m0").put("sender", JSONObject().put("id", "u2").put("displayName", "Lan")).put("snippet", "quoted words"))
+        }))
         open(last = 2)
         screen.await("second words")
         val field = screen.onNode(hasSetTextAction())
@@ -133,6 +135,12 @@ class ConversationTest {
         field.assertIsFocused()
 
         screen.onNode(hasText("first words")).performClick()
+        field.assertIsNotFocused()
+
+        // Also where the press is taken by what is under it: a quoted message leads to the one quoted.
+        field.performClick()
+        field.assertIsFocused()
+        screen.onNode(hasText("quoted words") and hasClickAction()).performClick()
         field.assertIsNotFocused()
     }
 
