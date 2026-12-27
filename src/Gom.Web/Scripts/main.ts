@@ -343,7 +343,8 @@ const open = (): void => {
   if (root && SHELL_PAGES.includes(document.body.dataset['page'] ?? '')) {
     shell = createShell({
       root, start: viewOf(location.pathname), title: pageTitle,
-      still: () => matchMedia('(prefers-reduced-motion: reduce)').matches,
+      // A phone (the Android app is one) changes place at once; a computer fades.
+      still: () => matchMedia('(prefers-reduced-motion: reduce), (max-width: 899.98px)').matches,
       mount: { chats: mountHome, contacts: (el) => mountFriends(el, api, go, location.origin), settings: mountSettingsHere },
     });
   } else if (root) {

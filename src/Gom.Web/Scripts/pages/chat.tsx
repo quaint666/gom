@@ -50,7 +50,7 @@ import { createPushOffer } from '../chat/pushoffer.js';
 import { ACCOUNT_NOTE, createDesktopNotes, REQUESTS_NOTE } from '../chat/desktopnotes.js';
 import { createOwnerNews, OWNER_NOTES } from '../chat/ownernews.js';
 import type { Desktop } from '../desktop.js';
-import { dismissMenu, leaveInfo, leaveSheet, slideThread } from '../motion.js';
+import { dismissMenu, leaveSheet, slideThread } from '../motion.js';
 import { outside } from '../ui.js';
 import { matches } from '../search.js';
 import { clip } from '../text.js';
@@ -553,16 +553,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     if (state.openId !== null) deps.nav.replace(`/c/${state.openId}`);
   }
 
-  let infoLeaving = false;
   function toggleInfo(): void {
-    if (infoLeaving) return;
-    if (state.infoOpen) {
-      // Closing slides it out first (motion.ts); a second press meanwhile does nothing.
-      infoLeaving = true;
-      leaveInfo(root.querySelector('.thread-pane ~ [data-info-panel]'), () => { infoLeaving = false; setInfo(false); });
-      return;
-    }
-    setInfo(true);
+    setInfo(!state.infoOpen);
   }
 
   function setInfo(open: boolean): void {
