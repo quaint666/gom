@@ -10,8 +10,9 @@ Expected results come from `docs/requirements.md`, the decisions in `docs/decisi
 (an RFC, a test vector), never from the code. For each area, before writing any test, write down:
 
 - what must be true of the input (preconditions), of the result (postconditions), and what never changes (invariants);
-- every rule that is missing or unclear: limits, ties, empty values, clocks, error kinds. A behaviour no line covers gets
-  a proposed requirement line for the owner to approve, not a test that pins what the code does today.
+- every rule that is missing or unclear: limits, rounding, ties, empty and missing values, clocks and time zones, error
+  kinds, each with the assumption taken, said out loud. A behaviour no line covers gets a proposed requirement line for
+  the owner to approve, not a test that pins what the code does today.
 
 ## Every code file gets one verdict
 
@@ -25,20 +26,31 @@ Expected results come from `docs/requirements.md`, the decisions in `docs/decisi
 Read the existing tests with the same doubt: a wrong or missing requirement ID, an expected value worked out the way the
 code works it out, a test that cannot fail, one that depends on order, time or the network, and two tests of one thing.
 
-## What to try, where it applies
+## The test matrix
+
+Before writing tests, each area's report gets a short matrix: the rules down the side, the seven kinds below across, and
+the cases in the cells. A kind is left out only when it cannot apply, with one line saying why. The tests are written
+from the matrix.
+
+## What to try
 
 1. **Boundaries:** every limit at one below, at, and one above, with the limit written out in the test.
-2. **Partitions:** each valid and each refused kind of input, and the refusal a person sees.
-3. **Conditions:** where a wrong answer leaks, loses or lets someone in (sign-in, membership, delivery, keys, deletion),
-   show each condition alone changes the outcome. Elsewhere both outcomes are enough.
+2. **Partitions:** every valid and every refused kind of input, and the refusal a person sees.
+3. **Conditions:** for every rule with more than one condition, a small truth table (MC/DC): each condition on its own
+   flips the outcome while the others stay the same. Sign-in, membership, delivery, keys and deletion come first.
 4. **Combinations:** three or more settings that act together are tried in every pair.
-5. **Order and time:** repeats, duplicates, steps out of order, retries, a restart in the middle, two at the same moment.
-6. **Properties:** round trips, nothing lost or reordered, a filter only narrows, the order of input does not matter. Use
-   parameterized tests; a new test package is the owner's decision.
-7. **Hostile input:** empty, blank, NUL, broken Unicode, emoji sequences, -1, 0, the largest number, duplicates, a full
-   disk, a dropped connection, a server that answers wrongly or lies.
+5. **State and time:** every allowed move and every forbidden or out-of-order one; doing a thing twice is the same as
+   doing it once; duplicate events, retries, timeouts just before and after, clock and time-zone edges, a restart in the
+   middle, two at the same moment.
+6. **Properties:** round trips (`decode(encode(x)) == x`), nothing lost or reordered, a filter only narrows, the order of
+   input does not matter. Property-based tests where the test stack already has them, parameterized tests over the matrix
+   otherwise; a new test package is the owner's decision, so say where one would pay.
+7. **Hostile input:** empty collections, blank strings, null and undefined, NUL, broken Unicode, emoji sequences, 0, -0,
+   -1, NaN, Infinity, the largest number, duplicates, a full disk, a dropped connection, a server that answers wrongly or
+   lies.
 
-Mock only what is outside: network, clock, randomness, a failing file system. The database is real (PostgreSQL per class).
+Mock only what is outside: network, clock, randomness, the file system. Never mock the project's own helpers. The
+database is real (PostgreSQL per class).
 
 ## Prove the tests bite
 
