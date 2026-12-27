@@ -257,6 +257,8 @@ public static class LinkEndpoints
         await DeviceCookie.Remember(http, db, user.Id, now, ct);
 
         SessionCookie.Set(http.Response, started.Token, started.Expires);
+        // Whoever invited sees the new friend without opening Gom again (CON-12).
+        live.FriendsChanged([link.CreatedBy]);
         if (added is not null)
         {
             live.ConversationsChanged(await db.Members.Where(m => m.ConversationId == added.ConversationId).Select(m => m.UserId).ToListAsync(ct));

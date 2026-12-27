@@ -9,7 +9,8 @@ import { describe, expect, it } from 'vitest';
 import { certify, fromBase64, newIdentity, toBase64, type Bytes } from '../Scripts/keys/crypto.js';
 import { decodeList, encodeList, LIST, type Entry, type MemberList } from '../Scripts/e2e/list.js';
 import * as mls from '../Scripts/e2e/mls.js';
-import { direct, group, inPlaceOf, listOf, type Known, type Rules } from '../Scripts/e2e/rules.js';
+import { direct, group, inPlaceOf, listOf, type Change, type Known, type Rules, type View } from '../Scripts/e2e/rules.js';
+import type { Leaf } from '../Scripts/e2e/trust.js';
 import { ALICE, BOB, CAROL, DAN } from './e2e-group-harness.js';
 
 const CHAT = 'group-1';
@@ -135,6 +136,35 @@ describe('a group’s steps', () => {
     await expect(takenBy(bob, unlisted.commit)).rejects.toThrow(/not listed/);
   });
 
+  it('E2E-82: once a key was replaced, a device already there may stay under the earlier one, and no other may come in under it', async () => {
+    const { b, alice, carol, list } = await three();
+    const fresh = newIdentity();
+    const now = changed(list, (p) => p.set(BOB, { key: toBase64(fresh.accountPublic), first: 1 }));
+    const replaced = group({ keys: (id) => (id === BOB ? [now.people.get(BOB)!.key!, keyOf(BOB)] : known.keys(id)), earlier: (id) => (id === BOB ? [keyOf(BOB)] : []) });
+    // Bob's device is taken out by a later step; this one only names his new key.
+    expect(listOf((await takenBy(carol, await listStep(alice, now), replaced)).groupContext.extensions)).toEqual(now);
+    // A second device of his under the earlier key, and one that takes the place and the id of the one there.
+    const second = (await mls.newPackage(self(BOB))).published;
+    const { devicePublic, deviceSecret } = newIdentity();
+    const posing = { ...b, devicePublic, deviceSecret, certificate: certify(accounts.get(BOB)!.accountSecret, BOB, b.deviceId, devicePublic) };
+    const inPlace = (await mls.newPackage(posing)).published;
+    await expect(takenBy(carol, await listStep(alice, now, [], [second]), replaced)).rejects.toThrow(/not certified/);
+    await expect(takenBy(carol, await listStep(alice, now, [indexOf(alice, BOB)], [inPlace]), replaced)).rejects.toThrow(/not certified/);
+    // Under the new one it may.
+    const own = newIdentity();
+    const his = { userId: BOB, deviceId: own.deviceId, deviceSecret: own.deviceSecret, devicePublic: own.devicePublic, certificate: certify(fresh.accountSecret, BOB, own.deviceId, own.devicePublic) };
+    await expect(takenBy(carol, await listStep(alice, now, [], [(await mls.newPackage(his)).published]), replaced)).resolves.toBeDefined();
+  });
+
+  it('E2E-81: what the group requires of its devices is the list and nothing beside it', () => {
+    const list = custom(members(ALICE));
+    const needing = (extensionTypes: number[], proposalTypes: number[], credentialTypes: number[]) =>
+      () => listOf([{ extensionType: defaultExtensionTypes.required_capabilities, extensionData: { extensionTypes, proposalTypes, credentialTypes } }, list] as never);
+    expect(needing([LIST], [], [])()).toEqual(members(ALICE));
+    for (const [e, p, c] of [[[], [], []], [[LIST, 1], [], []], [[1], [], []], [[LIST], [1], []], [[LIST], [], [1]]] as const)
+      expect(needing([...e], [...p], [...c])).toThrow(/required capabilities/);
+  });
+
   it('E2E-81: a step that also takes the checking device out is checked all the same', async () => {
     const { alice, bob, list } = await three();
     const now = changed(list, (p) => { p.delete(BOB); p.set(CAROL, { key: keyOf(CAROL), first: 9 }); });
@@ -203,6 +233,14 @@ describe('a group’s steps', () => {
     const listed = await mls.create(a, CHAT, any, encodeList(members(ALICE, BOB)));
     await expect(mls.join(b, CHAT, await mls.groupInfo(listed), any)).rejects.toThrow(/one-to-one/);
   });
+
+  it('E2E-101: a one-to-one chat’s list may say only what its numbers carry on from: nobody in it, and not nothing', async () => {
+    const [a, b] = [self(ALICE), self(BOB)];
+    const offered = async (list: MemberList) => mls.join(b, CHAT, await mls.groupInfo(await mls.create(a, CHAT, any, encodeList(list))), any);
+    await expect(offered({ base: 7, people: new Map() })).resolves.toBeDefined();
+    await expect(offered({ base: 7, people: members(ALICE).people })).rejects.toThrow(/one-to-one/);
+    await expect(offered({ base: 0, people: new Map() })).rejects.toThrow(/one-to-one/);
+  });
 });
 
 interface Vectors {
@@ -268,3 +306,59 @@ describe('the vectors every client shares', () => {
     }
   });
 });
+
+/** Steps the MLS library will not make, put to the rules as they would see them. */
+describe('the rules on steps the library does not make', () => {
+  const leaf = (userId: string, signer = userId): Leaf => {
+    const me = self(userId, signer);
+    return { userId, deviceId: me.deviceId, publicKey: me.devicePublic, certificate: me.certificate };
+  };
+  const context = (list: MemberList) => [required([LIST]), custom(list)] as never;
+  const view = (list: MemberList | null, devices: Leaf[], epoch = 1): View => ({ extensions: list === null ? [] : context(list), members: devices, epoch });
+  const step = (before: View, after: View, change: Partial<Change> = {}): Change =>
+    ({ before, after, external: false, joiner: null, committer: null, proposals: [], removed: [], ...change });
+
+  it('E2E-89: a device joining by itself takes out one old place of its own, not two', () => {
+    const list = members(ALICE, BOB);
+    const [alice, one, two, joiner] = [leaf(ALICE), leaf(BOB), leaf(BOB), leaf(BOB)];
+    const joining = (removed: Leaf[]) => rules.step(step(view(list, [alice, one, two]), view(list, [alice, joiner]), { external: true, joiner, removed }));
+    expect(() => joining([one])).not.toThrow();
+    expect(() => joining([one, two])).toThrow();
+  });
+
+  it('E2E-101: a one-to-one chat’s step that names somebody in its context is refused', () => {
+    const devices = [leaf(ALICE), leaf(BOB)];
+    const named = view(members(ALICE), devices);
+    expect(() => direct.step(step(view(null, devices), view(null, devices)))).not.toThrow();
+    expect(() => direct.step(step(named, named))).toThrow();
+  });
+
+  it('E2E-89: what is offered in place of held keys is judged as any offer is', () => {
+    const list = members(ALICE, BOB);
+    const judged = inPlaceOf(rules, { extensions: context(list), number: 1 }, undefined, true);
+    expect(() => judged.offered(view(list, [leaf(ALICE), leaf(BOB)]))).not.toThrow();
+    expect(() => judged.offered(view(list, [leaf(ALICE), leaf(CAROL)]))).toThrow();
+  });
+
+  it('E2E-89: a new start next after the held number brings nobody new', () => {
+    const offered = (first: number): View => view({ base: 3, people: new Map([entry(ALICE), entry(BOB), entry(CAROL, first)]) }, [leaf(ALICE), leaf(BOB)]);
+    const judged = inPlaceOf(rules, { extensions: context(members(ALICE, BOB)), number: 3 }, { number: 4, by: ALICE }, true);
+    expect(() => judged.offered(offered(4))).toThrow();
+    expect(() => judged.offered(offered(5))).not.toThrow();
+  });
+
+  it('E2E-44: a device offered under an earlier account key is taken where it was already there', () => {
+    const list = members(ALICE, BOB);
+    const replaced = group({ keys: known.keys, earlier: (id) => (id === BOB ? [keyOf(DAN)] : []) });
+    expect(() => replaced.offered(view(list, [leaf(ALICE), leaf(BOB, DAN)]))).not.toThrow();
+    expect(() => rules.offered(view(list, [leaf(ALICE), leaf(BOB, DAN)]))).toThrow();
+  });
+
+  it('E2E-82: a step that leaves a listed key alone is taken though the server now gives another', () => {
+    const list = members(ALICE, BOB);
+    const devices = [leaf(ALICE), leaf(BOB)];
+    const moved = group({ keys: (id) => (id === BOB ? [keyOf(DAN)] : known.keys(id)), earlier: () => [] });
+    expect(() => moved.step(step(view(list, devices), view(list, devices, 2)))).not.toThrow();
+  });
+});
+

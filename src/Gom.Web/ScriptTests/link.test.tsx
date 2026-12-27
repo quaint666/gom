@@ -4,11 +4,12 @@ import * as flow from '../Scripts/keys/flow.js';
 import { fromBase64, toBase64 } from '../Scripts/keys/crypto.js';
 import { gateChats } from '../Scripts/keys-gate.js';
 import * as link from '../Scripts/link/index.js';
-import { parseLinkCode } from '../Scripts/link/code.js';
+import { linkCode, parseLinkCode } from '../Scripts/link/code.js';
 import { sealKeys } from '../Scripts/link/seal.js';
 import { say } from '../Scripts/say.js';
 import { LINK_POLL_MS } from '../Scripts/view/linkshow.js';
 import { browser, no, ok, server, set, user } from './keys-fake.js';
+import type { Kept } from '../Scripts/keys/store.js';
 
 const REQUEST = '11111111-2222-4333-8444-555555555555';
 const me = { id: user, gomId: 'mom', displayName: 'Mẹ', isOwner: false, standing: 'member' as const };
@@ -128,5 +129,73 @@ describe('getting the keys from another device', () => {
     await vi.waitFor(() => expect(t.root.querySelector('#recovery-key')).not.toBeNull());
     await t.poll();
     expect(t.takeLink).not.toHaveBeenCalled();
+  });
+});
+
+describe('giving the keys to another device', () => {
+  /** A device with the person's keys, the flag given on what it keeps, asked for them by a code. */
+  async function scanned(flag: (kept: Kept) => Partial<Kept>) {
+    const s = server();
+    const { first } = await set(s);
+    const kept = first.kept.get(user)!;
+    await first.store.save({ ...kept, ...flag(kept) });
+    const answerLink = vi.fn(async (): ReturnType<Api['answerLink']> => ok(undefined));
+    const api = { keys: s.api.keys, linkDevice: vi.fn(async () => ok({ device: 'Phone' })), answerLink };
+    const offer = await link.offerKeys({ api, store: first.store }, user, linkCode(REQUEST, new Uint8Array(32).fill(9)));
+    if (offer === null || offer === 'gone' || 'ok' in offer) throw new Error('no offer');
+    return { offer, answerLink, api, s, first, deviceId: kept.identity.deviceId };
+  }
+
+  it('E2E-21: a device that has the keys sends them when asked to', async () => {
+    const { offer, answerLink } = await scanned(() => ({}));
+    expect(answerLink).not.toHaveBeenCalled();
+    expect(await offer.send()).toBe('sent');
+    expect(answerLink).toHaveBeenCalledTimes(1);
+  });
+
+  it('E2E-25: keys that were set aside are not given to another device', async () => {
+    const { offer, answerLink } = await scanned(() => ({ aside: true }));
+    expect(await offer.send()).toBe('no_keys');
+    expect(answerLink).not.toHaveBeenCalled();
+  });
+
+  // no requirement: which keys may be handed over before the server has them
+  it('keys the server has not confirmed are not given to another device', async () => {
+    const { offer, answerLink } = await scanned((kept) => ({
+      pending: { accountKey: toBase64(kept.identity.accountPublic) } as NonNullable<Kept['pending']>,
+    }));
+    expect(await offer.send()).toBe('no_keys');
+    expect(answerLink).not.toHaveBeenCalled();
+  });
+
+  // no requirement: E2E-15 says it wipes them, not what its open page sends meanwhile
+  it('a device the server has removed gives its keys to nobody', async () => {
+    const { offer, answerLink, s, deviceId } = await scanned(() => ({}));
+    s.devices.set(deviceId, { bound: true, removed: true });
+    expect(await offer.send()).toBe('no_keys');
+    expect(answerLink).not.toHaveBeenCalled();
+  });
+
+  // no requirement: an edge of the order things happen in
+  it('keys wiped since the code was scanned are not sent', async () => {
+    const { offer, answerLink, first } = await scanned(() => ({}));
+    await first.store.wipe(user);
+    expect(await offer.send()).toBe('no_keys');
+    expect(answerLink).not.toHaveBeenCalled();
+  });
+
+  // no requirement: what a missing answer does
+  it('with no answer about the person’s keys nothing is sent', async () => {
+    const { offer, answerLink, s } = await scanned(() => ({}));
+    s.goDown(true);
+    expect(await offer.send()).toMatchObject({ ok: false, error: 'network' });
+    expect(answerLink).not.toHaveBeenCalled();
+  });
+
+  // no requirement: which answer the page is told
+  it('a server that says it holds no keys of theirs is told as having none', async () => {
+    const { offer, answerLink } = await scanned(() => ({}));
+    answerLink.mockResolvedValue(no('no_keys'));
+    expect(await offer.send()).toBe('no_keys');
   });
 });

@@ -96,6 +96,27 @@ describe('createRecovery: when it counts as recovered', () => {
     await vi.advanceTimersByTimeAsync(RETRY_STEPS[0]!);
     expect(calls).toEqual(['load']);
   });
+  it('PLT-20: a page that came up and died does not count as having stayed up once the minute is over', async () => {
+    const { recovery, calls } = setup();
+    recovery.renderGone('crashed');
+    await vi.advanceTimersByTimeAsync(RETRY_STEPS[0]!);
+    recovery.loaded();
+    recovery.renderGone('crashed');   // the second wait, 5 seconds, is on
+    await vi.advanceTimersByTimeAsync(RETRY_STEPS[1]!);
+    recovery.loadFailed(-105, true);   // and the third, 15 seconds
+    await vi.advanceTimersByTimeAsync(RETRY_STEPS[2]!);
+    recovery.loadFailed(-105, true);   // a minute after the page came up it is long gone: the next wait is the fourth
+    calls.length = 0;
+    await vi.advanceTimersByTimeAsync(RETRY_STEPS[3]! - 1);
+    expect(calls.filter((c) => c === 'load')).toEqual([]);
+    recovery.loadFailed(-105, true);
+    await vi.advanceTimersByTimeAsync(1);
+    recovery.loadFailed(-105, true);
+    calls.length = 0;
+    await vi.advanceTimersByTimeAsync(RETRY_STEPS[0]!);
+    expect(calls).toEqual([]);
+  });
+
   it('PLT-20: does not start again from the first wait when the page dies soon after it loaded', async () => {
     const { recovery, calls } = setup();
     recovery.renderGone('crashed');

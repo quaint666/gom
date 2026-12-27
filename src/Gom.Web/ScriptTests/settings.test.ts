@@ -410,6 +410,15 @@ describe('settings: colours', () => {
 });
 
 describe('settings: inside the parts', () => {
+  it('UX-4: unblocking with a session that has ended leads to sign-in', async () => {
+    const go = vi.fn();
+    mountSettings(root, api({ blocks: vi.fn(async () => ok([{ id: 'ba', displayName: 'Chú Ba' }])), unblock: vi.fn(async () => fail('unauthorized', 401)) }), go, undefined, undefined, fakeNav('/settings/privacy'));
+    await flush();
+    click(root.querySelector('[data-blocked="ba"] button')!);
+    await flush();
+    expect(go).toHaveBeenCalledWith('/sign-in?next=%2Fsettings%2Fprivacy');
+  });
+
   it('SET-8: lists blocked people under Quyền riêng tư, and unblocks one', async () => {
     const unblock = vi.fn(async () => ok(undefined));
     mountSettings(root, api({ blocks: vi.fn(async () => ok([{ id: 'ba', displayName: 'Chú Ba' }])), unblock }), vi.fn(), undefined, undefined, fakeNav('/settings/privacy'));

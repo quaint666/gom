@@ -1,4 +1,6 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { OFFLINE_PREFIX, isOfflineAddress, offlinePage, type OfflineWords } from '../src/offline.js';
 import { STRINGS } from '../src/strings.js';
@@ -81,5 +83,67 @@ describe('offlinePage', () => {
       STRINGS.vi.offlineNetworkLead, STRINGS.vi.offlineServerLead, STRINGS.en.offlineRetry, STRINGS.vi.offlineRetry, STRINGS.en.offlineTrying, STRINGS.vi.offlineTrying]) {
       expect(web, text).toContain(`'${text}'`);   // the whole quoted string, not a part of a longer one
     }
+  });
+});
+
+/** The page's own script run over what the page holds: as much of a window as it uses, made from the page's own markup. */
+function opened(wait: number, onLine = true, bridge = true) {
+  const page = html('https://gom.example.org', wait);
+  const script = page.slice(page.indexOf('<script>') + '<script>'.length, page.lastIndexOf('</script>'));
+  const cases = [...page.matchAll(/data-case="(\w+)"( hidden)?/g)].map((m) => ({ dataset: { case: m[1]! }, hidden: m[2] !== undefined }));
+  const button = () => { const run: (() => void)[] = []; return { addEventListener: (_: string, f: () => void) => run.push(f), click: () => run.forEach((f) => f()) }; };
+  const [retry, server] = [button(), button()];
+  const said = (name: string) => new RegExp(`data-${name}="([^"]*)"`).exec(page)![1]!;
+  const status = { textContent: '', dataset: { waiting: said('waiting'), trying: said('trying') } };
+  const heard: Record<string, () => void> = {};
+  const later: { run: () => void; ms: number }[] = [];
+  const asked: string[] = [];
+  const navigator = { onLine };
+  const window = bridge ? { gomOffline: { act: (what: string) => { asked.push(what); } } } : {};
+  runInNewContext(script, {
+    window, navigator, addEventListener: (name: string, f: () => void) => { heard[name] = f; }, setTimeout: (run: () => void, ms: number) => { later.push({ run, ms }); },
+    document: { body: { dataset: { wait: said('wait') } }, querySelectorAll: () => cases, querySelector: (what: string) => ({ '[data-status]': status, '[data-retry]': retry, '[data-server]': server })[what] },
+  });
+  return {
+    page, script, asked, status, retry, server,
+    shown: () => [...new Set(cases.filter((c) => !c.hidden).map((c) => c.dataset.case))],
+    second: () => { const { run, ms } = later.shift()!; run(); return ms; }, waits: () => later.length,
+    network: (on: boolean) => { navigator.onLine = on; heard[on ? 'online' : 'offline']!(); },
+  };
+}
+
+describe('the "cannot connect" page as it runs', () => {
+  it('PLT-20: its script is the one its policy lets run', () => {
+    const { page, script } = opened(5);
+    expect(page).toContain(`script-src 'sha256-${createHash('sha256').update(script).digest('base64')}'`);
+  });
+
+  it('PLT-5: says there is no network when the computer has none, and that the server is not answering when it has', () => {
+    expect(opened(5, false).shown()).toEqual(['network']);
+    const page = opened(5, true);
+    expect(page.shown()).toEqual(['server']);
+    page.network(false);
+    expect(page.shown()).toEqual(['network']);
+    expect(page.asked).toEqual([]);
+  });
+
+  it('PLT-5: counts the wait down each second, then says it is trying', () => {
+    const page = opened(3);
+    const lines = [page.status.textContent];
+    while (page.waits() > 0) { expect(page.second()).toBe(1000); lines.push(page.status.textContent); }
+    expect(lines).toEqual(['Trying again in 3 s', 'Trying again in 2 s', 'Trying again in 1 s', 'Trying again…']);
+    expect(opened(0).status.textContent).toBe('Trying again…');
+  });
+
+  it('PLT-20: its two buttons ask the app to try again or to change the server, and so does the network coming back', () => {
+    const page = opened(60, false);
+    page.retry.click();
+    page.server.click();
+    expect(page.asked).toEqual(['retry', 'server']);
+    page.network(true);
+    expect(page.asked).toEqual(['retry', 'server', 'retry']);
+    expect(page.shown()).toEqual(['server']);
+    // With no app behind it a press does nothing, and breaks nothing.
+    expect(() => opened(1, true, false).retry.click()).not.toThrow();
   });
 });

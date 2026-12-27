@@ -6096,6 +6096,7 @@ describe('chat: the side panel of a group', () => {
       await click('[data-group-row="members"]');
       await click('[data-group-add]');
       expect([...dialog()!.querySelectorAll('[data-addable]')].map((e) => e.getAttribute('data-addable'))).toEqual(['tuan', 'hanh']);
+      expect(dialog()!.querySelector<HTMLButtonElement>('[data-add-confirm]')!.disabled).toBe(true);
       fill(dialog()!, '[data-add-search]', 'tuan'); await flush();
       expect(dialog()!.querySelectorAll('[data-addable]')).toHaveLength(1);
       const box = dialog()!.querySelector<HTMLInputElement>('[data-addable="tuan"] input')!;

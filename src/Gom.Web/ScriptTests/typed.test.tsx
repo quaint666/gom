@@ -171,3 +171,23 @@ describe('what was typed, after signing out', () => {
     expect(held('mai')).toEqual({ unsent: 1, draft: 'đang gõ dở' });
   });
 });
+
+describe('the unsent messages of one person', () => {
+  // no requirement: that one message is dropped alone is how the queue is kept
+  it('a message sent or thrown away leaves the others, and the last one leaves nothing kept', () => {
+    const store = outboxStore('mom');
+    store.add(item('a')); store.add(item('b'));
+    store.remove('a');
+    expect(store.load().map((x) => x.clientId)).toEqual(['b']);
+    store.remove('b');
+    expect(localStorage.getItem('gom-outbox:mom')).toBeNull();
+  });
+
+  // no requirement: an emptied box leaves nothing typed behind
+  it('a draft typed away is not kept', () => {
+    draftStore('mom').save('c1', 'x');
+    draftStore('mom').save('c1', '');
+    expect(Object.keys(sessionStorage).filter((k) => k.startsWith('gom-draft:'))).toEqual([]);
+  });
+});
+

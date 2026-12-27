@@ -154,6 +154,15 @@ describe('a group’s keys on the page', () => {
     expect(group.chat!.people).toEqual([CAROL]);
   });
 
+  it('E2E-38: a group the list shows with encrypted words is held to have keys, though the server then says it has none', async () => {
+    const api = { chatKeys: async () => ok({ number: 0, people: [] }) };
+    const groups = createGroups({ api: api as unknown as Api, box: box(), userId: ALICE, deviceId: 'a', words: { safety: say.safety, keyChanged: say.chat.keyChanged, cancel: say.common.cancel } });
+    expect(await groups.hasKeys(CHAT)).toBe(false);
+    await groups.listed([{ ...chat(CHAT, 'Nhóm'), kind: 'group' as const, lastMessage: { ...msg(1, 'minh'), sealed: true } as never }]);
+    expect(groups.chats.isSealed(CHAT)).toBe(true);
+    expect(await groups.hasKeys(CHAT)).toBe(true);
+  });
+
   it('E2E-89: a stuck one-to-one chat offers the same, and sends again after it', async () => {
     const server = new Server();
     const [alice, bob] = [owner(server, ALICE), owner(server, BOB)];

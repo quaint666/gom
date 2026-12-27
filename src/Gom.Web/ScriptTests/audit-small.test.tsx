@@ -116,6 +116,22 @@ describe('chat: videos', () => {
     expect(upload.mock.calls[0]?.[1]).toBe(original);
   });
 
+  it('MED-9: an original of exactly 45 MB still goes as it is when its copy came out bigger', async () => {
+    const limit = 45 * 1024 * 1024;
+    const copy = new Blob([new Uint8Array(1)]);
+    Object.defineProperty(copy, 'size', { value: limit + 1 });
+    class Huge extends File { override get size() { return limit + 1; } }
+    class Full extends File { override get size() { return limit; } }
+    const upload = vi.fn(async (_c: string, _f: File) => fail('network', 0));
+    const original = new Full([new Uint8Array(9)], 'a.mov', { type: 'video/quicktime' });
+    vi.stubGlobal('File', Huge);
+    startChat(root, { path: `/c/${C1}`, chats: [chat(C1, 'Minh')], api: { upload }, prepareVideo: vi.fn(async () => ({ video: copy, poster: null })) });
+    await flush();
+    await pick(original);
+    vi.unstubAllGlobals();
+    expect(upload.mock.calls[0]?.[1]).toBe(original);
+  });
+
   // no requirement: a video left behind in the viewer would be heard over the next picture
   it('stops the video when the viewer steps to another picture', async () => {
     const video = (id: string) => ({ id, kind: 'video' as const, name: `${id}.mp4`, size: 10, width: 4, height: 3, durationMs: 1000 });

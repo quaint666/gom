@@ -9,6 +9,7 @@ import { mountSignUp } from '../Scripts/pages/signup.js';
 import { mountWaiting } from '../Scripts/pages/waiting.js';
 import { mountWelcome } from '../Scripts/pages/welcome.js';
 import { say } from '../Scripts/say.js';
+import { takeBackupCode } from '../Scripts/settings/backup.js';
 import { errorText } from '../Scripts/text.js';
 import { fail, fakeApi, fill, flush, ok, submit, text } from './helpers.js';
 
@@ -513,3 +514,27 @@ describe('the backup code at the doors', () => {
     expect(reset).toHaveBeenCalledWith('TOK', 'new password 22', '123456');
   });
 });
+
+describe('what waits for the next page', () => {
+  beforeEach(() => sessionStorage.clear());
+
+  it('ACC-29: a reset that used up the backup code leads to the new one, which is read once', async () => {
+    const go = vi.fn();
+    const reset = vi.fn(async () => ok({ backupCode: 'AAAABBBBCCCCDDDDEEEEFFF' }));
+    mountReset(root, { peekReset: vi.fn(async () => ok({ gomId: 'mom', twoStep: false })), reset } as unknown as Api, go, 'TOK');
+    await flush();
+    fill(root, 'input[autocomplete="new-password"]', 'new password 22'); submit(root); await flush();
+    expect(go).toHaveBeenCalledWith('/settings/account');
+    expect(takeBackupCode()).toBe('AAAABBBBCCCCDDDDEEEEFFF');
+    expect(takeBackupCode()).toBeNull();
+  });
+
+  // no requirement: the form is the page's own, the browser must not send it
+  it('signing up sends the form from the page, not by the browser', async () => {
+    mountSignUp(root, fakeApi({ signUpOpen: vi.fn(async () => ok({ open: true })) }), vi.fn()); await flush();
+    const event = new Event('submit', { bubbles: true, cancelable: true });
+    root.querySelector('form')!.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+  });
+});
+

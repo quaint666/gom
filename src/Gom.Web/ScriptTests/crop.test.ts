@@ -108,6 +108,16 @@ describe('crop: the dialog', () => {
     expect(dialog()).toBeNull();
   });
 
+  it('MED-13: Escape gives nothing, and another key leaves the dialog open', async () => {
+    const { chosen } = await opened(jpeg());
+    const press_ = (key: string) => dialog()!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    press_('a');
+    expect(dialog()).not.toBeNull();
+    press_('Escape');
+    expect(await chosen).toBeNull();
+    expect(dialog()).toBeNull();
+  });
+
   it('MED-13: asks for no square when the picture was never read, so the server takes the middle', async () => {
     const { chosen } = await opened(jpeg());
     press('[data-crop-save]');
