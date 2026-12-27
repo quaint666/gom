@@ -122,7 +122,8 @@ class ContactsTest {
         screen.await("Request sent to @hoa_le.")
         // The empty one sent nothing.
         assertEquals(1, server.sent("POST /api/friends/requests").size)
-        screen.words("Share").performScrollTo().assertIsDisplayed()
+        // That it is offered, not where it stands: the keyboard of the field just typed in may still be coming up over it.
+        screen.words("Share").performScrollTo().assertExists()
         screen.onNode(hasText("Copy link") and hasClickAction()).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         screen.await("Copied")
     }
@@ -139,8 +140,11 @@ class ContactsTest {
         choose("Hoa")
         screen.await("Likes tea")
 
-        server.forget("GET /api/friends")
-        server.route("GET /api/friends", 200, FRIEND)
+        // Answered differently only from the accepting on: a socket that connects late asks for the list again before it.
+        server.onArrival("POST /api/friends/requests/hoa_le/accept") {
+            server.forget("GET /api/friends")
+            server.route("GET /api/friends", 200, FRIEND)
+        }
         choose("Accept")
 
         screen.await("You and Hoa are now friends")
@@ -179,8 +183,10 @@ class ContactsTest {
 
         choose("Hoa")
         screen.await("Likes tea")
-        server.forget("GET /api/friends")
-        server.route("GET /api/friends", 200, NONE)
+        server.onArrival("DELETE /api/friends/hoa_le") {
+            server.forget("GET /api/friends")
+            server.route("GET /api/friends", 200, NONE)
+        }
         choose("Unfriend")
         screen.await("Unfriend Hoa?")
         choose("Unfriend")

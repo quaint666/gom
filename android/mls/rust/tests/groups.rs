@@ -463,6 +463,76 @@ fn a_verified_persons_new_key_is_taken_into_the_group_and_nothing_is_sealed_to_i
     assert!(matches!(sealing_key(taken, carols), Err(MlsError::Blocked)));
 }
 
+// Requirement: E2E-44, E2E-82
+#[test]
+fn under_a_replaced_key_a_device_already_there_may_stay_and_no_other_may_come_in() {
+    let t = three();
+    let mut carols = everyone();
+    carols.people[1] = Person {
+        account_key: key(7),
+        earlier_keys: vec![key(account(BOB))],
+        ..person(BOB)
+    };
+    let now = changed(&t.list, |p| p[1].account_key = Some(key(7)));
+    let takes = |add: Vec<Vec<u8>>, remove: &[u32]| apply(t.carol.clone(), carols.clone(), list_commit(&t.alice, &now, remove, &add));
+
+    // Only the list changes: Bob's device is taken out by a later step.
+    assert!(takes(vec![], &[]).is_ok());
+    // A second device of his under the earlier key, and one with another key that takes the place and the id of the one there.
+    let second = new_package(device_under(BOB, 22, account(BOB))).unwrap().published;
+    assert!(refused(takes(vec![second], &[])));
+    let mut posing = device_under(BOB, 22, account(BOB));
+    posing.device_id = bob().device_id;
+    posing.certificate = certify(vec![account(BOB); 32], BOB.into(), posing.device_id.clone(), key(22)).unwrap();
+    let posing = new_package(posing).unwrap().published;
+    assert!(refused(takes(vec![posing], &[index_of(&t.alice, BOB)])));
+    // Under the new key one may.
+    let new = new_package(device_under(BOB, 22, 7)).unwrap().published;
+    assert!(takes(vec![new], &[]).is_ok());
+}
+
+// Requirement: E2E-81
+#[test]
+fn a_member_list_is_read_back_at_the_ends_of_what_its_numbers_hold_and_no_other_bytes_are() {
+    let ends = MemberList {
+        base: u32::MAX,
+        people: vec![entry(ALICE, 0), entry(BOB, u32::MAX)],
+    };
+    let written = encode_list(ends.clone()).unwrap();
+    assert_eq!(decode_list(written.clone()).unwrap(), ends);
+    // Whatever order they are given in.
+    let turned = changed(&ends, |p| p.reverse());
+    assert_eq!(encode_list(turned).unwrap(), written);
+    for cut in 0..written.len() {
+        assert!(refused(decode_list(written[..cut].to_vec())), "cut at {cut}");
+    }
+    let twice = changed(&ends, |p| p.push(entry(BOB, 1)));
+    assert!(encode_list(twice).is_err());
+    for id in [
+        "",
+        "bob",
+        "11111111-1111-4111-8111-11111111111",
+        "11111111-1111-4111-8111-1111111111111",
+        "1111111-11111-4111-8111-111111111111",
+        "AAAAAAAA-1111-4111-8111-111111111111",
+    ] {
+        assert!(encode_list(list_of(&[])).is_ok());
+        let named = MemberList {
+            base: 0,
+            people: vec![Listed {
+                user_id: id.into(),
+                account_key: None,
+                first: 1,
+            }],
+        };
+        assert!(encode_list(named).is_err(), "{id}");
+    }
+    for length in [0, 31, 33] {
+        let short = changed(&ends, |p| p[0].account_key = Some(vec![1; length]));
+        assert!(encode_list(short).is_err(), "{length}");
+    }
+}
+
 // Requirement: E2E-85
 #[test]
 fn nothing_is_sealed_while_someone_gone_is_listed() {
@@ -568,6 +638,23 @@ fn a_new_start_may_list_only_someone_listed_since_the_last_number_held() {
         let made = create(alice(), everyone(), Some(list)).unwrap();
         let info = group_info(alice(), made).unwrap();
         let joined = join(bob(), everyone(), info, 3, held(&held_then, Some((9, ALICE))));
+        assert_eq!(joined.is_ok(), taken, "first {first}");
+    }
+}
+
+// Requirement: E2E-89
+#[test]
+fn a_new_start_next_after_the_held_number_brings_nobody_new() {
+    // Held up to number 3, started again as number 4: no later step can have listed anyone, so Carol may not appear at 4.
+    let held_then = list_of(&[ALICE, BOB]);
+    for (first, taken) in [(4, false), (5, true)] {
+        let list = MemberList {
+            base: 3,
+            people: vec![entry(ALICE, 1), entry(BOB, 1), entry(CAROL, first)],
+        };
+        let made = create(alice(), everyone(), Some(list)).unwrap();
+        let info = group_info(alice(), made).unwrap();
+        let joined = join(bob(), everyone(), info, 3, held(&held_then, Some((4, ALICE))));
         assert_eq!(joined.is_ok(), taken, "first {first}");
     }
 }
@@ -719,6 +806,32 @@ fn a_members_step_that_does_more_than_add_remove_and_replace_the_list_is_refused
     );
     let bundle = group
         .commit_builder()
+        .add_proposal(Proposal::PreSharedKey(Box::new(PreSharedKeyProposal::new(secret))))
+        .load_psks(provider.storage())
+        .unwrap()
+        .build(provider.rand(), provider.crypto(), &signer(&alice()), |_| true)
+        .unwrap()
+        .stage_commit(&provider)
+        .unwrap();
+    assert!(refused(apply(t.bob, everyone(), bytes(bundle.commit()))));
+}
+
+// Requirement: E2E-45
+#[test]
+fn a_members_step_that_hides_more_beside_an_allowed_change_is_refused() {
+    let t = three();
+    let (provider, mut group) = raw(&t.alice);
+    let secret = PreSharedKeyId::resumption(
+        ResumptionPskUsage::Application,
+        group.group_id().clone(),
+        group.epoch(),
+        vec![7; 32],
+    );
+    // The list put back as it is, which a step may do, and beside it what a step may not.
+    let bundle = group
+        .commit_builder()
+        .propose_group_context_extensions(Extensions::from_vec(both(&t.list).unwrap()).unwrap())
+        .unwrap()
         .add_proposal(Proposal::PreSharedKey(Box::new(PreSharedKeyProposal::new(secret))))
         .load_psks(provider.storage())
         .unwrap()

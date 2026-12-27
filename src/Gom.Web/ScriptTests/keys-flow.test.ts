@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { beginReplaceKey, beginSetup, beginStartOver, checkKey, discard, keyState, restore, type KeyDeps } from '../Scripts/keys/flow.js';
-import { browser, on, server, set, user } from './keys-fake.js';
+import type { Result } from '../Scripts/api.js';
+import { beginReplaceKey, beginSetup, beginStartOver, checkKey, discard, keyState, restore, type KeyDeps, type KeyState } from '../Scripts/keys/flow.js';
+import { browser, no, ok, on, server, set, user } from './keys-fake.js';
 
 async function startOver(deps: KeyDeps) {
   const over = await beginStartOver(deps, user);
@@ -279,11 +280,121 @@ describe('the keys on a device', () => {
     expect(first.kept.get(user)!.identity.accountSecret).not.toEqual(mine.accountSecret);
   });
 
+  it('E2E-25: a setup not taken, made over keys that were set aside, leaves those still set aside once acknowledged', async () => {
+    const s = server();
+    const { first } = await set(s);
+    const mine = first.kept.get(user)!.identity;
+    s.forget();
+    expect(await keyState(first, user)).toBe('setup');
+    const setup = beginSetup(first, user);
+    s.goDown(true);
+    await setup.finish();
+    s.goDown(false);
+    await discard(first, user);
+    expect(first.kept.get(user)).toEqual({ userId: user, identity: mine, aside: true });
+  });
+
+  it('E2E-24: acknowledging a replacement that was not taken forgets its keys and keeps the device’s own', async () => {
+    const s = server();
+    const { first } = await set(s);
+    const mine = first.kept.get(user)!;
+    await first.store.save({ ...mine, next: { ...mine.identity, deviceId: 'made-to-replace' } });
+    await discard(first, user);
+    expect(first.kept.get(user)).toEqual(mine);
+  });
+
+  // no requirement: what a missing answer does
+  it('with a replacement’s answer lost and the server not reachable, nothing is decided and both sets stay', async () => {
+    const s = server();
+    const { first } = await set(s);
+    const mine = first.kept.get(user)!;
+    await first.store.save({ ...mine, next: { ...mine.identity, deviceId: 'made-to-replace' } });
+    s.goDown(true);
+    expect(await keyState(first, user)).toMatchObject({ ok: false, error: 'network' });
+    expect(first.kept.get(user)!.next).toBeDefined();
+    expect(first.kept.get(user)!.identity).toEqual(mine.identity);
+  });
+
   it('E2E-26: opening for one person wipes every other person\'s keys', async () => {
     const s = server();
     const { first } = await set(s);
     first.kept.set('someone-else', { userId: 'someone-else', identity: first.kept.get(user)!.identity });
     await keyState(first, user);
     expect([...first.kept.keys()]).toEqual([user]);
+  });
+});
+
+describe('how a device stands with what the server holds', () => {
+  it('E2E-25: keys set aside are used again once the server holds them again, and not before', async () => {
+    const s = server();
+    const { first } = await set(s);
+    const account = s.accountKey!;
+    s.tamper('another');
+    expect(await keyState(first, user)).toBe('enter');
+    expect(first.kept.get(user)).toMatchObject({ aside: true });
+    s.tamper(account);
+    expect(await keyState(first, user)).toBe('ready');
+    expect(first.kept.get(user)!.aside).toBeUndefined();
+  });
+
+  // This device's session was signed in anew, so it joins again: each answer to that, and what becomes of the keys here.
+  it.each<[string, Result<void>, KeyState, 'used' | 'aside' | 'gone']>([
+    ['taken', ok(undefined), 'ready', 'used'],
+    ['removed by the person meanwhile', no('device_removed'), 'enter', 'gone'],
+    ['the keys replaced meanwhile', no('keys_changed'), 'enter', 'aside'],
+    ['no answer', no('network', 0), no('network', 0), 'used'],
+    ['a server in trouble', no('server', 500), no('server', 500), 'used'],
+  ])('E2E-15, E2E-25: joining again, %s', async (_, answer, stands, keys) => {
+    const s = server();
+    const { first } = await set(s);
+    s.devices.clear();
+    const asked = { ...first, api: { ...s.api, joinDevice: async () => answer } };
+    expect(await keyState(asked, user)).toEqual(stands);
+    const kept = first.kept.get(user);
+    expect(kept === undefined ? 'gone' : kept.aside === true ? 'aside' : 'used').toBe(keys);
+  });
+
+  it('E2E-15: a removed device keeps nothing, though the server still names the same account key', async () => {
+    const s = server();
+    const { first } = await set(s);
+    for (const device of s.devices.values()) device.removed = true;
+    expect(await keyState(first, user)).toBe('enter');
+    expect(first.kept.size).toBe(0);
+  });
+
+  // no requirement: with no answer nothing is made, checked or changed, and the person is told of the connection
+  it('with no answer from the server says so, and shows no new key', async () => {
+    const s = server();
+    const { first, recoveryKey } = await set(s);
+    const before = structuredClone(first.kept.get(user));
+    s.goDown(true);
+    const none = { ok: false, error: 'network' };
+    expect(await keyState(first, user)).toMatchObject(none);
+    expect(await checkKey(first, user, recoveryKey)).toMatchObject(none);
+    expect(await beginStartOver(first, user)).toMatchObject(none);
+    expect(await beginReplaceKey(first, user)).toMatchObject(none);
+    expect(await restore(on(s), user, recoveryKey)).toMatchObject(none);
+    expect(first.kept.get(user)).toEqual(before);
+  });
+
+  it('E2E-17: what is typed that is no key is wrong, and one of a person with no backup is too', async () => {
+    const s = server();
+    const { first, recoveryKey } = await set(s);
+    expect(await checkKey(first, user, 'not a key')).toBe(false);
+    expect(await checkKey(first, user, recoveryKey)).toBe(true);
+    s.forget();
+    expect(await checkKey(first, user, recoveryKey)).toBe(false);
+    expect(await restore(first, user, recoveryKey)).toMatchObject({ ok: false, error: 'no_keys' });
+  });
+
+  it('E2E-17: a new recovery key is made only on a device that has the keys the server holds', async () => {
+    const s = server();
+    const { first } = await set(s);
+    expect(await beginReplaceKey(on(s), user)).toMatchObject({ ok: false, error: 'no_keys' });
+    // Its session is not joined to its keys, the account key still the same.
+    s.devices.clear();
+    expect(await beginReplaceKey(first, user)).toMatchObject({ ok: false, error: 'keys_changed' });
+    s.forget();
+    expect(await beginReplaceKey(first, user)).toMatchObject({ ok: false, error: 'no_keys' });
   });
 });

@@ -65,4 +65,27 @@ class ReadableWordsTest {
         assertEquals(Readable.NO, words().judge("g"))
         assertEquals(Readable.NO, words().judge("s"))
     }
+
+    // Requirement: E2E-107
+    @Test
+    fun only_a_send_into_a_group_with_encryption_on_from_a_phone_with_keys_makes_the_keys() {
+        val of = words().let { rows::get }
+        fun begins(id: String, encryption: Boolean = true, holds: Boolean = true) = beginsKeys(of(id), encryption) { holds }
+
+        assertEquals(true, begins("g"))
+        assertEquals(false, begins("x"))
+        assertEquals(false, begins("d"))
+        assertEquals(false, begins("a"))
+        assertEquals(false, begins("g", encryption = false))
+        assertEquals(false, begins("g", holds = false))
+    }
+
+    // Requirement: E2E-107
+    @Test
+    fun the_send_that_makes_a_groups_keys_goes_sealed_and_what_cannot_be_judged_still_waits() {
+        assertEquals(Readable.NO, Readable.YES.orSealedBy { true })
+        assertEquals(Readable.YES, Readable.YES.orSealedBy { false })
+        assertEquals(Readable.NO, Readable.NO.orSealedBy { false })
+        assertEquals(Readable.UNKNOWN, Readable.UNKNOWN.orSealedBy { true })
+    }
 }

@@ -62,6 +62,15 @@ describe('earlier keys in a group', () => {
     expect(await bodies(c)).toEqual([CANNOT, CANNOT, 'mời Chi']);
   });
 
+  it('E2E-83: letting someone in while this device is already catching up lists them all the same', async () => {
+    const { group, a, page } = await two();
+    await page(CAROL);
+    const going = a.session.sync(CHAT);
+    await a.session.sync(CHAT, [CAROL]);
+    await going;
+    expect(group.chat!.people).toContain(CAROL);
+  });
+
   it('E2E-83: someone waiting to be let in is handed no key, whatever the server says they lack', async () => {
     const { group, a, page } = await two();
     await page(CAROL);

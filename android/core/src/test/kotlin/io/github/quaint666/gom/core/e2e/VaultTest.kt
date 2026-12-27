@@ -41,6 +41,33 @@ class VaultTest {
         assertEquals(false, merge(marked, Pin("key", mark = 2)).verified)
     }
 
+    // The same cases as the web's (e2e-shared.test.ts): each changes one thing of the one before it.
+    // Requirement: E2E-60
+    @Test
+    fun of_two_copies_the_one_with_more_marks_is_kept_and_of_equal_ones_the_one_that_saw_the_other_replaced() {
+        fun kept(mine: Pin, row: Pin) = merge(mine, row).run { Triple(key, verified, mark) }
+
+        assertEquals(Triple("now", false, 2), kept(Pin("now", verified = true, mark = 1), Pin("now", mark = 2)))
+        assertEquals(Triple("now", true, 2), kept(Pin("now", verified = true, mark = 2), Pin("now", mark = 1)))
+        assertEquals(Triple("now", true, 1), kept(Pin("now", verified = true, mark = 1), Pin("now", mark = 1)))
+        assertEquals("now", merge(Pin("old", mark = 1), Pin("now", mark = 1, earlier = listOf("old"))).key)
+        assertEquals("old", merge(Pin("old", mark = 2), Pin("now", mark = 1, earlier = listOf("old"))).key)
+        assertEquals("now", merge(Pin("now", mark = 1), Pin("next", mark = 1)).key)
+    }
+
+    // Requirement: E2E-60
+    @Test
+    fun merging_forgets_no_key_and_the_same_row_twice_changes_nothing() {
+        val row = Pin("now", mark = 1, earlier = listOf("old"), chat = "c")
+        val both = merge(Pin("next", mark = 2, earlier = listOf("now")), row)
+
+        assertEquals("next", both.key)
+        assertEquals(setOf("now", "old"), both.earlier.toSet())
+        assertEquals("c", both.chat)
+        assertEquals(both, merge(both, row))
+        assertEquals(row, merge(null, row))
+    }
+
     // Requirement: E2E-57
     @Test
     fun both_sides_read_the_number_the_web_shows() {
