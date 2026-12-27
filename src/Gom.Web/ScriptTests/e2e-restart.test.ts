@@ -164,6 +164,15 @@ describe('a group’s keys a device cannot follow', () => {
     expect(server.steps).toHaveLength(taken);
   });
 
+  it('E2E-89: keys still at their first number can be started again, and the numbers carry on from it', async () => {
+    const group = new Group();
+    const a = await group.device(group.person(ALICE));
+    await ready(a);
+    expect(group.chat!.number).toBe(1);
+    await a.restart();
+    expect(group.chat!.number).toBe(2);
+  });
+
   it('E2E-89: a chat that has no keys yet has none to start again', async () => {
     const group = new Group();
     const a = await group.device(group.person(ALICE));
