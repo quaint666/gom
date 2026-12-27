@@ -262,33 +262,39 @@ fun ChatInfo(gom: Gom, me: Me, chat: Conversation, shown: OpenThread, news: Int,
                             }
                             if (!edits) OwnRequests(api, chat.id, news, done, sending.busy) { user -> takeBack(user) }
                             for (member in members.orEmpty().take(FIRST_MEMBERS)) row(member)
-                            SettingsRow(words.chat.seeAllMembers, words.common.members(chat.memberCount)) { view = MEMBERS }
+                            NavGroup {
+                                NavRow(NavIcons.members, words.chat.seeAllMembers, words.common.members(chat.memberCount)) { view = MEMBERS }
+                            }
                         } else {
                             chat.peerGomId?.let { Hint("@$it", centred = true) }
-                            val friend = chat.peerGomId
-                            if (chat.kind == "direct" && chat.peerId != null && friend != null) {
-                                SettingsRow(words.chat.groupWith(name)) { newGroup(friend) }
-                            }
                         }
-                        safety.now?.let { shown ->
-                            SettingsRow(words.safety.title, if (shown.verified) words.safety.verified else null) { view = SAFETY }
+                        RoundActions {
+                            RoundAction(ActionIcons.search, words.chat.searchMessages) { search() }
+                            if (chat.isMuted(now)) RoundAction(ActionIcons.bellOff, words.common.unmute) { change({ answered(actions.unmute(chat.id)) }) }
+                            else RoundAction(ActionIcons.bell, words.common.mute) { open(MUTE) }
+                            if (!chat.announcements) RoundAction(ActionIcons.look, words.chat.look) { open(LOOK) }
                         }
-                        if (theirs.people.isNotEmpty()) SettingsRow(words.safety.title) { view = SAFETY }
-                        if (chat.isMuted(now)) SettingsRow(words.common.unmute) { change({ answered(actions.unmute(chat.id)) }) }
-                        else SettingsRow(words.common.mute) { open(MUTE) }
-                        SettingsRow(words.chat.searchMessages) { search() }
-                        if (!chat.announcements) SettingsRow(words.chat.look) { open(LOOK) }
                         PinRows(shown.pins, me.id, now, ::show)
-                        SettingsRow(words.chat.mediaRow) { view = MEDIA }
-                        if (!chat.announcements) {
-                            SettingsRow(words.chat.disappear, lasts(chat.disappearSeconds)) { view = DISAPPEAR }
+                        NavGroup {
+                            val friend = chat.peerGomId
+                            if (!chat.group && chat.kind == "direct" && chat.peerId != null && friend != null) {
+                                NavRow(NavIcons.groupWith, words.chat.groupWith(name)) { newGroup(friend) }
+                            }
+                            safety.now?.let { shown ->
+                                NavRow(NavIcons.safety, words.safety.title, value = if (shown.verified) words.safety.verified else null) { view = SAFETY }
+                            }
+                            if (theirs.people.isNotEmpty()) NavRow(NavIcons.safety, words.safety.title) { view = SAFETY }
+                            NavRow(NavIcons.media, words.chat.mediaRow) { view = MEDIA }
+                            if (!chat.announcements) {
+                                NavRow(NavIcons.disappear, words.chat.disappear, value = lasts(chat.disappearSeconds)) { view = DISAPPEAR }
+                            }
+                            if (edits) {
+                                NavRow(NavIcons.manage, words.chat.manageGroup, value = waiting.size.takeIf { it > 0 }?.let(words.chat::waitingCount)) { view = MANAGE }
+                            }
+                            if (chat.group) NavRow(NavIcons.report, words.common.report) { report(name) }
+                            if (chat.group) NavRow(NavIcons.leave, words.common.leaveGroup, danger = true) { open(LEAVE) }
+                            if (chat.kind == "direct" && chat.peerId != null) NavRow(NavIcons.block, words.common.block, danger = true) { open(BLOCK) }
                         }
-                        if (edits) {
-                            SettingsRow(words.chat.manageGroup, waiting.size.takeIf { it > 0 }?.let(words.chat::waitingCount)) { view = MANAGE }
-                        }
-                        if (chat.group) Choice(words.common.report) { report(name) }
-                        if (chat.group) Choice(words.common.leaveGroup, danger = Colours.errText) { open(LEAVE) }
-                        if (chat.kind == "direct" && chat.peerId != null) Choice(words.common.block, danger = Colours.errText) { open(BLOCK) }
                     }
                 }
             }
