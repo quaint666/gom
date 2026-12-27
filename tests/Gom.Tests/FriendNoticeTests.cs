@@ -290,4 +290,33 @@ public class FriendNoticeTests(CallFixture app) : IClassFixture<CallFixture>
 
         Assert.True(await Gets(other, "friends"));
     }
+
+    [Fact]
+    [Trait("Requirement", "CON-12")]
+    public async Task The_owner_s_open_app_is_told_of_the_friend_an_approval_makes()
+    {
+        var (_, owner) = await app.Owner();
+        using (var open = await app.Call(HttpMethod.Put, "/api/sign-up-open", new { open = true }, owner)) Assert.Equal(HttpStatusCode.NoContent, open.StatusCode);
+        var id = "r" + Guid.NewGuid().ToString("N")[..12];
+        app.Clock.Advance(TimeSpan.FromDays(1));
+        using (var asked = await app.Call(HttpMethod.Post, "/api/sign-up", new { gomId = id, password = AppFixture.Password, displayName = "Bi", note = "Bi", acceptTerms = true, acceptTransfer = true, termsVersion = Gom.Web.Auth.Terms.Version }))
+            Assert.Equal(HttpStatusCode.OK, asked.StatusCode);
+        using var ws = await Connect(owner);
+
+        using (var approved = await app.Call(HttpMethod.Post, $"/api/join-requests/{id}/approve", cookie: owner)) Assert.Equal(HttpStatusCode.NoContent, approved.StatusCode);
+
+        Assert.True(await Gets(ws, "friends"));
+    }
+
+    [Fact]
+    [Trait("Requirement", "CON-12")]
+    public async Task The_inviter_s_open_app_is_told_of_the_friend_who_joins_by_their_link()
+    {
+        var (_, owner) = await app.Owner();
+        using var ws = await Connect(owner);
+
+        await app.Member();   // joins by an invite of the owner's
+
+        Assert.True(await Gets(ws, "friends"));
+    }
 }
