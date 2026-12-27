@@ -712,7 +712,7 @@ private fun Messages(rows: List<ThreadRow>, context: RowsContext, chat: Conversa
     if (mention != null && placed && inView) SideEffect(mentionSeen)
 
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize().testTag(THREAD), state = list, reverseLayout = true,
+        LazyColumn(Modifier.fillMaxSize().testTag(THREAD).anyPressClosesKeyboard(), state = list, reverseLayout = true,
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = TYPING_ROOM), verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.Top)) {
             items(shown, key = { it.key }, contentType = { it::class }) { ThreadRowView(it, context) }
             if (hasOlder) item(key = "older") {

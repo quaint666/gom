@@ -2,6 +2,7 @@ package io.github.quaint666.gom.core.screens
 
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -102,7 +103,7 @@ fun GomScreens(gom: Gom, browse: (Uri) -> Unit, update: () -> Unit, link: DoorLi
 
     CompositionLocalProvider(LocalAppearance provides appearance, LocalBrowse provides browse) { GomLook(appearance.language, appearance.palette, appearance.shade) {
         val words = LocalWords.current
-        WithCallBar(gom.calls) { UpdateGate(tooOld, update = {
+        Box(Modifier.emptyPressClosesKeyboard(), propagateMinConstraints = true) { WithCallBar(gom.calls) { UpdateGate(tooOld, update = {
             UpdateScreen(words, appearance.palette, gom.account::signOutResult, onSignedOut = ::signedOut, update)
         }) {
             val open = page
@@ -209,7 +210,7 @@ fun GomScreens(gom: Gom, browse: (Uri) -> Unit, update: () -> Unit, link: DoorLi
                     }
                 }
             }
-        } }
+        } } }
     } }
 }
 

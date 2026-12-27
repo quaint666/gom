@@ -1,6 +1,11 @@
 package io.github.quaint666.gom.core.screens
 
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
@@ -112,6 +117,23 @@ class ConversationTest {
         sockets.take().close(1012, "restarting")
 
         screen.await("fetched later")
+    }
+
+    // Requirement: UX-20
+    @Test
+    fun a_press_on_a_message_closes_the_keyboard_and_a_drag_does_not() {
+        server.route(MESSAGES, 200, history(message(1, "first words"), message(2, "second words")))
+        open(last = 2)
+        screen.await("second words")
+        val field = screen.onNode(hasSetTextAction())
+        field.performClick()
+        field.assertIsFocused()
+
+        screen.onNodeWithTag(THREAD).performTouchInput { swipeDown() }
+        field.assertIsFocused()
+
+        screen.onNode(hasText("first words")).performClick()
+        field.assertIsNotFocused()
     }
 
     // Requirement: MSG-55
