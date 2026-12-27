@@ -644,6 +644,23 @@ fn a_new_start_may_list_only_someone_listed_since_the_last_number_held() {
 
 // Requirement: E2E-89
 #[test]
+fn a_new_start_next_after_the_held_number_brings_nobody_new() {
+    // Held up to number 3, started again as number 4: no later step can have listed anyone, so Carol may not appear at 4.
+    let held_then = list_of(&[ALICE, BOB]);
+    for (first, taken) in [(4, false), (5, true)] {
+        let list = MemberList {
+            base: 3,
+            people: vec![entry(ALICE, 1), entry(BOB, 1), entry(CAROL, first)],
+        };
+        let made = create(alice(), everyone(), Some(list)).unwrap();
+        let info = group_info(alice(), made).unwrap();
+        let joined = join(bob(), everyone(), info, 3, held(&held_then, Some((4, ALICE))));
+        assert_eq!(joined.is_ok(), taken, "first {first}");
+    }
+}
+
+// Requirement: E2E-89
+#[test]
 fn a_welcome_taken_in_place_of_held_keys_is_judged_by_them() {
     let t = three();
     let package = new_package(dan()).unwrap();

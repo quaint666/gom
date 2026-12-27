@@ -340,6 +340,13 @@ describe('the rules on steps the library does not make', () => {
     expect(() => judged.offered(view(list, [leaf(ALICE), leaf(CAROL)]))).toThrow();
   });
 
+  it('E2E-89: a new start next after the held number brings nobody new', () => {
+    const offered = (first: number): View => view({ base: 3, people: new Map([entry(ALICE), entry(BOB), entry(CAROL, first)]) }, [leaf(ALICE), leaf(BOB)]);
+    const judged = inPlaceOf(rules, { extensions: context(members(ALICE, BOB)), number: 3 }, { number: 4, by: ALICE }, true);
+    expect(() => judged.offered(offered(4))).toThrow();
+    expect(() => judged.offered(offered(5))).not.toThrow();
+  });
+
   it('E2E-44: a device offered under an earlier account key is taken where it was already there', () => {
     const list = members(ALICE, BOB);
     const replaced = group({ keys: known.keys, earlier: (id) => (id === BOB ? [keyOf(DAN)] : []) });
