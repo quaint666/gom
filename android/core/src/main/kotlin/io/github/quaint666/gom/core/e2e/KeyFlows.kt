@@ -36,6 +36,8 @@ sealed interface KeyDone {
 
 /** A new recovery key with the keys it will open, sent only once the person says they saved it. In memory only (E2E-114). */
 class NewKey(val recoveryKey: String, val identity: Identity) {
+    /** When it was made: part of the name a password manager saves it under (E2E-3). */
+    val made: Long = System.currentTimeMillis()
     /** What is sent, made at the first try: the server takes the same bytes again as the same setup (a lost answer). */
     internal var body: JSONObject? = null
 }

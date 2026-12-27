@@ -87,7 +87,7 @@ internal fun EncryptionPart(gom: Gom, me: Me, back: () -> Unit) {
             return@SettingsPage
         }
         if (changing != null && screens.changePassword.isNotEmpty()) {
-            NewKeyContent(changing, busy, failure) {
+            NewKeyContent(changing, words.keyName(me.gomId, screens.changingMade), busy, failure) {
                 act {
                     when (val done = withKeys(KeyDone.Failed(Failure("unknown"))) { flows.replaceKey(me.id, changing, screens.changePassword) }) {
                         KeyDone.Done -> {
@@ -161,7 +161,10 @@ internal fun EncryptionPart(gom: Gom, me: Me, back: () -> Unit) {
                 failure = null
                 status = null
                 screens.changePassword = entered
-                if (screens.changing == null) screens.changing = newRecoveryKey()
+                if (screens.changing == null) {
+                    screens.changing = newRecoveryKey()
+                    screens.changingMade = System.currentTimeMillis()
+                }
                 password.clearText()
             }
             SecretField(words.keys.password, password, ::change)
