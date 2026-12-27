@@ -91,6 +91,23 @@ class ChatInfoTest {
         return server.sent(request).first()
     }
 
+    // Requirement: UX-21
+    @Test
+    fun a_groups_members_are_there_in_the_first_frame_of_its_information() {
+        val members = "GET /api/conversations/c/members"
+        server.route(members, 200, """[{"id":"u2","displayName":"Hoa","avatar":null,"isMe":false,"role":"member","isFriend":false,""" +
+            """"gomId":null,"request":"none"}]""")
+        open(chat("c", "Family", "group") { put("role", "member").put("memberCount", 2).put("lastSeq", 1).put("lastReadSeq", 1).last(said("the last one")) })
+        requested(members)
+        screen.waitForIdle()
+
+        screen.mainClock.autoAdvance = false
+        screen.onNode(hasContentDescription("Conversation info") and hasClickAction()).performClick()
+        screen.mainClock.advanceTimeByFrame()
+
+        screen.onNode(hasText("Hoa", substring = true)).assertExists()
+    }
+
     // Requirement: MSG-58
     @Test
     fun the_information_offers_the_search_of_the_chat() {

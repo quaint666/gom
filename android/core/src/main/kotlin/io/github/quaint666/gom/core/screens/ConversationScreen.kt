@@ -274,6 +274,9 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
             open.loadReads()
             open.loadPins()
             if (chat.group) open.loadMembers()
+            // For the chat's information, so that its rows are there when it opens.
+            open.safety(gom, chat).load()
+            open.theirs(gom, chat).load()
         }
     }
     LaunchedEffect(state.messages) { if (state.messages != null) reached = open.thread.from }

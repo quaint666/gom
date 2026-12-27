@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -20,9 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -60,18 +57,8 @@ fun SearchBox(typed: TextFieldState, label: String = LocalWords.current.common.s
 @Composable
 fun UnreadFilter(unread: Boolean, choose: (Boolean) -> Unit) {
     val words = LocalWords.current
-    val look = LocalLook.current
-    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp).clip(RoundedCornerShape(10.dp)).background(look.colour(look.pair.tint)).padding(3.dp)
-        .selectableGroup()) {
-        for ((value, label) in listOf(false to words.chat.allChats, true to words.chat.unreadChats)) {
-            val chosen = value == unread
-            Box(
-                Modifier.weight(1f).heightIn(min = 40.dp).clip(RoundedCornerShape(8.dp))
-                    .background(if (chosen) look.colour(look.pair.surface) else Color.Transparent)
-                    .selectable(selected = chosen, role = Role.RadioButton) { choose(value) },
-                contentAlignment = Alignment.Center,
-            ) { BasicText(label, style = style(if (chosen) look.pair.text else look.pair.tintText, 14, FontWeight.SemiBold, TextAlign.Center)) }
-        }
+    Box(Modifier.padding(horizontal = 12.dp)) {
+        Segments(listOf(false to words.chat.allChats, true to words.chat.unreadChats), unread, choose)
     }
 }
 

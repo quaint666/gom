@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -45,9 +46,10 @@ fun Sheet(title: String, close: () -> Unit, content: @Composable ColumnScope.() 
     val look = LocalLook.current
     BackHandler { close() }
     Box(Modifier.fillMaxSize()) {
-        // The shade: a press on it closes; TalkBack has the Close button.
+        // The shade: a press on it closes, and TalkBack finds it by its name.
         Box(Modifier.fillMaxSize().background(look.colour(Colours.scrim))
-            .clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = words.common.close, onClick = close))
+            .clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = words.common.close, onClick = close)
+            .semantics { contentDescription = words.common.close })
         Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
                 .background(look.colour(look.pair.surface)).clickable(remember { MutableInteractionSource() }, indication = null) {}

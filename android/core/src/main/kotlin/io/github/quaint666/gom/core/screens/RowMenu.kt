@@ -16,7 +16,7 @@ import java.time.ZoneId
 class Act(val hides: Boolean = false, val forgets: Boolean = false, val ask: (ChatActions) -> io.github.quaint666.gom.core.Failure?)
 
 /** What the menu shows: its choices, or one of the questions it asks first. */
-private enum class Shows { CHOICES, MUTE, CLEAR, LEAVE, BLOCK }
+private enum class Shows { CHOICES, LOOK, MUTE, CLEAR, LEAVE, BLOCK }
 
 /** The lengths a chat can be muted for, as the menu and the chat's information offer them (NOT-6). */
 @Composable
@@ -34,9 +34,14 @@ internal fun muteLengths(): List<Pair<MuteFor, String>> {
 fun RowMenu(chat: Conversation, pins: List<String>, now: Long, zone: ZoneId, act: (Act) -> Unit, newGroup: (String) -> Unit, close: () -> Unit) {
     val words = LocalWords.current
     var shows by remember { mutableStateOf(Shows.CHOICES) }
+    if (shows == Shows.LOOK) {
+        LookSheet(chat, null, false, close) { own, palette, pattern -> act(Act { it.look(chat.id, own, palette, pattern) }) }
+        return
+    }
     Sheet(words.chat.optionsFor(chat.title ?: words.chat.announcements), close) {
         when (shows) {
-            Shows.CHOICES -> Choices(chat, pins, act, newGroup, close) { shows = it }
+            Shows.LOOK -> Unit
+            Shows.CHOICES -> Choices(chat, pins, act, newGroup) { shows = it }
             Shows.MUTE -> {
                 for ((length, label) in muteLengths()) Choice(label) { act(Act { it.mute(chat.id, length.until(now, zone)) }) }
                 Choice(words.common.cancel, close)
@@ -62,7 +67,7 @@ fun RowMenu(chat: Conversation, pins: List<String>, now: Long, zone: ZoneId, act
 }
 
 @Composable
-private fun ColumnScope.Choices(chat: Conversation, pins: List<String>, act: (Act) -> Unit, newGroup: (String) -> Unit, close: () -> Unit,
+private fun ColumnScope.Choices(chat: Conversation, pins: List<String>, act: (Act) -> Unit, newGroup: (String) -> Unit,
     ask: (Shows) -> Unit) {
     val words = LocalWords.current
     val said = words.chat
@@ -83,6 +88,7 @@ private fun ColumnScope.Choices(chat: Conversation, pins: List<String>, act: (Ac
     // The announcements are the same for everyone: not hidden, cleared or left.
     if (!chat.announcements) {
         Divider()
+        Choice(words.chat.look, ICON_PALETTE) { ask(Shows.LOOK) }
         Choice(if (chat.wordsHidden) said.showWords else said.hideWords, if (chat.wordsHidden) ICON_UNLOCK else ICON_LOCK) { act(Act { it.hideWords(chat.id, !chat.wordsHidden) }) }
         if (chat.hidden) Choice(said.unhide, ICON_EYE) { act(Act { it.hide(chat.id, false) }) }
         else Choice(said.hide, ICON_EYE_OFF) { act(Act(hides = true) { it.hide(chat.id, true) }) }
@@ -91,6 +97,4 @@ private fun ColumnScope.Choices(chat: Conversation, pins: List<String>, act: (Ac
         if (chat.group) Choice(words.common.leaveGroup, ICON_SIGN_OUT, Colours.errText) { ask(Shows.LEAVE) }
         Choice(said.clear, ICON_TRASH, Colours.errText) { ask(Shows.CLEAR) }
     }
-    Divider()
-    Choice(words.common.close, close)
 }

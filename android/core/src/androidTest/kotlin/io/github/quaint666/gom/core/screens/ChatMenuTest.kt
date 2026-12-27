@@ -83,7 +83,9 @@ class ChatMenuTest {
         hold("Lan")
 
         screen.words("Pin conversation").assertIsDisplayed()
-        choose("Close")
+        screen.words("Colour and background").assertExists()
+        // The shade, as TalkBack presses it: the menu itself spells out no "Close".
+        screen.onNodeWithContentDescription("Close").performSemanticsAction(SemanticsActions.OnClick)
         screen.words("Pin conversation").assertDoesNotExist()
     }
 

@@ -1,5 +1,6 @@
 package io.github.quaint666.gom.core.screens
 
+import io.github.quaint666.gom.core.Conversation
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -46,6 +47,11 @@ class OpenThread(private val gom: Gom, val chat: String, me: String, was: Reads 
     var sought by mutableStateOf<String?>(null)
     /** The search was asked for from the chat's information (MSG-58). */
     var seeking by mutableStateOf(false)
+
+    private var safetyPart: SafetyPart? = null
+    private var memberSafety: MemberSafety? = null
+    internal fun safety(gom: Gom, chat: Conversation) = safetyPart ?: SafetyPart(gom, chat).also { safetyPart = it }
+    internal fun theirs(gom: Gom, chat: Conversation) = memberSafety ?: MemberSafety(gom, chat).also { memberSafety = it }
 
     init {
         thread.listen { state = it }

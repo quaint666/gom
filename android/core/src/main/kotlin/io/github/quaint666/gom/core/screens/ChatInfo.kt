@@ -105,14 +105,15 @@ fun ChatInfo(gom: Gom, me: Me, chat: Conversation, shown: OpenThread, news: Int,
     val limits = remember(gom) { gom.client.kept()?.limits.orEmpty() }
     var view by rememberSaveable(chat.id) { mutableStateOf<String?>(null) }
     var dialog by rememberSaveable(chat.id) { mutableStateOf<String?>(null) }
-    var members by remember(chat.id) { mutableStateOf<List<Member>?>(null) }
+    var members by remember(chat.id) { mutableStateOf(shown.members.takeIf { it.isNotEmpty() }) }
     var waiting by remember(chat.id) { mutableStateOf(emptyList<Waiting>()) }
     var banned by remember(chat.id) { mutableStateOf(emptyList<Banned>()) }
     var done by remember(chat.id) { mutableIntStateOf(0) }
     var asked by rememberSaveable(chat.id) { mutableStateOf(false) }
     val sending = rememberSending()
-    val safety = remember(chat.id) { SafetyPart(gom, chat) }
-    val theirs = remember(chat.id) { MemberSafety(gom, chat) }
+    // Kept with the open chat, so that they are still there the next time this is opened.
+    val safety = remember(shown) { shown.safety(gom, chat) }
+    val theirs = remember(shown) { shown.theirs(gom, chat) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(chat.id, news) {
         withContext(Dispatchers.IO) {

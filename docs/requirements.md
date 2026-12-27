@@ -269,6 +269,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - UX-18  A dialog or call screen MUST keep the keyboard inside it. (H 2026-12-18)
 - UX-19  [on: web, android] Every button that is only an icon MUST be named for a screen reader. (H 2026-12-18)
 - UX-20  [on: android] With the keyboard up, a press on the messages or on an empty part of a screen MUST close it; a drag MUST NOT. (H 2026-12-27)
+- UX-21  [on: android] What the app already has MUST be on a screen when it opens; an answer from the server MUST only update it in place. (H 2026-12-27)
 
 ## NOT — Notifications
 
