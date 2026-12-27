@@ -31,4 +31,5 @@ See `README.md`. `dotnet test` needs `ConnectionStrings__Default` pointing at a 
 - `docs/decisions.md`: what was decided, and why.
 - `docs/next-session.md`: where things stand and what comes next.
 - `docs/repo-review.md`: the prompt for a whole-repository review.
+- `docs/test-audit.md`: the prompt for trying to break the code through its tests.
 - `design/`: the mockups (images and HTML sources) and `design-notes.md`, the look and the product rules the screens assume.

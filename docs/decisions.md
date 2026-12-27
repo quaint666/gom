@@ -646,3 +646,4 @@ One line each: the decision, then the reason.
 - 2026-12-27: in an encrypted group the native app follows, joins, lets in and hands keys on, but makes no group's first keys until it can show whom they are for (E2E-81); its words are `strings/groups.ts`, read by the generator as `groupKeys`.
 - 2026-12-27: the native app sends videos, voice messages and files into encrypted chats, one-to-one and group, which ends "pictures only" above; unlike the web it seals a file chunk by chunk from disk, as a phone cannot hold a video twice in memory.
 - 2026-12-27: the native app makes a group's first keys from the first words, sticker or file sent from a phone with the keys.
+- 2026-12-27 (H): before the release the whole repository gets a test audit (`docs/test-audit.md`): tests are written against the requirements to break the code, and each code file gets a verdict.
