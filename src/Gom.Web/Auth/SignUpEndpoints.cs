@@ -183,6 +183,8 @@ public static class SignUpEndpoints
         await Chat.Announcements.JoinAsync(db, user, clock, ct);
         var added = request?.Group is { } group ? await Social.GroupAdmission.AdmitFromOwnerAsync(db, group, owner, user, now, chat.Value.MaxGroupMembers, ct) : null;
         await tx.CommitAsync(ct);
+        // The owner's open pages and apps show the new friend without being opened again (CON-12).
+        live.FriendsChanged([owner, user]);
         if (added is not null)
         {
             live.ConversationsChanged(await db.Members.Where(m => m.ConversationId == added.ConversationId).Select(m => m.UserId).ToListAsync(ct));
