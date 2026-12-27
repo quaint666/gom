@@ -137,7 +137,8 @@ class OpenedWords(private val e2e: E2e?, private val me: String, private val cha
             if (quote == null || quoted == null) read else read.copy(reply = when (val content = known(quoted)?.content) {
                 is Content.Words -> quote.copy(snippet = cut(content.text, chars))
                 is Content.Sticker -> quote.copy(snippet = "", sticker = true)
-                null -> quote.copy(snippet = cannot)
+                // Not opened yet says nothing; only one that was tried and did not open says so.
+                null -> quote.copy(snippet = if (quoted in looked) cannot else "")
             })
         }
         waiting = unopened
