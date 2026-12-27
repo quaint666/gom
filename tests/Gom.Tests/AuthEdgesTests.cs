@@ -90,9 +90,10 @@ public class AuthEdgesTests(AppFixture app) : IClassFixture<AppFixture>
         var token = await ResetLink(user.GomId, await OwnerNow());
 
         app.Clock.Advance(TimeSpan.FromHours(24) + TimeSpan.FromSeconds(seconds));
+        using var opened = await app.Call(Get, $"/api/reset#{token}");   // what the page asks before it shows the form
         using var r = await app.Call(Post, $"/api/reset#{token}", new { password = NewPassword });
 
-        Assert.Equal(expected, r.StatusCode);
+        Assert.Equal((expected, expected), (opened.StatusCode, r.StatusCode));
     }
 
     [Theory]
@@ -105,9 +106,10 @@ public class AuthEdgesTests(AppFixture app) : IClassFixture<AppFixture>
         var (_, token) = await Invite(new { days = 7, uses = 10 }, await OwnerNow());
 
         app.Clock.Advance(TimeSpan.FromDays(7) + TimeSpan.FromSeconds(seconds));
+        using var opened = await app.Call(Get, $"/api/join#{token}");
         using var r = await Join(token, "edge_" + (seconds + 1));
 
-        Assert.Equal(expected, r.StatusCode);
+        Assert.Equal((expected, expected), (opened.StatusCode, r.StatusCode));
     }
 
     // ---- two things at the same moment
@@ -282,15 +284,20 @@ public class AuthEdgesTests(AppFixture app) : IClassFixture<AppFixture>
     [InlineData(null, null)]
     public void A_backup_code_is_read_however_it_is_written_down(string? typed, string? read) => Assert.Equal(read, BackupCode.Read(typed));
 
+    // RFC 6238, appendix B: the SHA-1 key "12345678901234567890" at second 1111111111 gives 14050471, so six digits are 050471.
+    // Each of these is that number written some other way: none of them is the code.
     [Theory]
     [Trait("Requirement", "ACC-11")]
-    [InlineData("１１１１１１")]   // digits, but not a phone's
-    [InlineData("-11111")]
-    [InlineData("+11111")]
-    [InlineData("1111111")]
-    [InlineData("11111")]
-    [InlineData("11111\0")]
-    [InlineData("      ")]
-    public void A_code_that_is_not_six_digits_is_no_code(string typed) =>
-        Assert.Null(Totp.Match("12345678901234567890"u8.ToArray(), typed, DateTimeOffset.FromUnixTimeSeconds(1_111_111_111), 0));
+    [InlineData("050471", true)]
+    [InlineData("050 471", true)]   // as some apps show it
+    [InlineData("50471", false)]   // the leading zero left out
+    [InlineData("0050471", false)]
+    [InlineData("+50471", false)]
+    [InlineData("-050471", false)]
+    [InlineData("050471\0", false)]
+    [InlineData("０５０４７１", false)]   // wide digits
+    [InlineData("", false)]
+    [InlineData("      ", false)]
+    public void Only_the_six_digits_are_the_code(string typed, bool taken) =>
+        Assert.Equal(taken, Totp.Match("12345678901234567890"u8.ToArray(), typed, DateTimeOffset.FromUnixTimeSeconds(1_111_111_111), 0) is not null);
 }
