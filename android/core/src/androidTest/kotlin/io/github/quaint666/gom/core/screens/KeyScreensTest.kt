@@ -139,7 +139,7 @@ class KeyScreensTest {
     }
 
     /** A password manager that answers as it is told and remembers what it was given. */
-    private class Manager(var saves: Saved = Saved.Yes, var gives: Taken = Taken.None) : PasswordManager {
+    private class Manager(var saves: Saved = Saved.Yes, var gives: TakenKey = TakenKey.None) : PasswordManager {
         val saved = mutableListOf<Pair<String, String>>()
         override suspend fun save(activity: Activity, name: String, key: String): Saved {
             saved += name to key
@@ -196,7 +196,7 @@ class KeyScreensTest {
     @Test
     fun an_account_password_taken_from_the_password_manager_is_said_to_be_wrong_and_is_not_sent() {
         serverHolds(PhoneDeviceCrypto.publicKey(accountSecret))
-        gate(Manager(gives = Taken.Key("correct horse battery")))
+        gate(Manager(gives = TakenKey.Key("correct horse battery")))
         screen.await("Enter your recovery key")
 
         screen.tap("Get the key from your password manager")

@@ -24,17 +24,17 @@ import java.util.Locale
 internal enum class Saved { Yes, No, NoManager }
 
 /** What asking for a saved recovery key gave. No `toString`, so the key cannot reach a log by way of it. */
-internal sealed interface Taken {
-    class Key(val key: String) : Taken
-    data object Cancelled : Taken
-    data object None : Taken
-    data object NoManager : Taken
+internal sealed interface TakenKey {
+    class Key(val key: String) : TakenKey
+    data object Cancelled : TakenKey
+    data object None : TakenKey
+    data object NoManager : TakenKey
 }
 
 /** Android's password manager, for the recovery key only (E2E-3). Nothing here is sent to Gom, and nothing is logged. */
 internal interface PasswordManager {
     suspend fun save(activity: Activity, name: String, key: String): Saved
-    suspend fun take(activity: Activity): Taken
+    suspend fun take(activity: Activity): TakenKey
 }
 
 /** Credential Manager: the phone's own from Android 14, Google Play services' below it. Each call opens the system's own sheet. */
@@ -52,19 +52,19 @@ internal object PhonePasswords : PasswordManager {
         Saved.No
     }
 
-    override suspend fun take(activity: Activity): Taken = try {
+    override suspend fun take(activity: Activity): TakenKey = try {
         val request = GetCredentialRequest(listOf(GetPasswordOption()))
         val found = CredentialManager.create(activity).getCredential(activity, request).credential
-        if (found is PasswordCredential) Taken.Key(found.password) else Taken.None
+        if (found is PasswordCredential) TakenKey.Key(found.password) else TakenKey.None
     } catch (_: GetCredentialCancellationException) {
-        Taken.Cancelled
+        TakenKey.Cancelled
     } catch (_: GetCredentialProviderConfigurationException) {
-        Taken.NoManager
+        TakenKey.NoManager
     } catch (_: GetCredentialUnsupportedException) {
-        Taken.NoManager
+        TakenKey.NoManager
     } catch (_: GetCredentialException) {
         // NoCredentialException, and whatever else ends without a key.
-        Taken.None
+        TakenKey.None
     }
 }
 

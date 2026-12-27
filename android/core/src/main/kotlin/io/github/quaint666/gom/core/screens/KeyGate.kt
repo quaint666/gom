@@ -274,10 +274,10 @@ private fun KeyDoor(gom: Gom, me: Me, flows: KeyFlows, state: KeyState?, again: 
                 Button(words.app.keyFromManager, secondary = true, enabled = !busy) {
                     act {
                         when (val taken = activity?.let { passwords.take(it) }) {
-                            is Taken.Key -> ended(withKeys(failed) { flows.restore(me.id, taken.key) })
-                            Taken.None -> untaken = words.app.keyNoneSaved
-                            Taken.NoManager -> untaken = words.app.keyNoManager
-                            Taken.Cancelled, null -> {}
+                            is TakenKey.Key -> ended(withKeys(failed) { flows.restore(me.id, taken.key) })
+                            TakenKey.None -> untaken = words.app.keyNoneSaved
+                            TakenKey.NoManager -> untaken = words.app.keyNoManager
+                            TakenKey.Cancelled, null -> {}
                         }
                     }
                 }
