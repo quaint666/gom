@@ -38,6 +38,14 @@ describe('my stickers', () => {
     expect(showStickerPack).toHaveBeenCalledWith('p3');
   });
 
+  it('MED-16: another person’s pack that was not saved is not listed as saved', async () => {
+    const other = pack({ id: 'p4', name: 'Của người khác', mine: false, saved: false, maker: 'Ai đó' });
+    mount(api({ stickerPacks: vi.fn(async () => ok([pack(), other])) }));
+    await flush();
+    await flush();
+    expect(text(root)).not.toContain('Của người khác');
+  });
+
   it('MED-16: makes a pack: the name first, then the picture goes into it, and Done keeps it', async () => {
     const createStickerPack = vi.fn(async () => ok({ id: 'p9', name: 'Mèo', stickers: [] }));
     const addSticker = vi.fn(async () => ok({ id: 's9', code }));

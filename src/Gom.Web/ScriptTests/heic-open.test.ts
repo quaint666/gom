@@ -34,6 +34,11 @@ describe('opening a HEIC', () => {
     expect(worker.ended).toBe(true);
   });
 
+  it('MED-30: a file of exactly the limit is opened', async () => {
+    void openHeic(file(100), limits);
+    await started();
+  });
+
   it('MED-30: starts none for a file over the limit', async () => {
     expect(await openHeic(file(101), limits)).toBeNull();
     expect(workers).toHaveLength(0);
