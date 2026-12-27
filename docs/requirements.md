@@ -195,7 +195,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - MSG-68  [on: android] A message's words MUST NOT be offered to the keyboard for learning in an encrypted chat. (H 2026-12-26)
 - MSG-65  [on: android] Messages kept on the phone MUST be shown at once on opening a conversation, then brought up to date; a message taken back, removed or run out, or a conversation the person is no longer in, MUST leave the phone's copy when the app learns of it, and sign-out MUST remove every copy. (H 2026-12-26)
 - MSG-66  [on: android] A copy of an encrypted message MUST be kept only as the server holds it; its words MUST NOT be written to the disk. (H 2026-12-26)
-- MSG-64  [on: android] Pulling the list down MUST fetch it again (PLT-24's circle), in place: what is shown stays until the new list replaces it, and nothing typed is lost. (H 2026-12-26) The circle MUST turn for at least a second, and only a pull that starts with the list at its top MUST count. (H 2026-12-27)
+- MSG-64  [on: android] Pulling the list down MUST fetch it again (PLT-24's circle), in place: what is shown stays until the new list replaces it, and nothing typed is lost. (H 2026-12-26) The circle MUST turn for at least half a second, and only a pull that starts with the list at its top MUST count. (H 2026-12-27)
 
 ## DLV — Live delivery
 

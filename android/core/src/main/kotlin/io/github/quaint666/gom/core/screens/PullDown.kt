@@ -47,7 +47,7 @@ private val ENOUGH = 72.dp
 /** The finger moves this much for each step of the circle. */
 private const val DRAG = 0.5f
 /** The circle turns at least this long, so that a quick answer is still seen (MSG-64). */
-const val PULL_SHOWN_MS = 1_000L
+const val PULL_SHOWN_MS = 500L
 
 /** The test tag of the circle. */
 const val PULL_CIRCLE = "pull-circle"
