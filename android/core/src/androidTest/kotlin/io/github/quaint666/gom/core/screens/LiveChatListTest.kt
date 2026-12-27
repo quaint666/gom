@@ -32,10 +32,18 @@ class LiveChatListTest {
     private val sockets = LinkedBlockingQueue<WebSocket>()
     private val closed = LinkedBlockingQueue<Int>()
 
+    /**
+     * What the server has to tell, on whichever socket the app holds: the app replaces its socket when the phone's network changes,
+     * which an emulator's does as it settles, and what was sent on the one before is not heard.
+     */
+    @Volatile
+    private var news: String? = null
+
     private val listener = object : WebSocketListener() {
         override fun onOpen(webSocket: WebSocket, response: Response) {
             sockets.add(webSocket)
             webSocket.send("""{"t":"ready","v":null}""")
+            news?.let(webSocket::send)
         }
 
         override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
@@ -72,7 +80,9 @@ class LiveChatListTest {
     // Requirement: DLV-12
     @Test
     fun a_message_that_arrives_is_shown_and_counted_and_moves_its_chat_up() {
-        open().send(message)
+        val socket = open()
+        news = message
+        socket.send(message)
 
         screen.await("on my way")
 
