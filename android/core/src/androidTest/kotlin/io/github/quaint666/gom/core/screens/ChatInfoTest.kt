@@ -110,9 +110,11 @@ class ChatInfoTest {
         open()
         screen.words("Pinned messages").assertDoesNotExist()
 
+        server.onArrival("PUT $PIN") {
+            server.forget(PINS)
+            server.route(PINS, 200, pins(message(1, "their words")))
+        }
         menu("their words")
-        server.forget(PINS)
-        server.route(PINS, 200, pins(message(1, "their words")))
         screen.tap("Pin")
 
         requested("PUT $PIN")

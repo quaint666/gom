@@ -34,6 +34,16 @@ class Server : AutoCloseable {
     /** What arrived, in order, as "METHOD /path" and the body; only once [route] has been used. */
     val arrived = java.util.concurrent.CopyOnWriteArrayList<Pair<String, String>>()
 
+    private val arrivals = java.util.concurrent.ConcurrentHashMap<String, () -> Unit>()
+
+    /**
+     * Runs [act] once, as "METHOD /path" arrives and before it is answered: what the server holds differently from that request on.
+     * The app asks again in its own time (a socket that connects late), so a test cannot change an answer before the request.
+     */
+    fun onArrival(request: String, act: () -> Unit) {
+        arrivals[request] = act
+    }
+
     /** The next answer to "METHOD /path"; the last one set stays for every request after it. Anything not routed is a 404. */
     fun route(request: String, status: Int, body: String = "", vararg headers: Pair<String, String>) {
         server.dispatcher = object : Dispatcher() {
@@ -41,6 +51,7 @@ class Server : AutoCloseable {
                 val name = "${request.method} ${request.url.encodedPath}"
                 arrived += name to request.body?.utf8().orEmpty()
                 heard += request
+                arrivals.remove(name)?.invoke()
                 val queue = routes[name] ?: return MockResponse.Builder().code(404).build()
                 return synchronized(queue) { if (queue.size > 1) queue.removeFirst() else queue.first() }
             }
