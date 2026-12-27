@@ -4948,6 +4948,26 @@ describe('chat: pictures and files', () => {
     expect(size('[data-pic="p3"] img')).toEqual(['40px', String(40 / 30)]);
   });
 
+  it('MED-43: shows four of six pictures, the fourth saying two more, and the viewer reaches all six', async () => {
+    open({}, [{ ...msg(1, 'minh', ''), attachments: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6'].map((id) => att(id)) }]);
+    await flush();
+    const shown = [...root.querySelectorAll<HTMLElement>('[data-pics] [data-pic]')];
+    expect(shown.map((p) => p.dataset.pic)).toEqual(['p1', 'p2', 'p3', 'p4']);
+    expect(text(shown[3]!)).toBe('+2');
+    expect(text(shown[0]!)).toBe('');
+    shown[3]!.click();
+    await flush();
+    expect(text(root.querySelector('[data-viewer]')!)).toContain('4 / 6');
+  });
+
+  it('MED-43: shows all of four pictures, with nothing written on them', async () => {
+    open({}, [{ ...msg(1, 'minh', ''), attachments: ['p1', 'p2', 'p3', 'p4'].map((id) => att(id)) }]);
+    await flush();
+    const shown = [...root.querySelectorAll<HTMLElement>('[data-pics] [data-pic]')];
+    expect(shown).toHaveLength(4);
+    expect(text(shown[3]!)).toBe('');
+  });
+
   it('MED-22: uploads what was chosen, shows it in the tray, and sends the message with the uploads, in the order chosen', async () => {
     const upload = vi.fn(async (_c: string, file: { name?: string }) => ok(att(`id-${file.name}`, 'image', file.name)));
     const send = vi.fn(async (c: string, clientId: string, body: string) => ok({ ...msg(1, 'mom', body, at(10), c), clientId }));

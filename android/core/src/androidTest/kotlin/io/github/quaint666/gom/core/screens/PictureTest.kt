@@ -6,6 +6,8 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
@@ -110,6 +112,19 @@ class PictureTest {
         screen.await("2 / 2")
         press("Close")
         screen.waitUntil(10_000) { !there("Picture viewer") }
+    }
+
+    // Requirement: MED-43
+    @Test
+    fun of_six_pictures_four_are_shown_and_the_fourth_says_two_more() {
+        open(carrying("p1", "p2", "p3", "p4", "p5", "p6"))
+
+        awaitThere("View picture 4 of 6")
+
+        check(!there("View picture 5 of 6"))
+        screen.onNodeWithText("+2", useUnmergedTree = true).assertExists()
+        press("View picture 4 of 6")
+        screen.waitUntil(10_000) { screen.onAllNodesWithText("4 / 6").fetchSemanticsNodes().isNotEmpty() }
     }
 
     // Requirement: MED-23

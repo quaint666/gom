@@ -19,6 +19,9 @@ import { callLength, callTitle, clock, missedByMe, noticeText, playLength, type 
 import type { Page } from './page.js';
 import type { Thread } from './store.js';
 
+/** How many of a message's pictures are shown; the rest are behind the last one. */
+const SHOWN = 4;
+
 /** The line under the newest message when it has been read: who read it (their pictures), and the words. */
 export interface SeenMark { text: string; readers: Array<{ id: string; name: string; picture: string | null | undefined }> }
 
@@ -206,18 +209,21 @@ export function createMessages(page: Page, chat: MessagesContext) {
     const videos = all.filter((a) => a.kind === 'video');
     const files = all.filter((a) => a.kind === 'file');
     const view = (a: Attachment) => chat.view(m.conversationId, a.id, m.seq > 0 ? null : m.id);
+    // Four are shown; the fourth says how many more there are, and the viewer reaches them all (MED-43).
+    const more = pictures.length - SHOWN;
     const picture = (a: Attachment, i: number) => {
-      if (a.animated) return movingPicture(a, i, pictures.length, () => view(a));
+      const rest = i === SHOWN - 1 && more > 0 ? <span class="more" aria-hidden="true">+{more}</span> : null;
+      if (a.animated && rest === null) return movingPicture(a, i, pictures.length, () => view(a));
       const src = pictureSrc(page.deps.files, a, true);
       if (src === false) return cannotOpen(a);
       return (
         <button key={a.id} class="pic" type="button" data-pic={a.id} aria-label={say.chat.viewPicture(i + 1, pictures.length)} onClick={() => view(a)}>
-          <img {...pictureProps(src, a.name)} loading="lazy" decoding="async" width={a.width ?? undefined} height={a.height ?? undefined} ref={(el) => reserve(el, a)} />{openingWords(src)}</button>
+          <img {...pictureProps(src, a.name)} loading="lazy" decoding="async" width={a.width ?? undefined} height={a.height ?? undefined} ref={(el) => reserve(el, a)} />{openingWords(src)}{rest}</button>
       );
     };
     return (
       <>
-        {pictures.length === 0 ? null : <div class={`pics n${Math.min(pictures.length, 5)}`} data-pics="">{pictures.map((a, i) => a.removed
+        {pictures.length === 0 ? null : <div class={`pics n${Math.min(pictures.length, SHOWN)}`} data-pics="">{pictures.slice(0, SHOWN).map((a, i) => a.removed
           // Trimmed by the owner: the place stays, saying so; nothing to open.
           ? <div key={a.id} class="pic removed" data-pic-removed={a.id}><span>{say.chat.pictureGone}</span></div>
           : picture(a, i))}</div>}

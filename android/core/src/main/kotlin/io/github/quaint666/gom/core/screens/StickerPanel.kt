@@ -60,6 +60,7 @@ import io.github.quaint666.gom.core.Gom
 import io.github.quaint666.gom.core.stickers.Pack
 import io.github.quaint666.gom.core.stickers.StickerPacks
 import io.github.quaint666.gom.core.stickers.stickerName
+import io.github.quaint666.gom.shared.Colours
 import io.github.quaint666.gom.shared.Group
 import io.github.quaint666.gom.shared.Lists
 import io.github.quaint666.gom.shared.Words
@@ -204,11 +205,12 @@ internal fun PickerPanel(gom: Gom, me: String, panel: Panel, sticker: (String) -
 private fun RowScope.PanelTab(label: String, chosen: Boolean, choose: () -> Unit) {
     val look = LocalLook.current
     Box(
-        Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(8.dp))
-            .background(look.colour(if (chosen) look.pair.tint else look.pair.surface))
+        // The one shown is filled, as the other switches are, so that it cannot read as the other one.
+        Modifier.weight(1f).heightIn(min = 44.dp).clip(CircleShape)
+            .background(look.colour(if (chosen) look.pair.btn else look.pair.surface))
             .selectable(selected = chosen, role = Role.Tab, onClick = choose),
         contentAlignment = Alignment.Center,
-    ) { BasicText(label, style = style(if (chosen) look.pair.tintText else look.pair.muted, 14, FontWeight.SemiBold)) }
+    ) { BasicText(label, style = style(if (chosen) Colours.onBtn else look.pair.muted, 14, FontWeight.SemiBold)) }
 }
 
 /** One of the row of packs or groups, lit when it is the one shown. */

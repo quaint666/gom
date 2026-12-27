@@ -5,13 +5,15 @@
 .pics { --pic-h: 360px; display: grid; gap: 3px; margin: 0 0 4px; max-inline-size: var(--media-w); border-radius: 8px; overflow: hidden; }
 .pics.n1 { grid-template-columns: 1fr; }
 .pics.n2, .pics.n4 { grid-template-columns: 1fr 1fr; }
-.pics.n3, .pics.n5 { grid-template-columns: 1fr 1fr 1fr; }
+.pics.n3 { grid-template-columns: 1fr 1fr 1fr; }
 .pics.n1 { inline-size: fit-content; }
 .pics.n1 .pic { inline-size: auto; }
 .pic { display: block; padding: 0; border: 0; background: var(--border); cursor: zoom-in; inline-size: 100%; overflow: hidden; }
 .pic img { display: block; inline-size: 100%; block-size: auto; object-fit: cover; }
 .pics:not(.n1) .pic { aspect-ratio: 1; }
 .pics:not(.n1) .pic img { block-size: 100%; }
+.pics .pic:has(.more) { position: relative; }
+.pic .more { position: absolute; inset: 0; display: grid; place-items: center; background: var(--scrim); color: var(--on-btn); font-size: 26px; font-weight: 700; }
 /* A grid is as wide as it may be: with only percentages inside, Firefox and Safari made it 0 wide, so its pictures did not show. */
 .pics:not(.n1) { inline-size: var(--media-w); max-inline-size: 100%; }
 .pic.moving { position: relative; cursor: default; }
