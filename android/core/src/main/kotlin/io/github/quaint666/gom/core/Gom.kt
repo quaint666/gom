@@ -6,6 +6,7 @@ import io.github.quaint666.gom.Shares
 import io.github.quaint666.gom.core.calls.NoCalls
 import io.github.quaint666.gom.core.calls.PhoneCalls
 import io.github.quaint666.gom.core.chats.Conversation
+import io.github.quaint666.gom.core.e2e.WordStore
 import io.github.quaint666.gom.core.e2e.E2e
 import io.github.quaint666.gom.core.e2e.PhoneKeys
 import io.github.quaint666.gom.core.e2e.ReadableWords
@@ -52,10 +53,14 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
     val shares = Shares(File(kept.folder, "shares"), session = { account.session })
     val sharing = Sharing(shares)
     var shortcuts: ShortcutPlace = NoShortcuts
+    init {
+        (chats as? WordStore)?.let { words -> keys?.wiped = words::forgetWords }
+    }
+
     /** The encrypted chats; null where this phone keeps no keys. */
     var e2e: E2e? = keys?.let {
         E2e(it, send = { method, path, json -> http.send(method, path, json) },
-            refreshDays = { client.kept()?.limits?.get("keyRefreshDays") as? Long })
+            refreshDays = { client.kept()?.limits?.get("keyRefreshDays") as? Long }, words = chats as? WordStore)
     }
     /** What the recovery-key screens hold while the app runs, and never on the disk (E2E-114). */
     val keyScreens = KeyScreens()

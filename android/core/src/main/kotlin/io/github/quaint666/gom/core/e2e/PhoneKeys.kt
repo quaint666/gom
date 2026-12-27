@@ -34,6 +34,8 @@ class PhoneKeys(private val folder: File, private val seal: Seal) : ChatKeyStore
      * opening one message reads several files. The file is still read each time, and only the same bytes are answered from here.
      */
     private val held = HashMap<String, Pair<ByteArray, ByteArray>>()
+    /** Told as the keys go, so that what was opened with them goes too (MSG-66). */
+    var wiped: () -> Unit = {}
 
     /** Another person's keys go first (E2E-26's rule, for a phone). */
     @Synchronized
@@ -49,6 +51,7 @@ class PhoneKeys(private val folder: File, private val seal: Seal) : ChatKeyStore
     @Synchronized
     fun wipe() {
         held.clear()
+        wiped()
         val files = folder.listFiles() ?: return
         // The owner last: a wipe cut short is still seen to be someone's, and another person's start removes the rest.
         val owner = file(OWNER)

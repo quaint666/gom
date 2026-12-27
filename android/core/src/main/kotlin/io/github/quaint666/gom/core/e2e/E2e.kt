@@ -1,5 +1,6 @@
 package io.github.quaint666.gom.core.e2e
 
+import java.util.concurrent.ConcurrentHashMap
 import io.github.quaint666.gom.core.Answer
 import java.io.IOException
 import org.json.JSONException
@@ -19,7 +20,11 @@ interface E2eCrypto : DeviceCrypto {
  */
 class E2e(private val keys: PhoneKeys, private val send: (method: String, path: String, json: String?) -> Answer,
     private val crypto: E2eCrypto = PhoneCrypto, private val refreshDays: () -> Long? = { null },
-    private val now: () -> Long = System::currentTimeMillis) {
+    private val now: () -> Long = System::currentTimeMillis, words: WordStore? = null) {
+
+    private val shelf = words?.let { Shelf(keys, it) }
+    /** What has come off the shelf since the app started, so that a screen can ask as it is drawn. */
+    private val shelved = ConcurrentHashMap<Shelved, Opened>()
 
     @Volatile
     private var session: Session? = null
@@ -31,6 +36,7 @@ class E2e(private val keys: PhoneKeys, private val send: (method: String, path: 
     @Synchronized
     fun forget() {
         session = null
+        shelved.clear()
     }
 
     /**
@@ -110,12 +116,23 @@ class E2e(private val keys: PhoneKeys, private val send: (method: String, path: 
     /** Without waiting for anything: it is read as a screen is drawn. */
     fun peek(userId: String, chat: String, sender: String, clientId: String, sealed: Envelope64): Opened? =
         session?.takeIf { it.identity.userId == userId }?.peek(chat, sender, clientId, sealed)
+            ?: shelved[Shelved(userId, chat, sender, clientId, sealed)]
+
+    /** What was opened before and kept on the phone, with no request to the server; null where the message is still to open. */
+    fun stored(userId: String, chat: String, sender: String, clientId: String, sealed: Envelope64): Opened? = attempt(null) {
+        val shelf = shelf ?: return@attempt null
+        if (!holds(userId)) return@attempt null
+        val kept = shelf.load(chat, sender, clientId, sealed) ?: return@attempt null
+        // An older edit than one already seen is refused, kept or not (E2E-41).
+        if (!current(keys, chat, sender, clientId, kept.content, sealed.revision)) return@attempt null
+        kept.also { shelved[Shelved(userId, chat, sender, clientId, sealed)] = it }
+    }
 
     fun open(userId: String, chat: String, sender: String, clientId: String, sealed: Envelope64, group: Boolean = false): Opened? =
-        attempt(null) {
+        stored(userId, chat, sender, clientId, sealed) ?: attempt(null) {
             val ready = session(userId)
             if (group) ready?.group(chat)
-            ready?.open(chat, sender, clientId, sealed)
+            ready?.open(chat, sender, clientId, sealed)?.also { shelf?.save(chat, sender, clientId, sealed, it) }
         }
 
     /** Catches up with a chat and hands over what the other lacks; what there is to tell of it. */
@@ -190,3 +207,5 @@ class E2e(private val keys: PhoneKeys, private val send: (method: String, path: 
         otherwise
     }
 }
+
+private data class Shelved(val user: String, val chat: String, val sender: String, val clientId: String, val sealed: Envelope64)

@@ -132,7 +132,12 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     val scope = rememberCoroutineScope()
     var reached by rememberSaveable(chat.id) { mutableStateOf<Long?>(null) }
     // Read before the first frame, so that a chat never shows empty while its own copy is fetched (MSG-65).
-    remember(open) { open.apply { thread.restore(reached) } }
+    remember(open) {
+        open.apply {
+            thread.restore(reached)
+            words.restore(state.messages)
+        }
+    }
     val state = open.state
     // What was read when it was opened: the divider stays where it was while the chat is read.
     val lastRead by rememberSaveable(chat.id) { mutableLongStateOf(chat.lastReadSeq) }
@@ -393,7 +398,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
                         threadRows(messages, pending, if (chat.announcements) "" else me.id, lastRead, unread, now, context.zone, words,
                             keyLines(group.lines, messages, whole = !state.hasOlder, words))
                     }
-                    Messages(rows, context, chat, state.hasOlder, state.loadingOlder, fetched = state.fetched,
+                    Messages(rows, context, chat, state.hasOlder, state.loadingOlder, fetched = state.fetched && !open.words.waiting,
                         sought = open.sought, found = { open.sought = null },
                         older = { scope.launch(Dispatchers.IO) { open.thread.older() } },
                         read = { upTo -> scope.launch(Dispatchers.IO) { reporting.read(chat.id, maxOf(upTo, chat.lastSeq)) } },

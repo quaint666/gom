@@ -367,6 +367,11 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
             previews(gom.e2e, me.id, all, unopened)
         }
     }
+    val ahead = remember(list) { ConcurrentHashMap<String, Long>() }
+    LaunchedEffect(state.chats) {
+        val all = state.chats ?: return@LaunchedEffect
+        withContext(Dispatchers.IO) { openAhead(gom, me.id, all, ahead) }
+    }
     // A picture chosen before its chat was in the list could not be judged, and waited (E2E-38).
     LaunchedEffect(state.chats) { if (state.chats != null) withContext(Dispatchers.IO) { gom.tray.wake() } }
     var now by remember { mutableStateOf(System.currentTimeMillis()) }

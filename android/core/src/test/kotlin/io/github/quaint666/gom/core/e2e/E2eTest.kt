@@ -132,6 +132,34 @@ class E2eTest {
         assertEquals(Content.Words("dinner at seven"), opened?.content)
     }
 
+    /** The saved messages' words, as the phone's database holds them: by chat and envelope signature. */
+    private val shelf = object : WordStore {
+        val held = HashMap<Pair<String, String>, ByteArray>()
+        override fun words(chat: String, signature: String) = held[chat to signature]
+        override fun keepWords(chat: String, signature: String, words: ByteArray) {
+            held[chat to signature] = words
+        }
+        override fun forgetWords() = held.clear()
+    }
+
+    // Requirement: MSG-66
+    @Test
+    fun what_was_opened_once_is_read_after_a_restart_with_no_server_and_is_not_kept_in_the_clear() {
+        keys.wiped = shelf::forgetWords
+        val sealed = send("dinner at seven") as Sealing.Done
+        val envelope = envelope(sealed)
+        E2e(keys, ::server, crypto, words = shelf).open("me", "c", "me", "client-1", envelope)
+        assertTrue("dinner" !in shelf.held.values.single().decodeToString())
+        val offline = E2e(keys, { _, _, _ -> Answer(0, "") }, crypto, words = shelf)
+
+        assertEquals(Content.Words("dinner at seven"), offline.stored("me", "c", "me", "client-1", envelope)?.content)
+        assertEquals(Content.Words("dinner at seven"), offline.peek("me", "c", "me", "client-1", envelope)?.content)
+        // Another message's words do not stand in for it.
+        assertNull(offline.stored("me", "c", "me", "client-2", envelope))
+        keys.wipe()
+        assertTrue(shelf.held.isEmpty())
+    }
+
     private val photo = FileRef("44444444-4444-4444-8444-444444444444", SealedPart(b64(ByteArray(32)), b64(ByteArray(32)), 5),
         FileKind.Image, "cat.webp", w = 4, h = 3)
 

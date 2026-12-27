@@ -38,6 +38,13 @@ sealed interface Sealing {
     class Refused(val code: String) : Sealing
 }
 
+/** A revision lower than one seen is an old edit offered again (E2E-41); a sticker is never edited, nor edited into. */
+internal fun current(keys: PhoneKeys, chat: String, sender: String, clientId: String, content: Content, revision: Int): Boolean {
+    val seen = keys.note("rev:$chat:$sender:$clientId")?.split(' ')
+    val newest = seen?.first()?.toIntOrNull() ?: 0
+    return revision >= newest && !(revision > 0 && (content is Content.Sticker || seen?.contains("s") == true))
+}
+
 private data class Said(val chat: String, val sender: String, val clientId: String, val sealed: Envelope64)
 
 /**
@@ -300,7 +307,7 @@ internal class Session(val identity: Identity, private val keys: PhoneKeys,
     fun open(chat: String, sender: String, clientId: String, sealed: Envelope64): Opened? {
         val said = Said(chat, sender, clientId, sealed)
         val result = opened[said] ?: decrypt(said) ?: return null
-        if (!current(chat, sender, clientId, result.content, sealed.revision)) return null
+        if (!current(keys, chat, sender, clientId, result.content, sealed.revision)) return null
         see(chat, sender, clientId, result.content, sealed.revision)
         revisions.merge(Triple(chat, sender, clientId), sealed.revision) { a, b -> maxOf(a, b) }
         opened[said] = result
@@ -313,13 +320,6 @@ internal class Session(val identity: Identity, private val keys: PhoneKeys,
         val open = { key: ByteArray -> openSealed(key, signer, chat, sender, clientId, sealed, crypto.verify) }
         val key = contentKey(chat, sealed.keyNumber) { open(it) != null } ?: return null
         return open(key)
-    }
-
-    /** A revision lower than one seen is an old edit offered again (E2E-41); a sticker is never edited, nor edited into. */
-    private fun current(chat: String, sender: String, clientId: String, content: Content, revision: Int): Boolean {
-        val seen = keys.note("rev:$chat:$sender:$clientId")?.split(' ')
-        val newest = seen?.first()?.toIntOrNull() ?: 0
-        return revision >= newest && !(revision > 0 && (content is Content.Sticker || seen?.contains("s") == true))
     }
 
     /** Only what a later one is judged by is written down: an edit, and that it is a sticker. */

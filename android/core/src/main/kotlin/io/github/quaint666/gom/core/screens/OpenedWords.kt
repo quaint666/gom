@@ -105,16 +105,29 @@ class OpenedWords(private val e2e: E2e?, private val me: String, private val cha
     private fun known(locked: Locked): Opened? =
         e2e?.peek(me, chat, locked.sender, locked.clientId, locked.envelope) ?: looked[locked]
 
+    /** Whether some message is still to open: until none is, the place a chat opens at is not final. */
+    var waiting = false
+        private set
+
+    /** What was kept of [messages] from before, read at once, so that a chat opens with it (MSG-65, 66). Reads the disk. */
+    fun restore(messages: List<ThreadMessage>?) {
+        val found = messages.orEmpty().flatMap { listOfNotNull(it.locked(), it.reply?.locked()) }.mapNotNull { locked ->
+            if (locked in looked) return@mapNotNull null
+            e2e?.stored(me, chat, locked.sender, locked.clientId, locked.envelope)?.let { locked to it }
+        }
+        if (found.isNotEmpty()) looked = looked + found
+    }
+
     /** [cannot] is what a quote says when its message does not open; [chars], how much of one it carries. */
     fun draw(messages: List<ThreadMessage>?, cannot: String, chars: Int): List<ThreadMessage>? {
         if (messages == null) return null
-        var waiting = false
+        var unopened = false
         val drawn = messages.mapNotNull { message ->
             val locked = message.locked()
             // Until new words are opened, those it had before stand, so that an edit does not take the row away.
             val said = locked?.let { known(it) ?: if (it in looked) null else earlier(it) }
             if (locked != null && said == null && locked !in looked) {
-                waiting = true
+                unopened = true
                 return@mapNotNull null
             }
             val read = (if (locked == null) message else message.reading(said).heldMentions(me, myName)).withFelt(felt)
@@ -127,7 +140,9 @@ class OpenedWords(private val e2e: E2e?, private val me: String, private val cha
                 null -> quote.copy(snippet = cannot)
             })
         }
-        return drawn.takeUnless { waiting && !settled }
+        waiting = unopened
+        // What is open shows at once, and the rest fills in as it opens; with nothing open yet there is nothing to show.
+        return drawn.takeUnless { unopened && !settled && drawn.isEmpty() }
     }
 
     private fun earlier(locked: Locked): Opened? = looked.entries.firstOrNull {

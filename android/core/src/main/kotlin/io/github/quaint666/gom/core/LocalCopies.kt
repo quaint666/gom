@@ -1,5 +1,6 @@
 package io.github.quaint666.gom.core
 
+import io.github.quaint666.gom.core.e2e.WordStore
 import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
@@ -92,7 +93,7 @@ interface ThreadStore : ChatStore {
 class LocalCopies(context: Context, name: String = "chats.db",
     /** Seals what waits to be sent: the words of an encrypted chat are not written to the disk as they are (MSG-66). */
     private val seal: Seal? = null, private val now: () -> Long = System::currentTimeMillis) :
-    SQLiteOpenHelper(context, context.noBackupFilesDir.resolve(name).path, null, 3), PhoneStore {
+    SQLiteOpenHelper(context, context.noBackupFilesDir.resolve(name).path, null, 4), PhoneStore, WordStore {
 
     override fun onConfigure(db: SQLiteDatabase) {
         // No second file that keeps old pages.
@@ -108,11 +109,32 @@ class LocalCopies(context: Context, name: String = "chats.db",
         db.execSQL("CREATE TABLE cursors (chat TEXT PRIMARY KEY, seq INTEGER NOT NULL)")
         createHome(db)
         createOutbox(db)
+        createWords(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) createHome(db)
         if (oldVersion < 3) createOutbox(db)
+        if (oldVersion < 4) createWords(db)
+    }
+
+    /** `tag`: the signature of a sealed message's envelope; `words`: what it says, once opened, sealed (MSG-66). */
+    private fun createWords(db: SQLiteDatabase) {
+        db.execSQL("ALTER TABLE messages ADD COLUMN tag TEXT")
+        db.execSQL("ALTER TABLE messages ADD COLUMN words BLOB")
+        db.execSQL("CREATE INDEX messages_tag ON messages (chat, tag)")
+    }
+
+    override fun words(chat: String, signature: String): ByteArray? =
+        readableDatabase.rawQuery("SELECT words FROM messages WHERE chat = ? AND tag = ?", arrayOf(chat, signature))
+            .use { if (it.moveToFirst() && !it.isNull(0)) it.getBlob(0) else null }
+
+    override fun keepWords(chat: String, signature: String, words: ByteArray) = write { db ->
+        db.update("messages", ContentValues().apply { put("words", words) }, "chat = ? AND tag = ?", arrayOf(chat, signature))
+    }
+
+    override fun forgetWords() = write { db ->
+        db.execSQL("UPDATE messages SET words = NULL")
     }
 
     private fun createOutbox(db: SQLiteDatabase) = db.execSQL("CREATE TABLE outbox (client TEXT PRIMARY KEY, chat TEXT NOT NULL, json TEXT NOT NULL)")
@@ -191,7 +213,12 @@ class LocalCopies(context: Context, name: String = "chats.db",
         val seq = message.number("seq") ?: return
         if ((held(db, chat, id) ?: 0) > number) return
         val gone = deleted || message.opt("deleted") == true || message.opt("removed") == true
+        val tag = if (gone) null else message.optJSONObject("sealed")?.text("signature")
+        // The same envelope fetched again keeps what was opened from it; a changed or deleted message takes it away.
+        val opened = tag?.let { words(chat, it) }
         db.insertWithOnConflict("messages", null, ContentValues().apply {
+            put("tag", tag)
+            put("words", opened)
             put("chat", chat)
             put("id", id)
             put("seq", seq)
