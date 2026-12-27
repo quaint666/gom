@@ -122,6 +122,7 @@ class OpenedWords(private val e2e: E2e?, private val me: String, private val cha
     fun draw(messages: List<ThreadMessage>?, cannot: String, chars: Int): List<ThreadMessage>? {
         if (messages == null) return null
         var unopened = false
+        var words = false
         val drawn = messages.mapNotNull { message ->
             val locked = message.locked()
             // Until new words are opened, those it had before stand, so that an edit does not take the row away.
@@ -130,6 +131,7 @@ class OpenedWords(private val e2e: E2e?, private val me: String, private val cha
                 unopened = true
                 return@mapNotNull null
             }
+            if (said != null) words = true
             val read = (if (locked == null) message else message.reading(said).heldMentions(me, myName)).withFelt(felt)
             pictures?.let { read.attachments.forEach(it::hold) }
             val quote = read.reply
@@ -142,8 +144,8 @@ class OpenedWords(private val e2e: E2e?, private val me: String, private val cha
             })
         }
         waiting = unopened
-        // What is open shows at once, and the rest fills in as it opens; with nothing open yet there is nothing to show.
-        return drawn.takeUnless { unopened && !settled && drawn.isEmpty() }
+        // With words open, they show at once and the rest fills in; with none yet, the chat waits and appears in one piece (UX-22).
+        return drawn.takeUnless { unopened && !settled && !words }
     }
 
     private fun earlier(locked: Locked): Opened? = looked.entries.firstOrNull {

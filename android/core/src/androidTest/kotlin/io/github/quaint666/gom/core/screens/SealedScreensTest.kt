@@ -114,6 +114,28 @@ class SealedScreensTest {
         screen.framesUntil("Contacts") { screen.onNode(hasText("Loading", substring = true)).assertDoesNotExist() }
     }
 
+    // Requirement: UX-22
+    @Test
+    fun a_chat_on_a_phone_without_keys_is_drawn_in_one_piece() {
+        phone.kept.keysPutOff = "u1"
+        server.route("GET /api/keys", 200, JSONObject().put("accountKey", "AA==").put("device", "unknown").toString())
+        server.route("GET /api/conversations", 200, list(chat("c", "Lan") { put("lastSeq", 2).put("lastReadSeq", 2) }))
+        val sealed = message(2, "").put("clientId", "k2").put("sealed", JSONObject().put("keyNumber", 0).put("device", "d9")
+            .put("ciphertext", "AA==").put("signature", "AA==").put("revision", 0))
+        server.forget("GET /api/conversations/c/messages")
+        server.route("GET /api/conversations/c/messages", 200, history(message(1, "their words"), sealed))
+        val made = phone.gom()
+        val gom = Gom(made.origin, made.http, made.kept, made.account, made.chats, PhoneKeys(File(phone.folder, "e2e"), testSeal()))
+        screen.setContent { GomScreens(gom, browse = {}, update = {}) }
+        screen.await("Lan")
+        screen.mainClock.autoAdvance = false
+        screen.onNode(hasText("Lan") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+
+        screen.framesUntil("their words")
+
+        screen.onNode(hasText("cannot be opened", substring = true)).assertExists()
+    }
+
     // Requirement: E2E-58
     @Test
     fun the_person_marks_the_other_verified_and_takes_the_mark_away() {
