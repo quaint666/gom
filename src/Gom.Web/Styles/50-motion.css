@@ -70,7 +70,7 @@
   [role="tabpanel"], .part:not([hidden]) { animation: fade .15s var(--ease); }
   /* Choosing a place in the tab bar looks the same for all three: on a phone none adds a fade of its own, on a computer each does. */
   @media (max-width: 899.98px) { .contacts-menu [role="tabpanel"] { animation: none; } }
-  @media (min-width: 900px) { .chat > .list-pane, .chat > .thread-pane.none { animation: fade .15s var(--ease); } }
+  @media (min-width: 900px) { .chat > .list-pane, .chat .welcome { animation: fade .15s var(--ease); } }
   /* Pull to reload (20-shell.css): gliding back, and spinning until the page is replaced. Without motion the circle just moves. */
   .pull[data-state="back"], .pull[data-state="reloading"] { transition: transform .18s ease-out; }
   .pull[data-state="back"] .pull-dot { transition: opacity .18s ease-out, scale .18s ease-out; }
