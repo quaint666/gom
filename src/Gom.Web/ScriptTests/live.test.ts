@@ -162,6 +162,19 @@ describe('live socket', () => {
     expect(h.conversations).not.toHaveBeenCalled();
   });
 
+  // no requirement: a socket the page gave up may still deliver
+  it('what still comes on a socket the page has stopped is ignored', () => {
+    const h = handlers();
+    const live = createLive('ws://x/ws', h, deps());
+    live.start();
+    const old = last();
+    live.stop();
+    old.say({ t: 'friends' });
+    old.say({ t: 'conversations' });
+    expect(h.friends).not.toHaveBeenCalled();
+    expect(h.conversations).not.toHaveBeenCalled();
+  });
+
   // no requirement: how the page reads and writes what goes to the server or an app
   it('asks for what it missed with a sync frame, only while open', () => {
     const live = createLive('ws://x/ws', handlers(), deps());
