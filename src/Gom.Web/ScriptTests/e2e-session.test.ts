@@ -292,6 +292,36 @@ describe('key packages', () => {
     expect(published(server, b.id)).toBeUndefined();
   });
 
+  it('E2E-71: a page left open publishes a new one too: not at seven days, a moment later', async () => {
+    const later = clock();
+    const { server, bob } = two();
+    server.person('alice');
+    const b = session(server, bob);
+    await b.start();
+    const first = published(server, b.id);
+    later(7);
+    await b.sync(CHAT);
+    expect(published(server, b.id)).toBe(first);
+    vi.setSystemTime(Date.now() + 1);
+    await b.sync(CHAT);
+    expect(published(server, b.id)).not.toBe(first);
+  });
+
+  // no requirement: a start with no connection; E2E-71 rests on the next chance taking it up
+  it('a package the server did not take is sent again, the same one, and nothing is sealed meanwhile', async () => {
+    const { server, alice } = two();
+    const sent: string[] = [];
+    let there = false;
+    const real = sessionApi(server, alice.backup, {});
+    const a = session(server, alice, { setKeyPackage: async (p) => { sent.push(p); return there ? real.setKeyPackage(p) : { ok: false, status: 0, error: 'network' }; } });
+    await a.start();
+    expect(await a.seal(CHAT, 'm1', { text: 'x' })).toMatchObject({ ok: false, error: 'network' });
+    there = true;
+    expect(await a.seal(CHAT, 'm1', { text: 'x' })).toMatchObject({ ok: true });
+    expect(new Set(sent).size).toBe(1);
+    expect(sent).toHaveLength(3);
+  });
+
   it('E2E-71: a new package is published after a week, and one made for the old one still opens', async () => {
     const later = clock();
     const { server, alice, bob } = two();
