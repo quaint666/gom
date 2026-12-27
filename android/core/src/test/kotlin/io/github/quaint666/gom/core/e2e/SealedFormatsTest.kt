@@ -274,4 +274,22 @@ class SealedFormatsTest {
         assertNull(openReaction(contentKey, header.copy(messageId = "other"), reaction, devicePublic, verify, listOf(emoji)))
         assertEquals(reaction.sealed.size, sealReaction(contentKey, header, "❤️", sign).sealed.size)
     }
+
+    // Everybody in the chat holds the key a reaction is sealed under, so only the signature says whose it is.
+    // Requirement: E2E-78
+    @Test
+    fun a_reaction_another_device_signed_or_nobody_did_is_not_shown() {
+        val header = ReactionHeader(inputs.getString("chat"), inputs.getString("messageId"), inputs.getString("sender"), 3)
+        val real = sealReaction(contentKey, header, "👍", sign)
+        val forged = SealedReaction(real.sealed, ByteArray(64))
+        fun opens(reaction: SealedReaction, device: ByteArray = devicePublic, of: ReactionHeader = header) =
+            openReaction(contentKey, of, reaction, device, verify, listOf("👍"))
+
+        assertNull(opens(forged))
+        assertNull(opens(real, device = ByteArray(32) { 1 }))
+        for (moved in listOf(header.copy(chat = "d"), header.copy(messageId = "m"), header.copy(reactor = "r"), header.copy(keyNumber = 4))) {
+            assertNull(opens(real, of = moved))
+        }
+        assertEquals("👍", opens(real))
+    }
 }

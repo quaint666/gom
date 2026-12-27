@@ -83,6 +83,19 @@ class DeviceKeysTest {
         assertNull(devices.identity("u1"))
     }
 
+    // no requirement: what was kept of another account key's chats is not carried into new keys (the web's `adopt`)
+    @Test
+    fun taking_other_keys_than_those_held_drops_what_was_kept_of_the_chats() {
+        adopt()
+        keys.keep("c", 1, ByteArray(32) { 9 })
+
+        adopt()
+        assertTrue(keys.contentKey("c", 1) != null)
+
+        devices.adopt("u1", ByteArray(32) { 3 }, ByteArray(32) { 2 })
+        assertNull(keys.contentKey("c", 1))
+    }
+
     // Requirement: E2E-71
     @Test
     fun a_key_package_is_published_and_kept_for_a_week_then_renewed() {

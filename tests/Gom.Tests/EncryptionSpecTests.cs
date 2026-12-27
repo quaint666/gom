@@ -346,7 +346,13 @@ public class EncryptionSpecTests(EncryptionAppFixture app) : IClassFixture<Encry
         await Expect(HttpStatusCode.NoContent, null, HttpMethod.Post, "/api/keys/reset", Over(AppFixture.Password, fresh), cookie);
         await Expect(HttpStatusCode.NoContent, null, HttpMethod.Post, "/api/keys/reset", Over(AppFixture.Password, fresh), cookie);
 
-        Assert.Equal(["encryption_device", "keys_replaced", "recovery_key_changed"], (await Cards(older)).Select(c => c.Kind).Order());
+        var cards = await Cards(older);
+        Assert.Equal(["encryption_device", "keys_replaced", "recovery_key_changed"], cards.Select(c => c.Kind).Order());
+
+        // Whoever did it must not answer for the person by signing in once more.
+        var after = await Later(user);
+        Assert.Empty(await Cards(after));
+        foreach (var card in cards) await Expect(HttpStatusCode.NotFound, null, HttpMethod.Post, $"/api/me/notices/{card.Id}/ok", new { }, after);
     }
 
     [Fact]

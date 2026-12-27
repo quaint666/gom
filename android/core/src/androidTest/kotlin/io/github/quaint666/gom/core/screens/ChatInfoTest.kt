@@ -69,7 +69,8 @@ class ChatInfoTest {
         // A group's line in the list starts with who wrote it.
         screen.waitUntil(10_000) { screen.onAllNodes(hasText("the last one", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         screen.onNode(hasText(row.getString("title")) and hasClickAction()).performClick()
-        screen.await("their words")
+        // The message's own row: the pin bar reads the same words and can be drawn before it.
+        screen.waitUntil(10_000) { screen.onAllNodes(row("their words")).fetchSemanticsNodes().isNotEmpty() }
     }
 
     private fun information() {
@@ -77,9 +78,11 @@ class ChatInfoTest {
         screen.await("Pictures, videos and files")
     }
 
-    private fun menu(words: String) = screen.onNode(SemanticsMatcher("message $words") { node ->
+    private fun row(words: String) = SemanticsMatcher("message $words") { node ->
         node.config.getOrElseNullable(SemanticsProperties.ContentDescription) { null }?.any { words in it } == true
-    }).performSemanticsAction(SemanticsActions.OnLongClick)
+    }
+
+    private fun menu(words: String) = screen.onNode(row(words)).performSemanticsAction(SemanticsActions.OnLongClick)
 
     /** A choice drawn without words, by its name. */
     private fun choose(name: String) {
@@ -110,9 +113,11 @@ class ChatInfoTest {
         open()
         screen.words("Pinned messages").assertDoesNotExist()
 
+        server.onArrival("PUT $PIN") {
+            server.forget(PINS)
+            server.route(PINS, 200, pins(message(1, "their words")))
+        }
         menu("their words")
-        server.forget(PINS)
-        server.route(PINS, 200, pins(message(1, "their words")))
         screen.tap("Pin")
 
         requested("PUT $PIN")

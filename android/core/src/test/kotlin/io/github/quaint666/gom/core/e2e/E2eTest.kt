@@ -96,11 +96,14 @@ class E2eTest {
                 info = JSONObject(json.orEmpty()).getString("groupInfo")
                 JSONObject()
             }
-            path.startsWith("/api/keys/pins") && method == "GET" -> JSONObject().put("pins", JSONArray())
+            path.startsWith("/api/keys/pins") && method == "GET" -> JSONObject().put("pins", pinRows)
             else -> JSONObject()
         }
         return Answer(200, body.toString())
     }
+
+    /** What the person's other devices have kept of their pins. */
+    private var pinRows = JSONArray()
 
     private val keys by lazy { PhoneKeys(File(folder.root, "e2e"), testSeal()) }
 
@@ -288,5 +291,29 @@ class E2eTest {
             Header("c", "me", clientId, "", sealed.keyNumber, 0), Base64.getDecoder().decode(sealed.ciphertext))
         assertEquals(Content.Words("dinner at seven"), opened("client-1", first))
         assertNull(opened("client-2", second))
+    }
+
+    // Requirement: E2E-60
+    @Test
+    fun a_mark_made_on_another_of_the_persons_devices_is_there_on_this_phone() {
+        val marked = Pin(herAccount, verified = true, mark = 1)
+        pinRows = JSONArray().put(JSONObject().put("about", "lan").put("sealed", b64(sealPin(ByteArray(32), "me", "lan", marked))))
+
+        assertEquals(true, phone().safety("me", "c")?.verified)
+    }
+
+    // Requirement: E2E-59
+    @Test
+    fun a_verified_persons_changed_key_is_taken_only_for_the_number_that_was_shown() {
+        keys.savePin("lan", Pin(herAccount, verified = true))
+        herAccount = b64("another account".encodeToByteArray())
+        val phone = phone()
+        val shown = checkNotNull(phone.safety("me", "c")?.waiting)
+
+        phone.approve("me", "c", "another number")
+        assertEquals(shown, phone.safety("me", "c")?.waiting)
+
+        phone.approve("me", "c", shown)
+        assertNull(phone.safety("me", "c")?.waiting)
     }
 }

@@ -276,6 +276,20 @@ describe('the recovery key before the chats', () => {
     expect(outboxStore('mom').load()).toEqual([]);
   });
 
+  // no requirement: a sign-out the server did not take can be tried again
+  it('a sign-out that failed can be tried again from the same screen', async () => {
+    const s = server();
+    s.api.keys = () => Promise.resolve(no('server', 500));
+    const { root, api, go } = open(s);
+    vi.mocked(api.signOut).mockResolvedValueOnce(no('network', 0));
+    await shown(root, '[data-retry]');
+    click(root, '[data-signout]');
+    await vi.waitFor(() => expect(root.querySelector('[role="alert"]')).not.toBeNull());
+    expect(go).not.toHaveBeenCalled();
+    click(root, '[data-signout]');
+    await vi.waitFor(() => expect(go).toHaveBeenCalledWith('/sign-in'));
+  });
+
   // no requirement: the plan's Review Focus 5
   it('says so when this browser cannot keep keys', async () => {
     const store = { load: () => Promise.reject(new Error('no')), save: () => Promise.reject(new Error('no')), wipe: () => Promise.resolve(), wipeOthers: () => Promise.resolve() };

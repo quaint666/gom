@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { certify, newIdentity, toBase64 } from '../Scripts/keys/crypto.js';
 import { sealMessage } from '../Scripts/e2e/envelope.js';
+import { createPins } from '../Scripts/e2e/pins.js';
+import type { Pin } from '../Scripts/e2e/trust.js';
 import { CHAT, owner, Server, session, sessionApi } from './e2e-harness.js';
 
 /** Alice with a device, and Bob with one; `another` is one more of Alice's. */
@@ -110,3 +112,73 @@ async function contentKey(server: Server, who: ReturnType<typeof owner>, number:
   return new Uint8Array(await crypto.subtle.decrypt(
     { name: 'AES-GCM', iv: whole.slice(0, 12), additionalData: framed('gom/content-key/v1', who.id, CHAT, String(number)) }, backup, whole.slice(12)));
 }
+
+/** The keeping of pins alone, over a server that holds what it is sent and a box of this device's. */
+function keeping(identity = newIdentity(), rows = new Map<string, string>()) {
+  const kept = new Map<string, unknown>();
+  const box = {
+    get: async <T>(name: string) => structuredClone(kept.get(name)) as T | undefined,
+    put: async (name: string, value: unknown) => { kept.set(name, structuredClone(value)); },
+    drop: async () => undefined,
+  };
+  const sent: string[] = [];
+  let down = false;
+  const api = {
+    keptPins: async () => down ? { ok: false as const, status: 0, error: 'network' as const }
+      : { ok: true as const, data: { pins: [...rows].map(([about, sealed]) => ({ about, sealed })) } },
+    keepPin: async (about: string, body: { sealed: string }) => { sent.push(about); rows.set(about, body.sealed); return { ok: true as const, data: undefined }; },
+  };
+  return { pins: createPins({ api, identity, userId: 'me', box }), identity, rows, sent, goDown: () => { down = true; } };
+}
+const pin = (more: Partial<Pin> = {}): Pin => ({ key: 'a', verified: false, earlier: [], ...more });
+
+describe('what is sent of the pins', () => {
+  // no requirement: what is worth a row is the design's (docs/encryption.md)
+  it('a row about oneself is sent only when there was an earlier key to remember', async () => {
+    const t = keeping();
+    await t.pins.save('me', pin());
+    expect(t.sent).toEqual([]);
+    await t.pins.save('me', pin({ earlier: ['old'] }));
+    expect(t.sent).toEqual(['me']);
+  });
+
+  // no requirement: not sending twice is the design's
+  it('a row the server already holds is not sent again, and one it has lost is', async () => {
+    const t = keeping();
+    await t.pins.save('friend', pin());
+    await t.pins.save('friend', pin());
+    expect(t.sent).toEqual(['friend']);
+    const other = keeping(t.identity, t.rows);
+    await other.pins.follow();
+    await other.pins.save('friend', pin());
+    expect(other.sent).toEqual([]);
+    t.rows.clear();
+    await t.pins.follow();
+    await t.pins.save('friend', pin());
+    expect(t.sent).toEqual(['friend', 'friend']);
+  });
+
+  // no requirement: what a missing answer does
+  it('with no answer about the rows nothing is taken in', async () => {
+    const t = keeping();
+    t.goDown();
+    await expect(t.pins.follow()).resolves.toEqual([]);
+  });
+
+  it('E2E-60: a pin never marked is kept as one with no marks, so a marked copy wins over it', async () => {
+    const t = keeping();
+    await t.pins.save('friend', pin());
+    const other = keeping(t.identity, t.rows);
+    expect((await other.pins.pin('friend'))!.mark).toBe(0);
+  });
+
+  it('E2E-70: who the other one of a chat is, once seen here, is not changed by a row', async () => {
+    const t = keeping();
+    await t.pins.save('mallory', pin({ chat: 'c1' }));
+    const other = keeping(t.identity, t.rows);
+    await other.pins.savePeer('c1', 'friend');
+    await other.pins.follow();
+    expect(await other.pins.peer('c1')).toBe('friend');
+  });
+});
+

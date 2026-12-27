@@ -1,0 +1,250 @@
+{
+ "about": "What a picture’s first bytes say of its format, size and frames, read before anything decodes it (E2E-10): the web (pictureinfo.ts) and the Android app (PictureInfo.kt) read the same. Hex; read null: not a picture, or its headers cannot be walked.",
+ "cases": [
+  {
+   "says": "a JPEG as cameras write it (baseline)",
+   "given": "ffd8ffe100040102ffc0000b080bd00fc001011100",
+   "read": {
+    "type": "image/jpeg",
+    "width": 4032,
+    "height": 3024,
+    "frames": 1
+   }
+  },
+  {
+   "says": "a progressive JPEG",
+   "given": "ffd8ffc2000b0801e0028001011100",
+   "read": {
+    "type": "image/jpeg",
+    "width": 640,
+    "height": 480,
+    "frames": 1
+   }
+  },
+  {
+   "says": "a JPEG by the last of the frame markers",
+   "given": "ffd8ffcf000b080004000301011100",
+   "read": {
+    "type": "image/jpeg",
+    "width": 3,
+    "height": 4,
+    "frames": 1
+   }
+  },
+  {
+   "says": "a JPEG whose tables come before its frame are not taken for one",
+   "given": "ffd8ffc400160000000000000000000000000000000000000000ffc800160000000000000000000000000000000000000000ffcc00160000000000000000000000000000000000000000ffc0000b080006000501011100",
+   "read": {
+    "type": "image/jpeg",
+    "width": 5,
+    "height": 6,
+    "frames": 1
+   }
+  },
+  {
+   "says": "a JPEG with filling bytes and markers that hold nothing",
+   "given": "ffd8ffffff01ffd0ffd9ffc1000b080008000701011100",
+   "read": {
+    "type": "image/jpeg",
+    "width": 7,
+    "height": 8,
+    "frames": 1
+   }
+  },
+  {
+   "says": "a JPEG whose picture starts before its size is said",
+   "given": "ffd8ffda00040102ffc0000b080006000501011100",
+   "read": null
+  },
+  {
+   "says": "a JPEG cut before its width",
+   "given": "ffd8ffc0000b08000600",
+   "read": null
+  },
+  {
+   "says": "a JPEG whose segments cannot be walked",
+   "given": "ffd8ffe10004010200ffc0000b080006000501011100",
+   "read": null
+  },
+  {
+   "says": "a JPEG that ends without a frame",
+   "given": "ffd8ffe100040102",
+   "read": null
+  },
+  {
+   "says": "a PNG",
+   "given": "89504e470d0a1a0a0000000d494844520001000000000003",
+   "read": {
+    "type": "image/png",
+    "width": 65536,
+    "height": 3,
+    "frames": 1
+   }
+  },
+  {
+   "says": "a PNG cut before its height",
+   "given": "89504e470d0a1a0a0000000d4948445200000003000000",
+   "read": null
+  },
+  {
+   "says": "a PNG that does not begin with its header",
+   "given": "89504e470d0a1a0a0000000d744558740000000300000004",
+   "read": null
+  },
+  {
+   "says": "a PNG of no width",
+   "given": "89504e470d0a1a0a0000000d494844520000000000000004",
+   "read": null
+  },
+  {
+   "says": "a GIF of one frame",
+   "given": "4749463839612c01c8000000002c000000002c01c8000002024401003b",
+   "read": {
+    "type": "image/gif",
+    "width": 300,
+    "height": 200,
+    "frames": 1
+   }
+  },
+  {
+   "says": "a GIF with colours of its own and of a frame",
+   "given": "474946383961090008008000002c2c2c2c2c2c2c0000000009000800812c2c2c2c2c2c2c2c2c2c2c2c02024401002c00000000090008000002024401003b",
+   "read": {
+    "type": "image/gif",
+    "width": 9,
+    "height": 8,
+    "frames": 2
+   }
+  },
+  {
+   "says": "a GIF whose frame reaches past its screen is as large as the frame",
+   "given": "4749463839610200020000000021fe0548616e6f69002c6400c8001e0028000002024401003b",
+   "read": {
+    "type": "image/gif",
+    "width": 130,
+    "height": 240,
+    "frames": 1
+   }
+  },
+  {
+   "says": "a GIF without its end",
+   "given": "474946383961050006000000002c0000000005000600000202440100",
+   "read": {
+    "type": "image/gif",
+    "width": 5,
+    "height": 6,
+    "frames": 1
+   }
+  },
+  {
+   "says": "a GIF with no frame",
+   "given": "4749463839610500060000000021fe0548616e6f69003b",
+   "read": null
+  },
+  {
+   "says": "a GIF cut in its first bytes",
+   "given": "474946383961050006000000",
+   "read": null
+  },
+  {
+   "says": "a GIF cut in a frame",
+   "given": "474946383961050006000000002c000000000500",
+   "read": null
+  },
+  {
+   "says": "a GIF cut in a frame’s data",
+   "given": "474946383961050006000000002c000000000500060000020244",
+   "read": null
+  },
+  {
+   "says": "a GIF with a block that is not one",
+   "given": "474946383961050006000000002c0000000005000600000202440100993b",
+   "read": null
+  },
+  {
+   "says": "a WebP of the simple kind",
+   "given": "524946461600000057454250565038200a0000003001009d012a8002e001",
+   "read": {
+    "type": "image/webp",
+    "width": 640,
+    "height": 480,
+    "frames": 1
+   }
+  },
+  {
+   "says": "a WebP’s scaling bits are not its size",
+   "given": "524946461600000057454250565038200a0000003001009d012a8042e081",
+   "read": {
+    "type": "image/webp",
+    "width": 640,
+    "height": 480,
+    "frames": 1
+   }
+  },
+  {
+   "says": "a WebP without loss",
+   "given": "5249464612000000574542505650384c050000002fff7f000000",
+   "read": {
+    "type": "image/webp",
+    "width": 16384,
+    "height": 2,
+    "frames": 1
+   }
+  },
+  {
+   "says": "a moving WebP",
+   "given": "524946465e00000057454250565038580a000000020000006f1101020000414e4d461000000000000000000000000000000000000000414e4d461000000000000000000000000000000000000000414e4d461000000000000000000000000000000000000000",
+   "read": {
+    "type": "image/webp",
+    "width": 70000,
+    "height": 3,
+    "frames": 3
+   }
+  },
+  {
+   "says": "a WebP whose picture is larger than it says",
+   "given": "524946462800000057454250565038580a00000002000000010000010000565038200a0000003001009d012a84032003",
+   "read": {
+    "type": "image/webp",
+    "width": 900,
+    "height": 800,
+    "frames": 1
+   }
+  },
+  {
+   "says": "a WebP with a part of odd length before its picture",
+   "given": "524946462200000057454250494343500300000061626300565038200a0000003001009d012a05000600",
+   "read": {
+    "type": "image/webp",
+    "width": 5,
+    "height": 6,
+    "frames": 1
+   }
+  },
+  {
+   "says": "a WebP with a part longer than the file",
+   "given": "524946461f00000057454250565038200a0000003001009d012a05000600455849466400000078",
+   "read": null
+  },
+  {
+   "says": "a WebP that says no size",
+   "given": "524946461000000057454250494343500400000061626364",
+   "read": null
+  },
+  {
+   "says": "not a picture",
+   "given": "255044462d312e37202e2e2e2e2e2e2e2e2e2e2e2e2e2e2e",
+   "read": null
+  },
+  {
+   "says": "RIFF that is not WebP",
+   "given": "5249464614000000574156450000000000000000000000000000000000000000",
+   "read": null
+  },
+  {
+   "says": "nothing",
+   "given": "",
+   "read": null
+  }
+ ]
+}

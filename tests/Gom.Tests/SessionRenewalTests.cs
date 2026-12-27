@@ -200,27 +200,6 @@ public class SessionRenewalTests(AppFixture app) : IClassFixture<AppFixture>
     [Trait("Requirement", "ACC-8")]
     public void The_Gom_apps_are_named_as_such(string userAgent, string label) => Assert.Equal(label, DeviceLabel.From(userAgent));
 
-    /// <summary>
-    /// Sends a request while <paramref name="change"/> is made but not yet committed, so the request reads what was there before,
-    /// and commits once the request waits for it (or has not waited at all).
-    /// </summary>
-    private async Task<HttpResponseMessage> Meanwhile(Func<GomDbContext, Task> change, Func<Task<HttpResponseMessage>> request)
-    {
-        await using var db = app.Db.NewContext();
-        await using var tx = await db.Database.BeginTransactionAsync();
-        await change(db);
-        var sent = Task.Run(request);
-        await using var watch = app.Db.NewContext();
-        for (var i = 0; i < 200 && !sent.IsCompleted; i++)
-        {
-            var waiting = await watch.Database.SqlQuery<int>($"SELECT count(*)::int AS \"Value\" FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'").SingleAsync();
-            if (waiting > 0) break;
-            await Task.Delay(25);
-        }
-        await tx.CommitAsync();
-        return await sent;
-    }
-
     [Fact]
     [Trait("Requirement", "ACC-10")]
     public async Task A_password_change_already_on_its_way_cannot_undo_a_reset()
@@ -228,7 +207,7 @@ public class SessionRenewalTests(AppFixture app) : IClassFixture<AppFixture>
         var (user, cookie) = await app.Member();
         var reset = app.Passwords.Hash("set by the reset link 1");
 
-        using var late = await Meanwhile(async db =>
+        using var late = await app.Meanwhile(async db =>
         {
             await db.Users.Where(u => u.Id == user.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.PasswordHash, reset));
             await db.Sessions.Where(s => s.UserId == user.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, app.Clock.Now));
@@ -246,7 +225,7 @@ public class SessionRenewalTests(AppFixture app) : IClassFixture<AppFixture>
         var user = await app.AddUser();
         var changed = app.Passwords.Hash(NewPassword);
 
-        using var late = await Meanwhile(
+        using var late = await app.Meanwhile(
             db => db.Users.Where(u => u.Id == user.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.PasswordHash, changed)),
             () => app.Call(HttpMethod.Post, "/api/session", new { gomId = user.GomId, password = AppFixture.Password }));
 

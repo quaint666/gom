@@ -59,6 +59,28 @@ describe('a device’s encrypted chats', () => {
     expect(await b.open(CHAT, by('alice', 'm3'), third)).toEqual({ text: 'ba' });
   });
 
+  it('E2E-88: a step exactly seven days old is still sealed under, and a moment older is not', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-01T00:00:00Z') });
+    try {
+      const { server, alice, bob } = two();
+      const [a, b] = [session(server, alice), session(server, bob)];
+      await b.start();
+      await send(a, 'm1', 'một');
+      const steps = server.steps.length;
+      const week = 7 * 24 * 60 * 60 * 1000;
+      server.stepAt = new Date(Date.now() - week).toISOString();
+      await send(a, 'm2', 'hai');
+      expect(server.steps).toHaveLength(steps);
+      server.stepAt = new Date(Date.now() - week - 1).toISOString();
+      const step = server.step.bind(server);
+      vi.spyOn(server, 'step').mockImplementation(async (chat, number, sent) => { const taken = await step(chat, number, sent); server.stepAt = null; return taken; });
+      await send(a, 'm3', 'ba');
+      expect(server.steps).toHaveLength(steps + 1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('E2E-44: a key package the server made up for a friend is not added', async () => {
     const { server, alice, bob } = two();
     const [a, b] = [session(server, alice), session(server, bob)];
@@ -290,6 +312,36 @@ describe('key packages', () => {
     expect(server.steps.at(-1)!.devices).not.toContain(b.id);
     // Dropped by the server too, or it would go on saying the chat's keys are out of date.
     expect(published(server, b.id)).toBeUndefined();
+  });
+
+  it('E2E-71: a page left open publishes a new one too: not at seven days, a moment later', async () => {
+    const later = clock();
+    const { server, bob } = two();
+    server.person('alice');
+    const b = session(server, bob);
+    await b.start();
+    const first = published(server, b.id);
+    later(7);
+    await b.sync(CHAT);
+    expect(published(server, b.id)).toBe(first);
+    vi.setSystemTime(Date.now() + 1);
+    await b.sync(CHAT);
+    expect(published(server, b.id)).not.toBe(first);
+  });
+
+  // no requirement: a start with no connection; E2E-71 rests on the next chance taking it up
+  it('a package the server did not take is sent again, the same one, and nothing is sealed meanwhile', async () => {
+    const { server, alice } = two();
+    const sent: string[] = [];
+    let there = false;
+    const real = sessionApi(server, alice.backup, {});
+    const a = session(server, alice, { setKeyPackage: async (p) => { sent.push(p); return there ? real.setKeyPackage(p) : { ok: false, status: 0, error: 'network' }; } });
+    await a.start();
+    expect(await a.seal(CHAT, 'm1', { text: 'x' })).toMatchObject({ ok: false, error: 'network' });
+    there = true;
+    expect(await a.seal(CHAT, 'm1', { text: 'x' })).toMatchObject({ ok: true });
+    expect(new Set(sent).size).toBe(1);
+    expect(sent).toHaveLength(3);
   });
 
   it('E2E-71: a new package is published after a week, and one made for the old one still opens', async () => {

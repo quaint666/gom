@@ -160,6 +160,31 @@ class GroupSyncTest {
         assertEquals(listOf("me-1", "lan-1"), server.sent.single().devices)
     }
 
+    // Requirement: E2E-46
+    @Test
+    fun a_removed_device_is_taken_out_by_a_step_of_its_own_before_anything_is_sealed() {
+        inGroup(devices = listOf("me-1", "lan-1", "lan-2"))
+        val removed = PublicDevice("lan-2", "lan-2".encodeToByteArray(), leaf("lan-2").certificate, false, null, true)
+        server.people = listOf(person("me", device("me-1")), person("lan", device("lan-1"), removed))
+
+        assertEquals(3L, (sync() as Sync.Ready).number)
+        assertEquals(listOf("me-1", "lan-1"), server.sent.single().devices)
+    }
+
+    // Requirement: E2E-87
+    @Test
+    fun a_device_past_the_limit_is_taken_out_by_the_next_step_and_is_no_reason_for_one() {
+        inGroup(devices = listOf("me-1", "lan-1", "lan-2"))
+        server.people = listOf(person("me", device("me-1")), person("lan", device("lan-1"), device("lan-2", wanted = false)))
+
+        sync()
+        assertTrue(server.sent.isEmpty())
+
+        server.people += person("an", device("an-1"))
+        sync("an")
+        assertEquals(listOf("me-1", "lan-1", "an-1"), server.sent.single().devices)
+    }
+
     // Requirement: E2E-107
     @Test
     fun asking_about_a_group_without_keys_makes_none() {

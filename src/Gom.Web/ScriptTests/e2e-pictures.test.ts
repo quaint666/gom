@@ -4,7 +4,7 @@ import type { HeldAttachment } from '../Scripts/api.js';
 import { sealBlob } from '../Scripts/e2e/blob.js';
 import { createFiles, type FilesDeps } from '../Scripts/e2e/files.js';
 import { pictureInfo } from '../Scripts/e2e/pictureinfo.js';
-import { preparePicture, type Draw, type PictureLimits } from '../Scripts/e2e/pictures.js';
+import { canvasDraw, preparePicture, type Draw, type PictureLimits } from '../Scripts/e2e/pictures.js';
 import { stripMoving } from '../Scripts/e2e/strip.js';
 import { toBase64, type Bytes } from '../Scripts/keys/crypto.js';
 import { flush, ok } from './helpers.js';
@@ -27,6 +27,15 @@ describe('what a picture’s headers say', () => {
     expect(pictureInfo(gif(5, 6, 3))).toEqual({ type: 'image/gif', width: 5, height: 6, frames: 3 });
     expect(pictureInfo(webp(700, 800, [...'ANMF'].map((c) => c.charCodeAt(0)).concat(0, 0, 0, 0)))).toEqual({ type: 'image/webp', width: 700, height: 800, frames: 1 });
     for (const not of [new Uint8Array(20), png(0, 4), jpeg(640, 480).slice(0, 10), gif(5, 6, 0)]) expect(pictureInfo(not)).toBeNull();
+  });
+});
+
+/** The headers the web and the Android app must read alike. */
+const headers = JSON.parse(readFileSync('../../tests/vectors/picture-headers.json', 'utf8')) as { cases: { says: string; given: string; read: object | null }[] };
+
+describe('what a picture’s headers say, as the shared vectors have it', () => {
+  it.each(headers.cases.map((c) => [c.says, c] as const))('E2E-10: %s', (_, { given, read }) => {
+    expect(pictureInfo(Uint8Array.from(given.match(/../g) ?? [], (h) => parseInt(h, 16)))).toEqual(read);
   });
 });
 
@@ -79,6 +88,71 @@ describe('a picture made ready for an encrypted chat', () => {
   it('E2E-10: a moving one whose parts cannot be walked is not sent', async () => {
     const broken = new Uint8Array([...gif(8, 9, 2).slice(0, -1), 0x99, 0x3b]);
     expect(await preparePicture(file(broken, 'a.gif'), limits, canvas())).toBe('invalid_image');
+  });
+});
+
+describe('a picture at the limits', () => {
+  const sized = (bytes: Bytes, size: number) => new File([bytes, new Uint8Array(size - bytes.length)], 'a.png');
+  const edge = { ...limits, imageBytes: 200, animatedBytes: 100, imagePixels: 100, animatedFrames: 3, animatedPixels: 250 };
+  it.each<[string, File, string | null]>([
+    ['bytes, at', sized(png(1, 1), 200), null], ['bytes, one over', sized(png(1, 1), 201), 'too_large'],
+    ['pixels, at', file(png(10, 10)), null], ['pixels, one over', file(png(101, 1)), 'image_dimensions'],
+    ['a moving one’s bytes, at', sized(gif(1, 1, 2), 100), null], ['a moving one’s bytes, one over', sized(gif(1, 1, 2), 101), 'animated_too_large'],
+    ['a still GIF past them', sized(gif(1, 1, 1), 101), null],
+    ['frames, at', file(gif(1, 1, 3)), null], ['frames, one over', file(gif(1, 1, 4)), 'image_dimensions'],
+    ['pixels of all frames, at', file(gif(25, 4, 2)), null], ['pixels of all frames, over', file(gif(12, 7, 3)), 'image_dimensions'],
+  ])('MED-2, MED-8: %s', async (_, given, refused) => {
+    const out = await preparePicture(given, { ...edge, ...(_ === 'pixels of all frames, at' ? { animatedPixels: 200 } : {}) }, canvas());
+    if (refused === null) expect(out).toHaveProperty('main'); else expect(out).toBe(refused);
+  });
+
+  it('E2E-10: a still WebP is drawn again as any still picture is, not sent as it was', async () => {
+    const draw = canvas();
+    const out = await preparePicture(file(webp(9, 9)), limits, draw);
+    expect(out).not.toHaveProperty('anim');
+    expect(draw).toHaveBeenCalledTimes(2);
+  });
+
+  it('MED-2: one that cannot be drawn is not sent, still or moving', async () => {
+    expect(await preparePicture(file(png(3, 3)), limits, async () => null)).toBe('invalid_image');
+    expect(await preparePicture(file(gif(3, 3, 2)), limits, async () => null)).toBe('invalid_image');
+  });
+});
+
+describe('drawing a picture again', () => {
+  /** A browser that opens a picture of this size, and what is then painted. */
+  function browser(width: number, height: number, written: Blob | null = new Blob(['drawn'], { type: 'image/webp' })) {
+    const close = vi.fn();
+    vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ width, height, close })));
+    const painted: unknown[][] = [];
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => ({
+      fillRect: (...at: unknown[]) => painted.push(['fill', ...at]), drawImage: (_: unknown, ...at: unknown[]) => painted.push(['picture', ...at]),
+    }) as never);
+    const toBlob = vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((then) => then(written));
+    return { close, painted, toBlob };
+  }
+
+  it.each([
+    [[3000, 200], [1600, 107]], [[200, 3000], [107, 1600]], [[1600, 1600], [1600, 1600]], [[1601, 1], [1600, 1]], [[40, 30], [40, 30]], [[16000, 1], [1600, 1]],
+  ])('MED-2: %j becomes %j: no larger than the edge, never made larger, never nothing', async ([w, h], [width, height]) => {
+    const { painted, close, toBlob } = browser(w!, h!);
+    expect(await canvasDraw(new Blob(), 1600, 'image/webp', 0.8)).toMatchObject({ type: 'image/webp', width, height });
+    expect(painted).toEqual([['picture', 0, 0, width, height]]);
+    expect(toBlob.mock.calls[0]!.slice(1)).toEqual(['image/webp', 0.8]);
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  it('MED-2: white stands behind a JPEG, which has no see-through', async () => {
+    const { painted } = browser(4, 3);
+    await canvasDraw(new Blob(), 1600, 'image/jpeg', 0.7);
+    expect(painted).toEqual([['fill', 0, 0, 4, 3], ['picture', 0, 0, 4, 3]]);
+  });
+
+  it('MED-2: gives nothing for a picture the browser cannot open or write', async () => {
+    browser(4, 3, null);
+    expect(await canvasDraw(new Blob(), 1600, 'image/webp', 0.8)).toBeNull();
+    vi.stubGlobal('createImageBitmap', async () => { throw new Error('not a picture'); });
+    expect(await canvasDraw(new Blob(), 1600, 'image/webp', 0.8)).toBeNull();
   });
 });
 

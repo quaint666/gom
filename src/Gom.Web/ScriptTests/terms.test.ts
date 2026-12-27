@@ -47,6 +47,16 @@ describe('the two ticks at joining', () => {
 });
 
 describe('asking someone already here', () => {
+  it('TRM-2: is put over the page as a modal dialog, so nothing behind it can be used', () => {
+    const shown = vi.fn();
+    const had = HTMLDialogElement.prototype.showModal;
+    HTMLDialogElement.prototype.showModal = shown;
+    try {
+      showTermsGate(fakeApi(), vi.fn());
+      expect(shown).toHaveBeenCalledTimes(1);
+    } finally { HTMLDialogElement.prototype.showModal = had; }
+  });
+
   it('TRM-2: accepts only with both ticks, once, then goes away', async () => {
     const api = fakeApi();
     showTermsGate(api, vi.fn());

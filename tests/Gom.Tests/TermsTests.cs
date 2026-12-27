@@ -124,6 +124,19 @@ public class TermsTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal(first, (await Find(user.GomId))!.TermsAcceptedAt);
     }
 
+    [Fact]
+    [Trait("Requirement", "TRM-2")]
+    public async Task One_persons_yes_is_nobody_elses()
+    {
+        var (_, cookie) = await app.Member();
+        var (other, theirs) = await app.Member();
+
+        using (var r = await Accept(cookie, Both)) Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
+
+        Assert.True(await Needed(theirs));
+        Assert.Null((await Find(other.GomId))!.TermsAcceptedAt);
+    }
+
     [Theory]
     [Trait("Requirement", "TRM-2")]
     [InlineData(false, true, Terms.Version)]
