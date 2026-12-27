@@ -2,6 +2,8 @@ package io.github.quaint666.gom.core.screens
 
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -101,8 +103,9 @@ class ChatInfoTest {
         server.route(members, 200, """[{"id":"u2","displayName":"Hoa","avatar":null,"isMe":false,"role":"member","isFriend":false,""" +
             """"gomId":null,"request":"none"}]""")
         open(chat("c", "Family", "group") { put("role", "member").put("memberCount", 2).put("lastSeq", 1).put("lastReadSeq", 1).last(said("the last one")) })
-        requested(members)
-        screen.waitForIdle()
+        // "@" offers the members once they have arrived: what the chat has is then there to be had.
+        screen.onNode(hasSetTextAction()).performTextInput("@")
+        screen.waitUntil(10_000) { screen.onAllNodes(hasText("Hoa", substring = true)).fetchSemanticsNodes().isNotEmpty() }
 
         screen.mainClock.autoAdvance = false
         screen.onNode(hasContentDescription("Conversation info") and hasClickAction()).performClick()
