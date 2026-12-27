@@ -42,7 +42,7 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
     val client = ClientAddress(http, kept)
     val doors = Doors(http, account)
     /** Files and pictures as they were fetched, in no backup (MED-45). */
-    private val media = MediaKept(File(kept.folder, "media"))
+    val media = MediaKept(File(kept.folder, "media")) { kept.mediaMost ?: MEDIA_CHOICES.first() }
     val pictures = Pictures(http, media)
     val attachments = AttachmentPictures(http, media) { (chats as? LocalCopies)?.carries(it) == true }
     private val videos = VideoMaker(AndroidVideoCodec())

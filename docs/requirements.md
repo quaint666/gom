@@ -359,7 +359,8 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - MED-42  [on: android] With animations turned off in Android, a moving sticker or picture MUST start still. (H 2026-12-26)
 - MED-43  [on: web, android] A message with more than four pictures MUST show four, two by two, the fourth saying how many more there are ("+2"); opening any of them MUST reach them all. (H 2026-12-27)
 - MED-44  [on: android] In the viewer a double press on a picture MUST zoom in where it was pressed, and a double press on a zoomed picture MUST put it back to its own size; a zoomed picture MUST NOT cover the viewer's buttons. (H 2026-12-27)
-- MED-45  [on: android] A picture, video, sound or file the phone has fetched MUST be shown again without fetching it, up to a fixed total size, the oldest going first. What is kept MUST be as the server holds it (an encrypted one still sealed) and out of backup, and MUST go with its message, when the person leaves the conversation, when the keys are wiped and at sign-out. (H 2026-12-27)
+- MED-45  [on: android] A picture, video, sound or file the phone has fetched MUST be shown again without fetching it, up to the total size the person allows (MED-46), the oldest going first. What is kept MUST be as the server holds it (an encrypted one still sealed) and out of backup, and MUST go with its message, when the person leaves the conversation, when the keys are wiped and at sign-out. (H 2026-12-27)
+- MED-46  [on: android] Settings MUST show how much room the kept files take and MUST let the person clear them and choose the most they may take: 1, 2, 5 or 10 GB, 1 GB unless chosen. Clearing MUST NOT remove any message or anything on the server. (H 2026-12-27)
 
 ## SET — Settings and look
 

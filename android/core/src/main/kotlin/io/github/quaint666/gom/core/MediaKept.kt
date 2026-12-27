@@ -4,8 +4,9 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 
-/** All that is kept of files and pictures together, the oldest used going first. */
-private const val MOST_ON_DISK = 200L * 1024 * 1024
+private const val GIGABYTE = 1024L * 1024 * 1024
+/** What a person may choose as the most that is kept of files and pictures together (MED-46), the first unless chosen. */
+val MEDIA_CHOICES = listOf(GIGABYTE, 2 * GIGABYTE, 5 * GIGABYTE, 10 * GIGABYTE)
 
 /** A file of a message's attachment starts so, and the id follows; anything else kept is a picture of a person or a group. */
 private const val ATTACHED = "a~"
@@ -14,7 +15,9 @@ private const val ATTACHED = "a~"
  * What was fetched, kept in [folder] so that it is shown again without asking (MED-45): the server's own bytes, an encrypted
  * file still sealed, after one line saying what the server said of them. Never in a backup, as [folder] is none's. Blocks.
  */
-class MediaKept(private val folder: File, private val most: Long = MOST_ON_DISK) {
+class MediaKept(private val folder: File,
+    /** The most all of it may take, the oldest used going first. */
+    private val most: () -> Long = { MEDIA_CHOICES.first() }) {
 
     class Kept(val said: String, val bytes: InputStream)
 
@@ -55,7 +58,7 @@ class MediaKept(private val folder: File, private val most: Long = MOST_ON_DISK)
                     val read = bytes.read(part)
                     if (read < 0) break
                     all += read
-                    if (all > most) return false
+                    if (all > most()) return false
                     out.write(part, 0, read)
                 }
             }
@@ -90,11 +93,17 @@ class MediaKept(private val folder: File, private val most: Long = MOST_ON_DISK)
     private fun file(name: String) = File(folder, name.map { if (it.isLetterOrDigit() || it == '-' || it == '~') it else '_' }
         .joinToString(""))
 
-    private fun trim() {
+    /** How much room what is kept takes. */
+    @Synchronized
+    fun size(): Long = folder.listFiles().orEmpty().sumOf { it.length() }
+
+    @Synchronized
+    fun trim() {
         val files = folder.listFiles().orEmpty().filterNot { it.name.startsWith("next") }.sortedBy { it.lastModified() }
         var all = files.sumOf { it.length() }
+        val room = most()
         for (file in files) {
-            if (all <= most) return
+            if (all <= room) return
             all -= file.length()
             file.delete()
         }

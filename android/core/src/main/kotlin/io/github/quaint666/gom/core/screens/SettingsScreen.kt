@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -34,6 +35,7 @@ private const val APPEARANCE = "appearance"
 private const val PRIVACY = "privacy"
 private const val NOTIFICATIONS = "notifications"
 private const val KEYS = "keys"
+private const val FILES = "files"
 internal const val ACCOUNT = "account"
 
 /** What Settings has read of the server, asked again each time it comes to the front, so that each row says how it is set now. */
@@ -52,6 +54,8 @@ internal class SettingsData(val api: SettingsApi) {
     /** For the owner's rows: how many ask to join and whether asking is open, and how many wrote; null until known. */
     var waiting by mutableStateOf<Pair<Int, Boolean>?>(null)
     var contactCount by mutableStateOf<Int?>(null)
+    /** What the files kept on this phone take (MED-46). */
+    var filesSize by mutableLongStateOf(0L)
 
     /** Fills in what was last heard, before anything is asked (UX-21). Reads the phone's own disk. */
     fun seed(gom: Gom): SettingsData {
@@ -62,6 +66,7 @@ internal class SettingsData(val api: SettingsApi) {
         myPacks = api.keptPacks()
         waiting = api.keptWaiting()
         contactCount = api.keptContacts()
+        filesSize = gom.media.size()
         return this
     }
 
@@ -81,6 +86,7 @@ internal class SettingsData(val api: SettingsApi) {
         withContext(Dispatchers.IO) { gom.client.kept() ?: gom.client.read() }?.let { told(it) }
         // Each on its own, so that none waits for another.
         coroutineScope {
+            launch { filesSize = withContext(Dispatchers.IO) { gom.media.size() } }
             launch {
                 withContext(Dispatchers.IO) { api.profile() }?.let {
                     profile = it
@@ -155,6 +161,7 @@ internal fun SettingsScreen(gom: Gom, me: Me, unsent: () -> Int, signOut: () -> 
             PRIVACY -> PrivacyPart(data, back)
             NOTIFICATIONS -> NotificationsPart(gom, back)
             KEYS -> EncryptionPart(gom, me, back)
+            FILES -> FilesPart(gom, data, back)
             ACCOUNT -> AccountPart(gom, me, data, notMe, back, signedOut, replaceKeys = { part = KEYS })
             REQUESTS, CONTACT -> OwnerPart(shown.orEmpty(), data, owner, back, account = { part = ACCOUNT })
             else -> SettingsPage(words.common.settings, back = null) {
@@ -188,6 +195,7 @@ private fun Menu(gom: Gom, me: Me, data: SettingsData, owner: OwnerData, unsent:
     SettingsRow(words.settings.account, data.sessions?.let { words.settings.accountSummary(it.size) } ?: " ") { choose(ACCOUNT) }
     // With encryption off nothing about keys is shown (E2E-12).
     if (gom.keys != null && data.limits["encryption"] == true) SettingsRow(words.keys.title, words.keys.summary) { choose(KEYS) }
+    SettingsRow(words.settings.files, room(data.filesSize)) { choose(FILES) }
     if (profile?.owner == true) {
         SectionTitle(words.settings.ownerHeading)
         if (!profile.twoStep) Hint(words.settings.ownerNeedsTwoStep)

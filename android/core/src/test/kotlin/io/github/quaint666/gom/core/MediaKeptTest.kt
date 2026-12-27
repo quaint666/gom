@@ -13,7 +13,7 @@ import org.junit.rules.TemporaryFolder
 class MediaKeptTest {
     @get:Rule val folder = TemporaryFolder()
 
-    private fun kept(most: Long = 100) = MediaKept(File(folder.root, "media"), most)
+    private fun kept(most: Long = 100) = MediaKept(File(folder.root, "media")) { most }
 
     private fun read(kept: MediaKept, name: String) = kept.get(name)?.let { held -> held.bytes.use { it.readBytes() } }
 

@@ -17,6 +17,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import io.github.quaint666.gom.core.Kept
 import org.json.JSONObject
+import org.junit.Assert.assertNull
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -94,6 +95,23 @@ class SettingsTest {
         screen.setContent { app.Settings() }
 
         screen.words("2 waiting").assertExists()
+    }
+
+    // Requirement: MED-46
+    @Test
+    fun the_kept_files_are_counted_capped_as_chosen_and_cleared() {
+        app.gom.media.put("p~avatars~face", "", ByteArray(3 * 1024 * 1024).inputStream())
+        open()
+        screen.words("3 MB").assertExists()
+
+        screen.press("Files on this phone")
+        screen.press("5 GB")
+        screen.waitUntil(10_000) { app.gom.kept.mediaMost == 5L * 1024 * 1024 * 1024 }
+        screen.press("Clear")
+
+        screen.await("Cleared.")
+        screen.await("0 MB")
+        assertNull(app.gom.media.get("p~avatars~face"))
     }
 
     // Requirement: SET-3, SET-14

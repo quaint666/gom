@@ -168,7 +168,7 @@ class AttachmentPictures(private val http: GomHttp,
                 }
                 null
             }
-            name?.let { kept?.get(it) }?.let { held -> return held.bytes.use { take(held.said, it) } }
+            name?.let { kept.get(it) }?.let { held -> return held.bytes.use { take(held.said, it) } }
             http.execute(http.request("/api/attachments/$id$rest").header("Accept", "*/*").build()).use { answer ->
                 answer.isSuccessful && take(answer.header("Content-Type")?.substringBefore(';').orEmpty(), answer.body.byteStream())
             }
