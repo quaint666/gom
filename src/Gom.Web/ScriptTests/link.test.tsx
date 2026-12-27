@@ -159,6 +159,7 @@ describe('giving the keys to another device', () => {
     expect(answerLink).not.toHaveBeenCalled();
   });
 
+  // no requirement: which keys may be handed over before the server has them
   it('keys the server has not confirmed are not given to another device', async () => {
     const { offer, answerLink } = await scanned((kept) => ({
       pending: { accountKey: toBase64(kept.identity.accountPublic) } as NonNullable<Kept['pending']>,
@@ -167,6 +168,7 @@ describe('giving the keys to another device', () => {
     expect(answerLink).not.toHaveBeenCalled();
   });
 
+  // no requirement: E2E-15 says it wipes them, not what its open page sends meanwhile
   it('a device the server has removed gives its keys to nobody', async () => {
     const { offer, answerLink, s, deviceId } = await scanned(() => ({}));
     s.devices.set(deviceId, { bound: true, removed: true });
@@ -174,6 +176,7 @@ describe('giving the keys to another device', () => {
     expect(answerLink).not.toHaveBeenCalled();
   });
 
+  // no requirement: an edge of the order things happen in
   it('keys wiped since the code was scanned are not sent', async () => {
     const { offer, answerLink, first } = await scanned(() => ({}));
     await first.store.wipe(user);
@@ -181,6 +184,7 @@ describe('giving the keys to another device', () => {
     expect(answerLink).not.toHaveBeenCalled();
   });
 
+  // no requirement: what a missing answer does
   it('with no answer about the person’s keys nothing is sent', async () => {
     const { offer, answerLink, s } = await scanned(() => ({}));
     s.goDown(true);
@@ -188,6 +192,7 @@ describe('giving the keys to another device', () => {
     expect(answerLink).not.toHaveBeenCalled();
   });
 
+  // no requirement: which answer the page is told
   it('a server that says it holds no keys of theirs is told as having none', async () => {
     const { offer, answerLink } = await scanned(() => ({}));
     answerLink.mockResolvedValue(no('no_keys'));
