@@ -10,9 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -20,7 +17,10 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.quaint666.gom.core.Gom
 import io.github.quaint666.gom.core.live.PhoneTimers
@@ -30,9 +30,13 @@ import io.github.quaint666.gom.core.notify.PushSetting
 import io.github.quaint666.gom.core.notify.PushStep
 import io.github.quaint666.gom.core.say
 import io.github.quaint666.gom.shared.Words
+import java.util.WeakHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/** What the server last said of this app's notifications: shown at once while it is asked again. */
+private val lastHeard = WeakHashMap<Gom, PushServer>()
 
 /** This phone's notifications as a screen shows them: asked again each time it comes to the front, also from Android's settings. */
 private class PushView(val setting: PushSetting) {
@@ -48,11 +52,14 @@ private class PushView(val setting: PushSetting) {
 private fun rememberPush(gom: Gom): PushView {
     val timers = remember { PhoneTimers() }
     DisposableEffect(timers) { onDispose { timers.close() } }
-    val view = remember(gom) { PushView(PushSetting(gom.notices, timers) { method, path, body -> gom.http.send(method, path, body) }) }
+    val view = remember(gom) { PushView(PushSetting(gom.notices, timers) { method, path, body -> gom.http.send(method, path, body) }).also { it.server = lastHeard[gom] } }
     val scope = rememberCoroutineScope()
     LifecycleResumeEffect(view) {
         view.looked++
-        val asked = scope.launch { withContext(Dispatchers.IO) { view.setting.read() }?.let { view.server = it } }
+        val asked = scope.launch { withContext(Dispatchers.IO) { view.setting.read() }?.let {
+            lastHeard[gom] = it
+            view.server = it
+        } }
         onPauseOrDispose { asked.cancel() }
     }
     return view
@@ -135,7 +142,7 @@ internal fun PushOffer(gom: Gom) {
 internal fun NotificationsRow(gom: Gom, open: () -> Unit) {
     val words = LocalWords.current
     val view = rememberPush(gom)
-    SettingsRow(words.settings.notifications, view.card?.let { summary(words, it) }, open)
+    SettingsRow(words.settings.notifications, view.card?.let { summary(words, it) } ?: " ", open)
 }
 
 /** Notifications for this phone: a switch, how much they say, or why it cannot have them (NOT-1, 2, 10, 15, 21). */
@@ -228,7 +235,7 @@ internal fun NotificationsPart(gom: Gom, back: () -> Unit) {
                 Button(words.app.phoneSettings, secondary = true, act = gom.notices::openSettings)
             }
             is PushCard.Switch -> {
-                Tick(words.settings.pushOn, card.on, set = ::turn)
+                Toggle(words.settings.pushOn, card.on, set = ::turn)
                 if (card.blocked || (card.on && card.channelOff)) {
                     Hint(if (card.blocked) words.app.phoneBlocked else words.app.phoneChannelOff)
                     Button(words.app.phoneSettings, secondary = true, act = gom.notices::openSettings)

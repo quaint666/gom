@@ -208,7 +208,7 @@ fun ChatInfo(gom: Gom, me: Me, chat: Conversation, shown: OpenThread, news: Int,
                         for (member in members.orEmpty()) row(member)
                     }
                     MANAGE -> {
-                        if (leads) Tick(words.group.approvalSwitch, chat.joinApproval) { on -> change({ api.approval(chat.id, on) }) }
+                        if (leads) Toggle(words.group.approvalSwitch, chat.joinApproval) { on -> change({ api.approval(chat.id, on) }) }
                         if (waiting.isEmpty() && banned.isEmpty()) Hint(words.chat.manageEmpty)
                         if (waiting.isNotEmpty()) SectionTitle(words.group.waiting)
                         for (one in waiting) {

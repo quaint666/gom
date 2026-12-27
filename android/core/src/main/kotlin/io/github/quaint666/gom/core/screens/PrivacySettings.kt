@@ -21,7 +21,7 @@ internal fun PrivacyPart(data: SettingsData, back: () -> Unit) {
         val profile = data.profile
         if (profile == null) Hint(words.common.loading)
         else {
-            Tick(words.settings.receipts, profile.receipts) { on ->
+            Toggle(words.settings.receipts, profile.receipts) { on ->
                 if (!sending.busy) {
                     data.profile = profile.copy(receipts = on)
                     // Refused: the switch goes back (UX-14).

@@ -78,11 +78,11 @@ internal class SettingsData(val api: SettingsApi) {
  * [notMe] says that a sign-in was just answered with "Not me", which leads to the password (ACC-26).
  */
 @Composable
-fun SettingsScreen(gom: Gom, me: Me, unsent: () -> Int, signOut: () -> Failure?, signedOut: () -> Unit, start: String? = null,
-    notMe: Boolean = false) {
+internal fun SettingsScreen(gom: Gom, me: Me, unsent: () -> Int, signOut: () -> Failure?, signedOut: () -> Unit, start: String? = null,
+    notMe: Boolean = false,
+    data: SettingsData = remember(me.id) { SettingsData(SettingsApi(gom.http)) }) {
     val words = LocalWords.current
     val appearance = LocalAppearance.current
-    val data = remember(me.id) { SettingsData(SettingsApi(gom.http)) }
     val owner = remember(me.id) { OwnerData(OwnerApi(gom.http)) }
     var part by rememberSaveable { mutableStateOf(start) }
     var page by rememberSaveable { mutableStateOf<String?>(null) }
@@ -144,10 +144,10 @@ private fun Menu(gom: Gom, me: Me, data: SettingsData, owner: OwnerData, unsent:
         schemeName(words, appearance.shade.scheme), paletteName(words, appearance.palette),
         if (LocalLanguage.current == "en") "English" else "Tiếng Việt",
     ).joinToString(" · ")) { choose(APPEARANCE) }
-    SettingsRow(words.settings.myStickers, data.myPacks?.let { words.settings.stickersSummary(it) }) { choose(MY_STICKERS) }
-    SettingsRow(words.settings.privacy, profile?.let { words.settings.receiptsSummary(it.receipts) }) { choose(PRIVACY) }
+    SettingsRow(words.settings.myStickers, data.myPacks?.let { words.settings.stickersSummary(it) } ?: " ") { choose(MY_STICKERS) }
+    SettingsRow(words.settings.privacy, profile?.let { words.settings.receiptsSummary(it.receipts) } ?: " ") { choose(PRIVACY) }
     NotificationsRow(gom) { choose(NOTIFICATIONS) }
-    SettingsRow(words.settings.account, data.sessions?.let { words.settings.accountSummary(it.size) }) { choose(ACCOUNT) }
+    SettingsRow(words.settings.account, data.sessions?.let { words.settings.accountSummary(it.size) } ?: " ") { choose(ACCOUNT) }
     // With encryption off nothing about keys is shown (E2E-12).
     if (gom.keys != null && data.limits["encryption"] == true) SettingsRow(words.keys.title, words.keys.summary) { choose(KEYS) }
     if (profile?.owner == true) {
@@ -163,7 +163,7 @@ private fun Menu(gom: Gom, me: Me, data: SettingsData, owner: OwnerData, unsent:
         WebPart(gom, "reports", words.owner.reports)
         WebPart(gom, "storage", words.settings.storage)
     }
-    SettingsRow(words.whatsNew.title, data.release?.let { words.whatsNew.latest(it) }) { read("whats-new") }
+    SettingsRow(words.whatsNew.title, data.release?.let { words.whatsNew.latest(it) } ?: " ") { read("whats-new") }
     SettingsRow(words.help.link) { read("help") }
     SettingsRow(words.settings.policyRow) { read("privacy") }
     SettingsRow(words.terms.link) { read("terms") }

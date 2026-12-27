@@ -113,7 +113,7 @@ internal fun AppearancePart(data: SettingsData, back: () -> Unit) {
         ) { appearance.draw(shade.copy(scheme = it)) }
         DepthSlider(words.settings.darkDepth, shade.lift, enabled = !shade.black) { appearance.draw(shade.copy(lift = it)) }
         Hint(words.settings.darkDepthNote)
-        Tick(words.settings.black, shade.black) { appearance.draw(shade.copy(black = it)) }
+        Toggle(words.settings.black, shade.black) { appearance.draw(shade.copy(black = it)) }
         Hint(words.settings.blackNote)
 
         SectionTitle(words.chat.look)

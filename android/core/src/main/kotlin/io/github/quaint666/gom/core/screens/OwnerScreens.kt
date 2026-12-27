@@ -141,7 +141,7 @@ private fun RequestsPart(data: OwnerData, back: () -> Unit) {
             if (data.requestsFailure == null) Hint(words.common.loading) else Button(words.common.retry, act = ::reload)
             return@SettingsPage
         }
-        Tick(words.owner.openSignUp, list.open) { open ->
+        Toggle(words.owner.openSignUp, list.open) { open ->
             if (!sending.busy) {
                 data.requests = list.copy(open = open)
                 // Refused: the switch goes back (UX-14).

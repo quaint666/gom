@@ -40,12 +40,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
-import io.github.quaint666.gom.core.e2e.Envelope64
-import io.github.quaint666.gom.core.e2e.Opened
-import io.github.quaint666.gom.core.e2e.Readable
-import io.github.quaint666.gom.core.e2e.ReadableWords
-import io.github.quaint666.gom.core.e2e.Sealing
-import io.github.quaint666.gom.core.e2e.orSealedBy
 import io.github.quaint666.gom.core.Answer
 import io.github.quaint666.gom.core.Failure
 import io.github.quaint666.gom.core.Gom
@@ -53,6 +47,12 @@ import io.github.quaint666.gom.core.Me
 import io.github.quaint666.gom.core.chats.ChatList
 import io.github.quaint666.gom.core.contacts.ReportTarget
 import io.github.quaint666.gom.core.contacts.ReportedSealed
+import io.github.quaint666.gom.core.e2e.Envelope64
+import io.github.quaint666.gom.core.e2e.Opened
+import io.github.quaint666.gom.core.e2e.Readable
+import io.github.quaint666.gom.core.e2e.ReadableWords
+import io.github.quaint666.gom.core.e2e.Sealing
+import io.github.quaint666.gom.core.e2e.orSealedBy
 import io.github.quaint666.gom.core.live.Live
 import io.github.quaint666.gom.core.live.LiveListener
 import io.github.quaint666.gom.core.live.PhoneTimers
@@ -63,12 +63,14 @@ import io.github.quaint666.gom.core.notify.tappedChat
 import io.github.quaint666.gom.core.notify.tappedPage
 import io.github.quaint666.gom.core.number
 import io.github.quaint666.gom.core.say
+import io.github.quaint666.gom.core.settings.SettingsApi
 import io.github.quaint666.gom.core.thread.Attached
 import io.github.quaint666.gom.core.thread.Forwarder
 import io.github.quaint666.gom.core.thread.Outbox
 import io.github.quaint666.gom.core.thread.Passed
 import io.github.quaint666.gom.core.thread.Passing
 import io.github.quaint666.gom.core.thread.Quote
+import io.github.quaint666.gom.core.thread.Reads
 import io.github.quaint666.gom.core.thread.Reporting
 import io.github.quaint666.gom.shared.Colours
 import java.util.concurrent.ConcurrentHashMap
@@ -138,7 +140,15 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
         private set
 
     /** A conversation as it is opened: read afresh each time. */
-    fun show(chat: String): OpenThread = OpenThread(gom, chat, owner).also {
+    /** How far the others had each chat when it was last open, so that "seen" does not arrive after the messages. */
+    private val wasRead = HashMap<String, Reads>()
+
+    fun show(chat: String): OpenThread {
+        thread?.let { wasRead[it.chat] = it.reads }
+        return open(chat)
+    }
+
+    private fun open(chat: String): OpenThread = OpenThread(gom, chat, owner, wasRead[chat] ?: Reads()).also {
         it.pending = outbox.pending(chat)
         thread = it
     }
@@ -386,6 +396,7 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
     }
     val tab = rememberListTab()
     val contacts = rememberContacts(gom)
+    val settings = remember(me.id) { SettingsData(SettingsApi(gom.http)) }
     LaunchedEffect(chats.friendNews, contacts.news) { contacts.load() }
 
     // A tapped notification: what it names, else Chats; Back then leads to Chats (NOT-23).
@@ -578,7 +589,7 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
                 if (settings) {
                     BackHandler { settings = false; settingsAt = null; notMe = false }
                     key(settingsAt) {
-                        SettingsScreen(gom, me, chats.outbox::count, signOut, signedOut, start = if (notMe) ACCOUNT else settingsAt, notMe = notMe)
+                        SettingsScreen(gom, me, chats.outbox::count, signOut, signedOut, start = if (notMe) ACCOUNT else settingsAt, notMe = notMe, data = settings)
                     }
                 } else if (people) {
                     BackHandler { people = false }

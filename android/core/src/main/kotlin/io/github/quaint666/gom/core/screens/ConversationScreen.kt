@@ -289,10 +289,12 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     }
     val secret = readable == Readable.NO || sealedSeen
     // Encrypted chats are written to only with this person's keys on the phone; without them they are only read.
-    var holds by remember(chat.id) { mutableStateOf(false) }
+    // Null until the phone's keys have been read: until then nothing is refused, so that no refusal flashes past.
+    var holds by remember(chat.id) { mutableStateOf<Boolean?>(null) }
     var safety by remember(chat.id) { mutableStateOf<Safety?>(null) }
     val group = remember(chat.id) { GroupChat(gom, me.id, chat.id) }
-    val sealable = secret && if (chat.group) group.holds else holds && chat.kind == "direct" && chat.peerId != null
+    val sealable = secret && if (chat.group) group.holds else holds == true && chat.kind == "direct" && chat.peerId != null
+    val asking = secret && gom.e2e != null && if (chat.group) !group.looked else holds == null
     // One sent sealed is changed only where this app seals, and one sent readable only where the chat takes readable words.
     fun editable(message: ThreadMessage) = message.senderId == me.id && message.state == null && !message.deleted &&
         message.notice == null && message.sticker == null && message.body.isNotEmpty() && (!chat.announcements || me.owner) &&
@@ -323,7 +325,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
         if (!secret) return@LaunchedEffect
         withContext(Dispatchers.IO) {
             holds = e2e.holds(me.id)
-            if (!holds || chat.kind != "direct") return@withContext
+            if (holds != true || chat.kind != "direct") return@withContext
             // Opening a chat with messages is a chance to hand the other person what they lack (E2E-56); an empty one gets no
             // keys until something is written.
             val news = if (sealedSeen) e2e.sync(me.id, chat.id) else null
@@ -358,7 +360,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
             Box(Modifier.closing(panel)) {
                 // An encrypted chat is searched on the phone (E2E-61): without this person's keys there is nothing to search.
                 Header(chat, gom, back, info, person, call = { gom.calls.call(chat) }.takeIf { gom.calls.offers(chat) },
-                    search = { panel.close(); searching = !searching }.takeUnless { secret && !holds })
+                    search = { panel.close(); searching = !searching }.takeUnless { secret && (holds == false || gom.e2e == null) })
             }
             if (offline) Offline(words.chat.offline, reconnect)
             PinBar(open.pins, me.id, now) { open.sought = it }
@@ -413,7 +415,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
                     }
                 })
             }
-            val writable = !((secret && !sealable) || (chat.announcements && !me.owner) ||
+            val writable = !((secret && !sealable && !asking) || (chat.announcements && !me.owner) ||
                 (chat.kind == "direct" && chat.peerId == null) || state.gone)
             val waiting = safety?.waiting?.takeIf { sealable }
             if (waiting != null) {
@@ -435,7 +437,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
             }
             when {
                 // An encrypted chat this app cannot seal for takes nothing from here (E2E-38).
-                secret && !sealable -> NoComposer(words.say(Failure("chat_encrypted")))
+                secret && !sealable && !asking -> NoComposer(words.say(Failure("chat_encrypted")))
                 chat.announcements && !me.owner -> NoComposer(words.chat.ownerOnlyPost)
                 chat.kind == "direct" && chat.peerId == null -> NoComposer(words.chat.peerDeletedNote)
                 // Until it is known that the chat takes readable words, the keyboard learns nothing of them (MSG-68).
