@@ -67,29 +67,29 @@ private fun ColumnScope.Choices(chat: Conversation, pins: List<String>, act: (Ac
     val words = LocalWords.current
     val said = words.chat
     if (!chat.announcements) {
-        if (chat.pinned) Choice(said.unpinChat) { act(Act { it.pin(chat.id, false) }) }
-        else Choice(said.pinChat) { act(Act { it.pin(chat.id, true) }) }
+        if (chat.pinned) Choice(said.unpinChat, ICON_PIN) { act(Act { it.pin(chat.id, false) }) }
+        else Choice(said.pinChat, ICON_PIN) { act(Act { it.pin(chat.id, true) }) }
     }
     val at = pins.indexOf(chat.id)
     fun moved(to: Int) = Act { actions -> actions.order(pins.filterNot { it == chat.id }.toMutableList().apply { add(to, chat.id) }) }
-    if (at > 0) Choice(said.moveEarlier) { act(moved(at - 1)) }
-    if (at >= 0 && at < pins.lastIndex) Choice(said.moveLater) { act(moved(at + 1)) }
-    if (chat.unread > 0 || chat.markedUnread) Choice(said.markRead) { act(Act { it.markRead(chat.id, maxOf(chat.lastSeq, chat.lastReadSeq)) }) }
-    else Choice(said.markUnread) { act(Act { it.markUnread(chat.id) }) }
-    if (chat.muted) Choice(words.common.unmute) { act(Act { it.unmute(chat.id) }) }
-    else Choice(words.common.mute) { ask(Shows.MUTE) }
+    if (at > 0) Choice(said.moveEarlier, ICON_BACK) { act(moved(at - 1)) }
+    if (at >= 0 && at < pins.lastIndex) Choice(said.moveLater, ICON_CHEVRON) { act(moved(at + 1)) }
+    if (chat.unread > 0 || chat.markedUnread) Choice(said.markRead, ICON_CHECKS) { act(Act { it.markRead(chat.id, maxOf(chat.lastSeq, chat.lastReadSeq)) }) }
+    else Choice(said.markUnread, ICON_UNREAD) { act(Act { it.markUnread(chat.id) }) }
+    if (chat.muted) Choice(words.common.unmute, ICON_BELL) { act(Act { it.unmute(chat.id) }) }
+    else Choice(words.common.mute, ICON_BELL_OFF) { ask(Shows.MUTE) }
     val friend = chat.peerGomId
-    if (chat.kind == "direct" && chat.peerId != null && friend != null) Choice(said.groupWith(chat.title)) { newGroup(friend) }
+    if (chat.kind == "direct" && chat.peerId != null && friend != null) Choice(said.groupWith(chat.title), ICON_USERS) { newGroup(friend) }
     // The announcements are the same for everyone: not hidden, cleared or left.
     if (!chat.announcements) {
         Divider()
-        Choice(if (chat.wordsHidden) said.showWords else said.hideWords) { act(Act { it.hideWords(chat.id, !chat.wordsHidden) }) }
-        if (chat.hidden) Choice(said.unhide) { act(Act { it.hide(chat.id, false) }) }
-        else Choice(said.hide) { act(Act(hides = true) { it.hide(chat.id, true) }) }
+        Choice(if (chat.wordsHidden) said.showWords else said.hideWords, if (chat.wordsHidden) ICON_UNLOCK else ICON_LOCK) { act(Act { it.hideWords(chat.id, !chat.wordsHidden) }) }
+        if (chat.hidden) Choice(said.unhide, ICON_EYE) { act(Act { it.hide(chat.id, false) }) }
+        else Choice(said.hide, ICON_EYE_OFF) { act(Act(hides = true) { it.hide(chat.id, true) }) }
         Divider()
-        if (chat.kind == "direct" && chat.peerId != null) Choice(words.common.block, danger = Colours.errText) { ask(Shows.BLOCK) }
-        if (chat.group) Choice(words.common.leaveGroup, danger = Colours.errText) { ask(Shows.LEAVE) }
-        Choice(said.clear, danger = Colours.errText) { ask(Shows.CLEAR) }
+        if (chat.kind == "direct" && chat.peerId != null) Choice(words.common.block, ICON_BLOCK, Colours.errText) { ask(Shows.BLOCK) }
+        if (chat.group) Choice(words.common.leaveGroup, ICON_SIGN_OUT, Colours.errText) { ask(Shows.LEAVE) }
+        Choice(said.clear, ICON_TRASH, Colours.errText) { ask(Shows.CLEAR) }
     }
     Divider()
     Choice(words.common.close, close)

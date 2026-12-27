@@ -495,8 +495,8 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
         })
     }
     if (adding) Sheet(words.chat.attach, { adding = false }) {
-        Choice(words.chat.picturesAndVideos) { adding = false; pickPictures() }
-        Choice(words.common.file) { adding = false; pickFiles() }
+        Choice(words.chat.picturesAndVideos, ICON_IMAGE) { adding = false; pickPictures() }
+        Choice(words.common.file, ICON_ATTACH) { adding = false; pickFiles() }
     }
     pack?.let { code ->
         PackSheet(gom, code, limits, canSend = !chat.announcements || me.owner, send = { stick(it); pack = null }, edit = myStickers,

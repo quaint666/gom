@@ -297,8 +297,8 @@ private fun Menus(gom: Gom, contacts: ContactsHolder, open: OpenMenu, chats: Lis
                 around.call?.let { call -> Choice(words.calls.callShort, chosen { call(friend.gomId) }) }
                 around.newGroup?.let { make -> Choice(words.chat.groupWith(friend.name), chosen { make(friend.gomId) }) }
                 Divider()
-                Choice(words.common.unfriend, Colours.errText, chosen { contacts.sure = Sure(friend, block = false) })
-                Choice(words.common.block, Colours.errText, chosen { contacts.sure = Sure(friend, block = true) })
+                Choice(words.common.unfriend, null, Colours.errText, chosen { contacts.sure = Sure(friend, block = false) })
+                Choice(words.common.block, null, Colours.errText, chosen { contacts.sure = Sure(friend, block = true) })
                 Divider()
                 Choice(words.common.close, close)
             }
@@ -316,7 +316,7 @@ private fun Menus(gom: Gom, contacts: ContactsHolder, open: OpenMenu, chats: Lis
                     }
                 })
                 Divider()
-                Choice(words.common.leaveGroup, Colours.errText, chosen { leave(group.id) })
+                Choice(words.common.leaveGroup, null, Colours.errText, chosen { leave(group.id) })
                 Choice(words.common.close, close)
             }
         }

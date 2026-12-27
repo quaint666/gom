@@ -42,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -60,7 +61,6 @@ import io.github.quaint666.gom.core.Gom
 import io.github.quaint666.gom.core.stickers.Pack
 import io.github.quaint666.gom.core.stickers.StickerPacks
 import io.github.quaint666.gom.core.stickers.stickerName
-import io.github.quaint666.gom.shared.Colours
 import io.github.quaint666.gom.shared.Group
 import io.github.quaint666.gom.shared.Lists
 import io.github.quaint666.gom.shared.Words
@@ -204,13 +204,14 @@ internal fun PickerPanel(gom: Gom, me: String, panel: Panel, sticker: (String) -
 @Composable
 private fun RowScope.PanelTab(label: String, chosen: Boolean, choose: () -> Unit) {
     val look = LocalLook.current
-    Box(
-        // The one shown is filled, as the other switches are, so that it cannot read as the other one.
-        Modifier.weight(1f).heightIn(min = 44.dp).clip(CircleShape)
-            .background(look.colour(if (chosen) look.pair.btn else look.pair.surface))
-            .selectable(selected = chosen, role = Role.Tab, onClick = choose),
-        contentAlignment = Alignment.Center,
-    ) { BasicText(label, style = style(if (chosen) Colours.onBtn else look.pair.muted, 14, FontWeight.SemiBold)) }
+    // The open one is underlined, as on the pages.
+    Column(
+        Modifier.weight(1f).heightIn(min = 44.dp).selectable(selected = chosen, role = Role.Tab, onClick = choose),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom,
+    ) {
+        BasicText(label, Modifier.padding(vertical = 10.dp), style = style(if (chosen) look.pair.text else look.pair.muted, 15, FontWeight.SemiBold))
+        Box(Modifier.fillMaxWidth().height(2.dp).background(if (chosen) look.colour(look.pair.link) else Color.Transparent))
+    }
 }
 
 /** One of the row of packs or groups, lit when it is the one shown. */
