@@ -313,9 +313,11 @@ public class FriendNoticeTests(CallFixture app) : IClassFixture<CallFixture>
     public async Task The_inviter_s_open_app_is_told_of_the_friend_who_joins_by_their_link()
     {
         var (_, owner) = await app.Owner();
+        var token = await app.NewInviteToken();
         using var ws = await Connect(owner);
 
-        await app.Member();   // joins by an invite of the owner's
+        using (var joined = await app.Call(HttpMethod.Post, $"/api/join#{token}", new { gomId = "j" + Guid.NewGuid().ToString("N")[..12], password = AppFixture.Password, acceptTerms = true, acceptTransfer = true, termsVersion = Gom.Web.Auth.Terms.Version }))
+            Assert.Equal(HttpStatusCode.OK, joined.StatusCode);
 
         Assert.True(await Gets(ws, "friends"));
     }
