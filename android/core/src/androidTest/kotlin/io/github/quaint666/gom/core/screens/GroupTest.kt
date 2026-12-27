@@ -204,8 +204,10 @@ class GroupTest {
         tap("Stay")
         assertEquals(0, server.sent("DELETE /api/conversations/g/members/me").size)
         tap("Leave group")
-        server.forget("GET /api/conversations")
-        server.route("GET /api/conversations", 200, list())
+        server.onArrival("DELETE /api/conversations/g/members/me") {
+            server.forget("GET /api/conversations")
+            server.route("GET /api/conversations", 200, list())
+        }
         tap("Leave group")
 
         screen.waitUntil(10_000) { server.sent("DELETE /api/conversations/g/members/me").size == 1 }

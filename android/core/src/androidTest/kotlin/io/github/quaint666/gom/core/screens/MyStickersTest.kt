@@ -82,8 +82,10 @@ class MyStickersTest {
         screen.await("Cats")
         screen.await("You can make 9 more.")
         // The list as it is after: a second tap is not heard until it has been read.
-        server.forget(LIST)
-        server.route(LIST, 200, JSONArray(listOf(pack("p1", "Cats"), pack("p3", "Home", mine = false, hidden = true))).toString())
+        server.onArrival("DELETE /api/sticker-packs/p2/saved") {
+            server.forget(LIST)
+            server.route(LIST, 200, JSONArray(listOf(pack("p1", "Cats"), pack("p3", "Home", mine = false, hidden = true))).toString())
+        }
         screen.press("Unsave")
         sent("DELETE /api/sticker-packs/p2/saved")
         screen.waitUntil(10_000) { screen.onAllNodes(hasText("Meals")).fetchSemanticsNodes().isEmpty() }

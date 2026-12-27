@@ -139,8 +139,11 @@ class ContactsTest {
         choose("Hoa")
         screen.await("Likes tea")
 
-        server.forget("GET /api/friends")
-        server.route("GET /api/friends", 200, FRIEND)
+        // Answered differently only from the accepting on: a socket that connects late asks for the list again before it.
+        server.onArrival("POST /api/friends/requests/hoa_le/accept") {
+            server.forget("GET /api/friends")
+            server.route("GET /api/friends", 200, FRIEND)
+        }
         choose("Accept")
 
         screen.await("You and Hoa are now friends")
@@ -179,8 +182,10 @@ class ContactsTest {
 
         choose("Hoa")
         screen.await("Likes tea")
-        server.forget("GET /api/friends")
-        server.route("GET /api/friends", 200, NONE)
+        server.onArrival("DELETE /api/friends/hoa_le") {
+            server.forget("GET /api/friends")
+            server.route("GET /api/friends", 200, NONE)
+        }
         choose("Unfriend")
         screen.await("Unfriend Hoa?")
         choose("Unfriend")
