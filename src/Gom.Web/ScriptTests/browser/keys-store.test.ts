@@ -56,3 +56,13 @@ it('keeps the keys of a browser that has the storage of an earlier version', asy
   await store.chats('me').put('key:c:1', 'x');
   expect(await store.chats('me').get('key:c:1')).toBe('x');
 });
+
+it('E2E-26: opening for one person removes every other person’s keys, and leaves theirs', async () => {
+  const store = fresh();
+  const mine = newIdentity();
+  await store.save({ userId: 'me', identity: mine });
+  for (const other of ['one', 'two']) await store.save({ userId: other, identity: newIdentity() });
+  await store.wipeOthers('me');
+  expect([await store.load('one'), await store.load('two')]).toEqual([null, null]);
+  expect((await store.load('me'))!.identity).toEqual(mine);
+});
