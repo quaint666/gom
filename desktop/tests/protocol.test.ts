@@ -19,6 +19,8 @@ describe('parseFromPage: what the page says', () => {
     expect(send({ t: 'hello', v: 1 })).toEqual({ t: 'hello', v: 1 });
     expect(send({ t: 'notify', c: 'c-1', title: 'Minh', body: 'ăn cơm chưa?' })).toEqual({ t: 'notify', c: 'c-1', title: 'Minh', body: 'ăn cơm chưa?' });
     expect(send({ t: 'unread', n: 3 })).toEqual({ t: 'unread', n: 3 });
+    // None left: the count has to go again.
+    expect(send({ t: 'unread', n: 0 })).toEqual({ t: 'unread', n: 0 });
     expect(send({ t: 'clear', c: 'c-1' })).toEqual({ t: 'clear', c: 'c-1' });
     expect(send({ t: 'set', closeToTray: false })).toEqual({ t: 'set', patch: { closeToTray: false } });
     expect(send({ t: 'set', startAtLogin: true })).toEqual({ t: 'set', patch: { startAtLogin: true } });
