@@ -161,7 +161,7 @@ internal fun SharePicker(gom: Gom, me: Me, chats: List<Conversation>?, writing: 
                 Row(Modifier.fillMaxWidth().clickable(enabled = !busy, role = Role.Button) { choose(chat.id) }.heightIn(min = 56.dp)
                     .padding(horizontal = 14.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Avatar(chat, gom.pictures, 40.dp, square = chat.group)
+                    Avatar(chat, gom.pictures, 40.dp)
                     BasicText(titleOf(chat), Modifier.weight(1f), style = style(look.pair.text, 16), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }

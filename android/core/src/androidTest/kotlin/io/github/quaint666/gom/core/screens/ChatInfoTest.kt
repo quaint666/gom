@@ -107,11 +107,13 @@ class ChatInfoTest {
         screen.onNode(hasSetTextAction()).performTextInput("@")
         screen.waitUntil(10_000) { screen.onAllNodes(hasText("Hoa", substring = true)).fetchSemanticsNodes().isNotEmpty() }
 
-        screen.mainClock.autoAdvance = false
         screen.onNode(hasContentDescription("Conversation info") and hasClickAction()).performClick()
+        screen.await("Members")
+        screen.mainClock.autoAdvance = false
+        screen.onNode(hasText("Members") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
         screen.mainClock.advanceTimeByFrame()
 
-        screen.onNode(hasText("Hoa", substring = true)).assertExists()
+        screen.onNode(hasText("Hoa", substring = true) and !hasSetTextAction()).assertExists()
     }
 
     // Requirement: MSG-58

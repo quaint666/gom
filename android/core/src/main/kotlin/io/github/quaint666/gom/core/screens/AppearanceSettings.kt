@@ -36,8 +36,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asAndroidPath
@@ -54,7 +56,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import io.github.quaint666.gom.core.Doors
 import io.github.quaint666.gom.core.say
@@ -133,7 +138,7 @@ internal fun AppearancePart(data: SettingsData, back: () -> Unit) {
         LookRow(palette, pattern) { picking = true }
 
         SectionTitle(words.settings.language)
-        LanguageChoice(language) { chosen ->
+        Segments(listOf("vi" to "Tiếng Việt", "en" to "English"), language) { chosen ->
             // Nothing changes until the server has it: the language is every device's.
             if (chosen != language) sending.send({ data.api.language(chosen) }, stay = true) { appearance.speak(chosen) }
         }
@@ -177,7 +182,7 @@ private fun LookRow(palette: String, pattern: String, open: () -> Unit) {
 
 /** The choice's heading, with the way out beside it. */
 @Composable
-private fun LookTitle(title: String, close: () -> Unit) {
+internal fun LookTitle(title: String, close: () -> Unit) {
     val words = LocalWords.current
     val look = LocalLook.current
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -199,10 +204,34 @@ internal fun LookPicker(palette: String?, pattern: String?, shownPalette: String
     val words = LocalWords.current
     var backgrounds by rememberSaveable { mutableStateOf(false) }
     CompositionLocalProvider(LocalLook provides lookFor(shownPalette)) { Preview(shownPattern) }
-    Segments(listOf(false to words.chat.lookColour, true to words.chat.lookPattern), backgrounds) { backgrounds = it }
+    LookTabs(listOf(false to words.chat.lookColour, true to words.chat.lookPattern), backgrounds) { backgrounds = it }
     if (note) Hint(if (backgrounds) words.settings.patternNote else words.settings.paletteNote)
     if (backgrounds) PatternTiles(pattern, each, shownPattern, onPattern) else PaletteDots(palette, each, onPalette)
-    Hint("${palette?.let { paletteName(words, it) } ?: each.orEmpty()} · ${pattern?.let { patternName(words, it) } ?: each.orEmpty()}")
+    // The names, the colour's in bold; one that says the same for both is said once.
+    val colourName = palette?.let { paletteName(words, it) } ?: each.orEmpty()
+    val backName = pattern?.let { patternName(words, it) } ?: each.orEmpty()
+    val look = LocalLook.current
+    BasicText(buildAnnotatedString {
+        withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = look.colour(look.pair.text))) { append(colourName) }
+        if (backName != colourName) append(" · $backName")
+    }, style = style(look.pair.muted, 14))
+}
+
+/** The two groups of choices, the open one raised out of the tinted strip as a tab. */
+@Composable
+private fun LookTabs(tabs: List<Pair<Boolean, String>>, current: Boolean, choose: (Boolean) -> Unit) {
+    val look = LocalLook.current
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(look.colour(look.pair.tint)).padding(4.dp).selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        for ((value, label) in tabs) {
+            val chosen = value == current
+            Box(Modifier.weight(1f).heightIn(min = 40.dp).clip(RoundedCornerShape(8.dp))
+                .background(if (chosen) look.colour(look.pair.surface) else Color.Transparent)
+                .selectable(selected = chosen, role = Role.Tab) { choose(value) }, contentAlignment = Alignment.Center) {
+                BasicText(label, style = style(if (chosen) look.pair.text else look.pair.tintText, 15, FontWeight.SemiBold))
+            }
+        }
+    }
 }
 
 /** The colour pairs as dots, [chosen] ringed. With [each], a first dot of that name stands for none chosen (SET-7). */
@@ -219,7 +248,10 @@ internal fun PaletteDots(chosen: String?, each: String? = null, choose: (String?
                 .semantics { contentDescription = name }.padding(6.dp),
         ) {
             val inside = Modifier.fillMaxSize().clip(CircleShape)
-            if (code == null) Box(inside.border(2.dp, look.colour(look.pair.edge), CircleShape))
+            val dashes = look.colour(look.pair.edge)
+            if (code == null) Box(inside.drawBehind {
+                drawCircle(dashes, style = Stroke(2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))))
+            })
             else Box(inside.background(lookFor(code).let { it.colour(it.pair.btn) }))
         }
     }

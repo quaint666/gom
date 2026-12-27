@@ -6,9 +6,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.input.clearText
@@ -189,7 +192,14 @@ private fun Devices(data: SettingsData, shown: Boolean, toggle: () -> Unit, repl
         Hint(words.common.loading)
         return
     }
-    for (session in sessions) Device(data, session, open == session.id, { open = if (it) session.id else null }, shown, toggle)
+    val look = LocalLook.current
+    val card = RoundedCornerShape(16.dp)
+    Column(Modifier.fillMaxWidth().clip(card).background(look.colour(look.pair.surface)).border(1.dp, look.colour(look.pair.border), card)) {
+        sessions.forEachIndexed { at, session ->
+            if (at > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(look.colour(look.pair.border)))
+            Device(data, session, open == session.id, { open = if (it) session.id else null }, shown, toggle)
+        }
+    }
     Others(data, sessions.any { !it.current }, shown, toggle, replaceKeys)
 }
 
@@ -200,12 +210,25 @@ private fun Device(data: SettingsData, session: Session, open: Boolean, set: (Bo
     val language = LocalLanguage.current
     val sending = rememberSending()
     val scope = rememberCoroutineScope()
-    Card {
-        BasicText(session.device, style = style(look.pair.text, 16, FontWeight.SemiBold))
-        if (session.current) Hint(words.settings.thisDevice)
-        Hint(words.settings.signedInAt(dated(session.signedInAt, language)))
-        Hint(words.settings.lastSeen(dated(session.seenAt, language)))
-        if (!session.current && !open) Button(words.settings.signOutDevice, secondary = true) { set(true) }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    BasicText(session.device, style = style(look.pair.text, 16, FontWeight.SemiBold))
+                    if (session.current) BasicText(words.settings.thisDevice, Modifier.border(1.dp, look.colour(look.pair.border), CircleShape)
+                        .padding(horizontal = 8.dp, vertical = 2.dp), style = style(look.pair.muted, 12, FontWeight.SemiBold))
+                }
+                Hint(words.settings.signedInAt(dated(session.signedInAt, language)))
+                Hint(words.settings.lastSeen(dated(session.seenAt, language)))
+            }
+            if (!session.current && !open) {
+                val shape = RoundedCornerShape(8.dp)
+                Box(Modifier.heightIn(min = 44.dp).clip(shape).border(1.dp, look.colour(look.pair.border), shape)
+                    .clickable(role = Role.Button) { set(true) }.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                    BasicText(words.settings.signOutDevice, style = style(look.pair.text, 14, FontWeight.SemiBold))
+                }
+            }
+        }
         if (!session.current && open) {
             val password = rememberTextFieldState()
             ErrorBox(sending.failure?.let { words.saySettings(it, data.limits) })

@@ -115,16 +115,16 @@ class ContactsTest {
         choose("Add friend")
         screen.await("${server.origin}/add/minh_tam")
 
-        choose("Send request")
+        press("Send request")
         screen.onNode(hasSetTextAction()).performTextInput("@Hoa_Le")
-        choose("Send request")
+        press("Send request")
 
         screen.await("Request sent to @hoa_le.")
         // The empty one sent nothing.
         assertEquals(1, server.sent("POST /api/friends/requests").size)
         // That it is offered, not where it stands: the keyboard of the field just typed in may still be coming up over it.
-        screen.words("Share").performScrollTo().assertExists()
-        screen.onNode(hasText("Copy link") and hasClickAction()).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        screen.onNodeWithContentDescription("Share").performScrollTo().assertExists()
+        screen.onNodeWithContentDescription("Copy link").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         screen.await("Copied")
     }
 

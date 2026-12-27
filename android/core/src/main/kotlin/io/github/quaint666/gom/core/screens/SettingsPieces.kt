@@ -45,7 +45,7 @@ internal fun SettingsPage(title: String, back: (() -> Unit)?, backWords: String 
     val look = LocalLook.current
     Column(Modifier.fillMaxSize()) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 56.dp).background(look.colour(look.pair.surface)).padding(horizontal = 4.dp),
+            Modifier.topBar().padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (back != null) {
@@ -55,7 +55,7 @@ internal fun SettingsPage(title: String, back: (() -> Unit)?, backWords: String 
                     contentAlignment = Alignment.Center,
                 ) { Icon(look.colour(look.pair.text), "M15 5l-7 7 7 7") }
             }
-            BasicText(title, Modifier.padding(horizontal = 12.dp).semantics { heading() }, style = style(look.pair.text, 20, FontWeight.Bold))
+            BasicText(title, Modifier.padding(horizontal = 12.dp).semantics { heading() }, style = barTitle())
         }
         Column(
             Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).imePadding().padding(16.dp),

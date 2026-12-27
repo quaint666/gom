@@ -639,8 +639,7 @@ private fun Header(chat: Conversation, gom: Gom, back: () -> Unit, info: () -> U
     video: (() -> Unit)?, search: (() -> Unit)?) {
     val words = LocalWords.current
     val look = LocalLook.current
-    Row(Modifier.fillMaxWidth().background(look.colour(look.pair.surface)).padding(4.dp), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.topBar().padding(4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         Box(
             Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = back).semantics { contentDescription = words.common.back },
             contentAlignment = Alignment.Center,
@@ -651,10 +650,13 @@ private fun Header(chat: Conversation, gom: Gom, back: () -> Unit, info: () -> U
         Row(Modifier.weight(1f).heightIn(min = 48.dp)
             .clickable(role = Role.Button, onClickLabel = words.chat.info.takeIf { peer == null }) { if (peer == null) info() else person(peer) },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Avatar(chat, gom.pictures, 36.dp, square = chat.group)
-            // A group is named with its size (MSG-54).
-            BasicText(if (chat.group) "$name (${chat.memberCount})" else name, Modifier.weight(1f).semantics { heading() },
-                style = style(look.pair.text, 18, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Avatar(chat, gom.pictures, 44.dp)
+            Column(Modifier.weight(1f)) {
+                BasicText(name, Modifier.semantics { heading() }, style = barTitle(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // A group is named with its size (MSG-54), a person with their Gom ID.
+                val under = if (chat.group) words.common.members(chat.memberCount) else chat.peerGomId?.let { "@$it" }
+                under?.let { BasicText(it, style = style(look.pair.muted, 13), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            }
         }
         search?.let {
             Box(

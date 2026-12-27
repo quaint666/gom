@@ -4,14 +4,18 @@ import android.content.ClipData
 import android.content.Intent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,11 +38,13 @@ import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.quaint666.gom.core.Gom
 import io.github.quaint666.gom.core.Me
@@ -82,27 +88,53 @@ private fun AddFriend(gom: Gom, contacts: ContactsHolder) {
     var copied by remember { mutableStateOf(false) }
     // Who is signed in as the phone keeps it: the link names their ID.
     val me by produceState<Me?>(null) { value = withContext(Dispatchers.IO) { gom.account.keptMe() } }
-    Field(words.friends.byGomId, contacts.friendId, ContentType.Username, KeyboardType.Email, prefix = "@", onDone = contacts::ask)
-    Button(words.friends.sendRequest, act = contacts::ask)
-    contacts.status?.let {
-        Lead(if (it.friends) words.friends.alreadyFriends(contacts.statusFor) else words.friends.requestSentTo(contacts.statusFor))
+    val look = LocalLook.current
+    AddCard {
+        Field(words.friends.byGomId, contacts.friendId, ContentType.Username, KeyboardType.Email, prefix = "@", onDone = contacts::ask,
+            trailing = { FieldAct(ActionIcons.message, words.friends.sendRequest, contacts::ask) })
+        contacts.status?.let {
+            Lead(if (it.friends) words.friends.alreadyFriends(contacts.statusFor) else words.friends.requestSentTo(contacts.statusFor))
+        }
     }
     val mine = me ?: return
     val link = "${gom.origin}/add/${mine.gomId}"
-    SectionTitle(words.friends.myLink)
-    Hint(link)
-    Hint(words.friends.myLinkNote)
-    Button(words.friends.copyLink, secondary = true) {
-        scope.launch {
-            clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(null, link)))
-            copied = true
+    AddCard {
+        BasicText(words.friends.myLink, style = style(look.pair.text, 14, FontWeight.SemiBold))
+        val shape = RoundedCornerShape(8.dp)
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).border(1.dp, look.colour(look.pair.edge), shape).padding(start = 14.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            BasicText(link, Modifier.weight(1f), style = style(look.pair.text, 16), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            FieldAct(ActionIcons.copy, words.friends.copyLink) {
+                scope.launch {
+                    clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(null, link)))
+                    copied = true
+                }
+            }
+            // The phone's own way to send it (CON-11).
+            FieldAct(ActionIcons.share, words.calls.share) {
+                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link)
+                context.startActivity(Intent.createChooser(send, null))
+            }
         }
+        Hint(words.friends.myLinkNote)
+        if (copied) Hint(words.friends.copied)
     }
-    Button(words.calls.share, secondary = true) {
-        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link)
-        context.startActivity(Intent.createChooser(send, null))
-    }
-    if (copied) Hint(words.friends.copied)
+}
+
+@Composable
+private fun AddCard(content: @Composable ColumnScope.() -> Unit) {
+    val look = LocalLook.current
+    val card = RoundedCornerShape(16.dp)
+    Column(Modifier.fillMaxWidth().clip(card).background(look.colour(look.pair.surface)).border(1.dp, look.colour(look.pair.border), card).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+}
+
+/** A picture in or beside a field that does something with what is in it. */
+@Composable
+private fun FieldAct(strokes: Array<out String>, label: String, act: () -> Unit) {
+    val look = LocalLook.current
+    Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = act).semantics { contentDescription = label },
+        contentAlignment = Alignment.Center) { Icon(look.colour(look.pair.text), *strokes, size = 20.dp) }
 }
 
 /** Who asked, each with accept and decline; a tap on the name opens their card (FRD-10). */

@@ -82,6 +82,8 @@ internal object NavIcons {
 
 /** The pictures of the round buttons. */
 internal object ActionIcons {
+    val copy = arrayOf("M9 9h11v11H9z", "M5 15H4V4h11v1")
+    val share = arrayOf("M18 8a3 3 0 1 0 0 -6 3 3 0 0 0 0 6z", "M6 15a3 3 0 1 0 0 -6 3 3 0 0 0 0 6z", "M18 22a3 3 0 1 0 0 -6 3 3 0 0 0 0 6z", "M8.6 13.5l6.8 4M15.4 6.5l-6.8 4")
     val search = arrayOf("M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0 -14z", "M20 20l-4-4")
     val bell = arrayOf("M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z", "M10 21h4")
     val bellOff = arrayOf("M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z", "M10 21h4", "M4 4l16 16")

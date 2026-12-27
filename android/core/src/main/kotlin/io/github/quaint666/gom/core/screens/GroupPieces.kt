@@ -1,6 +1,7 @@
 package io.github.quaint666.gom.core.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,7 +61,7 @@ internal fun BackPage(title: String, back: () -> Unit, content: @Composable Colu
     val backWords = LocalWords.current.common.back
     Column(Modifier.fillMaxSize()) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 56.dp).background(look.colour(look.pair.surface)).padding(horizontal = 4.dp),
+            Modifier.topBar().padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
@@ -68,7 +69,7 @@ internal fun BackPage(title: String, back: () -> Unit, content: @Composable Colu
                     .semantics { contentDescription = backWords },
                 contentAlignment = Alignment.Center,
             ) { Icon(look.colour(look.pair.text), "M15 5l-7 7 7 7") }
-            BasicText(title, Modifier.padding(horizontal = 12.dp).semantics { heading() }, style = style(look.pair.text, 20, FontWeight.Bold))
+            BasicText(title, Modifier.padding(horizontal = 12.dp).semantics { heading() }, style = barTitle())
         }
         Column(
             Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).imePadding().padding(16.dp),
@@ -82,14 +83,18 @@ internal fun BackPage(title: String, back: () -> Unit, content: @Composable Colu
  * (GRP-18).
  */
 @Composable
-internal fun PickPeople(people: List<Person>, pictures: Pictures, typed: TextFieldState, picked: List<String>, pick: (List<String>) -> Unit,
-    most: Int) {
+internal fun PickPeople(people: List<Person>, pictures: Pictures, typed: TextFieldState, picked: List<String>, pick: (List<String>) -> Unit) {
     val words = LocalWords.current
-    Field(words.chat.addSearch, typed, ContentType.PersonFullName, KeyboardType.Text, most = most.takeIf { it > 0 })
+    SearchBox(typed, words.chat.addSearch, inset = 0.dp)
     val shown = people.filter { matches("${it.name} ${it.gomId}", typed.text.toString()) }
+    val look = LocalLook.current
+    val card = RoundedCornerShape(16.dp)
     for (person in shown) {
-        Tick("${person.name}\n@${person.gomId}", person.gomId in picked, { Avatar(person.name, person.avatar, pictures, 36.dp) }) { on ->
-            pick(if (on) picked + person.gomId else picked - person.gomId)
+        Box(Modifier.fillMaxWidth().clip(card).background(look.colour(look.pair.surface)).border(1.dp, look.colour(look.pair.border), card)
+            .padding(horizontal = 12.dp)) {
+            Tick("${person.name}\n@${person.gomId}", person.gomId in picked, { Avatar(person.name, person.avatar, pictures, 36.dp) }) { on ->
+                pick(if (on) picked + person.gomId else picked - person.gomId)
+            }
         }
     }
     if (shown.isEmpty()) Hint(words.friends.noMatch)

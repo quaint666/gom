@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.quaint666.gom.core.Doors
 import io.github.quaint666.gom.core.Failure
@@ -278,8 +279,9 @@ private fun PackList(gom: Gom, mine: MyPacks, all: List<Pack>) {
     val most = mine.limits.number("stickerPacksPerPerson")
     val room = (most - made.size).coerceAtLeast(0)
     if (made.isEmpty() && saved.isEmpty() && hidden.isEmpty()) {
-        SectionTitle(words.stickers.noneTitle)
-        Hint(words.stickers.noneBody)
+        BasicText(words.stickers.noneTitle, Modifier.fillMaxWidth().padding(top = 40.dp),
+            style = style(LocalLook.current.pair.text, 16, FontWeight.Bold, TextAlign.Center))
+        Hint(words.stickers.noneBody, centred = true)
         Button(words.stickers.makeNew) { mine.begin(null) }
         return
     }

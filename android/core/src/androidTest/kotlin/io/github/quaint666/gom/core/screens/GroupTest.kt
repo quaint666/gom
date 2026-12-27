@@ -78,8 +78,20 @@ class GroupTest {
         server.route("GET /api/conversations/g/requests", 200, """{"requests":[]}""")
         server.route("GET /api/conversations/g/bans", 200, """{"bans":[]}""")
         start(family(role))
+        openInformation()
+    }
+
+    /** From the list to the group's information: its row, then the chat's header, which alone says how many are in it. */
+    private fun openInformation() {
         tap("Family")
-        tap("Family (3)")
+        screen.await("3 members")
+        tap("Family")
+        screen.await("Leave group")
+    }
+
+    /** From the information to who is in it. */
+    private fun members() {
+        tap("Members")
         screen.await("Binh")
     }
 
@@ -127,10 +139,11 @@ class GroupTest {
         server.route("GET /api/people/u3", 200, """{"id":"u3","displayName":"Binh","gomId":null,"friend":"none","blocked":false,""" +
             """"deleted":false,"commonGroups":[{"id":"g","title":"Family","memberCount":3}]}""")
         information("member")
+        members()
 
         screen.words("Deputy · @gom_u2").assertExists()
         screen.words("@gom_u3").assertDoesNotExist()
-        screen.words("Rename the group").assertDoesNotExist()
+        screen.onNodeWithContentDescription("Rename the group").assertDoesNotExist()
         screen.words("Manage group").assertDoesNotExist()
         screen.onNodeWithContentDescription("Manage Binh").assertDoesNotExist()
         tap("Binh")
@@ -147,6 +160,7 @@ class GroupTest {
     fun a_deputy_removes_a_plain_member_after_asking_and_may_keep_them_out() {
         server.route("DELETE /api/conversations/g/members/u3", 204)
         information("deputy")
+        members()
 
         screen.onNodeWithContentDescription("Manage Lan").assertDoesNotExist()
         screen.onNodeWithContentDescription("Manage Binh").performSemanticsAction(SemanticsActions.OnClick)
@@ -167,8 +181,8 @@ class GroupTest {
     fun only_friends_not_yet_inside_are_offered_and_an_addition_that_waits_is_said() {
         server.route("POST /api/conversations/g/members", 202, """{"status":"pending"}""")
         information("member")
+        members()
 
-        tap("See all members")
         tap("Add people")
         screen.await("Hoa\n@gom_u9")
         screen.words("Lan\n@gom_u2").assertDoesNotExist()
@@ -184,6 +198,7 @@ class GroupTest {
     fun a_member_takes_back_their_own_request_to_add_someone() {
         server.route("DELETE /api/conversations/g/requests/u9", 204)
         information("member")
+        members()
         server.forget("GET /api/conversations/g/requests")
         server.route("GET /api/conversations/g/requests", 200, """{"requests":[{"id":"u9","displayName":"Hoa","by":{"id":"u1","displayName":"Minh"}}]}""")
         socket!!.send("""{"t":"conversations"}""")
@@ -233,8 +248,7 @@ class GroupTest {
         server.route(MEMBERS, 200, "[${member("u1", "Minh", "deputy", me = true)},${member("u3", "Binh")}]")
         server.route("GET /api/conversations/g/bans", 200, """{"bans":[]}""")
         start(family("deputy"))
-        tap("Family")
-        tap("Family (3)")
+        openInformation()
 
         screen.await("1 request waiting")
         tap("Manage group")
@@ -267,7 +281,7 @@ class GroupTest {
         server.route("PATCH /api/conversations/g", 403, """{"error":"not_allowed"}""")
         information("deputy")
 
-        tap("Rename the group")
+        screen.onNodeWithContentDescription("Rename the group").performSemanticsAction(SemanticsActions.OnClick)
         screen.field("Group name").performTextReplacement("Cousins")
         tap("Save name")
 
@@ -280,14 +294,14 @@ class GroupTest {
     @Test
     fun back_goes_from_an_inner_view_to_the_information_then_to_the_conversation() {
         information("member")
+        members()
 
-        tap("See all members")
         screen.await("Add people")
         back()
         screen.await("Leave group")
         back()
 
-        screen.await("Family (3)")
+        screen.await("3 members")
         screen.words("Leave group").assertDoesNotExist()
     }
 
@@ -302,7 +316,7 @@ class GroupTest {
 
         screen.waitUntil(10_000) { screen.onAllNodes(hasText("Leave group")).fetchSemanticsNodes().isEmpty() }
         screen.await("Chats")
-        screen.words("Family (3)").assertDoesNotExist()
+        screen.words("3 members").assertDoesNotExist()
     }
 
     // Requirement: MSG-46

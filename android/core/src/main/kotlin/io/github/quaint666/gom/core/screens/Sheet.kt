@@ -85,7 +85,7 @@ internal fun Divider() {
 internal fun Choice(label: String, act: () -> Unit) = Choice(label, null, null, act)
 
 @Composable
-internal fun Choice(label: String, icon: Array<String>? = null, danger: Tone? = null, act: () -> Unit) {
+internal fun Choice(label: String, icon: Array<out String>? = null, danger: Tone? = null, act: () -> Unit) {
     val look = LocalLook.current
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = act)
         .padding(horizontal = 8.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {

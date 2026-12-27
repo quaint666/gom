@@ -65,7 +65,7 @@ fun NewGroupScreen(gom: Gom, with: String, reload: () -> Unit, back: () -> Unit,
                 val most = limits.number("nameChars")
                 Field(words.group.name, name, ContentType.PersonFullName, KeyboardType.Text, most = most.takeIf { it > 0 })
                 SectionTitle(words.newGroup.pickMembers + if (picked.isEmpty()) "" else " · ${picked.size}")
-                PickPeople(all, gom.pictures, search, picked, { picked = it }, most)
+                PickPeople(all, gom.pictures, search, picked, { picked = it })
                 Button(words.newGroup.create, enabled = !sending.busy) {
                     val title = name.text.toString().trim()
                     if (title.isEmpty()) sending.failure = Failure("invalid_title")

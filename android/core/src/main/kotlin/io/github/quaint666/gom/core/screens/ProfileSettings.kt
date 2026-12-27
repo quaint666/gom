@@ -143,7 +143,7 @@ private fun Pictured(gom: Gom, data: SettingsData, profile: Profile, sending: Se
                     .clickable(role = Role.Button) { coverPicker.launch(pictures) }.heightIn(min = 36.dp).padding(horizontal = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(look.colour(look.pair.text), *CAMERA, size = 16.dp)
+                Icon(look.colour(look.pair.text), *CAMERA_STROKES, size = 16.dp)
                 BasicText(if (profile.cover == null) words.settings.addCover else words.settings.changeCover, style = style(look.pair.text, 14, FontWeight.SemiBold))
             }
         }
@@ -159,7 +159,7 @@ private fun Pictured(gom: Gom, data: SettingsData, profile: Profile, sending: Se
                     Modifier.align(Alignment.BottomEnd).size(36.dp).clip(CircleShape).background(look.colour(look.pair.btn))
                         .clickable(role = Role.Button) { avatarPicker.launch(pictures) }.semantics { contentDescription = choose },
                     contentAlignment = Alignment.Center,
-                ) { Icon(look.colour(Colours.onBtn), *CAMERA, size = 18.dp) }
+                ) { Icon(look.colour(Colours.onBtn), *CAMERA_STROKES, size = 18.dp) }
             }
             Column(Modifier.weight(1f).padding(start = 16.dp, bottom = 16.dp)) {
                 BasicText(profile.displayName, style = style(look.pair.text, 20, FontWeight.Bold))
@@ -173,8 +173,8 @@ private fun Pictured(gom: Gom, data: SettingsData, profile: Profile, sending: Se
     }
 }
 
-private val CAMERA = arrayOf("M4 8h3l2-3h6l2 3h3v11H4z", "M12 10a3 3 0 1 0 0 6 3 3 0 0 0 0 -6z")
-private val PENCIL = arrayOf("M4 20h4L19 9l-4-4L4 16v4z", "M13.5 6.5l4 4")
+internal val CAMERA_STROKES = arrayOf("M4 8h3l2-3h6l2 3h3v11H4z", "M12 10a3 3 0 1 0 0 6 3 3 0 0 0 0 -6z")
+internal val PENCIL_STROKES = arrayOf("M4 20h4L19 9l-4-4L4 16v4z", "M13.5 6.5l4 4")
 private val COPY = arrayOf("M9 9h10v10H9z", "M5 15V5h10")
 
 /** A row of the profile's card: what it is, small, over what it holds; with [act], a pencil and the way to change it. */
@@ -191,7 +191,7 @@ private fun KvRow(label: String, value: String, act: (() -> Unit)? = null, empty
             BasicText(label, style = style(look.pair.muted, 13))
             BasicText(value, style = if (empty) style(look.pair.muted, 16) else style(look.pair.text, 16, FontWeight.SemiBold))
         }
-        if (act != null) Icon(look.colour(look.pair.muted), *PENCIL, size = 18.dp)
+        if (act != null) Icon(look.colour(look.pair.muted), *PENCIL_STROKES, size = 18.dp)
         aside?.invoke()
     }
 }

@@ -43,8 +43,8 @@ fun RowMenu(chat: Conversation, pins: List<String>, now: Long, zone: ZoneId, act
             Shows.LOOK -> Unit
             Shows.CHOICES -> Choices(chat, pins, act, newGroup) { shows = it }
             Shows.MUTE -> {
+                LookTitle(words.common.mute, close)
                 for ((length, label) in muteLengths()) Choice(label) { act(Act { it.mute(chat.id, length.until(now, zone)) }) }
-                Choice(words.common.cancel, close)
             }
             Shows.CLEAR -> Question(words.chat.clearQ, null, words.chat.deleteForMe, words.common.cancel, close) {
                 act(Act(forgets = true) { it.clear(chat.id) })

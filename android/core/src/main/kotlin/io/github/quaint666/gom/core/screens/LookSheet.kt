@@ -24,6 +24,7 @@ internal fun LookSheet(chat: Conversation, error: String?, busy: Boolean, close:
     val shownPattern = pattern ?: chat.sharedPattern.takeIf { own } ?: account.pattern ?: Lists.patterns.first()
     val each = if (own) words.chat.lookFollow else words.chat.lookEach
     Sheet(words.chat.look, close) {
+        LookTitle(words.chat.look, close)
         ErrorBox(error)
         Segments(listOf(true to words.chat.lookOnlyMe, false to words.chat.lookEveryone), own) { mine ->
             own = mine
@@ -33,6 +34,5 @@ internal fun LookSheet(chat: Conversation, error: String?, busy: Boolean, close:
         Hint(if (own) words.chat.lookNoteMe else words.chat.lookNote)
         LookPicker(palette, pattern, shownPalette, shownPattern, each, onPalette = { palette = it }, onPattern = { pattern = it })
         Button(words.chat.lookSave, enabled = !busy) { save(own, palette, pattern) }
-        Button(words.common.cancel, secondary = true, act = close)
     }
 }

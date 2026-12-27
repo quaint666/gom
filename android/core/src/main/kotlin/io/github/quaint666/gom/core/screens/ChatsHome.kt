@@ -623,7 +623,7 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
                         MyStickersScreen(gom, editing.ifEmpty { null }, LocalWords.current.common.back, back = { packs = null })
                     }
                 } else if (info) {
-                    ChatInfo(gom, me, chat, shown, chats.changes, now, ::reload, newGroup = { making = it }, report = { title ->
+                    ChatInfo(gom, me, chat, shown, chats.changes, now, ::reload, report = { title ->
                         contacts.report = ReportTarget(title, canBlock = false, conversationId = chat.id)
                     }, close = { info = false }, person = contacts::openCard,
                         search = {

@@ -73,12 +73,12 @@ class PublicPageTest {
         screen.onNode(hasText("Send") and hasClickAction()).assertIsNotEnabled()
 
         screen.field("Message").performScrollTo().performTextInput("I cannot sign in")
-        screen.field("How to reach you").performScrollTo().performTextInput("me@example.test")
+        screen.field("How to reach you").performScrollTo().performTextInput("My Gom ID is lan")
         screen.tap("Send")
 
         screen.await("Sent. Thank you.")
         val sent = JSONObject(server.sent("POST /api/contact").single())
-        assertEquals(listOf("I cannot sign in", "me@example.test", ""), listOf("body", "replyTo", "website").map(sent::getString))
+        assertEquals(listOf("I cannot sign in", "My Gom ID is lan", ""), listOf("body", "replyTo", "website").map(sent::getString))
     }
 
     // Requirement: PLT-56
