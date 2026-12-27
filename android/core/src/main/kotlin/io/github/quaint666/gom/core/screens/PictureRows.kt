@@ -8,6 +8,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -46,7 +49,9 @@ import io.github.quaint666.gom.shared.Colours
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private val ALONE = 224.dp
+/** The most a picture by itself may take, as the pages have it (`.pics.n1`). */
+private val ALONE_WIDE = 320.dp
+private val ALONE_TALL = 360.dp
 private val TILE = 110.dp
 private val GAP = 4.dp
 /** How many of a message's pictures are shown; the rest are behind the last one. */
@@ -79,7 +84,8 @@ internal fun PictureGrid(shown: List<Attached>, pictures: AttachmentPictures, vi
         val shape = if (one.width != null && one.height != null && one.width > 0 && one.height > 0) {
             (one.width.toFloat() / one.height).coerceIn(0.5f, 2f)
         } else 1f
-        Tile(one, 1, 1, pictures, view, hold, Modifier.size(ALONE, ALONE / shape))
+        val wide = minOf(ALONE_WIDE, ALONE_TALL * shape)
+        Tile(one, 1, 1, pictures, view, hold, Modifier.widthIn(max = wide).fillMaxWidth().aspectRatio(shape))
         return
     }
     Column(verticalArrangement = Arrangement.spacedBy(GAP)) {

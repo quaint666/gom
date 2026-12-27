@@ -127,7 +127,7 @@ fun ChatInfo(gom: Gom, me: Me, chat: Conversation, shown: OpenThread, news: Int,
         }
     }
 
-    val media = rememberMedia(gom, chat, view == MEDIA)
+    val media = rememberMedia(gom, me.id, chat, view == MEDIA)
     // The pins may not have been asked for yet, where the screen was turned with the information open.
     LaunchedEffect(shown) { withContext(Dispatchers.IO) { shown.loadPins() } }
     /** Back in the conversation, at [message]. */
@@ -277,11 +277,11 @@ fun ChatInfo(gom: Gom, me: Me, chat: Conversation, shown: OpenThread, news: Int,
                         PinRows(shown.pins, me.id, now, ::show)
                         NavGroup {
                             if (chat.group) NavRow(NavIcons.members, words.chat.membersHeading, value = chat.memberCount.toString()) { view = MEMBERS }
+                            NavRow(NavIcons.media, words.chat.mediaRow) { view = MEDIA }
                             safety.now?.let { shown ->
                                 NavRow(NavIcons.safety, words.safety.title, value = if (shown.verified) words.safety.verified else null) { view = SAFETY }
                             }
                             if (theirs.people.isNotEmpty()) NavRow(NavIcons.safety, words.safety.title) { view = SAFETY }
-                            NavRow(NavIcons.media, words.chat.mediaRow) { view = MEDIA }
                             if (!chat.announcements) {
                                 NavRow(NavIcons.disappear, words.chat.disappear, value = lasts(chat.disappearSeconds)) { view = DISAPPEAR }
                             }
