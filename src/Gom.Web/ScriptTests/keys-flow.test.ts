@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { beginReplaceKey, beginSetup, beginStartOver, checkKey, discard, keyState, restore, type KeyDeps } from '../Scripts/keys/flow.js';
-import { browser, on, server, set, user } from './keys-fake.js';
+import type { Result } from '../Scripts/api.js';
+import { beginReplaceKey, beginSetup, beginStartOver, checkKey, discard, keyState, restore, type KeyDeps, type KeyState } from '../Scripts/keys/flow.js';
+import { browser, no, ok, on, server, set, user } from './keys-fake.js';
 
 async function startOver(deps: KeyDeps) {
   const over = await beginStartOver(deps, user);
@@ -285,5 +286,44 @@ describe('the keys on a device', () => {
     first.kept.set('someone-else', { userId: 'someone-else', identity: first.kept.get(user)!.identity });
     await keyState(first, user);
     expect([...first.kept.keys()]).toEqual([user]);
+  });
+});
+
+describe('how a device stands with what the server holds', () => {
+  it('E2E-25: keys set aside are used again once the server holds them again, and not before', async () => {
+    const s = server();
+    const { first } = await set(s);
+    const account = s.accountKey!;
+    s.tamper('another');
+    expect(await keyState(first, user)).toBe('enter');
+    expect(first.kept.get(user)).toMatchObject({ aside: true });
+    s.tamper(account);
+    expect(await keyState(first, user)).toBe('ready');
+    expect(first.kept.get(user)!.aside).toBeUndefined();
+  });
+
+  // This device's session was signed in anew, so it joins again: each answer to that, and what becomes of the keys here.
+  it.each<[string, Result<void>, KeyState, 'used' | 'aside' | 'gone']>([
+    ['taken', ok(undefined), 'ready', 'used'],
+    ['removed by the person meanwhile', no('device_removed'), 'enter', 'gone'],
+    ['the keys replaced meanwhile', no('keys_changed'), 'enter', 'aside'],
+    ['no answer', no('network', 0), no('network', 0), 'used'],
+    ['a server in trouble', no('server', 500), no('server', 500), 'used'],
+  ])('E2E-15, E2E-25: joining again, %s', async (_, answer, stands, keys) => {
+    const s = server();
+    const { first } = await set(s);
+    s.devices.clear();
+    const asked = { ...first, api: { ...s.api, joinDevice: async () => answer } };
+    expect(await keyState(asked, user)).toEqual(stands);
+    const kept = first.kept.get(user);
+    expect(kept === undefined ? 'gone' : kept.aside === true ? 'aside' : 'used').toBe(keys);
+  });
+
+  it('E2E-15: a removed device keeps nothing, though the server still names the same account key', async () => {
+    const s = server();
+    const { first } = await set(s);
+    for (const device of s.devices.values()) device.removed = true;
+    expect(await keyState(first, user)).toBe('enter');
+    expect(first.kept.size).toBe(0);
   });
 });
