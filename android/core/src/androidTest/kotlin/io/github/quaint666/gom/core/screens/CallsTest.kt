@@ -86,12 +86,24 @@ class CallsTest {
         assertEquals(listOf("c Lan false", "c Lan true"), calls.made)
     }
 
+    // Requirement: CAL-11
+    @Test
+    fun a_friends_chat_starts_a_video_call_from_its_header() {
+        val calls = Calls(available = true)
+        open(calls)
+
+        press(hasContentDescription("Video call"))
+
+        assertEquals(listOf("c Lan true"), calls.made)
+    }
+
     // Requirement: CAL-39
     @Test
     fun a_build_without_calls_offers_none() {
         open(Calls(available = false))
 
         screen.onNode(hasContentDescription("Voice call")).assertDoesNotExist()
+        screen.onNode(hasContentDescription("Video call")).assertDoesNotExist()
         screen.words("Call back").assertDoesNotExist()
     }
 

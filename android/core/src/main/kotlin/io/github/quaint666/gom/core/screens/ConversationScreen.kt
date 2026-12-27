@@ -97,6 +97,7 @@ import kotlinx.coroutines.withContext
 const val THREAD = "thread"
 
 private const val BACK = "M15 5l-7 7 7 7"
+private val VIDEO = arrayOf("M4 7h10a1 1 0 0 1 1 1v8a1 1 0 0 1 -1 1H4a1 1 0 0 1 -1 -1V8a1 1 0 0 1 1 -1z", "M15 10.5l6-3.5v10l-6-3.5")
 private val INFO = arrayOf("M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18z", "M12 11v5", "M12 8h.01")
 private const val DOWN = "M5 9l7 7 7-7"
 private val MAGNIFIER = arrayOf("M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0 -14z", "M20 20l-4-4")
@@ -373,6 +374,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
             Box(Modifier.closing(panel)) {
                 // An encrypted chat is searched on the phone (E2E-61): without this person's keys there is nothing to search.
                 Header(chat, gom, back, info, person, call = { gom.calls.call(chat) }.takeIf { gom.calls.offers(chat) },
+                    video = { gom.calls.call(chat, video = true) }.takeIf { gom.calls.offers(chat) },
                     search = { panel.close(); searching = !searching }.takeUnless { secret && (holds == false || gom.e2e == null) })
             }
             if (offline) Offline(words.chat.offline, reconnect)
@@ -634,7 +636,7 @@ private fun tickOf(open: OpenThread, chat: Conversation, me: String): (ThreadMes
 
 @Composable
 private fun Header(chat: Conversation, gom: Gom, back: () -> Unit, info: () -> Unit, person: (String) -> Unit, call: (() -> Unit)?,
-    search: (() -> Unit)?) {
+    video: (() -> Unit)?, search: (() -> Unit)?) {
     val words = LocalWords.current
     val look = LocalLook.current
     Row(Modifier.fillMaxWidth().background(look.colour(look.pair.surface)).padding(4.dp), verticalAlignment = Alignment.CenterVertically,
@@ -666,6 +668,13 @@ private fun Header(chat: Conversation, gom: Gom, back: () -> Unit, info: () -> U
                 Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = it).semantics { contentDescription = words.calls.call },
                 contentAlignment = Alignment.Center,
             ) { Icon(look.colour(look.pair.text), PHONE) }
+        }
+        video?.let {
+            Box(
+                Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = it)
+                    .semantics { contentDescription = words.calls.videoCall },
+                contentAlignment = Alignment.Center,
+            ) { Icon(look.colour(look.pair.text), *VIDEO) }
         }
         Box(
             Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = info).semantics { contentDescription = words.chat.info },
