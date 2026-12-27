@@ -396,7 +396,7 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
     }
     val tab = rememberListTab()
     val contacts = rememberContacts(gom)
-    val settings = remember(me.id) { SettingsData(SettingsApi(gom.http)) }
+    val settingsData = remember(me.id) { SettingsData(SettingsApi(gom.http)) }
     LaunchedEffect(chats.friendNews, contacts.news) { contacts.load() }
 
     // A tapped notification: what it names, else Chats; Back then leads to Chats (NOT-23).
@@ -589,7 +589,7 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
                 if (settings) {
                     BackHandler { settings = false; settingsAt = null; notMe = false }
                     key(settingsAt) {
-                        SettingsScreen(gom, me, chats.outbox::count, signOut, signedOut, start = if (notMe) ACCOUNT else settingsAt, notMe = notMe, data = settings)
+                        SettingsScreen(gom, me, chats.outbox::count, signOut, signedOut, start = if (notMe) ACCOUNT else settingsAt, notMe = notMe, data = settingsData)
                     }
                 } else if (people) {
                     BackHandler { people = false }
