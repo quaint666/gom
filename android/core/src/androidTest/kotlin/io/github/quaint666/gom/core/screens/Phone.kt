@@ -97,6 +97,17 @@ fun ComposeContentTestRule.tap(words: String) {
     onNode(hasText(words) and hasClickAction() and !hasSetTextAction()).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
 }
 
+/** Goes frame by frame until [words] are drawn, [each] looking at every frame before that one. */
+fun ComposeContentTestRule.framesUntil(words: String, each: () -> Unit = {}) {
+    repeat(1000) {
+        mainClock.advanceTimeByFrame()
+        if (onAllNodes(hasText(words)).fetchSemanticsNodes().isNotEmpty()) return
+        each()
+        Thread.sleep(10)
+    }
+    error("never drawn: $words")
+}
+
 /** Waits for words to be on screen: the answer comes over a real connection. */
 fun ComposeContentTestRule.await(words: String) {
     waitUntil(10_000) { onAllNodes(hasText(words)).fetchSemanticsNodes().isNotEmpty() }

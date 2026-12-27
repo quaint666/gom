@@ -184,23 +184,29 @@ class OpenedWords(private val e2e: E2e?, private val me: String, private val cha
 internal fun previews(e2e: E2e?, me: String, chats: List<Conversation>,
     /** Those that did not open, not to be asked about at every change of the list. */
     unopened: MutableSet<Envelope64>): Map<String, Pair<Envelope64, Opened>> =
-    if (e2e == null) emptyMap() else chats.mapNotNull { chat ->
+    lastLines(chats) { chat, sender, id, sealed ->
+        if (sealed in unopened) null else e2e?.open(me, chat.id, sender, id, sealed, chat.group).also { if (it == null && e2e != null) unopened.add(sealed) }
+    }
+
+/** Those of them this phone already opened and kept, read without the server as the list is first drawn (UX-21). */
+internal fun shelvedPreviews(e2e: E2e?, me: String, chats: List<Conversation>): Map<String, Pair<Envelope64, Opened>> =
+    lastLines(chats) { chat, sender, id, sealed -> e2e?.stored(me, chat.id, sender, id, sealed) }
+
+private fun lastLines(chats: List<Conversation>, open: (Conversation, String, String, Envelope64) -> Opened?): Map<String, Pair<Envelope64, Opened>> =
+    chats.mapNotNull { chat ->
         val last = chat.lastMessage ?: return@mapNotNull null
         val sealed = last.envelope ?: return@mapNotNull null
         val sender = last.senderId
         val id = last.clientId
         if ((chat.kind != "direct" && !chat.group) || last.deleted || last.withheld || sender == null || id == null) return@mapNotNull null
-        if (sealed in unopened) return@mapNotNull null
-        val opened = e2e.open(me, chat.id, sender, id, sealed, chat.group)
-        if (opened == null) unopened.add(sealed)
-        opened?.let { chat.id to (sealed to it) }
+        open(chat, sender, id, sealed)?.let { chat.id to (sealed to it) }
     }.toMap()
 
 /** [chat]'s row with its last line read; [chars] is how much of it a line carries. */
-internal fun Conversation.reading(read: Pair<Envelope64, Opened>?, chars: Int): Conversation {
+internal fun Conversation.reading(read: Pair<Envelope64, Opened>?, chars: Int, tried: Boolean = true): Conversation {
     val last = lastMessage ?: return this
-    // A line opened before the chat's newest message is not this one's.
-    if (read == null || read.first != last.envelope) return this
+    // A line opened before the chat's newest message is not this one's. One still to be tried says nothing yet.
+    if (read == null || read.first != last.envelope) return if (tried || !last.sealed) this else copy(lastMessage = last.copy(sealed = false, body = ""))
     val content = read.second.content
     return copy(lastMessage = last.copy(sealed = false, sticker = content is Content.Sticker,
         body = (content as? Content.Words)?.let { cut(it.text, chars) }.orEmpty()))

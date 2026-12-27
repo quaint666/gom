@@ -356,9 +356,15 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
     val scope = rememberCoroutineScope()
     val chats = remember(me.id) { Chats(gom, me) }
     val list = chats.list
-    var state by remember(list) { mutableStateOf(ChatList.State()) }
+    // What the phone kept of the list is there in the first frame (UX-21).
+    var state by remember(list) {
+        list.restore()
+        mutableStateOf(list.state)
+    }
     // The last lines of encrypted chats, opened on this phone and kept nowhere else.
-    var lines by remember(list) { mutableStateOf(emptyMap<String, Pair<Envelope64, Opened>>()) }
+    var lines by remember(list) { mutableStateOf(shelvedPreviews(gom.e2e, me.id, state.chats.orEmpty())) }
+    // The sealed last lines that have been tried: only of one of these is it said that it does not open.
+    var tried by remember(list) { mutableStateOf(emptySet<Envelope64>()) }
     val unopened = remember(list, state.offline) { ConcurrentHashMap.newKeySet<Envelope64>() }
     LaunchedEffect(state.chats) {
         val all = state.chats ?: return@LaunchedEffect
@@ -366,6 +372,7 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
             gom.e2e?.listed(me.id, all.map { it.id }.toSet())
             previews(gom.e2e, me.id, all, unopened)
         }
+        tried = all.mapNotNull { it.lastMessage?.envelope }.toSet()
     }
     val ahead = remember(list) { ConcurrentHashMap<String, Long>() }
     LaunchedEffect(state.chats) {
@@ -607,7 +614,7 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
                         AccountNotices(gom, chats.news) { notMe = true; settings = true }
                         PushOffer(gom)
                         val chars = gom.client.kept()?.limits?.number("listPreviewChars") ?: 0
-                        ListTab(tab, gom, me, list, state.copy(offline = offline, chats = state.chats?.map { it.reading(lines[it.id], chars) }),
+                        ListTab(tab, gom, me, list, state.copy(offline = offline, chats = state.chats?.map { it.reading(lines[it.id], chars, it.lastMessage?.envelope in tried) }),
                             now, chats::reconnect,
                             addFriend = { contactsAt(ContactsPages.ADD) },
                             unsent = { id -> writings[id]?.takeIf { it.editing == null }?.draft?.text?.toString().orEmpty() }) { open = it }

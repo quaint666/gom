@@ -103,6 +103,17 @@ class SealedScreensTest {
         return Gom(made.origin, made.http, made.kept, made.account, made.chats, keys)
     }
 
+    // Requirement: UX-22
+    @Test
+    fun a_phone_that_holds_its_keys_shows_no_loading_page_on_its_way_to_the_chats() {
+        val gom = holding()
+        server.route("GET /api/conversations", 200, list(chat("c", "Lan")))
+        screen.mainClock.autoAdvance = false
+        screen.setContent { GomScreens(gom, browse = {}, update = {}) }
+
+        screen.framesUntil("Contacts") { screen.onNode(hasText("Loading", substring = true)).assertDoesNotExist() }
+    }
+
     // Requirement: E2E-58
     @Test
     fun the_person_marks_the_other_verified_and_takes_the_mark_away() {

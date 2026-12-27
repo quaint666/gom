@@ -97,6 +97,8 @@ internal fun KeyGate(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () ->
         }
         return
     }
+    // Whether this phone holds keys is being read: nothing yet, not a screen that is gone a moment later (UX-21).
+    if (on == true && now == null && holds == null) return
     KeyDoor(gom, me, flows, now, again = { tries++ }, later = {
         gom.kept.keysPutOff = me.id
         putOff = true
