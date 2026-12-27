@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { certified, certify, newIdentity, open, seal } from '../Scripts/keys/crypto.js';
+import { certified, certify, fits, newIdentity, open, seal } from '../Scripts/keys/crypto.js';
 
 const bytes = (length: number, fill: number) => new Uint8Array(length).fill(fill);
 const text = (s: string) => new TextEncoder().encode(s);
@@ -31,6 +31,28 @@ describe('the sealed backup', () => {
 
   it('E2E-14: reads the stored format as written down, so it cannot change unnoticed', async () => {
     expect(await open(recovery, user, await byHand())).toEqual({ backupKey, accountSecret });
+  });
+
+  // no requirement: a later format is for a later Gom to read, not for this one to guess at
+  it('is not opened when it says it is of another format', async () => {
+    const backup = await crypto.subtle.importKey('raw', backupKey, 'AES-GCM', false, ['encrypt']);
+    const { wrappedKey } = await seal(recovery, user, backupKey, accountSecret);
+    const saying = async (v: unknown) => {
+      const plain = text(JSON.stringify({ v, accountKey: base64(accountSecret), contentKeys: [] }));
+      const data = Uint8Array.from([...bytes(12, 4), ...new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: bytes(12, 4), additionalData: text(user) }, backup, plain))]);
+      return open(recovery, user, { wrappedKey, data });
+    };
+    expect(await saying(1)).not.toBeNull();
+    for (const other of [2, 0, '1', undefined]) expect(await saying(other)).toBeNull();
+  });
+
+  it('E2E-22: a backup key fits only what was sealed under it, for its own person, unaltered', async () => {
+    const { data } = await seal(recovery, user, backupKey, accountSecret);
+    expect(await fits(backupKey, user, data)).toBe(true);
+    expect(await fits(bytes(32, 8), user, data)).toBe(false);
+    expect(await fits(backupKey, 'someone else', data)).toBe(false);
+    expect(await fits(backupKey, user, data.slice(0, -1))).toBe(false);
+    expect(await fits(backupKey, user, new Uint8Array(0))).toBe(false);
   });
 
   it('E2E-14: is not opened by another key, for another person, or once a byte has changed', async () => {
