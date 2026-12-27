@@ -107,7 +107,8 @@ class KeyScreensTest {
         assertTrue(server.sent("PUT /api/keys").isEmpty())
         screen.tap("Done")
 
-        screen.waitUntil(10_000) { server.sent("PUT /api/keys").isNotEmpty() }
+        // The phone keeps the keys once the server has taken them, so the request arrives before they are there.
+        screen.waitUntil(10_000) { server.sent("PUT /api/keys").isNotEmpty() && keys.identity() != null }
         assertEquals(encode(PhoneDeviceCrypto.publicKey(checkNotNull(keys.identity()).accountSecret)),
             JSONObject(server.sent("PUT /api/keys").single()).getString("accountKey"))
     }
