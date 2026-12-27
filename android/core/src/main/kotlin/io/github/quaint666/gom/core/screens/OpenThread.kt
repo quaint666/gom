@@ -1,6 +1,6 @@
 package io.github.quaint666.gom.core.screens
 
-import io.github.quaint666.gom.core.Conversation
+import io.github.quaint666.gom.core.chats.Conversation
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
