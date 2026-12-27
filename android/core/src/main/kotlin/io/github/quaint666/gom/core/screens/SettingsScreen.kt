@@ -184,40 +184,48 @@ private fun Menu(gom: Gom, me: Me, data: SettingsData, owner: OwnerData, unsent:
     val appearance = LocalAppearance.current
     val browse = LocalBrowse.current
     val profile = data.profile
-    SettingsRow(profile?.displayName ?: me.displayName, "@${me.gomId}") { choose(PROFILE) }
-    SettingsRow(words.settings.appearanceAndLanguage, listOf(
-        schemeName(words, appearance.shade.scheme), paletteName(words, appearance.palette),
-        if (LocalLanguage.current == "en") "English" else "Tiếng Việt",
-    ).joinToString(" · ")) { choose(APPEARANCE) }
-    SettingsRow(words.settings.myStickers, data.myPacks?.let { words.settings.stickersSummary(it) } ?: " ") { choose(MY_STICKERS) }
-    SettingsRow(words.settings.privacy, profile?.let { words.settings.receiptsSummary(it.receipts) } ?: " ") { choose(PRIVACY) }
-    NotificationsRow(gom) { choose(NOTIFICATIONS) }
-    SettingsRow(words.settings.account, data.sessions?.let { words.settings.accountSummary(it.size) } ?: " ") { choose(ACCOUNT) }
-    // With encryption off nothing about keys is shown (E2E-12).
-    if (gom.keys != null && data.limits["encryption"] == true) SettingsRow(words.keys.title, words.keys.summary) { choose(KEYS) }
-    SettingsRow(words.settings.files, room(data.filesSize)) { choose(FILES) }
+    ProfileCard(gom, profile?.displayName ?: me.displayName, me.gomId, profile?.avatar, profile?.cover) { choose(PROFILE) }
+    NavGroup {
+        NotificationsRow(gom) { choose(NOTIFICATIONS) }
+        NavRow(NavIcons.appearance, words.settings.appearanceAndLanguage, listOf(
+            schemeName(words, appearance.shade.scheme), paletteName(words, appearance.palette),
+            if (LocalLanguage.current == "en") "English" else "Tiếng Việt",
+        ).joinToString(" · ")) { choose(APPEARANCE) }
+        NavRow(NavIcons.stickers, words.settings.myStickers, data.myPacks?.let { words.settings.stickersSummary(it) } ?: " ") { choose(MY_STICKERS) }
+        NavRow(NavIcons.privacy, words.settings.privacy, profile?.let { words.settings.receiptsSummary(it.receipts) } ?: " ") { choose(PRIVACY) }
+        NavRow(NavIcons.account, words.settings.account, data.sessions?.let { words.settings.accountSummary(it.size) } ?: " ") { choose(ACCOUNT) }
+        // With encryption off nothing about keys is shown (E2E-12).
+        if (gom.keys != null && data.limits["encryption"] == true) NavRow(NavIcons.keys, words.keys.title, words.keys.summary) { choose(KEYS) }
+        NavRow(NavIcons.files, words.settings.files, room(data.filesSize)) { choose(FILES) }
+    }
     if (profile?.owner == true) {
         SectionTitle(words.settings.ownerHeading)
         if (!profile.twoStep) Hint(words.settings.ownerNeedsTwoStep)
-        WebPart(gom, "invites", words.owner.invites)
-        // What the screen itself has read is newer than what the menu last counted.
-        val waiting = owner.requests?.let { list -> list.requests.count { !it.refused } to list.open } ?: data.waiting
-        SettingsRow(words.owner.signUp, waiting?.let { (count, open) -> words.settings.requestsSummary(count, open) } ?: " ") {
-            choose(REQUESTS)
+        NavGroup {
+            WebPart(gom, NavIcons.invites, "invites", words.owner.invites)
+            // What the screen itself has read is newer than what the menu last counted.
+            val waiting = owner.requests?.let { list -> list.requests.count { !it.refused } to list.open } ?: data.waiting
+            NavRow(NavIcons.people, words.owner.signUp, waiting?.let { (count, open) -> words.settings.requestsSummary(count, open) } ?: " ") {
+                choose(REQUESTS)
+            }
+            WebPart(gom, NavIcons.people, "members", words.owner.members)
+            WebPart(gom, NavIcons.packs, "stickers", words.owner.stickers)
+            NavRow(NavIcons.contact, words.owner.contactHeading, (owner.contacts?.size ?: data.contactCount)?.let { words.settings.contactSummary(it) } ?: " ") {
+                choose(CONTACT)
+            }
+            WebPart(gom, NavIcons.reports, "reports", words.owner.reports)
+            WebPart(gom, NavIcons.storage, "storage", words.settings.storage)
         }
-        WebPart(gom, "members", words.owner.members)
-        WebPart(gom, "stickers", words.owner.stickers)
-        SettingsRow(words.owner.contactHeading, (owner.contacts?.size ?: data.contactCount)?.let { words.settings.contactSummary(it) } ?: " ") {
-            choose(CONTACT)
-        }
-        WebPart(gom, "reports", words.owner.reports)
-        WebPart(gom, "storage", words.settings.storage)
     }
-    SettingsRow(words.whatsNew.title, data.release?.let { words.whatsNew.latest(it) } ?: " ") { read("whats-new") }
-    SettingsRow(words.help.link) { read("help") }
-    SettingsRow(words.settings.policyRow) { read("privacy") }
-    SettingsRow(words.terms.link) { read("terms") }
-    data.source?.let { source -> SettingsRow(words.settings.sourceRow) { browse(source.toUri()) } }
+    NavGroup {
+        NavRow(NavIcons.whatsNew, words.whatsNew.title, data.release?.let { words.whatsNew.latest(it) } ?: " ") { read("whats-new") }
+    }
+    NavGroup {
+        NavRow(NavIcons.help, words.help.link) { read("help") }
+        NavRow(NavIcons.policy, words.settings.policyRow) { read("privacy") }
+        NavRow(NavIcons.terms, words.terms.link) { read("terms") }
+        data.source?.let { source -> NavRow(NavIcons.source, words.settings.sourceRow) { browse(source.toUri()) } }
+    }
     // The server's release, and the app's own, which may be behind it (PLT-2).
     Hint(listOfNotNull(data.release?.let { "v$it" }, words.settings.appVersion(gom.http.release)).joinToString(" · "), centred = true)
     SignOutButton(unsent, signOut, signedOut)
@@ -225,9 +233,9 @@ private fun Menu(gom: Gom, me: Me, data: SettingsData, owner: OwnerData, unsent:
 
 /** One of the owner's parts that stays on the web: its row says so, and opens it in the browser (OWN-15). */
 @Composable
-private fun WebPart(gom: Gom, section: String, title: String) {
+private fun WebPart(gom: Gom, icon: NavIcon, section: String, title: String) {
     val browse = LocalBrowse.current
-    SettingsRow(title, LocalWords.current.settings.opensInBrowser) { browse("${gom.origin}/settings/$section".toUri()) }
+    NavRow(icon, title, LocalWords.current.settings.opensInBrowser) { browse("${gom.origin}/settings/$section".toUri()) }
 }
 
 @Composable

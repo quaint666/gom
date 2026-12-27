@@ -142,7 +142,7 @@ internal fun PushOffer(gom: Gom) {
 internal fun NotificationsRow(gom: Gom, open: () -> Unit) {
     val words = LocalWords.current
     val view = rememberPush(gom)
-    SettingsRow(words.settings.notifications, view.card?.let { summary(words, it) } ?: " ", open)
+    NavRow(NavIcons.notifications, words.settings.notifications, view.card?.let { summary(words, it) } ?: " ", open)
 }
 
 /** Notifications for this phone: a switch, how much they say, or why it cannot have them (NOT-1, 2, 10, 15, 21). */
