@@ -48,8 +48,12 @@ android {
         debug {
             ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
         }
+        // Shrunk by R8 as the released app's is, with its rules (docs/android.md).
         release {
             ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "../app/proguard-rules.pro")
         }
     }
 
