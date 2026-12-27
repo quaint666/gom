@@ -105,6 +105,26 @@ class ConversationTest {
         screen.await("kept from before")
     }
 
+    // Requirement: MSG-65
+    @Test
+    fun what_the_phone_kept_is_there_in_the_first_frame_of_the_chat() {
+        phone.copies.belongTo("u1")
+        phone.copies.begin("c", 1)
+        phone.copies.page("c", listOf(message(1, "kept from before")), 1, null, false)
+        server.route(MESSAGES, 503)
+        server.route("GET /api/conversations", 200, list(chat("c", "Lan") { put("lastSeq", 1); last(said("the last one")) }))
+        val gom = phone.gom()
+        screen.setContent { GomScreens(gom, browse = {}, update = {}) }
+        screen.await("the last one")
+
+        screen.mainClock.autoAdvance = false
+        screen.onNode(hasText("Lan") and hasClickAction()).performClick()
+        screen.mainClock.advanceTimeByFrame()
+
+        screen.onNodeWithTag(THREAD).assertExists()
+        screen.onNode(hasText("kept from before")).assertExists()
+    }
+
     // Requirement: MSG-65, DLV-12
     @Test
     fun a_conversation_that_could_not_be_fetched_is_fetched_when_the_connection_returns() {

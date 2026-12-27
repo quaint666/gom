@@ -130,8 +130,10 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     typing: () -> Unit = {}, send: (String, Quote?, List<String>) -> Unit) {
     val words = LocalWords.current
     val scope = rememberCoroutineScope()
-    val state = open.state
     var reached by rememberSaveable(chat.id) { mutableStateOf<Long?>(null) }
+    // Read before the first frame, so that a chat never shows empty while its own copy is fetched (MSG-65).
+    remember(open) { open.thread.restore(reached) }
+    val state = open.state
     // What was read when it was opened: the divider stays where it was while the chat is read.
     val lastRead by rememberSaveable(chat.id) { mutableLongStateOf(chat.lastReadSeq) }
     val unread by rememberSaveable(chat.id) { mutableStateOf(chat.unread) }
