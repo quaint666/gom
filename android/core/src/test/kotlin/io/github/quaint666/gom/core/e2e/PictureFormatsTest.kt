@@ -9,7 +9,9 @@ import java.io.File
 import java.util.Base64
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** What is taken out of a moving picture, what a picture's first bytes say, and what is done with a picture before it is sealed. */
@@ -37,6 +39,36 @@ class PictureFormatsTest {
             assertEquals(case.getString("says"), case.opt("kept").takeUnless { it == JSONObject.NULL },
                 kept?.let { Base64.getEncoder().encodeToString(it) })
         }
+    }
+
+    // Requirement: E2E-10
+    @Test
+    fun a_pictures_headers_are_read_as_the_shared_vectors_say() {
+        val headers = JSONObject(File("../../tests/vectors/picture-headers.json").readText()).getJSONArray("cases")
+        for (i in 0 until headers.length()) {
+            val case = headers.getJSONObject(i)
+            val given = case.getString("given").chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+            val read = case.optJSONObject("read")?.let { PictureInfo(it.getString("type"), it.getInt("width"), it.getInt("height"), it.getInt("frames")) }
+            assertEquals(case.getString("says"), read, pictureInfo(given))
+        }
+    }
+
+    // Requirement: E2E-10
+    @Test
+    fun a_picture_is_shown_up_to_the_pixel_and_frame_limits_and_no_further() {
+        fun fits(width: Int, height: Int, frames: Int = 1) = PictureInfo("image/webp", width, height, frames).within()
+
+        assertTrue(fits(60_000, 1_000))
+        assertFalse(fits(60_000, 1_001))
+        assertTrue(fits(1, 1, 1_000))
+        assertFalse(fits(1, 1, 1_001))
+        assertTrue(fits(1_500, 1_000, 100))
+        assertFalse(fits(1_500, 1_001, 100))
+        // Wider and higher than a 32-bit number of pixels holds.
+        assertFalse(fits(Int.MAX_VALUE, Int.MAX_VALUE, 1_000))
+        // The server's own limits lower them and never raise them.
+        assertFalse(PictureInfo("image/webp", 11, 10, 1).within(pixelLimit = 100))
+        assertFalse(PictureInfo("image/webp", 60_000, 1_001, 1).within(pixelLimit = Int.MAX_VALUE))
     }
 
     // Requirement: E2E-10
