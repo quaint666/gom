@@ -805,6 +805,37 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal(4401, await WaitForClose(ws));
     }
 
+    [Theory]
+    [Trait("Requirement", "DLV-5")]
+    [InlineData("signed in again in the same browser")]
+    [InlineData("every other device signed out")]
+    [InlineData("the new sign-in was not me")]
+    [InlineData("the account deleted")]
+    public async Task However_a_session_ends_its_socket_closes_at_once(string how)
+    {
+        var (user, first) = await app.Member();
+        app.Clock.Advance(TimeSpan.FromMinutes(1));
+        var second = await app.SignIn(user.GomId);
+        using var ws = await ConnectReady(second);
+
+        using var ended = how switch
+        {
+            "signed in again in the same browser" => await app.Call(HttpMethod.Post, "/api/session", new { gomId = user.GomId, password = AppFixture.Password }, second),
+            "every other device signed out" => await app.Call(HttpMethod.Post, "/api/sessions/end-others", new { password = AppFixture.Password }, first),
+            "the new sign-in was not me" => await app.Call(HttpMethod.Post, $"/api/me/notices/{await NoticeId(first)}/not-me", new { password = AppFixture.Password }, first),
+            _ => await app.Call(HttpMethod.Delete, "/api/me", new { gomId = user.GomId, password = AppFixture.Password }, first),
+        };
+
+        Assert.True(ended.IsSuccessStatusCode);
+        Assert.Equal(4401, await WaitForClose(ws));
+    }
+
+    private async Task<Guid> NoticeId(string cookie)
+    {
+        using var r = await app.Call(HttpMethod.Get, "/api/me/notices", cookie: cookie);
+        return (await AppFixture.Json(r)).EnumerateArray().Single().GetProperty("id").GetGuid();
+    }
+
     [Fact]
     // no requirement: the registry's own parts
     public async Task A_closed_socket_is_forgotten()

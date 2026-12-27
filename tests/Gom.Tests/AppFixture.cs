@@ -233,6 +233,27 @@ public class AppFixture : IAsyncLifetime
         return (await Json(r)).GetProperty("id").GetGuid();
     }
 
+    /// <summary>
+    /// Sends a request while <paramref name="change"/> is made but not yet committed, so the request reads what was there before,
+    /// and commits once the request waits for it (or has not waited at all).
+    /// </summary>
+    public async Task<HttpResponseMessage> Meanwhile(Func<GomDbContext, Task> change, Func<Task<HttpResponseMessage>> request)
+    {
+        await using var db = Db.NewContext();
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await change(db);
+        var sent = Task.Run(request);
+        await using var watch = Db.NewContext();
+        for (var i = 0; i < 200 && !sent.IsCompleted; i++)
+        {
+            var waiting = await watch.Database.SqlQuery<int>($"SELECT count(*)::int AS \"Value\" FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'").SingleAsync();
+            if (waiting > 0) break;
+            await Task.Delay(25);
+        }
+        await tx.CommitAsync();
+        return await sent;
+    }
+
     public static async Task<System.Text.Json.JsonElement> Json(HttpResponseMessage response) =>
         await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
 

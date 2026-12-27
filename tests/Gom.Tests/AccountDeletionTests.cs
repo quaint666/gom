@@ -216,6 +216,24 @@ public class AccountDeletionTests(AppFixture app) : IClassFixture<AppFixture>
 
     [Fact]
     [Trait("Requirement", "ACC-13")]
+    [Trait("Requirement", "GRP-20")]
+    public async Task With_everyone_left_locked_the_account_still_goes_and_one_of_them_holds_the_role()
+    {
+        var (a, ca) = await app.Member(); var (b, _) = await app.Member();
+        await app.Befriend(a, b);
+        var group = await Group(ca, "Khóa cả", b.GomId);
+        await using (var db = app.Db.NewContext())
+            await db.Users.Where(u => u.Id == b.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.DisabledAt, app.Clock.Now), TestContext.Current.CancellationToken);
+
+        using var r = await DeleteMe(ca, a.GomId);
+
+        Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
+        await using var check = app.Db.NewContext();
+        Assert.Equal(b.Id, await check.Members.Where(m => m.ConversationId == group && m.Role == GroupRole.Leader).Select(m => m.UserId).SingleAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    [Trait("Requirement", "ACC-13")]
     public async Task A_group_with_nobody_else_left_stays_as_it_was()
     {
         var (a, ca) = await app.Member(); var (b, cb) = await app.Member();
@@ -270,6 +288,32 @@ public class AccountDeletionTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.False(await after.Attachments.AnyAsync(x => x.Id == loose, cancellationToken: TestContext.Current.CancellationToken));
         Assert.False(await after.Links.AnyAsync(l => l.TargetUserId == a.Id && l.RevokedAt == null, cancellationToken: TestContext.Current.CancellationToken));
         Assert.False(await after.PushSubscriptions.AnyAsync(p => after.Sessions.Any(s => s.Id == p.SessionId && s.UserId == a.Id), cancellationToken: TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    [Trait("Requirement", "ACC-13")]
+    public async Task Its_app_and_its_notices_go_and_nobody_elses()
+    {
+        var (a, ca) = await app.Member(); var (b, _) = await app.Member();
+        await using (var db = app.Db.NewContext())
+        {
+            foreach (var user in new[] { a, b })
+            {
+                db.FcmDevices.Add(new FcmDevice { Id = Guid.NewGuid(), SessionId = (await app.SessionsOf(user.Id)).First().Id, Token = "token-of-" + user.GomId, CreatedAt = app.Clock.Now });
+                db.AccountNotices.Add(new AccountNotice { Id = Guid.NewGuid(), UserId = user.Id, Kind = AccountEvent.PasswordChanged, At = app.Clock.Now });
+            }
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        using var r = await DeleteMe(ca, a.GomId);
+
+        Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
+        await using var after = app.Db.NewContext();
+        async Task<(bool App, bool Notice)> Has(Guid person) => (
+            await after.FcmDevices.AnyAsync(d => after.Sessions.Any(x => x.Id == d.SessionId && x.UserId == person), TestContext.Current.CancellationToken),
+            await after.AccountNotices.AnyAsync(n => n.UserId == person, TestContext.Current.CancellationToken));
+        Assert.Equal((false, false), await Has(a.Id));
+        Assert.Equal((true, true), await Has(b.Id));
     }
 
     [Fact]

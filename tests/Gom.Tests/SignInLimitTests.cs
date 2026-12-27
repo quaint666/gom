@@ -402,14 +402,15 @@ public class SignInLimitTests(AppFixture app) : IClassFixture<AppFixture>
     [Trait("Requirement", "ACC-5")]
     public async Task Being_told_to_change_the_password_before_turning_two_step_off_is_not_a_wrong_try()
     {
+        const string ownAddress = "192.0.2.51";   // no other test's wrong tries are counted here
         var user = await app.AddUser(password: "twelve chars");
         app.Clock.Advance(TimeSpan.FromSeconds(61));
-        var session = (await SignIn(user.GomId, "twelve chars", ip: Home)).Session;
+        var session = (await SignIn(user.GomId, "twelve chars", ip: ownAddress)).Session;
         await app.TurnOnTwoStep(user);
 
         for (var i = 0; i < 12; i++)
         {
-            var answer = await Call(HttpMethod.Post, "/api/me/two-step/off", new { code = "000000", password = "twelve chars" }, session, ip: Home);
+            var answer = await Call(HttpMethod.Post, "/api/me/two-step/off", new { code = "000000", password = "twelve chars" }, session, ip: ownAddress);
             Assert.Equal("password_short_for_two_step_off", answer.Error);
         }
     }

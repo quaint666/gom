@@ -74,6 +74,13 @@ public class PasswordPolicyTests
     public void Rejects_common_and_leaked_passwords_in_any_case(string password, bool twoStep) =>
         Assert.Equal(PasswordProblem.TooCommon, Check(password, twoStep));
 
+    [Theory]
+    [Trait("Requirement", "ACC-34")]
+    [InlineData("contrase\u00F1a")]
+    [InlineData("contrasen\u0303a")]   // the same word, its letter typed as two
+    public void A_common_password_is_known_however_its_letters_are_typed(string password) =>
+        Assert.Equal(PasswordProblem.TooCommon, Check(password, twoStep: true));
+
     [Fact]
     [Trait("Requirement", "ACC-5")]
     public void Knows_thousands_of_passwords() => Assert.True(PasswordPolicy.CommonCount >= 3000, $"{PasswordPolicy.CommonCount}");
