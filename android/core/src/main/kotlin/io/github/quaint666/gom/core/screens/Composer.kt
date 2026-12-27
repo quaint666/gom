@@ -121,12 +121,12 @@ fun Composer(writing: Writing, me: String, upLast: () -> ThreadMessage?, send: (
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
         val shape = RoundedCornerShape(24.dp)
         if (writing.editing == null && attach != null) AddPictures(attach.pick)
-        if (smile != null) SmileButton(smile)
+        // The field and its face are one box, the face at its end, as on the pages.
+        Row(Modifier.weight(1f).clip(shape).background(look.colour(look.pair.bg)).border(1.dp, look.colour(look.pair.edge), shape),
+            verticalAlignment = Alignment.Bottom) {
         BasicTextField(
             draft,
             Modifier.weight(1f).heightIn(min = 44.dp).contentReceiver(pictures).onFocusChanged { if (it.isFocused) smile?.typing?.invoke() }
-                .clip(shape).background(look.colour(look.pair.bg))
-                .border(1.dp, look.colour(look.pair.edge), shape)
                 .onPreviewKeyEvent { pressed ->
                     val event = pressed.nativeKeyEvent
                     val down = event.action == KeyEvent.ACTION_DOWN
@@ -163,6 +163,8 @@ fun Composer(writing: Writing, me: String, upLast: () -> ThreadMessage?, send: (
                 }
             },
         )
+        if (smile != null) SmileButton(smile)
+        }
         if (voice != null) Box(
             Modifier.size(48.dp).clip(CircleShape).background(look.colour(look.pair.btn))
                 .clickable(role = Role.Button) { if (!ignored) voice.record() }.semantics { contentDescription = words.chat.recordVoice },
