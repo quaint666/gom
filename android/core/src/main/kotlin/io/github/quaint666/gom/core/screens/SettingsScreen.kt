@@ -146,7 +146,7 @@ internal fun SettingsScreen(gom: Gom, me: Me, unsent: () -> Int, signOut: () -> 
 
     val open = page
     if (open != null) {
-        PublicPageScreen(gom.origin, open, LocalLanguage.current, close = { page = null }, LocalBrowse.current)
+        PublicPageScreen(gom, open, LocalLanguage.current, close = { page = null }, LocalBrowse.current)
         return
     }
     // A member asking for an owner's screen gets the menu (SET-3).
@@ -161,7 +161,7 @@ internal fun SettingsScreen(gom: Gom, me: Me, unsent: () -> Int, signOut: () -> 
             PRIVACY -> PrivacyPart(data, back)
             NOTIFICATIONS -> NotificationsPart(gom, back)
             KEYS -> EncryptionPart(gom, me, back)
-            FILES -> FilesPart(gom, data, back)
+            FILES -> FilesPart(gom, me.id, data, back)
             ACCOUNT -> AccountPart(gom, me, data, notMe, back, signedOut, replaceKeys = { part = KEYS })
             REQUESTS, CONTACT -> OwnerPart(shown.orEmpty(), data, owner, back, account = { part = ACCOUNT })
             else -> SettingsPage(words.common.settings, back = null) {

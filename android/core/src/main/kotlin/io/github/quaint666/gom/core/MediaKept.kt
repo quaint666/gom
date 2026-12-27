@@ -90,6 +90,32 @@ class MediaKept(private val folder: File,
         for (file in folder.listFiles().orEmpty()) file.delete()
     }
 
+    /** What each attachment's kept file takes, by id; a small version is a preview, not the file. */
+    @Synchronized
+    fun attachments(): Map<String, Long> = folder.listFiles().orEmpty().filter { attachedFile(it.name) }
+        .groupingBy { it.name.removePrefix(ATTACHED).substringBefore('~') }.fold(0L) { all, file -> all + file.length() }
+
+    /** What the small previews take: the small versions of pictures and videos, and the pictures of people and groups (MED-47). */
+    @Synchronized
+    fun previews(): Long = folder.listFiles().orEmpty().filter(::preview).sumOf { it.length() }
+
+    @Synchronized
+    fun clearPreviews() {
+        for (file in folder.listFiles().orEmpty().filter(::preview)) file.delete()
+    }
+
+    /** Lets go of the files of these attachments; their previews stay (MED-48, MED-49). */
+    @Synchronized
+    fun remove(ids: Set<String>) {
+        for (file in folder.listFiles().orEmpty()) {
+            if (attachedFile(file.name) && file.name.removePrefix(ATTACHED).substringBefore('~') in ids) file.delete()
+        }
+    }
+
+    private fun attachedFile(name: String) = name.startsWith(ATTACHED) && !name.endsWith("~thumb")
+
+    private fun preview(file: File) = !file.name.startsWith("next") && !attachedFile(file.name)
+
     private fun file(name: String) = File(folder, name.map { if (it.isLetterOrDigit() || it == '-' || it == '~') it else '_' }
         .joinToString(""))
 

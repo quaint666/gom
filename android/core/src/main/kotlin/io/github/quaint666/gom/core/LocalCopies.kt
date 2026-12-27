@@ -31,6 +31,9 @@ interface ChatStore : Copies {
     /** [user]'s chat list as last kept. */
     fun keptList(user: String): String?
 
+    /** The conversation each saved attachment is in, by its id. */
+    fun fileChats(): Map<String, String> = emptyMap()
+
     /** Keeps an answer of the server's, so that a screen opens with what was last heard (UX-21). */
     fun keepAnswer(path: String, body: String) {}
 
@@ -161,6 +164,11 @@ class LocalCopies(context: Context, name: String = "chats.db",
     /** Whether a saved message carries [attachment]. */
     fun carries(attachment: String): Boolean = attachment in carried(
         readableDatabase.rawQuery("SELECT json FROM messages WHERE json LIKE ?", arrayOf("%$attachment%")))
+
+    /** The conversation each attachment of a saved message is in. */
+    override fun fileChats(): Map<String, String> = readableDatabase.rawQuery("SELECT chat, json FROM messages", null).use { rows ->
+        buildMap { while (rows.moveToNext()) for (id in carriedBy(JSONObject(rows.getString(1)))) put(id, rows.getString(0)) }
+    }
 
     private fun carried(rows: android.database.Cursor): Set<String> = rows.use {
         buildSet { while (rows.moveToNext()) addAll(carriedBy(JSONObject(rows.getString(0)))) }

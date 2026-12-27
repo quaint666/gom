@@ -2,7 +2,7 @@ package io.github.quaint666.gom.core
 
 import java.net.URI
 
-/** The pages anyone may read that the app shows in a web view of its own (ACC-39). */
+/** The pages anyone may read that the app shows as screens of its own (ACC-39, PLT-56). */
 val PUBLIC_PAGES = listOf("privacy", "terms", "help", "whats-new", "delete-account")
 
 /** The address of the public page [name] on [origin], in [language] (PLT-40). */

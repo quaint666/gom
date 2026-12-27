@@ -108,7 +108,7 @@ fun GomScreens(gom: Gom, browse: (Uri) -> Unit, update: () -> Unit, link: DoorLi
         }) {
             val open = page
             if (open != null) {
-                PublicPageScreen(gom.origin, open, LocalLanguage.current, close = { page = null }, browse)
+                PublicPageScreen(gom, open, LocalLanguage.current, close = { page = null }, browse)
                 return@UpdateGate
             }
             val now = shown ?: return@UpdateGate

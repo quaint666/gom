@@ -55,6 +55,10 @@ class Doors(private val http: GomHttp, private val account: Account) {
 
     fun askFriend(gomId: String): Answered = ask("POST", "/api/friends/requests", JSONObject().put("gomId", gomId))
 
+    /** A message to whoever runs this Gom, from the privacy page; [replyTo] may be empty. */
+    fun contact(body: String, replyTo: String): Answered =
+        ask("POST", "/api/contact", JSONObject().put("body", body).put("replyTo", replyTo).put("website", ""))
+
     /** The person's groups, by id and title, for the welcome screen; none when the server does not say (INV-11). */
     fun groups(): List<Pair<String, String>> {
         val answer = http.get("/api/conversations")

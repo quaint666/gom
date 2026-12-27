@@ -11,6 +11,10 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -97,21 +101,77 @@ class SettingsTest {
         screen.words("2 waiting").assertExists()
     }
 
-    // Requirement: MED-46
-    @Test
-    fun the_kept_files_are_counted_capped_as_chosen_and_cleared() {
-        app.gom.media.put("p~avatars~face", "", ByteArray(3 * 1024 * 1024).inputStream())
+    private fun keep(name: String, bytes: Int) = app.gom.media.put(name, "", ByteArray(bytes).inputStream())
+
+    private fun openFiles() {
         open()
-        screen.words("3 MB").assertExists()
-
         screen.press("Files on this phone")
-        screen.press("5 GB")
-        screen.waitUntil(10_000) { app.gom.kept.mediaMost == 5L * 1024 * 1024 * 1024 }
-        screen.press("Clear")
+        screen.await("Temporary files. Clearing loses nothing.")
+    }
 
-        screen.await("Cleared.")
-        screen.await("0 MB")
-        assertNull(app.gom.media.get("p~avatars~face"))
+    // Requirement: MED-47, MED-51
+    @Test
+    fun cleaning_up_clears_the_previews_and_leaves_the_files() {
+        keep("p~avatars~face", 2 * 1024 * 1024)
+        keep("a~one~thumb", 1024 * 1024)
+        keep("a~one~whole", 6 * 1024 * 1024)
+        openFiles()
+
+        screen.press("Clean up")
+
+        screen.waitUntil(10_000) { app.gom.media.previews() == 0L }
+        assertEquals(setOf("one"), app.gom.media.attachments().keys)
+    }
+
+    // Requirement: MED-48, MED-51
+    @Test
+    fun only_the_large_files_are_listed_and_the_chosen_one_is_removed_after_asking() {
+        keep("a~big~whole", 7 * 1024 * 1024)
+        keep("a~other~whole", 6 * 1024 * 1024)
+        keep("a~small~whole", 1024 * 1024)
+        openFiles()
+        screen.press("See and choose")
+        screen.await("7 MB")
+        screen.words("1 MB").assertDoesNotExist()
+
+        screen.press("7 MB")
+        screen.await("1 selected · 7 MB")
+        screen.press("Remove")
+        screen.await("Remove 1 files from this phone? Messages stay, and files download again when you open them.")
+        assertEquals(3, app.gom.media.attachments().size)
+        screen.onAllNodes(hasText("Remove") and hasClickAction()).onLast().performSemanticsAction(SemanticsActions.OnClick)
+
+        screen.waitUntil(10_000) { app.gom.media.attachments().keys == setOf("other", "small") }
+    }
+
+    // Requirement: MED-49, MED-51
+    @Test
+    fun a_conversations_files_are_counted_together_and_removed_without_its_messages() {
+        app.gom.chats.belongTo("u1")
+        app.gom.chats.keepList("u1", """[{"id":"c1","kind":"group","title":"Family"}]""")
+        val message = JSONObject("""{"id":"m1","seq":1,"attachments":[{"id":"one"}]}""")
+        app.gom.chats.page("c1", listOf(message), 1, null, false)
+        keep("a~one~whole", 2 * 1024 * 1024)
+        keep("a~elsewhere~whole", 1024 * 1024)
+        openFiles()
+
+        screen.press("Family")
+        screen.await("Remove 1 files from this phone? Messages stay, and files download again when you open them.")
+        screen.onAllNodes(hasText("Remove") and hasClickAction()).onLast().performSemanticsAction(SemanticsActions.OnClick)
+
+        screen.waitUntil(10_000) { app.gom.media.attachments().keys == setOf("elsewhere") }
+        assertEquals(1, app.gom.chats.messages("c1").size)
+    }
+
+    // Requirement: MED-46, MED-50
+    @Test
+    fun the_page_says_what_else_gom_takes_and_how_much_may_be_kept() {
+        openFiles()
+        screen.await("The app itself. It can’t be removed.")
+
+        screen.press("5 GB")
+
+        screen.waitUntil(10_000) { app.gom.kept.mediaMost == 5L * 1024 * 1024 * 1024 }
     }
 
     // Requirement: SET-3, SET-14

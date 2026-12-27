@@ -361,7 +361,12 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - MED-43  [on: web, android] A message with more than four pictures MUST show four, two by two, the fourth saying how many more there are ("+2"); opening any of them MUST reach them all. (H 2026-12-27)
 - MED-44  [on: android] In the viewer a double press on a picture MUST zoom in where it was pressed, and a double press on a zoomed picture MUST put it back to its own size; a zoomed picture MUST NOT cover the viewer's buttons. (H 2026-12-27)
 - MED-45  [on: android] A picture, video, sound or file the phone has fetched MUST be shown again without fetching it, up to the total size the person allows (MED-46), the oldest going first. What is kept MUST be as the server holds it (an encrypted one still sealed) and out of backup, and MUST go with its message, when the person leaves the conversation, when the keys are wiped and at sign-out. (H 2026-12-27)
-- MED-46  [on: android] Settings MUST show how much room the kept files take and MUST let the person clear them and choose the most they may take: 1, 2, 5 or 10 GB, 1 GB unless chosen. Clearing MUST NOT remove any message or anything on the server. (H 2026-12-27)
+- MED-46  [on: android] Settings MUST have a "Files on this phone" page showing what Gom takes, its share of the phone's storage beside other apps and free room, and MUST let the person choose the most the kept files may take: 1, 2, 5 or 10 GB, 1 GB unless chosen. (H 2026-12-27)
+- MED-47  [on: android] The page MUST show what the cache takes (temporary copies and small previews) and MUST clear it in one press. (H 2026-12-27)
+- MED-48  [on: android] The page MUST show the kept files over 5 MB, each with its picture and size, and MUST let the person choose which to remove. (H 2026-12-27)
+- MED-49  [on: android] The page MUST show what each conversation's kept files take, and MUST let the person remove one conversation's files. (H 2026-12-27)
+- MED-50  [on: android] The page MUST show what else Gom takes (the app itself and its data), which cannot be removed. (H 2026-12-27)
+- MED-51  [on: android] Removing from this page MUST NOT remove any message or anything on the server, and what was removed MUST be fetched again when next looked at. Anything not yet sent, or saved to the phone, MUST NOT be touched. (H 2026-12-27)
 
 ## SET — Settings and look
 
@@ -381,6 +386,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - SET-14  [on: android] Settings MUST be a list of parts, each a screen of its own with a way back, each row saying how that part is set now; the owner's rows MUST show to the owner only. (H 2026-12-26)
 - SET-15  [on: android] What was typed or chosen and not saved MUST survive the screen turning and leaving the app; passwords and codes MUST NOT be written to the disk. (H 2026-12-26)
 - SET-16  [on: android] With the look set to the system's, the app MUST follow Android's light or dark as it changes. (H 2026-12-26)
+- SET-17  [on: android] On Android 13 and later, the opening screen MUST be in the person's chosen colour. (H 2026-12-27)
 
 ## RPT — Reporting
 
@@ -509,6 +515,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - PLT-50  [no test: a CI build check] The Android app MUST run on 64-bit and 32-bit ARM phones with Android 12 or later. (H 2026-12-26)
 - PLT-54  [on: android] After the update, notifications MUST go on arriving without being turned on again, at the same level and with the person's Android settings for them. (H 2026-12-26)
 - PLT-55  [on: android] After the update, invite links and a notification posted before it MUST still open in the app. (H 2026-12-26)
+- PLT-56  [on: android] The Setup guide, What's new, Privacy, Terms and Delete account pages MUST be drawn by the app in its own look, with the words the server holds, and the privacy page's contact form MUST work there. With no connection, the page MUST say so and offer to try again. (H 2026-12-27)
 - PLT-51  [on: android] A share MUST show the conversations the person can write in, newest first and searchable, hidden ones left out; choosing one opens it with the words and files; cancel MUST delete the copies. (H 2026-12-26)
 - PLT-52  [on: android] The choice of conversation MUST survive the screen turning, and reopening the app from recent apps MUST NOT take an old share again. (H 2026-12-26)
 - PLT-53  [on: android] The app MUST offer recent chats as Android shortcuts and share targets, never a hidden one or one with hidden words, and MUST remove them when the chat goes or the person signs out. (H 2026-12-26)
