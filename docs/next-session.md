@@ -28,6 +28,8 @@ pages. Encryption stays off in production until then; the order of the release i
 - The public pages drawn by the app. They need the server's `GET /api/pages/{language}` (pull request #788); until that is on a
   server the app shows the web pages there, so the native ones **have not been seen on a phone or against a real server**.
 - "Files on this phone"; the opening screen in the chosen colour; one request for each thing on opening.
+- Screens compared side by side with the live web pages and matched; the media page opens encrypted pictures and files.
+  **Not compared:** sign-in screens, the conversation row menu, the Groups tab, friend requests, calls, the public pages.
 
 **Left to build:**
 
