@@ -326,4 +326,40 @@ describe('how a device stands with what the server holds', () => {
     expect(await keyState(first, user)).toBe('enter');
     expect(first.kept.size).toBe(0);
   });
+
+  // no requirement: with no answer nothing is made, checked or changed, and the person is told of the connection
+  it('with no answer from the server says so, and shows no new key', async () => {
+    const s = server();
+    const { first, recoveryKey } = await set(s);
+    const before = structuredClone(first.kept.get(user));
+    s.goDown(true);
+    const none = { ok: false, error: 'network' };
+    expect(await keyState(first, user)).toMatchObject(none);
+    expect(await checkKey(first, user, recoveryKey)).toMatchObject(none);
+    expect(await beginStartOver(first, user)).toMatchObject(none);
+    expect(await beginReplaceKey(first, user)).toMatchObject(none);
+    expect(await restore(on(s), user, recoveryKey)).toMatchObject(none);
+    expect(first.kept.get(user)).toEqual(before);
+  });
+
+  it('E2E-17: what is typed that is no key is wrong, and one of a person with no backup is too', async () => {
+    const s = server();
+    const { first, recoveryKey } = await set(s);
+    expect(await checkKey(first, user, 'not a key')).toBe(false);
+    expect(await checkKey(first, user, recoveryKey)).toBe(true);
+    s.forget();
+    expect(await checkKey(first, user, recoveryKey)).toBe(false);
+    expect(await restore(first, user, recoveryKey)).toMatchObject({ ok: false, error: 'no_keys' });
+  });
+
+  it('E2E-17: a new recovery key is made only on a device that has the keys the server holds', async () => {
+    const s = server();
+    const { first } = await set(s);
+    expect(await beginReplaceKey(on(s), user)).toMatchObject({ ok: false, error: 'no_keys' });
+    // Its session is not joined to its keys, the account key still the same.
+    s.devices.clear();
+    expect(await beginReplaceKey(first, user)).toMatchObject({ ok: false, error: 'keys_changed' });
+    s.forget();
+    expect(await beginReplaceKey(first, user)).toMatchObject({ ok: false, error: 'no_keys' });
+  });
 });
