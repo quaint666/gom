@@ -799,6 +799,32 @@ fn a_members_step_that_does_more_than_add_remove_and_replace_the_list_is_refused
     assert!(refused(apply(t.bob, everyone(), bytes(bundle.commit()))));
 }
 
+// Requirement: E2E-45
+#[test]
+fn a_members_step_that_hides_more_beside_an_allowed_change_is_refused() {
+    let t = three();
+    let (provider, mut group) = raw(&t.alice);
+    let secret = PreSharedKeyId::resumption(
+        ResumptionPskUsage::Application,
+        group.group_id().clone(),
+        group.epoch(),
+        vec![7; 32],
+    );
+    // The list put back as it is, which a step may do, and beside it what a step may not.
+    let bundle = group
+        .commit_builder()
+        .propose_group_context_extensions(Extensions::from_vec(both(&t.list).unwrap()).unwrap())
+        .unwrap()
+        .add_proposal(Proposal::PreSharedKey(Box::new(PreSharedKeyProposal::new(secret))))
+        .load_psks(provider.storage())
+        .unwrap()
+        .build(provider.rand(), provider.crypto(), &signer(&alice()), |_| true)
+        .unwrap()
+        .stage_commit(&provider)
+        .unwrap();
+    assert!(refused(apply(t.bob, everyone(), bytes(bundle.commit()))));
+}
+
 // Requirement: E2E-89
 #[test]
 fn keys_offered_in_place_of_held_ones_are_taken_or_refused_as_the_vectors_say() {
