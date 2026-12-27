@@ -672,6 +672,10 @@ Where: `Chat/Live/SocketEndpoint.cs`, `Connection.cs`, `LiveDelivery.cs`, `Conne
   served, the operator, the proxy, the backup days and the Android app's package. The web build writes those words from the pages' TypeScript to
   `terms-words.json` (`Scripts/legal/gatewords.ts`), which the server reads at start, so it does not start without a
   web build. So a change of the terms needs no app update, and nothing about a person is in the answer.
+- **The public pages' words** (`PageWords.cs`): the web build also writes the words of the privacy, terms, account-deletion,
+  help and what's-new pages as data (`src/Gom.Web/Scripts/legal/pagedata.ts`, into `page-words.json`), with `{name}` where the server
+  decides. `GET /api/pages/{language}` gives them to anyone, filled in once at start-up from the same limits and settings the
+  pages get, so the Android app can draw these pages itself.
 - **Old apps** (`AppReleases.cs`): the Android app names its release (`Gom-App-Version`, `/ws?app=`), and one older than
   `LowestServed` (`minApp`, now 0.0.0, so none) gets 409 `app_update_required`, or 4426 on the socket; `GET /api/client` and
   signing out still answer. The Linux app has a minimum of its own (`LowestLinuxServed`), named in `Gom-Linux-Version` on
