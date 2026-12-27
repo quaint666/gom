@@ -94,7 +94,7 @@ public class AccountDeletionTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal(app.Clock.Now, row.DeletedAt);
         Assert.Equal(a.Id, row.DeletedBy);
         Assert.NotNull(row.DisabledAt);
-        Assert.Equal(AccountDeletion.DeletedName, row.DisplayName);
+        Assert.Equal("Tài khoản đã xóa", row.DisplayName);
         Assert.Equal("", row.PasswordHash);
         Assert.Equal(a.GomId, row.GomId);   // kept, so nobody else can take it
         Assert.All(await app.SessionsOf(a.Id), s => Assert.NotNull(s.RevokedAt));
@@ -123,12 +123,12 @@ public class AccountDeletionTests(AppFixture app) : IClassFixture<AppFixture>
         using var history = await app.Call(Get, $"/api/conversations/{chat}/messages", cookie: cb);
         var m = (await AppFixture.Json(history)).GetProperty("messages").EnumerateArray().Single();
         Assert.Equal("nhớ giữ tin này", m.GetProperty("body").GetString());
-        Assert.Equal(AccountDeletion.DeletedName, m.GetProperty("sender").GetProperty("displayName").GetString());
+        Assert.Equal("Tài khoản đã xóa", m.GetProperty("sender").GetProperty("displayName").GetString());
         Assert.Single(m.GetProperty("reactions").EnumerateArray());
 
         using var list = await app.Call(Get, "/api/conversations", cookie: cb);
         var row = (await AppFixture.Json(list)).EnumerateArray().Single(c => c.GetProperty("id").GetGuid() == chat);
-        Assert.Equal(AccountDeletion.DeletedName, row.GetProperty("title").GetString());
+        Assert.Equal("Tài khoản đã xóa", row.GetProperty("title").GetString());
         Assert.True(row.GetProperty("peer").GetProperty("deleted").GetBoolean());
 
         using var send = await app.Call(Post, $"/api/conversations/{chat}/messages", new { clientId = Guid.NewGuid(), body = "còn đó không?" }, cb);

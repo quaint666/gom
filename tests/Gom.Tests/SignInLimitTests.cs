@@ -277,6 +277,51 @@ public class SignInLimitTests(AppFixture app) : IClassFixture<AppFixture>
 
     [Fact]
     [Trait("Requirement", "ACC-6")]
+    public async Task Opening_my_sign_in_again_opens_nobody_elses_and_only_mine_says_closed()
+    {
+        var mine = await app.AddUser();
+        var theirs = await app.AddUser();
+        var (session, device) = await Known(mine.GomId);
+        var (other, _) = await Known(theirs.GomId);
+        await Close(theirs.GomId);
+        async Task<bool> SaysClosed(string cookie)
+        {
+            using var me = await app.Call(HttpMethod.Get, "/api/me", cookie: cookie);
+            return (await AppFixture.Json(me)).GetProperty("signInClosed").GetBoolean();
+        }
+
+        Assert.Equal((false, true), (await SaysClosed(session), await SaysClosed(other)));
+        var reopened = await Call(HttpMethod.Post, "/api/me/sign-in/reopen", new { password = Right }, session, device, Home);
+
+        Assert.Equal(HttpStatusCode.NoContent, reopened.Status);
+        Assert.Equal(HttpStatusCode.Forbidden, (await SignIn(theirs.GomId, ip: "192.0.2.52")).Status);
+    }
+
+    [Fact]
+    [Trait("Requirement", "ACC-6")]
+    public async Task Sign_in_is_said_to_be_closed_after_30_wrong_tries_by_strangers_and_not_after_29_or_ones_on_a_known_device()
+    {
+        var user = await app.AddUser();
+        var (session, device) = await Known(user.GomId);
+        async Task<bool> SaysClosed()
+        {
+            using var me = await app.Call(HttpMethod.Get, "/api/me", cookie: session);
+            return (await AppFixture.Json(me)).GetProperty("signInClosed").GetBoolean();
+        }
+
+        await Close(user.GomId, device);
+        var afterKnown = await SaysClosed();
+        await Fail(user.GomId, 10); app.Clock.Advance(TimeSpan.FromHours(1));
+        await Fail(user.GomId, 10); app.Clock.Advance(TimeSpan.FromHours(1));
+        await Fail(user.GomId, 9);
+        var after29 = await SaysClosed();
+        await Fail(user.GomId, 1);
+
+        Assert.Equal((false, false, true), (afterKnown, after29, await SaysClosed()));
+    }
+
+    [Fact]
+    [Trait("Requirement", "ACC-6")]
     public async Task A_reset_link_opens_sign_in_again_and_leaves_its_device_known()
     {
         var user = await app.AddUser();
