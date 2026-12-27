@@ -42,15 +42,15 @@ android {
         buildConfigField("String", "FIREBASE_SENDER_ID", "\"${firebase("senderId")}\"")
     }
 
-    // Libraries bring native code for more kinds of processor than phones have: a release keeps both of the phones' ARM ones
-    // (PLT-50), and a debug build, checked by check-apk.sh, the emulator's too.
+    // Libraries bring native code for more kinds of processor than are needed: both builds keep the phones' two ARM ones
+    // (PLT-50) and x86_64, for Chromebooks and the emulator.
     buildTypes {
         debug {
             ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
         }
         // Shrunk by R8 as the released app's is, with its rules (docs/android.md).
         release {
-            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "../app/proguard-rules.pro")
