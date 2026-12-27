@@ -122,7 +122,8 @@ class ContactsTest {
         screen.await("Request sent to @hoa_le.")
         // The empty one sent nothing.
         assertEquals(1, server.sent("POST /api/friends/requests").size)
-        screen.words("Share").performScrollTo().assertIsDisplayed()
+        // That it is offered, not where it stands: the keyboard of the field just typed in may still be coming up over it.
+        screen.words("Share").performScrollTo().assertExists()
         screen.onNode(hasText("Copy link") and hasClickAction()).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         screen.await("Copied")
     }
