@@ -1,5 +1,6 @@
 package io.github.quaint666.gom.core.e2e
 
+import io.github.quaint666.gom.core.Seal
 import io.github.quaint666.gom.core.testSeal
 import java.io.File
 import java.io.IOException
@@ -32,6 +33,29 @@ class PhoneKeysTest {
         savePackages(listOf(MadePackage(HeldPackage("published".encodeToByteArray(), "private half".encodeToByteArray()), 7)))
         savePin("person-two", Pin("their key", verified = true, earlier = listOf("old key"), mark = 2, chat = "c"))
         savePeer("c", "person-two")
+    }
+
+    // no requirement: speed
+    @Test
+    fun a_file_is_opened_once_and_again_only_after_it_changes() {
+        var opened = 0
+        val counted = object : Seal {
+            override fun seal(clear: ByteArray) = seal.seal(clear)
+            override fun open(sealed: ByteArray) = seal.open(sealed).also { opened++ }
+        }
+        val reader = PhoneKeys(dir, counted)
+        reader.belongTo("person-one")
+        reader.saveNote("n", "first")
+        opened = 0
+
+        assertEquals("first", reader.note("n"))
+        assertEquals("first", reader.note("n"))
+        assertEquals(1, opened)
+
+        keys().saveNote("n", "second")
+        assertEquals("second", reader.note("n"))
+        keys().wipe()
+        assertNull(reader.note("n"))
     }
 
     // Requirement: E2E-113
