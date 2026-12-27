@@ -389,7 +389,8 @@ has no Ed25519 of its own before API 33.
 
 **Recovery keys and linking in the app** (`e2e/KeyFlows.kt`, `screens/KeyGate.kt`, `screens/EncryptionSettings.kt`). With
 encryption on, a gate stands before the chats as the web's does; Settings › Encryption links a device, checks the recovery key and
-makes a new one. A new key lives in the app's memory only. Linking is sealed with HPKE in `android/mls/`, its code drawn and read
+makes a new one. A new key lives in the app's memory only. It can be copied or saved in the phone's password manager with Android's
+Credential Manager (`screens/PasswordManager.kt`), under the web's name for it, and a phone without keys can take it from there. Linking is sealed with HPKE in `android/mls/`, its code drawn and read
 with ZXing, the camera run with camera2.
 
 **Replacing the keys for a lost device in the app** (`e2e/Replace.kt`, `screens/ReplaceKeys.kt`), as the web's `replace.ts`:

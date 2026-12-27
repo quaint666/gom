@@ -22,6 +22,8 @@ okhttp = "5.5.1"
 coroutines = "1.11.0"
 # Draws and reads the QR codes that link a device (Apache 2.0, no dependencies of its own).
 zxing = "3.6.0"
+# Android's password manager, for the recovery key; its second artifact is Google Play services' provider, for Android below 14.
+credentials = "1.6.0"
 # Google publishes no Android build of WebRTC; this one (BSD) builds Chromium's, and GetStream's last release was September 2025.
 webrtc = "150.7871.10"
 # Compose 1.13 needs compileSdk 37.1 (set in app/build.gradle.kts).
@@ -34,6 +36,8 @@ playPublisher = "4.1.2"
 
 [libraries]
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
+androidx-credentials = { module = "androidx.credentials:credentials", version.ref = "credentials" }
+androidx-credentials-play = { module = "androidx.credentials:credentials-play-services-auth", version.ref = "credentials" }
 androidx-activity = { module = "androidx.activity:activity", version.ref = "activity" }
 androidx-core = { module = "androidx.core:core-ktx", version.ref = "core" }
 androidx-webkit = { module = "androidx.webkit:webkit", version.ref = "webkit" }
