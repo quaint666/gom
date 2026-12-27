@@ -257,6 +257,41 @@ describe('replacing the keys for a lost or stolen device', () => {
     expect(all.b.changed).toEqual([]);
   });
 
+  it('E2E-64: the two-step code goes with it when there is one, and not otherwise', async () => {
+    const { server, alice, a } = await two();
+    const page = await browserOf(server, alice, a);
+    page.answers(() => no('invalid_code', 400));
+    const next = await page.begin();
+    if (!('finish' in next)) throw new Error('no replacement');
+    await next.finish('right', 'new', '123456');
+    await next.finish('right', 'new');
+    expect(page.sent.map((b) => b.code)).toEqual(['123456', undefined]);
+    expect(page.sent[1]).not.toHaveProperty('code');
+  });
+
+  it('E2E-67: a chat that takes no more steps, as with someone no longer a friend, does not stop it and gives the keys it has', async () => {
+    const { server, alice, a } = await two();
+    const hers = await say(a, 'alice', 'before we fell out');
+    const page = await browserOf(server, alice, a);
+    // Something to step for, and a server that lets no step through.
+    server.stepAt = '2020-01-01T00:00:00Z';
+    page.api.chatStep = async () => no('not_friends', 409);
+    expect(await page.replace()).toEqual(ok(undefined));
+    server.stepAt = null;
+    expect(page.sent[0]!.keys.map((k) => k.number)).toContain(hers.sealed.keyNumber);
+  });
+
+  it('E2E-65: with no answer from a chat nothing is sent at all', async () => {
+    const { server, alice, a } = await two();
+    await say(a, 'alice', 'x');
+    const page = await browserOf(server, alice, a);
+    server.stepAt = '2020-01-01T00:00:00Z';
+    page.api.chatStep = async () => no('network', 0);
+    expect(await page.replace()).toMatchObject({ ok: false, error: 'network' });
+    expect(page.sent).toEqual([]);
+    expect((await page.store.load('alice'))!.next).toBeUndefined();
+  });
+
   it('E2E-65: each replacement makes a new account key, device key, backup key and recovery key', async () => {
     const { server, alice, a } = await two();
     const page = await browserOf(server, alice, a);
