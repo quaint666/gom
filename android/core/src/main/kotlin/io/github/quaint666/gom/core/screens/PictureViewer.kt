@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
@@ -132,7 +133,8 @@ internal fun PictureViewer(shown: List<Viewed>, at: String, moved: (String) -> U
             if (current.message.state == null) ViewerButton(words.chat.goToMessage, GO_TO) { goTo(current.message) }
             ViewerButton(words.common.close, CLOSE_ICON, act = close)
         }
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+        // Clipped: a zoomed picture never covers the buttons above and below.
+        Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
             HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = !zoom.zoomed, key = { list[it].id }) { page ->
                 val viewed = list[page]
                 if (viewed.picture.kind == "video") {

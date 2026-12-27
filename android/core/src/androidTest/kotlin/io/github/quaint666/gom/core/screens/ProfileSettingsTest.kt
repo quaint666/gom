@@ -161,6 +161,7 @@ class ProfileSettingsTest {
 
         screen.press("Add cover photo")
         assertEquals("a picture", sent("PUT /api/me/cover"))
+        screen.await("Remove cover photo")
         screen.press("Remove cover photo")
 
         sent("DELETE /api/me/cover")

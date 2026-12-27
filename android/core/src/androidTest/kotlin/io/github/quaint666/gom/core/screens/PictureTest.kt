@@ -1,5 +1,8 @@
 package io.github.quaint666.gom.core.screens
 
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.doubleClick
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -112,6 +115,26 @@ class PictureTest {
         screen.await("2 / 2")
         press("Close")
         screen.waitUntil(10_000) { !there("Picture viewer") }
+    }
+
+    // Requirement: MED-44
+    @Test
+    fun a_double_press_zooms_in_and_one_press_puts_the_picture_back() {
+        open(history(carrying("p1")))
+        awaitThere("View picture 1 of 1")
+        press("View picture 1 of 1")
+        screen.await("1 / 1")
+        val out = screen.onNode(hasContentDescription("Zoom out"))
+        out.assertIsNotEnabled()
+
+        screen.onNode(hasContentDescription("Picture viewer")).performTouchInput { doubleClick() }
+        screen.waitForIdle()
+        out.assertIsEnabled()
+
+        screen.onNode(hasContentDescription("Picture viewer")).performTouchInput { click() }
+        screen.waitForIdle()
+        screen.mainClock.advanceTimeBy(1_000)
+        out.assertIsNotEnabled()
     }
 
     // Requirement: MED-43
