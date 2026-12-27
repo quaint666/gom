@@ -141,7 +141,7 @@ fun Avatar(name: String, id: String?, pictures: Pictures, size: Dp, onSurface: B
                     play(drawable)
                 })
             }
-            else -> BasicText(initials(name), style = style(ink, if (size > 40.dp) 16 else 15, FontWeight.SemiBold), maxLines = 1, softWrap = false)
+            else -> BasicText(initials(name), style = style(ink, if (size >= 64.dp) (size.value * 0.36f).toInt() else if (size > 40.dp) 16 else 15, FontWeight.SemiBold), maxLines = 1, softWrap = false)
         }
     }
 }

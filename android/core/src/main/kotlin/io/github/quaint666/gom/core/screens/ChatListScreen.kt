@@ -97,7 +97,7 @@ fun ChatListScreen(state: ChatList.State, shown: ListShown, typed: TextFieldStat
         if (state.offline) Offline(words.chat.offline, retry)
         val chats = state.chats
         if (!chats.isNullOrEmpty()) {
-            SearchBox(typed)
+            SearchBox(typed, hint = words.common.search)
             if (shown !is ListShown.Search) UnreadFilter(shown == ListShown.Unread, filter)
         }
         Column(Modifier.padding(horizontal = 12.dp)) { ErrorBox(note ?: state.failure?.let { words.say(it) }) }

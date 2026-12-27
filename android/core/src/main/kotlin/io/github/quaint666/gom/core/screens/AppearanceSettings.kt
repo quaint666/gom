@@ -203,18 +203,20 @@ internal fun LookPicker(palette: String?, pattern: String?, shownPalette: String
     onPalette: (String?) -> Unit, onPattern: (String?) -> Unit) {
     val words = LocalWords.current
     var backgrounds by rememberSaveable { mutableStateOf(false) }
-    CompositionLocalProvider(LocalLook provides lookFor(shownPalette)) { Preview(shownPattern) }
-    LookTabs(listOf(false to words.chat.lookColour, true to words.chat.lookPattern), backgrounds) { backgrounds = it }
-    if (note) Hint(if (backgrounds) words.settings.patternNote else words.settings.paletteNote)
-    if (backgrounds) PatternTiles(pattern, each, shownPattern, onPattern) else PaletteDots(palette, each, onPalette)
-    // The names, the colour's in bold; one that says the same for both is said once.
-    val colourName = palette?.let { paletteName(words, it) } ?: each.orEmpty()
-    val backName = pattern?.let { patternName(words, it) } ?: each.orEmpty()
-    val look = LocalLook.current
-    BasicText(buildAnnotatedString {
-        withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = look.colour(look.pair.text))) { append(colourName) }
-        if (backName != colourName) append(" · $backName")
-    }, style = style(look.pair.muted, 14))
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        CompositionLocalProvider(LocalLook provides lookFor(shownPalette)) { Preview(shownPattern) }
+        LookTabs(listOf(false to words.chat.lookColour, true to words.chat.lookPattern), backgrounds) { backgrounds = it }
+        if (note) Hint(if (backgrounds) words.settings.patternNote else words.settings.paletteNote)
+        if (backgrounds) PatternTiles(pattern, each, shownPattern, onPattern) else PaletteDots(palette, each, onPalette)
+        // The names, the colour's in bold; one that says the same for both is said once.
+        val colourName = palette?.let { paletteName(words, it) } ?: each.orEmpty()
+        val backName = pattern?.let { patternName(words, it) } ?: each.orEmpty()
+        val look = LocalLook.current
+        BasicText(buildAnnotatedString {
+            withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = look.colour(look.pair.text))) { append(colourName) }
+            if (backName != colourName) append(" · $backName")
+        }, style = style(look.pair.muted, 14))
+    }
 }
 
 /** The two groups of choices, the open one raised out of the tinted strip as a tab. */
