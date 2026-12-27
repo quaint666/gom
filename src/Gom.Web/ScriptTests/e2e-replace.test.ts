@@ -169,7 +169,7 @@ describe('replacing the keys for a lost or stolen device', () => {
     expect((await page.replace()).ok).toBe(true);
 
     expect(page.sent[1]!.pins.filter((p) => p.about === 'alice')).toHaveLength(1);
-    const own = (await page.store.chats('alice').get<{ mark: number; earlier: string[] }>(pinName('alice')))!;
+    const own = (await a.kept.get<{ mark: number; earlier: string[] }>(pinName('alice')))!;
     expect(own.mark).toBe(2);
     expect(own.earlier).toEqual([alice.accountKey, page.sent[0]!.accountKey]);
   });
