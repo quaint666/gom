@@ -117,7 +117,7 @@ class PictureTest {
     // Requirement: MED-43
     @Test
     fun of_six_pictures_four_are_shown_and_the_fourth_says_two_more() {
-        open(carrying("p1", "p2", "p3", "p4", "p5", "p6"))
+        open(history(carrying("p1", "p2", "p3", "p4", "p5", "p6")))
 
         awaitThere("View picture 4 of 6")
 
