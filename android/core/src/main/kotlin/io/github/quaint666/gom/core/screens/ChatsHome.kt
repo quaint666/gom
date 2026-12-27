@@ -401,7 +401,10 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
     }
     val tab = rememberListTab()
     val contacts = rememberContacts(gom)
-    val settingsData = remember(me.id) { SettingsData(SettingsApi(gom.http)) }
+    val settingsData = remember(me.id) { SettingsData(SettingsApi(gom.http, gom.chats)).seed(gom) }
+    val painted = LocalAppearance.current
+    // Asked for at the start, so that Settings has it when it is first opened.
+    LaunchedEffect(settingsData) { settingsData.load(gom, painted) }
     LaunchedEffect(chats.friendNews, contacts.news) { contacts.load() }
 
     // A tapped notification: what it names, else Chats; Back then leads to Chats (NOT-23).

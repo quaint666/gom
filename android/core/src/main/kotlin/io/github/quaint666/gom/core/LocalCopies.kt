@@ -31,6 +31,11 @@ interface ChatStore : Copies {
     /** [user]'s chat list as last kept. */
     fun keptList(user: String): String?
 
+    /** Keeps an answer of the server's, so that a screen opens with what was last heard (UX-21). */
+    fun keepAnswer(path: String, body: String) {}
+
+    fun keptAnswer(path: String): String? = null
+
     /** For each chat the phone holds messages of, the number of the last event taken. */
     fun cursors(): Map<String, Long>
 
@@ -157,6 +162,10 @@ class LocalCopies(context: Context, name: String = "chats.db",
     override fun keepList(user: String, json: String) = write { db -> if (owner(db) == user) keepHome(db, "list", json) }
 
     override fun keptList(user: String): String? = if (owner(readableDatabase) == user) home("list") else null
+
+    override fun keepAnswer(path: String, body: String) = write { db -> if (owner(db) != null) keepHome(db, "answer:$path", body) }
+
+    override fun keptAnswer(path: String): String? = home("answer:$path")
 
     private fun owner(db: SQLiteDatabase): String? = db.rawQuery("SELECT id FROM owner", null).use { if (it.moveToFirst()) it.getString(0) else null }
 

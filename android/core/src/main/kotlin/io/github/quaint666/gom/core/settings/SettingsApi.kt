@@ -1,6 +1,7 @@
 package io.github.quaint666.gom.core.settings
 
 import io.github.quaint666.gom.core.Answer
+import io.github.quaint666.gom.core.ChatStore
 import io.github.quaint666.gom.core.Doors
 import io.github.quaint666.gom.core.Failure
 import io.github.quaint666.gom.core.GomHttp
@@ -52,10 +53,34 @@ data class TwoStepKey(val key: String, val uri: String, val qr: String)
 data class Notice(val id: String, val kind: String, val device: String, val at: String)
 
 /** What Settings asks of the server. Every call blocks: never on the main thread. */
-class SettingsApi(private val http: GomHttp) {
-    fun profile(): Profile? = http.get("/api/me").let { if (it.ok) Profile.parse(it.body) else null }
+class SettingsApi(private val http: GomHttp,
+    /** Where the last answers are kept for the next start; null where nothing is to be kept. */
+    private val copies: ChatStore? = null) {
+    fun profile(): Profile? = heard("/api/me")?.let(Profile::parse)
 
-    fun blocked(): List<Blocked>? = list("/api/blocks") { row -> row.text("id")?.let { Blocked(it, row.text("displayName") ?: "?") } }
+    /** As last heard, with no request (UX-21). */
+    fun keptProfile(): Profile? = copies?.keptAnswer("/api/me")?.let(Profile::parse)
+
+    fun keptBlocked(): List<Blocked>? = copies?.keptAnswer("/api/blocks")?.let { rows(it, ::blockedOf) }
+
+    fun keptSessions(): List<Session>? = copies?.keptAnswer("/api/sessions")?.let { rows(it, ::sessionOf) }
+
+    fun keptPacks(): Int? = copies?.keptAnswer(PACKS)?.toIntOrNull()
+
+    fun keepPacks(mine: Int) {
+        copies?.keepAnswer(PACKS, mine.toString())
+    }
+
+    private fun heard(path: String): String? {
+        val answer = http.get(path)
+        if (!answer.ok) return null
+        copies?.keepAnswer(path, answer.body)
+        return answer.body
+    }
+
+    fun blocked(): List<Blocked>? = heard("/api/blocks")?.let { rows(it, ::blockedOf) }
+
+    private fun blockedOf(row: JSONObject) = row.text("id")?.let { Blocked(it, row.text("displayName") ?: "?") }
 
     fun language(code: String) = ask("PUT", "/api/me/language", JSONObject().put("language", code))
 
@@ -111,10 +136,10 @@ class SettingsApi(private val http: GomHttp) {
         return held.toByteArray()
     }
 
-    fun sessions(): List<Session>? = list("/api/sessions") { row ->
-        row.text("id")?.let {
-            Session(it, row.text("deviceLabel").orEmpty(), row.text("createdAt").orEmpty(), row.text("lastSeenAt").orEmpty(), row.opt("current") == true)
-        }
+    fun sessions(): List<Session>? = heard("/api/sessions")?.let { rows(it, ::sessionOf) }
+
+    private fun sessionOf(row: JSONObject) = row.text("id")?.let {
+        Session(it, row.text("deviceLabel").orEmpty(), row.text("createdAt").orEmpty(), row.text("lastSeenAt").orEmpty(), row.opt("current") == true)
     }
 
     fun endSession(id: String, password: String) =
@@ -140,10 +165,12 @@ class SettingsApi(private val http: GomHttp) {
 
     fun deleteAccount(gomId: String, password: String) = ask("DELETE", "/api/me", JSONObject().put("gomId", gomId).put("password", password))
 
-    fun notices(): List<Notice>? = list("/api/me/notices") { row ->
+    fun notices(): List<Notice>? = http.get("/api/me/notices").takeIf { it.ok }?.let { answer -> rows(answer.body, ::noticeOf) }
+
+    private fun noticeOf(row: JSONObject): Notice? {
         val id = row.text("id")
         val kind = row.text("kind")
-        if (id == null || kind == null) null else Notice(id, kind, row.text("device").orEmpty(), row.text("at").orEmpty())
+        return if (id == null || kind == null) null else Notice(id, kind, row.text("device").orEmpty(), row.text("at").orEmpty())
     }
 
     fun dismissNotice(id: String) = ask("POST", "/api/me/notices/${id.filter { it.isLetterOrDigit() || it == '-' }}/ok")
@@ -151,11 +178,9 @@ class SettingsApi(private val http: GomHttp) {
     fun notMe(id: String, password: String) =
         ask("POST", "/api/me/notices/${id.filter { it.isLetterOrDigit() || it == '-' }}/not-me", JSONObject().put("password", password))
 
-    private fun <T : Any> list(path: String, read: (JSONObject) -> T?): List<T>? {
-        val answer = http.get(path)
-        if (!answer.ok) return null
+    private fun <T : Any> rows(body: String, read: (JSONObject) -> T?): List<T>? {
         return try {
-            JSONArray(answer.body).items().filterIsInstance<JSONObject>().mapNotNull(read)
+            JSONArray(body).items().filterIsInstance<JSONObject>().mapNotNull(read)
         } catch (_: JSONException) {
             null
         }
@@ -173,6 +198,8 @@ class SettingsApi(private val http: GomHttp) {
 
     private companion object {
         const val SLOW_SECONDS = 60L
+        /** Not a path of the server's: how many sticker packs are the person's own. */
+        const val PACKS = "my-packs"
         const val PART_BYTES = 64 * 1024
     }
 }

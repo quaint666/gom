@@ -12,6 +12,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import io.github.quaint666.gom.core.ClientFacts
 import io.github.quaint666.gom.core.Failure
 import io.github.quaint666.gom.core.Gom
 import io.github.quaint666.gom.core.Me
@@ -24,6 +25,7 @@ import io.github.quaint666.gom.core.settings.SettingsApi
 import io.github.quaint666.gom.core.stickers.StickerPacks
 import io.github.quaint666.gom.shared.Words
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -48,6 +50,22 @@ internal class SettingsData(val api: SettingsApi) {
     /** The server's limits, as last heard. */
     var limits by mutableStateOf<Map<String, Any>>(emptyMap())
 
+    /** Fills in what was last heard, before anything is asked (UX-21). Reads the phone's own disk. */
+    fun seed(gom: Gom): SettingsData {
+        gom.client.kept()?.let { told(it) }
+        profile = api.keptProfile()
+        blocked = api.keptBlocked()
+        sessions = api.keptSessions()
+        myPacks = api.keptPacks()
+        return this
+    }
+
+    private fun told(facts: ClientFacts) {
+        limits = facts.limits
+        release = facts.release.takeIf(String::isNotBlank)
+        source = facts.source?.takeIf(String::isNotBlank)
+    }
+
     /** The devices signed in, asked again after one is ended or the password changes (ACC-21). */
     suspend fun loadSessions() {
         withContext(Dispatchers.IO) { api.sessions() }?.let { sessions = it }
@@ -55,19 +73,25 @@ internal class SettingsData(val api: SettingsApi) {
 
     suspend fun load(gom: Gom, appearance: Appearance) {
         // Asked at the start and when the socket connects, so what is kept is it.
-        val facts = withContext(Dispatchers.IO) { gom.client.kept() ?: gom.client.read() }
-        limits = facts?.limits.orEmpty()
-        release = facts?.release?.takeIf(String::isNotBlank)
-        source = facts?.source?.takeIf(String::isNotBlank)
-        withContext(Dispatchers.IO) { api.profile() }?.let {
-            profile = it
-            appearance.paint(it.palette)
-            appearance.background(it.pattern)
+        withContext(Dispatchers.IO) { gom.client.kept() ?: gom.client.read() }?.let { told(it) }
+        // Each on its own, so that none waits for another.
+        coroutineScope {
+            launch {
+                withContext(Dispatchers.IO) { api.profile() }?.let {
+                    profile = it
+                    appearance.paint(it.palette)
+                    appearance.background(it.pattern)
+                }
+            }
+            launch { withContext(Dispatchers.IO) { api.blocked() }?.let { blocked = it } }
+            launch { loadSessions() }
+            launch {
+                withContext(Dispatchers.IO) {
+                    StickerPacks { method, path, body -> gom.http.send(method, path, body) }.all().packs
+                        ?.count { it.mine }?.also(api::keepPacks)
+                }?.let { myPacks = it }
+            }
         }
-        withContext(Dispatchers.IO) { api.blocked() }?.let { blocked = it }
-        loadSessions()
-        withContext(Dispatchers.IO) { StickerPacks { method, path, body -> gom.http.send(method, path, body) }.all().packs }
-            ?.let { packs -> myPacks = packs.count { it.mine } }
     }
 }
 
@@ -80,7 +104,7 @@ internal class SettingsData(val api: SettingsApi) {
 @Composable
 internal fun SettingsScreen(gom: Gom, me: Me, unsent: () -> Int, signOut: () -> Failure?, signedOut: () -> Unit, start: String? = null,
     notMe: Boolean = false,
-    data: SettingsData = remember(me.id) { SettingsData(SettingsApi(gom.http)) }) {
+    data: SettingsData = remember(me.id) { SettingsData(SettingsApi(gom.http, gom.chats)).seed(gom) }) {
     val words = LocalWords.current
     val appearance = LocalAppearance.current
     val owner = remember(me.id) { OwnerData(OwnerApi(gom.http)) }
