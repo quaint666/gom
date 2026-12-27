@@ -135,7 +135,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     remember(open) {
         open.apply {
             thread.restore(reached)
-            words.restore(state.messages)
+            this.words.restore(this.state.messages)
         }
     }
     val state = open.state
