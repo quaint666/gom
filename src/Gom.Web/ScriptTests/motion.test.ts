@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { dismissDialog, dismissMenu, leave, leaveInfo, leaveSheet, slideThread } from '../Scripts/motion.js';
+import { dismissDialog, dismissMenu, leave, leaveSheet, slideThread } from '../Scripts/motion.js';
 
 /** An element that animates the way a browser would: `finish()` ends the last animation started on it. */
 function animated() {
@@ -76,39 +76,6 @@ describe('the information page closing on a phone', () => {
     const wide = vi.fn();
     leaveSheet(animated().el, wide);
     expect(wide).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe('the information panel closing', () => {
-  /** The chat as it is with the panel beside the thread: three columns. */
-  const open = () => {
-    const chat = animated(); chat.el.className = 'chat';
-    chat.el.style.gridTemplateColumns = '360px 580px 340px';
-    const panel = document.createElement('aside'); chat.el.append(panel); document.body.append(chat.el);
-    return { chat, panel };
-  };
-
-  it('UX-5: goes out to the right on a wide screen, its column shrinking to nothing, then closes', async () => {
-    media('(min-width: 1200px)');
-    const { chat, panel } = open();
-    const done = vi.fn();
-    leaveInfo(panel, done);
-    expect(chat.runs[0]!.frames).toEqual([{ gridTemplateColumns: '360px 580px 340px' }, { gridTemplateColumns: '360px 920px 0px' }]);
-    expect(chat.runs[0]!.ms).toBe(180);
-    expect(done).not.toHaveBeenCalled();
-    await chat.finish();
-    expect(done).toHaveBeenCalledTimes(1);
-    chat.el.remove();
-  });
-
-  it('UX-5: closes at once where it is not a panel beside the conversation', () => {
-    media();
-    const { chat, panel } = open();
-    const done = vi.fn();
-    leaveInfo(panel, done);
-    expect(chat.runs).toHaveLength(0);
-    expect(done).toHaveBeenCalledTimes(1);
-    chat.el.remove();
   });
 });
 

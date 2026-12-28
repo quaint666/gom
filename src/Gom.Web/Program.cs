@@ -329,6 +329,7 @@ var limits = Pages.Limits(
 var site = app.Configuration.GetSection("Site").Get<SiteOptions>() ?? new SiteOptions();
 var appPackage = app.Services.GetRequiredService<IOptions<AppLinksOptions>>().Value.AndroidPackage;
 app.MapClient(limits, site, releases, app.Environment.WebRootFileProvider, appPackage);
+app.MapPageWords(limits, site, app.Environment.WebRootFileProvider);
 foreach (var page in Pages.All)
 {
     var html = Assets.Apply(Pages.Render(shell, page, limits, site, appPackage), fingerprints);

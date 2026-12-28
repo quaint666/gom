@@ -3,14 +3,11 @@ import type { Api, Failure } from '../api.js';
 import { limits } from '../limits.js';
 import { returnTo } from '../returnto.js';
 import { say } from '../say.js';
-import { privacy } from '../legal/privacywords.js';
+import { POLICY_DATE, privacy } from '../legal/privacywords.js';
 import { useBusy } from '../view/hooks.js';
 import * as icons from '../view/icons.js';
 import { mountView } from '../view/mount.js';
 import { Brand, ErrorBox, Gate } from '../view/ui.js';
-
-/** When the policy's words last changed: shown at the top, in the page's language. Change it with the words. */
-export const POLICY_DATE = '2026-12-26';
 
 /**
  * The privacy policy, in the page's language (a signed-in person's choice as this device knows it, else the browser's), and a form

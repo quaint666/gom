@@ -304,7 +304,8 @@ flowchart TB
   the phone's language: "Try again" now, and by itself after 1, 5, 15 and then every 60 s, or at once when the network returns.
 - An invite link (`https://<the build's server>/join/#<token>`) opens the app and not the browser: the manifest's filter is `autoVerify`, and
   Android checks the server's `assetlinks.json` (the package and the signing keys' fingerprints, which are server settings, never in the
-  repository). Where the check has not passed, the link opens a chooser or the browser, as any link does (`docs/android.md`).
+  repository). Where the check has not passed, the link opens a chooser or the browser, as any link does (`docs/android.md`). The same
+  file says the app may use the logins saved for the site, so a password manager can offer it what was saved from a page.
 - The page and the app talk through one object, `gomApp` (`Bridge.kt`, `Scripts/app.ts`). It carries only: the page's hello
   and the app's answer, turning notifications on and off (the FCM registration), clearing a conversation's notifications, the
   colours of Android's bars, starting a call, and a share from another app. Android puts it only on pages of Gom's origin, and
@@ -682,6 +683,10 @@ Where: `Chat/Live/SocketEndpoint.cs`, `Connection.cs`, `LiveDelivery.cs`, `Conne
   served, the operator, the proxy, the backup days and the Android app's package. The web build writes those words from the pages' TypeScript to
   `terms-words.json` (`Scripts/legal/gatewords.ts`), which the server reads at start, so it does not start without a
   web build. So a change of the terms needs no app update, and nothing about a person is in the answer.
+- **The public pages' words** (`PageWords.cs`): the web build also writes the words of the privacy, terms, account-deletion,
+  help and what's-new pages as data (`src/Gom.Web/Scripts/legal/pagedata.ts`, into `page-words.json`), with `{name}` where the server
+  decides. `GET /api/pages/{language}` gives them to anyone, filled in once at start-up from the same limits and settings the
+  pages get, so the Android app can draw these pages itself.
 - **Old apps** (`AppReleases.cs`): the Android app names its release (`Gom-App-Version`, `/ws?app=`), and one older than
   `LowestServed` (`minApp`, now 0.0.0, so none) gets 409 `app_update_required`, or 4426 on the socket; `GET /api/client` and
   signing out still answer. The Linux app has a minimum of its own (`LowestLinuxServed`), named in `Gom-Linux-Version` on

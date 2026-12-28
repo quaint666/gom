@@ -4,7 +4,8 @@ using Microsoft.Extensions.Options;
 namespace Gom.Web;
 
 /// <summary>
-/// "AppLinks" in the configuration: which Android app may open this server's invite links (https://host/join/...) instead of the browser.
+/// "AppLinks" in the configuration: which Android app may open this server's invite links (https://host/join/...) instead of the browser,
+/// and be offered the logins saved for this site.
 /// Android asks the site (<c>/.well-known/assetlinks.json</c>) whether an app and the site belong together, and answers by the app's
 /// package and the fingerprint of the certificate that signed it. Both are per server, so they are settings, not code.
 /// </summary>
@@ -44,7 +45,8 @@ public static partial class AppLinks
     [
         new
         {
-            relation = new[] { "delegate_permission/common.handle_all_urls" },
+            // The second lets a password manager offer the app what was saved from this site's pages (PLT-58).
+            relation = new[] { "delegate_permission/common.handle_all_urls", "delegate_permission/common.get_login_creds" },
             target = new
             {
                 @namespace = "android_app",
