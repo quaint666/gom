@@ -48,9 +48,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.platform.testTag
@@ -147,9 +149,13 @@ private fun Modifier.gestures(message: ThreadMessage, mine: Boolean, asks: Messa
     val far = with(LocalDensity.current) { SWIPE.toPx() }
     val most = with(LocalDensity.current) { SWIPE_MOST.toPx() }
     val scope = rememberCoroutineScope()
+    val felt = LocalHapticFeedback.current
     // The bubble moves inside what is listened to: moving that too would take the finger's travel away from it.
     return pointerInput(message.key) {
-            detectTapGestures(onDoubleTap = { does.heart(now) }, onLongPress = { does.menu(now) })
+            detectTapGestures(onDoubleTap = { does.heart(now) }, onLongPress = {
+                felt.performHapticFeedback(HapticFeedbackType.LongPress)
+                does.menu(now)
+            })
         }
         .pointerInput(message.key) {
             if (!does.answerable) return@pointerInput
@@ -167,8 +173,11 @@ private fun Modifier.gestures(message: ThreadMessage, mine: Boolean, asks: Messa
                 onDragCancel = { back() },
             ) { change, amount ->
                 // Your own goes left, someone else's right; a drag the other way moves nothing.
+                val was = swiped(pull, far, most)
                 pull += if (mine) -amount else amount
                 val to = swiped(pull, far, most)
+                // A tick where letting go would now reply.
+                if (was < far && to >= far) felt.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
                 scope.launch { moved.snapTo(if (mine) -to else to) }
                 change.consume()
             }
