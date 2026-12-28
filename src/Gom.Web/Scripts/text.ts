@@ -75,6 +75,11 @@ export function errorText(failure: Failure): string {
     case 'group_too_big': case 'group_full': return say.errors.groupTooBig;
     case 'already_member': return say.errors.alreadyMember;
     case 'not_a_group': return say.errors.notAGroup;
+    case 'invalid_name': return say.errors.threadName(l.nameChars);
+    case 'invalid_root': return say.errors.threadRoot;
+    case 'not_on_a_thread': return say.errors.notOnAThread;
+    case 'thread_closed': return say.errors.threadClosed;
+    case 'too_many_threads': return say.errors.tooManyThreads;
     case 'not_allowed': return say.errors.notAllowed;
     case 'leader_must_hand_over': return say.errors.leaderMustHandOver;
     case 'invalid_role': case 'invalid_member': return say.errors.invalidRole;
