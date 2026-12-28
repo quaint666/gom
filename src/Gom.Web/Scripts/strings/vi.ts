@@ -20,7 +20,7 @@ export const vi = {
   /** The emoji panel's groups (emoji-data.ts) and the sticker packs (stickers.ts), by key. */
   link: {
     add: 'Liên kết thiết bị',
-    addNote: 'Đưa khóa mã hóa sang thiết bị mới của bạn bằng cách quét mã đang hiện trên màn hình của nó.',
+    addNote: 'Đưa khóa mã hóa sang thiết bị mới của bạn bằng cách quét mã đang hiện trên màn hình của nó. Trên thiết bị mới, chọn "Nhận khóa từ thiết bị khác".',
     scan: 'Quét mã',
     aim: 'Hướng camera vào mã trên thiết bị kia.',
     confirmTitle: (device: string) => `Gửi khóa cho ${device}?`,

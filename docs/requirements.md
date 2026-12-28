@@ -271,6 +271,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - UX-20  [on: android] With the keyboard up, a press on the messages or on an empty part of a screen MUST close it; a drag MUST NOT. (H 2026-12-27)
 - UX-21  [on: android] What the app already has MUST be on a screen when it opens; an answer from the server MUST only update it in place. (H 2026-12-27)
 - UX-22  [on: android] While the phone reads what it already has, a screen MUST NOT show a loading page, a failure, part of a chat, or a box to write in, that is gone or changed a moment later. (H 2026-12-27)
+- UX-23  [on: web] Choosing Chats, Contacts or Settings MUST NOT fade on a phone, and on a computer MUST fade for all three. (H 2026-12-27)
 
 ## NOT — Notifications
 
@@ -517,6 +518,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - PLT-55  [on: android] After the update, invite links and a notification posted before it MUST still open in the app. (H 2026-12-26)
 - PLT-56  [on: android] The Setup guide, What's new, Privacy, Terms and Delete account pages MUST be drawn by the app in its own look, with the words the server holds, and the privacy page's contact form MUST work there. With no connection, the page MUST say so and offer to try again. (H 2026-12-27)
 - PLT-57  [on: android] On opening, the app MUST NOT ask the server for the same thing twice. (H 2026-12-27)
+- PLT-58  [on: server] The site MUST tell Android that its app may use the logins saved for the site, so that the phone's password manager can offer the app a password or recovery key saved from the site's pages. (H 2026-12-28)
 - PLT-51  [on: android] A share MUST show the conversations the person can write in, newest first and searchable, hidden ones left out; choosing one opens it with the words and files; cancel MUST delete the copies. (H 2026-12-26)
 - PLT-52  [on: android] The choice of conversation MUST survive the screen turning, and reopening the app from recent apps MUST NOT take an old share again. (H 2026-12-26)
 - PLT-53  [on: android] The app MUST offer recent chats as Android shortcuts and share targets, never a hidden one or one with hidden words, and MUST remove them when the chat goes or the person signs out. (H 2026-12-26)

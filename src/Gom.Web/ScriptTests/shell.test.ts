@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createShell, viewOf, type Shell, type View } from '../Scripts/shell.js';
+import { changesAtOnce, createShell, viewOf, type Shell, type View } from '../Scripts/shell.js';
 
 let root: HTMLElement;
 let shell: Shell;
@@ -126,5 +126,27 @@ describe('shell: Chats, Contacts and Settings are one page', () => {
       await Promise.resolve(); await Promise.resolve();
       expect(document.documentElement.dataset['shift']).toBeUndefined();   // the names come off when it is over
     } finally { delete doc.startViewTransition; }
+  });
+});
+
+describe('shell: how a change of place looks', () => {
+  /** A tap on a tab of a screen this wide, and whether the browser was asked to fade between the two places. */
+  const faded = (phone: boolean): boolean => {
+    vi.spyOn(window, 'matchMedia').mockImplementation((q: string) => ({ matches: phone && q.includes('max-width: 899.98px'), media: q } as MediaQueryList));
+    const fade = vi.fn((change: () => void) => { change(); return { ready: Promise.resolve(), updateCallbackDone: Promise.resolve(), finished: Promise.resolve() }; });
+    (document as unknown as { startViewTransition?: unknown }).startViewTransition = fade;
+    shell.stop();
+    document.body.replaceChildren(); root = document.createElement('main'); document.body.append(root);
+    shell = createShell({ root, start: 'chats', title: () => '', still: changesAtOnce, idle: () => undefined, mount: { chats: () => undefined, contacts: () => undefined, settings: () => undefined } });
+    click(tab('settings'));
+    expect(visible()).toEqual(['settings']);
+    delete (document as unknown as { startViewTransition?: unknown }).startViewTransition;
+    vi.restoreAllMocks();
+    return fade.mock.calls.length > 0;
+  };
+
+  it('UX-23: on a phone another place is there at once, on a computer it fades in', () => {
+    expect(faded(true)).toBe(false);
+    expect(faded(false)).toBe(true);
   });
 });

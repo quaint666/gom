@@ -45,18 +45,6 @@ export function dismissDialog(dialog: Element | null, done: () => void): void {
 }
 
 /**
- * The information panel beside a conversation, closed on a wide screen: it goes out to the right as it came in, its column shrinking
- * to nothing while the thread takes the room (the other half of `info-open`, Styles/50-motion.css).
- */
-export function leaveInfo(panel: Element | null, done: () => void): void {
-  const chat = typeof matchMedia === 'function' && matchMedia('(min-width: 1200px)').matches ? panel?.closest<HTMLElement>('.chat') ?? null : null;
-  const columns = chat === null ? [] : getComputedStyle(chat).gridTemplateColumns.split(' ');
-  if (columns.length !== 3) { done(); return; }
-  const [list, thread, info] = columns.map(Number.parseFloat) as [number, number, number];
-  leave(chat, [{ gridTemplateColumns: columns.join(' ') }, { gridTemplateColumns: `${list}px ${thread + info}px 0px` }], 180, done);
-}
-
-/**
  * A phone's conversation opening from the list, or going back to it: the browser takes a picture of the page, `change` draws the
  * new page, and the picture slides (a view transition; the rules are in Styles/50-motion.css). Your own bubbles are never under a
  * transform, which would end the gradient's fixed background (--mine). On a wide screen, for less motion, or where the browser has
