@@ -651,3 +651,4 @@ One line each: the decision, then the reason.
 - 2026-12-27 (H): the native app keeps ZXing for QR codes and uses Credential Manager for the password manager.
 - 2026-12-27 (H): the password manager's five sentences on the recovery-key screens are approved.
 - 2026-12-27 (H): motion, on the web: the information panel opens and closes at once; choosing Chats, Contacts or Settings fades on a computer and not on a phone (the Android app included); the linking card says where the code is.
+- 2026-12-28 (H): choosing Chats, Contacts or Settings no longer fades on a computer either (UX-23): a user found the fade slowed them down, and so did H.

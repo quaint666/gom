@@ -44,33 +44,17 @@
   html[data-slide="out"]::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
   /* Moving between Gom's pages (the list, Contacts, Settings): they cross-fade instead of the screen swapping at once, where the
      browser does it (Chrome, Android's web view, Safari 18.2+). The rule is here, in the stylesheet the offline worker serves too. */
-  /* Changing place by the tab bar (shell.ts): the left column slides a little to where the new place is, the right one fades; the pill of the
-     tab bar goes with its column. The names are on only while it happens, so no other transition is changed by them. */
-  @keyframes tab-out-fwd { to { opacity: 0; transform: translateX(-24px); } }
-  @keyframes tab-in-fwd { from { opacity: 0; transform: translateX(24px); } }
-  @keyframes tab-out-back { to { opacity: 0; transform: translateX(24px); } }
-  @keyframes tab-in-back { from { opacity: 0; transform: translateX(-24px); } }
-  html[data-shift="tabs"] :is(.list-pane, .contacts-menu, .settings-menu) { view-transition-name: left-col; }
-  html[data-shift="tabs"] :is(.thread-pane, .contacts-pane, .settings-pane) { view-transition-name: right-col; }
-  html[data-shift="tabs"]::view-transition-old(root), html[data-shift="tabs"]::view-transition-new(root) { animation: none; }
-  html[data-shift="tabs"]::view-transition-old(left-col) { animation: tab-out-fwd .16s var(--ease) both; }
-  html[data-shift="tabs"]::view-transition-new(left-col) { animation: tab-in-fwd .16s var(--ease) both; }
-  html[data-shift="tabs"][data-dir="back"]::view-transition-old(left-col) { animation-name: tab-out-back; }
-  html[data-shift="tabs"][data-dir="back"]::view-transition-new(left-col) { animation-name: tab-in-back; }
-  html[data-shift="tabs"]::view-transition-old(right-col) { animation: fade-out-snap .15s var(--ease) both; }
-  html[data-shift="tabs"]::view-transition-new(right-col) { animation: fade-in-snap .15s var(--ease) both; }
   @view-transition { navigation: auto; }
   ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .2s; }
-  /* The info panel beside the thread opens and closes at once; a tab's content and a Settings part fade in. */
+  /* The info panel beside the thread opens and closes at once; a tab's content fades in. */
   @media (min-width: 1200px) {
     .chat .info-view { animation: none; }
   }
   /* The information page on a phone fades in, as the thread does. */
   @media (max-width: 1199.98px) { .info-sheet { animation: fade .15s var(--ease); } }
-  [role="tabpanel"], .part:not([hidden]) { animation: fade .15s var(--ease); }
-  /* Choosing a place in the tab bar looks the same for all three: on a phone none adds a fade of its own, on a computer each does. */
-  @media (max-width: 899.98px) { .contacts-menu [role="tabpanel"] { animation: none; } }
-  @media (min-width: 900px) { .chat > .list-pane, .chat .welcome { animation: fade .15s var(--ease); } }
+  /* Nothing of Chats, Contacts or Settings fades: a fade would play again each time the place is shown (UX-23). */
+  [role="tabpanel"] { animation: fade .15s var(--ease); }
+  .contacts-menu [role="tabpanel"] { animation: none; }
   /* Pull to reload (20-shell.css): gliding back, and spinning until the page is replaced. Without motion the circle just moves. */
   .pull[data-state="back"], .pull[data-state="reloading"] { transition: transform .18s ease-out; }
   .pull[data-state="back"] .pull-dot { transition: opacity .18s ease-out, scale .18s ease-out; }

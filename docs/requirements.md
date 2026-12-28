@@ -268,7 +268,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - UX-17  [on: web, android] A request that fails MUST be said in words for what went wrong, never a code; one that hangs MUST give up, an upload only when nothing has moved for a minute; a page that cannot get its lists MUST NOT send the person away. (H 2026-12-18)
 - UX-18  A dialog or call screen MUST keep the keyboard inside it. (H 2026-12-18)
 - UX-19  [on: web, android] Every button that is only an icon MUST be named for a screen reader. (H 2026-12-18)
-- UX-23  [on: web] Choosing Chats, Contacts or Settings MUST NOT fade on a phone, and on a computer MUST fade for all three. (H 2026-12-27)
+- UX-23  [on: web] Choosing Chats, Contacts or Settings MUST NOT fade, on a phone or a computer: the place chosen is there at once. (H 2026-12-28)
 
 ## NOT — Notifications
 
