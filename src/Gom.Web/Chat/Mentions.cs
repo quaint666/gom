@@ -40,7 +40,7 @@ public static class Mentions
     public static async Task<(Guid[] People, bool Everyone)> Resolve(GomDbContext db, Guid conversation, ConversationKind kind, Guid sender,
         string body, IEnumerable<Guid>? asked, CancellationToken ct)
     {
-        if (kind != ConversationKind.Group) return ([], false);
+        if (kind is not (ConversationKind.Group or ConversationKind.Thread)) return ([], false);
         var named = await Named(db, conversation, sender, asked, ct);
         return (named.Where(p => Has(body, p.Name)).Select(p => p.Id).ToArray(), Has(body, All));
     }
@@ -51,7 +51,7 @@ public static class Mentions
     /// </summary>
     public static async Task<(Guid[] People, bool Everyone)> Beside(GomDbContext db, Guid conversation, ConversationKind kind, Guid sender,
         IEnumerable<Guid>? asked, bool everyone, CancellationToken ct) =>
-        kind == ConversationKind.Group ? ((await Named(db, conversation, sender, asked, ct)).Select(p => p.Id).ToArray(), everyone) : ([], false);
+        kind is ConversationKind.Group or ConversationKind.Thread ? ((await Named(db, conversation, sender, asked, ct)).Select(p => p.Id).ToArray(), everyone) : ([], false);
 
     /// <summary>Those asked for who are current members, not locked and not the sender.</summary>
     private static async Task<List<(Guid Id, string Name)>> Named(GomDbContext db, Guid conversation, Guid sender, IEnumerable<Guid>? asked, CancellationToken ct)

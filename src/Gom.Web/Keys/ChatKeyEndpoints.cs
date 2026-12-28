@@ -43,9 +43,13 @@ public static class ChatKeyEndpoints
     /// Whether nothing readable is taken into this chat, with encryption on: every one-to-one chat, has keys or not, and a group
     /// once it has keys. A group without them stays readable until the pages can give every group keys.
     /// </summary>
-    internal static async Task<bool> Encrypted(GomDbContext db, EncryptionOptions options, Guid conversation, CancellationToken ct) =>
-        options.Enabled && await db.Conversations.AnyAsync(c => c.Id == conversation && (c.Kind == ConversationKind.Direct
+    internal static async Task<bool> Encrypted(GomDbContext db, EncryptionOptions options, Guid conversation, CancellationToken ct)
+    {
+        if (!options.Enabled) return false;
+        var home = await Social.Threads.HomeOf(db, conversation, ct);   // a thread has its group's keys
+        return await db.Conversations.AnyAsync(c => c.Id == home && (c.Kind == ConversationKind.Direct
             || (c.Kind == ConversationKind.Group && db.ChatKeys.Any(k => k.ConversationId == c.Id))), ct);
+    }
 
     /// <summary>
     /// Whether the keys are no longer safe to seal under: a device in them has been removed or retired, or its person is no longer
@@ -96,9 +100,10 @@ public static class ChatKeyEndpoints
     /// </summary>
     internal static async Task<Guid?> MaySeal(GomDbContext db, Guid conversation, Guid me, Guid session, int keyNumber, CancellationToken ct)
     {
-        var chat = await db.ChatKeys.AsNoTracking().SingleOrDefaultAsync(c => c.ConversationId == conversation, ct);
+        var home = await Social.Threads.HomeOf(db, conversation, ct);
+        var chat = await db.ChatKeys.AsNoTracking().SingleOrDefaultAsync(c => c.ConversationId == home, ct);
         if (chat is null || keyNumber != chat.Number || await KeyEndpoints.MyDevice(db, me, session, ct) is not { } mine || !chat.Devices.Contains(mine)) return null;
-        var kind = await db.Conversations.Where(c => c.Id == conversation).Select(c => c.Kind).SingleAsync(ct);
+        var kind = await db.Conversations.Where(c => c.Id == home).Select(c => c.Kind).SingleAsync(ct);
         return await Stale(db, kind, chat, ct) ? null : mine;
     }
 

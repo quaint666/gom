@@ -42,7 +42,7 @@ public static class MessageTrim
     private static IQueryable<Message> Matching(GomDbContext db, Rule rule)
     {
         var q = db.Messages.Where(m => m.CreatedAt < rule.Before);
-        if (rule.Group is { } g) q = q.Where(m => m.ConversationId == g);
+        if (rule.Group is { } g) q = q.Where(m => db.Conversations.Any(c => c.Id == m.ConversationId && (c.Id == g || c.ParentId == g)));
         else if (rule.Where == "direct") q = q.Where(m => db.Conversations.Any(c => c.Id == m.ConversationId && c.Kind == ConversationKind.Direct));
         else if (!rule.Announcements) q = q.Where(m => !db.Conversations.Any(c => c.Id == m.ConversationId && c.Kind == ConversationKind.Announce));
         return q;

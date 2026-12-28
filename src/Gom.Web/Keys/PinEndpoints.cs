@@ -41,7 +41,7 @@ public static class PinEndpoints
     internal static async Task<bool> MayKeep(GomDbContext db, Guid me, Guid[] about, CancellationToken ct)
     {
         var others = about.Where(a => a != me).Distinct().ToArray();
-        var known = await db.Members.Where(m => others.Contains(m.UserId) && db.Conversations.Any(c => c.Id == m.ConversationId && c.Kind != ConversationKind.Announce)
+        var known = await db.Members.Where(m => others.Contains(m.UserId) && db.Conversations.Any(c => c.Id == m.ConversationId && c.Kind != ConversationKind.Announce && c.Kind != ConversationKind.Thread)
                 && db.Members.Any(o => o.ConversationId == m.ConversationId && o.UserId == me))
             .Select(m => m.UserId)
             .Union(db.KeptPins.Where(k => k.UserId == me && others.Contains(k.AboutId)).Select(k => k.AboutId))
