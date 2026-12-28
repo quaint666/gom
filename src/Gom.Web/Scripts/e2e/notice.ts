@@ -3,7 +3,7 @@
  * session and opens it with the keys and pins this browser already holds. It writes nothing. Anything missing, unexpected or not
  * checked is null, and the notification then says only that there is a new message.
  */
-import type { ChatMessage, ServerChatKeys } from '../api.js';
+import type { ChatMessage, Conversation, ServerChatKeys } from '../api.js';
 import { toBase64 } from '../keys/crypto.js';
 import type { ChatBoxes, KeyStore } from '../keys/store.js';
 import { firstChars } from '../chars.js';
@@ -23,6 +23,18 @@ export function createNotice(ask: typeof fetch, store: KeyStore & ChatBoxes) {
     return response.ok ? await response.json() as T : null;
   }
 
+  // No steps are wanted, only the people.
+  const keysOf = (chat: string) => read<ServerChatKeys>(`/api/keys/chats/${encodeURIComponent(chat)}?after=${0x7fffffff}`);
+
+  /** Whose keys a chat's messages are sealed under: its own, or for a thread, which has none, its group's (THR-15). */
+  async function keyed(chat: string): Promise<{ home: string; keys: ServerChatKeys } | null> {
+    const own = await keysOf(chat);
+    if (own !== null) return { home: chat, keys: own };
+    const group = (await read<Conversation[]>('/api/conversations'))?.find((c) => c.threads?.includes(chat))?.id;
+    const keys = group === undefined ? null : await keysOf(group);
+    return keys === null ? null : { home: group!, keys };
+  }
+
   async function words({ conversation, seq, message, chars, sticker, plain = '', lead, named }: Asked): Promise<string | null> {
     const me = await read<{ id: string; displayName: string }>('/api/me');
     if (me === null) return null;
@@ -32,13 +44,14 @@ export function createNotice(ask: typeof fetch, store: KeyStore & ChatBoxes) {
     const page = await read<{ messages: ChatMessage[] }>(`/api/conversations/${chat}/messages?before=${seq + 1}&limit=1`);
     const found = page?.messages.find((m) => m.id === message);
     if (found?.sealed === undefined || found.sealed === null || found.deleted) return null;
-    // No steps are wanted, only the people.
-    const keys = await read<ServerChatKeys>(`/api/keys/chats/${chat}?after=${0x7fffffff}`);
+    const at = await keyed(conversation);
+    if (at === null) return null;
+    const { home, keys } = at;
     // Keys the server no longer matches are used for nothing (E2E-25).
-    if (keys?.people.find((p) => p.id === me.id)?.accountKey !== toBase64(mine.identity.accountPublic)) return null;
+    if (keys.people.find((p) => p.id === me.id)?.accountKey !== toBase64(mine.identity.accountPublic)) return null;
     const sender = keys.people.find((p) => p.id === found.sender.id);
     const box = store.chats(me.id);
-    const kept = await box.get<Kept>(contentName(conversation, found.sealed.keyNumber));
+    const kept = await box.get<Kept>(contentName(home, found.sealed.keyNumber));
     if (sender === undefined || kept === undefined) return null;
     const signer = signerOf(sender, found.sealed.device, await box.get<Pin>(pinName(sender.id)), null);
     if (signer === null || signer.unchecked) return null;
