@@ -273,8 +273,8 @@ public class RoomTests(CallFixture app) : IClassFixture<CallFixture>
         Assert.Equal([p[1].User.Id], await Inside(group, room, p[2]));
     }
 
-    // no requirement: proposed and not yet approved, that calling takes you out of your room and no room is joined during a call
     [Fact]
+    [Trait("Requirement", "THR-19")]
     public async Task Calling_leaves_ones_own_room_and_no_room_is_joined_during_a_call()
     {
         var (group, p) = await Group();
@@ -287,6 +287,28 @@ public class RoomTests(CallFixture app) : IClassFixture<CallFixture>
         await Is(app.Call(Post, "/api/calls", new { conversationId = chat, clientId = Guid.NewGuid(), sdp = Head, v = CallEndpoints.ProtocolVersion }, p[1].Cookie), HttpStatusCode.OK);
         Assert.Empty(await Inside(group, room, p[2]));
         await Is(app.Call(Post, $"/api/rooms/{room}/join", cookie: p[1].Cookie), HttpStatusCode.Conflict, "in_call");
+    }
+
+    [Fact]
+    [Trait("Requirement", "THR-19")]
+    public async Task Answering_a_call_takes_you_out_of_your_room()
+    {
+        var (group, p) = await Group();
+        var room = await Room(group, p[0]);
+        var chat = await app.OpenChat(p[0].Cookie, p[1].User.GomId);
+        await app.App(p[0].Cookie);
+        await app.App(p[1].Cookie);
+        var call = await Is(app.Call(Post, "/api/calls", new { conversationId = chat, clientId = Guid.NewGuid(), sdp = Head, v = CallEndpoints.ProtocolVersion }, p[0].Cookie), HttpStatusCode.OK);
+        // In a room while their phone is already ringing: joined first, as joining while rung is refused.
+        await using (var db = app.Db.NewContext())
+        {
+            db.RoomParties.Add(new RoomParty { UserId = p[1].User.Id, RoomId = room, SessionId = Guid.NewGuid(), JoinedAt = app.Clock.Now, SeenAt = app.Clock.Now });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        await Is(app.Call(Post, $"/api/calls/{call.GetProperty("id").GetGuid()}/accept", new { sdp = Head, v = CallEndpoints.ProtocolVersion }, p[1].Cookie), HttpStatusCode.OK);
+
+        Assert.Empty(await Inside(group, room, p[2]));
     }
 
     [Fact]
