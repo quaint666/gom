@@ -97,7 +97,12 @@ export function wrap(api: Api, session: Session | null, unreadable: string, wait
   const shown = new Map<string, ChatMessage>();
 
   /** Whether it is one-to-one. A failure where nothing says what kind of chat it is: then nothing goes there. */
-  async function isDirect(conversation: string): Promise<boolean | Failure> {
+  /** A thread's group, as the group's list of threads gave it; anything else is its own. What kind of chat a thread is, and whose
+   * keys it uses, are its group's. */
+  const homes = new Map<string, string>();
+  const home = (conversation: string) => homes.get(conversation) ?? conversation;
+  async function isDirect(of: string): Promise<boolean | Failure> {
+    const conversation = home(of);
     if (direct.has(conversation)) return true;
     const asked = listedChats.has(conversation) ? null : await conversations();
     if (direct.has(conversation)) return true;
@@ -109,7 +114,8 @@ export function wrap(api: Api, session: Session | null, unreadable: string, wait
    * What is written here is sealed: a one-to-one chat; with this device's keys, a group, whose first send makes its keys; and any
    * chat this device has sealed or opened a message in, whatever the server now calls it.
    */
-  async function isSealed(conversation: string): Promise<boolean | Failure> {
+  async function isSealed(of: string): Promise<boolean | Failure> {
+    const conversation = home(of);
     if (direct.has(conversation) || await sealedHere(conversation)) return true;
     const one = await isDirect(conversation);
     if (one === true || (groups !== undefined && await groups.port.is(conversation))) return true;
@@ -211,12 +217,17 @@ export function wrap(api: Api, session: Session | null, unreadable: string, wait
     return map(await api.sendSealed(conversation, clientId, out.sealed, replyTo, files?.map((f) => f.id), mentioned), message);
   }
 
-  const hasKeys = async (conversation: string) => groups !== undefined && await groups.port.is(conversation) && await groups.hasKeys(conversation);
+  const hasKeys = async (conversation: string) => groups !== undefined && await groups.port.is(home(conversation)) && await groups.hasKeys(home(conversation));
   const changes = createChanges({ api, session, isDirect, hasKeys, content, shown: (id) => shown.get(id), waits });
   const pass = createPass({ api, isSealed, upload: (to, file, poster) => wrapped.upload(to, file, () => undefined, poster) });
 
   const wrapped: Api = {
     ...api,
+    threads: async (group) => {
+      const listed = await api.threads(group);
+      if (listed.ok) for (const t of listed.data.threads) { homes.set(t.id, group); session?.adopt(t.id, group); }
+      return listed;
+    },
     edit: changes.edit,
     react: changes.react,
     copyAttachment: pass.copy,
@@ -230,7 +241,7 @@ export function wrap(api: Api, session: Session | null, unreadable: string, wait
       const one = await isDirect(conversation);
       if (typeof one !== 'boolean') return one;
       if (!one) {
-        const now = await session.sync(conversation).catch(() => null);
+        const now = await session.sync(home(conversation)).catch(() => null);
         if (now?.state !== 'ready') return refused('chat_blocked');
       }
       return sendFile(conversation, file as File, onProgress, poster ?? null);
@@ -258,7 +269,7 @@ export function wrap(api: Api, session: Session | null, unreadable: string, wait
     search: async (conversation, query, progress) => {
       if (!await sealedHere(conversation)) {
         const one = await isDirect(conversation);
-        if (groups?.chats.isSealed(conversation) !== true) {
+        if (groups?.chats.isSealed(home(conversation)) !== true) {
           if (typeof one !== 'boolean') return one;
           if (!one) return api.search(conversation, query);
         }

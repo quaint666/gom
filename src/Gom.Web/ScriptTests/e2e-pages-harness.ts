@@ -53,9 +53,11 @@ export function pages({ group = false } = {}) {
         if (typeof emoji !== 'string') m.sealedReactions = [...(m.sealedReactions ?? []).filter((r) => r.user.id !== id), { user: { id, displayName: id }, device: device.id, ...emoji }];
         return ok(undefined);
       }),
+      /** The threads of 'c', which stands for a group here. */
+      threads: vi.fn(async (_group: string) => ok({ threads: [{ id: 't', name: 'Cơm', rootMessageId: null, startedBy: id, lastSeq: 0, lastReadSeq: 0, replies: 0, unread: 0, followed: false, closed: false, lastMessageAt: null }] })),
       copyAttachment: vi.fn(async (_c: string, from: string) => ok({ id: `copy-${from}`, kind: 'file' as const, name: 'a', size: 1, width: null, height: null })),
       sendSealed: vi.fn(async (_c: string, clientId: string, sent: Omit<Sealed, 'device'>, replyTo?: string, attachments?: string[]) => {
-        const message: ChatMessage = { ...msg(stored.length + 1, 'mom', '', undefined, 'c'), clientId, sender: { id, displayName: id }, sealed: { ...sent, device: device.id, replyTo: replyTo ?? null } };
+        const message: ChatMessage = { ...msg(stored.length + 1, 'mom', '', undefined, _c), clientId, sender: { id, displayName: id }, sealed: { ...sent, device: device.id, replyTo: replyTo ?? null } };
         // As the server lists a sealed upload: its kind and the bytes it holds, no name and no shape.
         if (attachments) message.attachments = attachments.map((a) => ({ id: a, kind: kinds.get(a) ?? 'image', name: '', size: 32, width: null, height: null }));
         stored.push(message);

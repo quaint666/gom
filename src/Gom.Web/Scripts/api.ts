@@ -199,6 +199,8 @@ export interface LastMessage { seq: number; body: string; createdAt: string; sen
 export type PushLevel = 'words' | 'name' | 'nothing';
 export interface PushState { key: string; subscribed: boolean; level: PushLevel }
 export interface Conversation {
+  /** Unread in the group's threads you wrote in or are named in. */
+  threadUnread?: number;
   /** `peer.gomId` is there only while you are friends (the chat stays after an unfriend or a block; their ID does not). */
   id: string; kind: 'direct' | 'group' | 'announce'; title: string | null; peer: (Omit<Person, 'gomId'> & { gomId: string | null; id: string; deleted?: boolean }) | null; lastSeq: number; lastReadSeq: number;
   /** How far your devices have said they have it. */
@@ -245,7 +247,21 @@ export interface GroupMember {
   role: 'leader' | 'deputy' | 'member';
 }
 
+/** A thread beside a group's main chat, as the group's list gives it. */
+export interface GroupThread {
+  id: string; name: string; rootMessageId: string | null; startedBy: string; lastSeq: number; lastReadSeq: number;
+  /** Messages in it you may see, and of those the unread. */
+  replies: number; unread: number;
+  /** You wrote in it or were named there. */
+  followed: boolean;
+  closed: boolean; lastMessageAt: string | null;
+}
+
 export interface Api {
+  threads(group: string): Promise<Result<{ threads: GroupThread[] }>>;
+  startThread(group: string, name: string, rootMessageId?: string): Promise<Result<{ id: string }>>;
+  /** Makes a thread read-only, or writable again. */
+  closeThread(thread: string, closed: boolean): Promise<Result<void>>;
   me(): Promise<Result<User>>;
   /** With two-step sign-in on, the first try answers `code_required`; the same again with the code signs in. */
   /** `code` may be the backup code; then `backupCode` is the one that replaces it, to be shown. */
@@ -772,6 +788,9 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     unblock: (userId) => call('DELETE', `/api/blocks/by-id/${enc(userId)}`),
     conversations: () => call('GET', '/api/conversations'),
     openDirect: (gomId) => call('POST', '/api/conversations/direct', { gomId }),
+    threads: (group) => call('GET', `/api/conversations/${enc(group)}/threads`),
+    startThread: (group, name, rootMessageId) => call('POST', `/api/conversations/${enc(group)}/threads`, { name, rootMessageId }),
+    closeThread: (thread, closed) => call('PUT', `/api/conversations/${enc(thread)}/closed`, { on: closed }),
     history: (conversation, before, to, limit) => {
       const query = new URLSearchParams({ ...(before === undefined ? {} : { before: String(before) }), ...(before === undefined || to === undefined ? {} : { to }),
         ...(limit === undefined ? {} : { limit: String(limit) }) }).toString();
