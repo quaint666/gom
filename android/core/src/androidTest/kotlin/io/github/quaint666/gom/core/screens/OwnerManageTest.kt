@@ -4,9 +4,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
@@ -66,6 +68,15 @@ class OwnerManageTest {
         screen.onNode(hasText(words) and hasClickAction()).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
     }
 
+    /** A "⋮" or a box, known by what a screen reader calls it. */
+    private fun open(name: String, scroll: Boolean = true) {
+        screen.onNodeWithContentDescription(name).apply { if (scroll) performScrollTo() }.performSemanticsAction(SemanticsActions.OnClick)
+    }
+
+    private fun named(name: String) {
+        screen.waitUntil(10_000) { screen.onAllNodes(hasContentDescription(name)).fetchSemanticsNodes().isNotEmpty() }
+    }
+
     private fun asked(request: String) = server.arrived.count { it.first == request }
 
     private fun sent(request: String): String {
@@ -100,15 +111,32 @@ class OwnerManageTest {
         assertEquals(7, JSONObject(sent("POST /api/invites")).getInt("days"))
     }
 
+    // Requirement: OWN-1
+    @Test
+    fun a_link_is_revoked_only_after_asking() {
+        server.route("DELETE /api/invites/i1", 204)
+        open(start = "invites")
+        named("Invite options")
+
+        open("Invite options")
+        screen.await("Revoke invite")
+        press("Revoke invite")
+        screen.await("Revoke this invite?")
+        assertEquals(0, asked("DELETE /api/invites/i1"))
+        press("Revoke invite")
+
+        sent("DELETE /api/invites/i1")
+    }
+
     // Requirement: OWN-1, OWN-6
     @Test
     fun locking_a_member_asks_first_and_the_owner_has_no_menu() {
         server.route("POST /api/users/lan_anh/disable", 204)
         open(start = "members")
-        screen.await("Options for Lan Anh")
-        screen.words("Options for Minh Tâm").assertDoesNotExist()
+        named("Options for Lan Anh")
+        screen.onNodeWithContentDescription("Options for Minh Tâm").assertDoesNotExist()
 
-        press("Options for Lan Anh")
+        open("Options for Lan Anh")
         screen.await("Lock account")
         press("Lock account")
         screen.await("Lock this account?")
@@ -123,9 +151,9 @@ class OwnerManageTest {
     fun a_password_reset_link_is_asked_for_first_and_then_shown() {
         server.route("POST /api/users/lan_anh/reset-link", 200, """{"path":"/reset/#t","expiresAt":"2026-12-08T10:00:00+00:00"}""")
         open(start = "members")
-        screen.await("Options for Lan Anh")
+        named("Options for Lan Anh")
 
-        press("Options for Lan Anh")
+        open("Options for Lan Anh")
         screen.await("Make a password reset link")
         press("Make a password reset link")
         screen.await("Make a password reset link?")
@@ -173,7 +201,7 @@ class OwnerManageTest {
         screen.await("Clear out pictures and files")
         press("Clear out pictures and files")
 
-        press("Sent up to and including")
+        open("Sent up to and including")
         press("Preview")
         screen.await("Delete for good")
         screen.onNode(hasText("Delete for good") and hasClickAction()).assertIsNotEnabled()

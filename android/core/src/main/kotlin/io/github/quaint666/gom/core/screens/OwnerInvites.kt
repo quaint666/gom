@@ -31,21 +31,20 @@ internal fun InvitesPart(api: ManageApi, groups: () -> List<OwnerGroup>?, origin
     var group by rememberSaveable { mutableStateOf<String?>(null) }
     var past by rememberSaveable { mutableStateOf(false) }
     var revoking by rememberSaveable { mutableStateOf<String?>(null) }
+    var menu by rememberSaveable { mutableStateOf<String?>(null) }
+    var picking by rememberSaveable { mutableStateOf(false) }
     // Never saved: the link lets whoever holds it in.
     var made by remember { mutableStateOf<Pair<String, String>?>(null) }
 
     SettingsPage(words.owner.invites, back) {
         ErrorBox((acting.failure ?: invites.failure)?.let { words.saySettings(it, limits) })
         OwnerCard {
-            Hint(words.owner.validFor)
+            Label(words.owner.validFor)
             Segments(DAYS.map { it to words.owner.days(it) }, days) { days = it }
-            Hint(words.owner.letsIn)
+            Label(words.owner.letsIn)
             Segments(USES.map { it to if (it == 0) words.owner.anyNumber else words.owner.people(it) }, uses) { uses = it }
             val choices = mine.value.orEmpty()
-            if (choices.isNotEmpty()) {
-                Hint(words.owner.addToGroup)
-                Groups(choices, group, caption = null) { group = it }
-            }
+            if (choices.isNotEmpty()) GroupRow(choices, group, words.owner.addToGroup) { picking = true }
             Button(words.owner.makeInvite, enabled = !acting.busy) {
                 val into = choices.firstOrNull { it.id == group }
                 acting.ask({ api.createInvite(days, uses, into?.id) }) { issued ->
@@ -68,10 +67,21 @@ internal fun InvitesPart(api: ManageApi, groups: () -> List<OwnerGroup>?, origin
         }
         val (active, over) = all.partition { it.status == "active" }
         if (active.isEmpty()) Hint(words.owner.noActive)
-        for (invite in active) key(invite.id) { InviteCard(invite) { revoking = invite.id } }
+        if (active.isNotEmpty()) NavGroup {
+            for (invite in active) key(invite.id) { InviteRow(invite) { menu = invite.id } }
+        }
         if (over.isNotEmpty()) {
-            SettingsRow(words.owner.pastLinks(over.size)) { past = !past }
-            if (past) for (invite in over) key(invite.id) { InviteCard(invite, revoke = null) }
+            Fold(words.owner.pastLinks(over.size), past) { past = !past }
+            if (past) NavGroup { for (invite in over) key(invite.id) { InviteRow(invite, more = null) } }
+        }
+    }
+    if (picking) GroupChoice(mine.value.orEmpty(), group, words.owner.addToGroup, { picking = false }) { group = it }
+    menu?.let { id ->
+        Sheet(words.owner.inviteOptions, { menu = null }) {
+            Choice(words.owner.revokeInvite) {
+                menu = null
+                revoking = id
+            }
         }
     }
     revoking?.let { id ->
@@ -83,9 +93,8 @@ internal fun InvitesPart(api: ManageApi, groups: () -> List<OwnerGroup>?, origin
 }
 
 @Composable
-private fun InviteCard(invite: Invite, revoke: (() -> Unit)?) {
+private fun InviteRow(invite: Invite, more: (() -> Unit)?) {
     val words = LocalWords.current
-    val look = LocalLook.current
     val language = LocalLanguage.current
     val status = when (invite.status) {
         "active" -> words.owner.active
@@ -94,11 +103,10 @@ private fun InviteCard(invite: Invite, revoke: (() -> Unit)?) {
         else -> words.owner.expired
     }
     val ends = if (invite.status == "expired") words.owner.hasExpired else words.owner.expires(dated(invite.expiresAt, language))
-    OwnerCard {
-        BasicText(status, style = style(look.pair.text, 16, FontWeight.SemiBold))
-        Hint(words.owner.inviteLine(invite.uses, invite.maxUses?.toString() ?: "∞", dated(invite.createdAt, language), ends))
-        invite.group?.let { Hint(words.owner.intoGroup(it)) }
-        if (invite.members.isNotEmpty()) Hint(words.owner.joined(invite.members.joinToString(", ")))
-        if (revoke != null) DangerButton(words.owner.revokeInvite, solid = false, act = revoke)
+    ListRow(more = { if (more != null) Dots(words.owner.inviteOptions, more) }) {
+        RowName(status)
+        Small(words.owner.inviteLine(invite.uses, invite.maxUses?.toString() ?: "∞", dated(invite.createdAt, language), ends))
+        invite.group?.let { Small(words.owner.intoGroup(it)) }
+        if (invite.members.isNotEmpty()) Small(words.owner.joined(invite.members.joinToString(", ")))
     }
 }

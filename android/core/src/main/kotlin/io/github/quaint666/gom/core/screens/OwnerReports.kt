@@ -1,7 +1,11 @@
 package io.github.quaint666.gom.core.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -12,10 +16,12 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.quaint666.gom.shared.Colours
 import io.github.quaint666.gom.core.number
 import io.github.quaint666.gom.core.owner.ManageApi
 import io.github.quaint666.gom.core.owner.Report
@@ -106,16 +112,22 @@ private fun ReportCard(report: Report, busy: Boolean, ask: (String) -> Unit) {
         report.group?.let { BasicText(words.reports.group(it), style = style(look.pair.text, 15)) }
         report.note?.let { Note(it) }
         for (line in report.lines) {
-            // The reported one stands out, and says that it is.
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-                .background(look.colour(if (line.reported) look.pair.tint else look.pair.surface)).padding(8.dp)) {
-                Hint(listOfNotNull(line.sender, dated(line.at, language), words.reports.reported.takeIf { line.reported })
-                    .joinToString(" · "))
-                BasicText(said(words, line), style = style(if (line.reported) look.pair.tintText else look.pair.text, 15))
+            // The reported one is framed in red, and says that it is.
+            val edge = if (line.reported) Colours.danger else look.pair.border
+            Column(Modifier.fillMaxWidth().border(if (line.reported) 2.dp else 1.dp, look.colour(edge), RoundedCornerShape(8.dp))
+                .padding(horizontal = 10.dp, vertical = 8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Small("${line.sender} · ${dated(line.at, language)}")
+                    if (line.reported) Tag(words.reports.reported)
+                }
+                BasicText(said(words, line), style = style(look.pair.text, 15))
             }
         }
-        if (report.canRemove) Button(words.reports.remove, secondary = true, enabled = !busy) { ask(REMOVE) }
-        if (about != null && !about.owner && !about.locked) Button(words.reports.lock, secondary = true, enabled = !busy) { ask(LOCK) }
-        Button(words.reports.close, enabled = !busy) { ask(CLOSE) }
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (report.canRemove) SmallAct(words.reports.remove, enabled = !busy) { ask(REMOVE) }
+            if (about != null && !about.owner && !about.locked) SmallAct(words.reports.lock, enabled = !busy) { ask(LOCK) }
+            SmallAct(words.reports.close, primary = true, enabled = !busy) { ask(CLOSE) }
+        }
     }
 }
