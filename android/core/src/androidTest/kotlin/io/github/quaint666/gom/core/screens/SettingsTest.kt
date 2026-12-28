@@ -65,7 +65,7 @@ class SettingsTest {
     fun each_row_says_how_its_part_is_set_and_opens_it_with_a_way_back() {
         open()
 
-        screen.words("Follow the system · Jade · English").assertExists()
+        screen.words("System · Jade · English").assertExists()
         screen.press("Privacy")
         screen.await("Blocked people")
         screen.words("Appearance and language").assertDoesNotExist()
