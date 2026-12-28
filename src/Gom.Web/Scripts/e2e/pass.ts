@@ -2,14 +2,14 @@
  * Passing a file on from or into an encrypted chat (E2E-97). The server can copy only what it can read, for a chat it can read: here
  * this device fetches the file (opening a sealed one) and sends it up again, made ready and sealed as one picked for that chat is.
  */
-import type { Api, Attachment, HeldAttachment, Result } from '../api.js';
+import type { Api, Attachment, Failure, HeldAttachment, Result } from '../api.js';
 import { fromBase64, type Bytes } from '../keys/crypto.js';
 import { openBlob } from './blob.js';
 
 export interface PassDeps {
   api: Api;
-  /** What goes there is sealed: a one-to-one chat, and, with this device's keys, a group. */
-  isSealed(conversation: string): Promise<boolean>;
+  /** What goes there is sealed. A failure where nothing says what kind of chat it is. */
+  isSealed(conversation: string): Promise<boolean | Failure>;
   /** Sends a file into a conversation as one the person picked, sealing it where that chat is encrypted. */
   upload(conversation: string, file: File, poster: Blob | null): Promise<Result<Attachment>>;
 }
@@ -34,7 +34,10 @@ export function createPass(deps: PassDeps) {
     copy: async (conversation: string, from: string): Promise<Result<Attachment>> => {
       const source = known.get(from);
       // Readable into readable: the server copies it.
-      if (source === undefined || (!await deps.isSealed(conversation) && !('sealed' in source))) return api.copyAttachment(conversation, from);
+      if (source === undefined) return api.copyAttachment(conversation, from);
+      const seals = await deps.isSealed(conversation);
+      if (typeof seals !== 'boolean') return seals;
+      if (!seals && !('sealed' in source)) return api.copyAttachment(conversation, from);
       const main = await bytes(source, false);
       if (!main.ok) return main;
       // A video's still picture goes with it; without one it is passed on all the same.

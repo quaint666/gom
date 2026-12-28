@@ -50,6 +50,8 @@ const RENEW = 7 * DAY, USABLE = 83 * DAY;
 const LISTED = new Set([...STICKERS, ...NOT_OFFERED]);
 /** The name a device's key package, private half and all, is kept under. */
 export const packageName = (deviceId: string) => `package:${deviceId}`;
+/** Kept once this device has sealed or opened a message of the chat: nothing readable is written there afterwards. */
+const sealedName = (chat: string) => `sealed:${chat}`;
 export function createSession(deps: { api: SessionApi; identity: Identity; userId: string; box: Box; changed?: (chat: string, people: string[]) => void;
   /** Earlier keys of this chat were handed to this person: the others are told (E2E-11). */
   given?: (chat: string, person: string) => unknown;
@@ -327,11 +329,17 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
         const head = header(chat, { sender: userId, clientId }, replyTo, now.number, revision);
         const whole = files === undefined || 'sticker' in content ? content : { ...content, box: await sealBox(now.key, head, files) };
         const sealed = await sealMessage(now.key, head, whole, identity.deviceSecret);
+        await box.put(sealedName(chat), true);
         return { ok: true, sealed: { keyNumber: now.number, ciphertext: toBase64(sealed.ciphertext), signature: toBase64(sealed.signature) } };
       } catch (e) {
         if (e instanceof Unreachable) return e.failure;
         throw e;
       }
+    },
+
+    /** Whether this device has sealed or opened a message of this chat. */
+    async sealedHere(chat: string): Promise<boolean> {
+      return await box.get(sealedName(chat)) !== undefined;
     },
 
     /** Null when it cannot be opened: no key for it here, or it is not what its sender signed. */
@@ -346,6 +354,7 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
         const name = seenName(chat, meta);
         const seen = await box.get<Seen>(name);
         if (!current(said, revision, seen)) return null;
+        if (await box.get(sealedName(chat)) === undefined) await box.put(sealedName(chat), true);
         // Only what a later one is judged by is written down: an edit, and that it is a sticker.
         if (revision > (seen?.n ?? 0) || ('sticker' in said && seen === undefined))
           await box.put(name, { n: revision, ...('sticker' in said ? { sticker: true } : {}) } satisfies Seen);
