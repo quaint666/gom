@@ -50,6 +50,17 @@ class ThreadsTest {
         assertNull(chats.find("x"))
     }
 
+    // Requirement: THR-16
+    @Test
+    fun a_thread_of_the_list_of_threads_carries_its_last_message_with_who_wrote_it() {
+        val held = GroupThread.parse("""{"threads":[{"id":"t","name":"Cơm","lastMessage":{"seq":2,"body":"11 giờ",
+            "sender":{"id":"lan","displayName":"Lan"}}},{"id":"u","name":"Vé","lastMessage":null}]}""")!!
+
+        assertEquals("11 giờ" to "Lan", held[0].lastMessage?.let { it.body to it.senderName })
+        assertNull(held[1].lastMessage)
+        assertEquals("11 giờ", open().state.chats!!.find("t", held[0])?.lastMessage?.body)
+    }
+
     // Requirement: THR-12
     @Test
     fun a_groups_row_counts_what_is_unread_in_the_threads_followed() {

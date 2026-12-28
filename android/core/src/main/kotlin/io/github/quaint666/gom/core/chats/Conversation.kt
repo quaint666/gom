@@ -78,7 +78,7 @@ data class Conversation(
             )
         }
 
-        private fun lastOf(last: JSONObject): LastMessage {
+        internal fun lastOf(last: JSONObject): LastMessage {
             val sender = last.optJSONObject("sender")
             val call = last.optJSONObject("call")?.let { call ->
                 val caller = call.text("callerId")

@@ -11,7 +11,9 @@ data class InThread(val group: String, val closed: Boolean = false, val startedB
 
 /** One thread of `GET /api/conversations/{group}/threads`: a part of a group's chat with a name (THR-1). */
 data class GroupThread(val id: String, val name: String, val rootMessageId: String?, val startedBy: String, val lastSeq: Long,
-    val lastReadSeq: Long, val replies: Int, val unread: Int, val closed: Boolean) {
+    val lastReadSeq: Long, val replies: Int, val unread: Int, val closed: Boolean,
+    /** The last message this person may see there; null where nothing is said yet. */
+    val lastMessage: LastMessage? = null) {
     companion object {
         /** Null when the answer cannot be read. */
         fun parse(body: String): List<GroupThread>? {
@@ -19,7 +21,8 @@ data class GroupThread(val id: String, val name: String, val rootMessageId: Stri
             return rows.items().filterIsInstance<JSONObject>().mapNotNull { row ->
                 GroupThread(row.text("id") ?: return@mapNotNull null, row.text("name").orEmpty(), row.text("rootMessageId"),
                     row.text("startedBy").orEmpty(), row.number("lastSeq") ?: 0, row.number("lastReadSeq") ?: 0,
-                    (row.number("replies") ?: 0).toInt(), (row.number("unread") ?: 0).toInt(), row.opt("closed") == true)
+                    (row.number("replies") ?: 0).toInt(), (row.number("unread") ?: 0).toInt(), row.opt("closed") == true,
+                    row.optJSONObject("lastMessage")?.let(Conversation::lastOf))
             }
         }
     }
@@ -28,7 +31,7 @@ data class GroupThread(val id: String, val name: String, val rootMessageId: Stri
 /** A thread as the screens treat a conversation: its group's, under its own name and numbers. [held]: what the list of threads says. */
 fun Conversation.threadOf(id: String, held: GroupThread? = null): Conversation = copy(
     id = id, title = held?.name ?: title, lastSeq = held?.lastSeq ?: 0, lastReadSeq = held?.lastReadSeq ?: 0, unread = held?.unread ?: 0,
-    lastMessage = null, mentioned = false, markedUnread = false, hidden = false, pinned = false, firstMentionId = null,
+    lastMessage = held?.lastMessage, mentioned = false, markedUnread = false, hidden = false, pinned = false, firstMentionId = null,
     deliveredSeq = null, threads = emptyList(), threadUnread = 0,
     thread = InThread(this.id, held?.closed == true, held?.startedBy.orEmpty()),
 )

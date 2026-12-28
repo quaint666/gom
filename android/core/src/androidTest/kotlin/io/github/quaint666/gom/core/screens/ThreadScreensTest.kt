@@ -30,7 +30,8 @@ import org.junit.Rule
 import org.junit.Test
 
 private fun thread(closed: Boolean, startedBy: String) = """{"id":"t","name":"Dinner","rootMessageId":"m1","startedBy":"$startedBy",""" +
-    """"lastSeq":2,"lastReadSeq":2,"replies":2,"unread":0,"followed":true,"closed":$closed}"""
+    """"lastSeq":2,"lastReadSeq":2,"replies":2,"unread":0,"followed":true,"closed":$closed,""" +
+    """"lastMessage":{"seq":2,"body":"and fish","sender":{"id":"u2","displayName":"Lan"}}}"""
 
 /** A group's threads on the phone's screens, against a server on the phone. */
 class ThreadScreensTest {
@@ -107,6 +108,7 @@ class ThreadScreensTest {
 
         screen.onNodeWithContentDescription("Threads").performClick()
         screen.await("Main chat")
+        screen.await("Lan: and fish")
         tap("Dinner")
 
         screen.await("I can bring rice")
