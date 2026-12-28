@@ -90,17 +90,31 @@ const described = (listed: Attachment[], files: FileRef[] | null | undefined): H
 export function wrap(api: Api, session: Session | null, unreadable: string, waits: (conversation: string) => void = () => undefined, draw: Draw = canvasDraw,
   groups?: Groups): Encrypted {
   const files = createFiles({ fetch: (id, small) => api.sealedBytes(id, small) });
-  /** Whether each conversation is one-to-one, as the list last said. */
-  const direct = new Map<string, boolean>();
+  /** The conversations a list has called one-to-one, ever, and all it has listed: a chat never changes kind, so a later list that
+   * says otherwise is not believed. */
+  const direct = new Set<string>(), listedChats = new Set<string>();
   /** The sealed messages shown, for reporting one. */
   const shown = new Map<string, ChatMessage>();
 
-  async function isDirect(conversation: string): Promise<boolean> {
-    if (!direct.has(conversation)) await conversations();
-    return direct.get(conversation) === true;
+  /** Whether it is one-to-one. A failure where nothing says what kind of chat it is: then nothing goes there. */
+  async function isDirect(conversation: string): Promise<boolean | Failure> {
+    if (direct.has(conversation)) return true;
+    const asked = listedChats.has(conversation) ? null : await conversations();
+    if (direct.has(conversation)) return true;
+    if (listedChats.has(conversation)) return false;
+    return asked !== null && !asked.ok ? asked : refused('chat_blocked');
   }
-  /** What is written here is sealed: a one-to-one chat, and, with this device's keys, a group, whose first send makes its keys. */
-  const isSealed = async (conversation: string) => await isDirect(conversation) || (groups !== undefined && await groups.port.is(conversation));
+  const sealedHere = async (conversation: string) => session !== null && await session.sealedHere(conversation);
+  /**
+   * What is written here is sealed: a one-to-one chat; with this device's keys, a group, whose first send makes its keys; and any
+   * chat this device has sealed or opened a message in, whatever the server now calls it.
+   */
+  async function isSealed(conversation: string): Promise<boolean | Failure> {
+    if (direct.has(conversation) || await sealedHere(conversation)) return true;
+    const one = await isDirect(conversation);
+    if (one === true || (groups !== undefined && await groups.port.is(conversation))) return true;
+    return one;
+  }
 
   let mine: Promise<{ id: string; displayName: string } | null> | undefined;
   /** Who this is, to check that a mention of them is in the words; asked once, and again after no answer. */
@@ -139,7 +153,8 @@ export function wrap(api: Api, session: Session | null, unreadable: string, wait
     const listed = await api.conversations();
     if (listed.ok) await groups?.listed(listed.data).catch(() => undefined);
     return map(listed, (chats) => Promise.all(chats.map(async (c) => {
-      direct.set(c.id, c.kind === 'direct');
+      listedChats.add(c.id);
+      if (c.kind === 'direct') direct.add(c.id);
       const last = c.lastMessage;
       if (!last?.sealed || !last.clientId) return c;
       const said = await content(c.id, last.sender.id, last.clientId, last.sealed);
@@ -207,10 +222,14 @@ export function wrap(api: Api, session: Session | null, unreadable: string, wait
     copyAttachment: pass.copy,
     conversations,
     upload: async (conversation, file, onProgress, poster) => {
-      if (!await isSealed(conversation)) return api.upload(conversation, file, onProgress);
+      const seals = await isSealed(conversation);
+      if (typeof seals !== 'boolean') return seals;
+      if (!seals) return api.upload(conversation, file, onProgress);
       if (session === null) return refused('chat_encrypted');
       // The server takes a sealed file only where there are keys: a group's are made now, if this is the first thing said.
-      if (!await isDirect(conversation)) {
+      const one = await isDirect(conversation);
+      if (typeof one !== 'boolean') return one;
+      if (!one) {
         const now = await session.sync(conversation).catch(() => null);
         if (now?.state !== 'ready') return refused('chat_blocked');
       }
@@ -237,7 +256,13 @@ export function wrap(api: Api, session: Session | null, unreadable: string, wait
     }),
     pins: async (conversation) => map(await api.pins(conversation), async (d) => ({ pins: await messages(d.pins) })),
     search: async (conversation, query, progress) => {
-      if (!await isDirect(conversation) && groups?.chats.isSealed(conversation) !== true) return api.search(conversation, query);
+      if (!await sealedHere(conversation)) {
+        const one = await isDirect(conversation);
+        if (groups?.chats.isSealed(conversation) !== true) {
+          if (typeof one !== 'boolean') return one;
+          if (!one) return api.search(conversation, query);
+        }
+      }
       // Never to the server: the words stay here (E2E-8). One that does not open is found by nothing.
       return searchOpened({
         history: api.history,
@@ -249,15 +274,23 @@ export function wrap(api: Api, session: Session | null, unreadable: string, wait
       }, conversation, query, progress);
     },
     send: async (conversation, clientId, body, replyTo, attachments, mentions, noMentions) => {
-      if (!await isSealed(conversation)) return api.send(conversation, clientId, body, replyTo, attachments, mentions, noMentions);
+      const seals = await isSealed(conversation);
+      if (typeof seals !== 'boolean') return seals;
+      if (!seals) return api.send(conversation, clientId, body, replyTo, attachments, mentions, noMentions);
       return attachments && attachments.length > 0 ? refused('chat_encrypted')
         : sealed(conversation, clientId, { text: body }, replyTo, undefined, noMentions ? {} : beside(body, mentions));
     },
     // Files sealed for an encrypted chat go nowhere else: elsewhere nothing could open them.
-    sendFiles: async (conversation, clientId, body, files, replyTo, mentions) =>
-      await isSealed(conversation) ? sealed(conversation, clientId, { text: body }, replyTo, files, beside(body, mentions)) : refused('chat_encrypted'),
-    sendSticker: async (conversation, clientId, sticker, replyTo) =>
-      await isSealed(conversation) ? sealed(conversation, clientId, { sticker }, replyTo) : api.sendSticker(conversation, clientId, sticker, replyTo),
+    sendFiles: async (conversation, clientId, body, files, replyTo, mentions) => {
+      const seals = await isSealed(conversation);
+      if (typeof seals !== 'boolean') return seals;
+      return seals ? sealed(conversation, clientId, { text: body }, replyTo, files, beside(body, mentions)) : refused('chat_encrypted');
+    },
+    sendSticker: async (conversation, clientId, sticker, replyTo) => {
+      const seals = await isSealed(conversation);
+      if (typeof seals !== 'boolean') return seals;
+      return seals ? sealed(conversation, clientId, { sticker }, replyTo) : api.sendSticker(conversation, clientId, sticker, replyTo);
+    },
     addMember: (conversation, gomId) => groups === undefined ? api.addMember(conversation, gomId) : groups.acting(conversation, () => api.addMember(conversation, gomId)),
     approveRequest: (conversation, request) => groups === undefined ? api.approveRequest(conversation, request) : groups.acting(conversation, () => api.approveRequest(conversation, request)),
     report: async (what) => {

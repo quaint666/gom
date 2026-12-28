@@ -25,6 +25,55 @@ describe('the page of an encrypted chat', () => {
     expect(chats.ok && chats.data[0]!.lastMessage!.body).toBe('chào Bình');
   });
 
+  // Without the list the page cannot tell a one-to-one chat from the notice board, so nothing may go until it can.
+  it('E2E-38: nothing readable is sent while the server does not say what kind of chat it is', async () => {
+    const p = pages();
+    await p.start();
+    p.a.plain.conversations.mockResolvedValue({ ok: false, status: 500, error: 'server' } as never);
+    const search = vi.fn();
+    Object.assign(p.a.plain, { search });
+    const page = wrap(p.a.plain as unknown as Api, null, UNREADABLE);
+    await page.api.send('c', 'k1', 'bí mật');
+    await page.api.sendSticker('c', 'k2', '1f600');
+    await page.api.upload('c', new File(['bí mật'], 'mật.txt'), () => undefined);
+    await page.api.search('c', 'bí mật');
+    expect([p.a.plain.send.mock.calls, p.a.plain.upload.mock.calls, search.mock.calls]).toEqual([[], [], []]);
+  });
+
+  it('E2E-38: a chat this device has sealed in is not written to readably because the server now calls it the notice board', async () => {
+    const p = pages();
+    await p.start();
+    await p.a.api.send('c', 'k1', 'một');
+    p.a.plain.conversations.mockResolvedValue(ok([chat('c', 'Kia', { kind: 'announce' })]));
+    await p.a.api.conversations();
+    await p.a.api.send('c', 'k2', 'bí mật');
+    expect(p.a.plain.send).not.toHaveBeenCalled();
+  });
+
+  it('E2E-38: a chat read on this device before is not written to readably after a reload, whatever the server calls it', async () => {
+    const p = pages();
+    await p.start();
+    await p.a.api.send('c', 'k1', 'một');
+    await p.b.api.history('c');
+    p.b.plain.conversations.mockResolvedValue(ok([chat('c', 'Kia', { kind: 'announce' })]));
+    const reloaded = wrap(p.b.plain as unknown as Api, p.b.session, UNREADABLE);
+    await reloaded.api.send('c', 'k2', 'bí mật');
+    expect(p.b.plain.send).not.toHaveBeenCalled();
+  });
+
+  it('E2E-38: neither a reaction nor an edit goes readably while the kind of chat is unknown', async () => {
+    const p = pages();
+    await p.start();
+    const down = { ok: false, status: 500, error: 'server' } as never;
+    p.a.plain.conversations.mockResolvedValue(down);
+    const react = vi.fn(), edit = vi.fn();
+    Object.assign(p.a.plain, { react, edit });
+    const page = wrap(p.a.plain as unknown as Api, null, UNREADABLE);
+    await page.api.react('c', 'm1', '👍');
+    await page.api.edit('c', 'm1', 'bí mật');
+    expect([react.mock.calls, edit.mock.calls]).toEqual([[], []]);
+  });
+
   const photo = { id: '55555555-5555-4555-8555-555555555555', k: 'A'.repeat(43) + '=', sha: 'B'.repeat(43) + '=', n: 16, kind: 'image' as const, name: 'biển.webp', w: 40, h: 30 };
 
   it('E2E-73: a file’s key, name and shape travel only inside the message, and the other side reads them there', async () => {
@@ -51,7 +100,7 @@ describe('the page of an encrypted chat', () => {
 
   it('E2E-38: files sealed for an encrypted chat are never sent to one that is not', async () => {
     const plain = { conversations: async () => ok([chat('g', 'Nhóm', { kind: 'group' })]), send: vi.fn(), sendSealed: vi.fn() };
-    const device = { seal: vi.fn() };
+    const device = { seal: vi.fn(), sealedHere: async () => false };
     const page = wrap(plain as unknown as Api, device as never, UNREADABLE);
     expect(await page.api.sendFiles('g', 'k1', 'a', [photo])).toMatchObject({ ok: false, error: 'chat_encrypted' });
     expect(plain.send).not.toHaveBeenCalled();

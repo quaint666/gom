@@ -64,7 +64,7 @@ export function pages({ group = false } = {}) {
       report: vi.fn(async (what: ReportRequest) => { reported.push(what); return ok(undefined); }),
       ...uploads,
     };
-    return { plain, ...wrap(plain as unknown as Api, device, UNREADABLE, undefined, draw) };
+    return { plain, session: device, ...wrap(plain as unknown as Api, device, UNREADABLE, undefined, draw) };
   };
   const [a, b] = [session(server, alice), session(server, bob)];
   /** Bob sets up only now, with a device that publishes what it needs. */

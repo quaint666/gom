@@ -71,7 +71,7 @@ describe('search in an encrypted chat', () => {
         return ok({ messages: older.slice(-4).reverse(), hasMore: older.length > 4, lastSeq: stored.length });
       },
     };
-    const opens = { open: async (_c: string, _meta: unknown, sealed: Sealed) => ({ text: sealed.ciphertext }) };
+    const opens = { sealedHere: async () => false, open: async (_c: string, _meta: unknown, sealed: Sealed) => ({ text: sealed.ciphertext }) };
     const found = await wrap(api as unknown as Api, opens as never, UNREADABLE).api.search('c', 'phở');
     expect(found.ok && found.data.results).toHaveLength(30);
     expect(found.ok && found.data.reached).toBe(stored[4]!.createdAt);
