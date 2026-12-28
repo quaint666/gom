@@ -216,6 +216,10 @@ What each part is for, and the file that shows it:
   A group's row names its threads by id, which is how the pages (`chat/threads.tsx`) and the app (`core/chats/Threads.kt`) find a
   thread's group: they draw the thread as that group under its own name, seal and open with the group's keys, and sign the
   thread's id.
+- **Audio rooms** (`Social/Rooms.cs`, `RoomEndpoints.cs`). A room is a row of its group, not a conversation; who is in one is a row a
+  person (`room_parties`, keyed by the person, so nobody is in two), as a call's holder is. The devices connect to each other: the one
+  joining offers to each already there, and the server only passes offers and answers on, stripping all but the relay's addresses
+  between a blocked pair. The call sweep takes out whoever went silent, has been alone too long or may no longer be there.
 - **Messages** (`Chat/MessageEndpoints.cs` sends, `MessageReading.cs` reads, `MessageActions.cs` changes). The send path is in section 5.1. History is paged by sequence number, not time.
   Search ignores capitals and accents through a trigram index on the messages (made by the `Initial` migration).
 - **Live delivery** (`Chat/Live/`). `SocketEndpoint` accepts the upgrade; `ConnectionRegistry` holds at most five sockets per

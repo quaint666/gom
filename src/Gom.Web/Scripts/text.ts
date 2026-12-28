@@ -78,6 +78,9 @@ export function errorText(failure: Failure): string {
     case 'invalid_name': return say.errors.threadName(l.nameChars);
     case 'invalid_root': return say.errors.threadRoot;
     case 'not_on_a_thread': return say.errors.notOnAThread;
+    case 'room_full': return say.errors.roomFull;
+    case 'room_not_empty': return say.errors.roomNotEmpty;
+    case 'not_in_room': return say.errors.notInRoom;
     case 'thread_closed': return say.errors.threadClosed;
     case 'too_many_threads': return say.errors.tooManyThreads;
     case 'not_allowed': return say.errors.notAllowed;

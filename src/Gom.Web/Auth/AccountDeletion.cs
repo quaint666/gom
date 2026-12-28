@@ -40,6 +40,7 @@ public static class AccountDeletion
         var notices = new List<Message>();
         HashSet<Guid> told;
         List<(Guid Id, Guid Conversation, Guid Caller, Guid Callee)> unfinished;
+        Social.Rooms.Left? inRoom;
         await using (var tx = await db.Database.BeginTransactionAsync(ct))
         {
             var pictures = await db.Users.Where(u => u.Id == me).Select(u => new { u.AvatarId, u.CoverId }).SingleAsync(ct);
@@ -93,6 +94,7 @@ public static class AccountDeletion
                 notices.Add(await Notices.Write(db, group, me, NoticeKind.Left, null, "", now, ct));
             }
 
+            inRoom = await Social.Rooms.Take(db, me, ct);
             // Their calls go, with their lines in the chat (docs/voice-calls.md, decision 16); one still going ends for the other side.
             unfinished = await Chat.CallRecords.DeleteRecords(db, me, ct);
             await db.Friendships.Where(f => f.UserLow == me || f.UserHigh == me).ExecuteDeleteAsync(ct);
@@ -141,6 +143,7 @@ public static class AccountDeletion
 
         AttachmentFiles.Forget(blobs, files);
         AttachmentFiles.Forget(blobs, new[] { picture, cover }.OfType<Guid>());
+        await Social.Rooms.Tell(db, relay, live, inRoom, ct);
         sockets.CloseUser(me);
         log.Write("session_ended", "account_deleted", me);
         foreach (var call in unfinished)

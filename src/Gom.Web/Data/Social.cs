@@ -178,6 +178,33 @@ public class CallParty
     public Guid CallId { get; set; }
 }
 
+/// <summary>An audio room of a group (docs/threads-and-rooms.md). Who is in it is <see cref="RoomParty"/>.</summary>
+public class AudioRoom
+{
+    public Guid Id { get; set; }
+    public Guid GroupId { get; set; }
+    public required string Name { get; set; }
+    /// <summary>Who made it. Not a database key: the room stays when they leave.</summary>
+    public Guid CreatedBy { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    /// <summary>Who is sharing their screen in it, one at a time.</summary>
+    public Guid? SharingUserId { get; set; }
+}
+
+/// <summary>One person in one room, on one device: the key is the person, so nobody is in two.</summary>
+public class RoomParty
+{
+    public Guid UserId { get; set; }
+    public Guid RoomId { get; set; }
+    public Guid SessionId { get; set; }
+    public DateTimeOffset JoinedAt { get; set; }
+    /// <summary>When the device last said it is there.</summary>
+    public DateTimeOffset SeenAt { get; set; }
+    public bool Muted { get; set; }
+    /// <summary>Since when nobody else has been in the room; null while someone is.</summary>
+    public DateTimeOffset? AloneSince { get; set; }
+}
+
 /// <summary>The materialized state of one message. The event stream (<see cref="MessageEvent"/>) is what clients follow.</summary>
 public class Message
 {

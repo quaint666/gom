@@ -123,7 +123,7 @@ public static class GroupEndpoints
         return Results.NoContent();
     }
 
-    private static async Task<IResult> Leave(Guid id, HttpContext http, GomDbContext db, TimeProvider clock, LiveDelivery live, GroupPurgeSignal purge, CancellationToken ct)
+    private static async Task<IResult> Leave(Guid id, HttpContext http, GomDbContext db, TimeProvider clock, LiveDelivery live, GroupPurgeSignal purge, Chat.CallRelay relay, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
         var access = await Access.Of(db, id, me, ct);
@@ -148,17 +148,19 @@ public static class GroupEndpoints
         }
 
         await db.Members.Where(m => m.ConversationId == id && m.UserId == me).ExecuteDeleteAsync(ct);
+        var inRoom = await Rooms.Take(db, me, ct, id);
         await Threads.Leave(db, id, me, ct);
         await Keys.ChatKeyEndpoints.Renew(db, id, ct);
         var notice = await Notices.Write(db, id, me, NoticeKind.Left, null, "", clock.GetUtcNow(), ct);
         await tx.CommitAsync(ct);
+        await Rooms.Tell(db, relay, live, inRoom, ct);
         live.ConversationsChanged(everyone);
         await Notices.Publish(db, live, notice, ct);
         return Results.NoContent();
     }
 
     /// <summary>A leader or a deputy takes a member out. A deputy cannot take out the leader or another deputy. The person is gone as if they had left.</summary>
-    private static async Task<IResult> Remove(Guid id, Guid userId, bool? ban, HttpContext http, GomDbContext db, TimeProvider clock, LiveDelivery live, CancellationToken ct)
+    private static async Task<IResult> Remove(Guid id, Guid userId, bool? ban, HttpContext http, GomDbContext db, TimeProvider clock, LiveDelivery live, Chat.CallRelay relay, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
         var access = await Access.Of(db, id, me, ct);
@@ -178,12 +180,14 @@ public static class GroupEndpoints
 
         var everyone = await db.Members.Where(m => m.ConversationId == id).Select(m => m.UserId).ToListAsync(ct);
         await db.Members.Where(m => m.ConversationId == id && m.UserId == userId).ExecuteDeleteAsync(ct);
+        var inRoom = await Rooms.Take(db, userId, ct, id);
         await Threads.Leave(db, id, userId, ct);
         await Keys.ChatKeyEndpoints.Renew(db, id, ct);
         // "And do not let them back": nobody can add them until the leader lifts it.
         if (ban == true) await db.Database.ExecuteSqlAsync($"INSERT INTO group_bans (conversation_id, user_id, banned_by, created_at) VALUES ({id}, {userId}, {me}, {clock.GetUtcNow()}) ON CONFLICT DO NOTHING", ct);
         var notice = await Notices.Write(db, id, me, NoticeKind.Removed, userId, "", clock.GetUtcNow(), ct);
         await tx.CommitAsync(ct);
+        await Rooms.Tell(db, relay, live, inRoom, ct);
         live.ConversationsChanged(everyone);
         await Notices.Publish(db, live, notice, ct);
         return Results.NoContent();

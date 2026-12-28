@@ -211,6 +211,44 @@ namespace Gom.Web.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Gom.Web.Data.AudioRoom", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("group_id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid?>("SharingUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sharing_user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_audio_rooms");
+
+                    b.HasIndex("GroupId")
+                        .HasDatabaseName("ix_audio_rooms_group_id");
+
+                    b.ToTable("audio_rooms", (string)null);
+                });
+
             modelBuilder.Entity("Gom.Web.Data.Block", b =>
                 {
                     b.Property<Guid>("BlockerId")
@@ -1796,6 +1834,45 @@ namespace Gom.Web.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Gom.Web.Data.RoomParty", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<DateTimeOffset?>("AloneSince")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("alone_since");
+
+                    b.Property<DateTimeOffset>("JoinedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("joined_at");
+
+                    b.Property<bool>("Muted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("muted");
+
+                    b.Property<Guid>("RoomId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("room_id");
+
+                    b.Property<DateTimeOffset>("SeenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("seen_at");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("session_id");
+
+                    b.HasKey("UserId")
+                        .HasName("pk_room_parties");
+
+                    b.HasIndex("RoomId")
+                        .HasDatabaseName("ix_room_parties_room_id");
+
+                    b.ToTable("room_parties", (string)null);
+                });
+
             modelBuilder.Entity("Gom.Web.Data.SealedReaction", b =>
                 {
                     b.Property<Guid>("MessageId")
@@ -2258,6 +2335,16 @@ namespace Gom.Web.Migrations
                         .HasPrincipalKey("Id", "ConversationId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_attachments_message_id");
+                });
+
+            modelBuilder.Entity("Gom.Web.Data.AudioRoom", b =>
+                {
+                    b.HasOne("Gom.Web.Data.Conversation", null)
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_audio_rooms_group_id");
                 });
 
             modelBuilder.Entity("Gom.Web.Data.Block", b =>
@@ -2729,6 +2816,23 @@ namespace Gom.Web.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_retired_account_keys_user_id");
+                });
+
+            modelBuilder.Entity("Gom.Web.Data.RoomParty", b =>
+                {
+                    b.HasOne("Gom.Web.Data.AudioRoom", null)
+                        .WithMany()
+                        .HasForeignKey("RoomId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_room_parties_room_id");
+
+                    b.HasOne("Gom.Web.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_room_parties_user_id");
                 });
 
             modelBuilder.Entity("Gom.Web.Data.SealedReaction", b =>

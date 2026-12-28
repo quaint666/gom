@@ -40,6 +40,12 @@ public static class Frames
     public static byte[] ChatKeys(Guid conversation) => Json(new { t = "keys", c = conversation });
 
     public static byte[] Pins(Guid conversation) => Json(new { t = "pins", c = conversation });
+    /// <summary>"A group's audio rooms, or who is in them, changed": ask for them again.</summary>
+    public static byte[] Rooms(Guid group) => Json(new { t = "rooms", c = group });
+    /// <summary>An offer or answer from someone in the same room. <paramref name="relayOnly"/>: connect to them through the relay alone.</summary>
+    public static byte[] RoomSignal(Guid room, Guid from, string type, string sdp, bool relayOnly) => Json(new { t = "room", r = room, from, type, sdp, relayOnly });
+    /// <summary>This device is out of the room: <paramref name="why"/> is "elsewhere" (the same person joined on another) or "out".</summary>
+    public static byte[] RoomOver(Guid room, string why) => Json(new { t = "roomOver", r = room, why });
     /// <summary>"Connected", with the version of the pages this server hands out (null without one): an older page knows to reload.</summary>
     public static byte[] Ready(string? version) => Json(new { t = "ready", v = version });
     public static byte[] Live(Guid conversation, EventDto e) => Json(new { t = "event", c = conversation, @event = e });

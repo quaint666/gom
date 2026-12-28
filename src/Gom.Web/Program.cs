@@ -300,6 +300,7 @@ app.MapFriends();
 app.MapConversations();
 app.MapGroups();
 app.MapThreads();
+app.MapRooms();
 app.MapStorage();
 app.MapReports();
 app.MapPeople();
