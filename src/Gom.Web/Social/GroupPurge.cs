@@ -65,6 +65,7 @@ public static class GroupPurge
         await db.Pins.Where(p => p.ConversationId == id).ExecuteDeleteAsync(ct);
         await db.Members.Where(m => m.ConversationId == id).ExecuteDeleteAsync(ct);
         await Threads.Close(db, id, now, ct);
+        await Rooms.Close(db, id, ct);
     }
 
     /// <summary>

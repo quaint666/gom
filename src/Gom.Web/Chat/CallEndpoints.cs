@@ -141,6 +141,22 @@ public static partial class CallEndpoints
             Id = Guid.CreateVersion7(), ConversationId = conversation, CallerId = me, CalleeId = peer, CallerSessionId = session, ClientId = clientId,
             Version = request.V!.Value, State = CallState.Ringing, CreatedAt = now, VideoSlot = picture, ScreenSlot = screen, Video = picture && request.Video == true,
         };
+        // The person called is in an audio room: busy, as in another call (THR-9).
+        if (await db.RoomParties.AnyAsync(p => p.UserId == peer, ct)) return await Busy();
+        // Calling takes the caller out of their own room.
+        await Social.Rooms.Tell(db, relay, live, await Social.Rooms.Take(db, me, ct), ct);
+
+        async Task<IResult> Busy()
+        {
+            // The caller hears "busy", and for the person called it is a missed call.
+            db.Calls.Add(call);
+            await db.SaveChangesAsync(ct);
+            relay.Claim(call.Id, me, session);
+            await CallRecords.EndAsync(db, relay, live, push, call.Id, CallOutcome.Busy, now, ct);
+            var busy = await db.Calls.AsNoTracking().SingleAsync(k => k.Id == call.Id, ct);
+            return await Described(db, busy, me, session, relay, o, ct);
+        }
+
         // One row per person in a call: the key refuses a second call for either of them, atomically.
         await using (var tx = await db.Database.BeginTransactionAsync(ct))
         {
@@ -158,14 +174,9 @@ public static partial class CallEndpoints
                 if (await db.Calls.AsNoTracking().SingleOrDefaultAsync(k => k.CallerId == me && k.ClientId == clientId, ct) is { } raced)
                     return await Described(db, raced, me, session, relay, o, ct);
                 if (await db.CallParties.AnyAsync(p => p.UserId == me, ct)) return Error(StatusCodes.Status409Conflict, "in_call");
-                // The person called is in another call: the caller hears "busy", and for them it is a missed call.
+                // The person called is in another call.
                 call.State = CallState.Ringing;
-                db.Calls.Add(call);
-                await db.SaveChangesAsync(ct);
-                relay.Claim(call.Id, me, session);
-                await CallRecords.EndAsync(db, relay, live, push, call.Id, CallOutcome.Busy, now, ct);
-                var busy = await db.Calls.AsNoTracking().SingleAsync(k => k.Id == call.Id, ct);
-                return await Described(db, busy, me, session, relay, o, ct);
+                return await Busy();
             }
         }
         relay.Offer(call.Id, sdp);
@@ -257,6 +268,7 @@ public static partial class CallEndpoints
             var state = await db.Calls.Where(k => k.Id == id).Select(k => k.State).SingleAsync(ct);
             return Error(StatusCodes.Status409Conflict, state == CallState.Active ? "call_answered" : "call_ended");
         }
+        await Social.Rooms.Tell(db, relay, live, await Social.Rooms.Take(db, me, ct), ct);   // answering takes them out of their room
         relay.Answer(id, sdp);
         relay.Claim(id, me, session);
         relay.Send(call.CallerId, Frames.CallAccepted(id, call.ConversationId, sdp), onlySession: call.CallerSessionId);

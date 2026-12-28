@@ -21,7 +21,7 @@ public static partial class CallEndpoints
     /// could be asked to set up. A bare return ends a line here too: stricter than WebRTC reads it. <c>Picture</c>: whether it has the
     /// camera's stream; <c>Screen</c>: the screen's too. Null when it is not an offer or answer.
     /// </summary>
-    private static (string Sdp, bool Picture, bool Screen)? CleanSdp(string? sdp)
+    internal static (string Sdp, bool Picture, bool Screen)? CleanSdp(string? sdp)
     {
         if (string.IsNullOrWhiteSpace(sdp) || sdp.Length > MaxSdpChars || !sdp.StartsWith("v=0", StringComparison.Ordinal)) return null;
         foreach (var c in sdp) if (c is not ('\r' or '\n') && (c < ' ' || c > '~')) return null;

@@ -12,4 +12,8 @@ public sealed class CallOptions
     /// <summary>Calls one person may start in a row, then one every <see cref="SecondsBetweenCalls"/>.</summary>
     public int CallBurst { get; set; } = 3;
     public int SecondsBetweenCalls { get; set; } = 20;
+    /// <summary>The most people in one audio room (THR-3).</summary>
+    public int RoomPeople { get; set; } = 6;
+    /// <summary>How long a person alone in a room stays in it (THR-8).</summary>
+    public int RoomAloneSeconds { get; set; } = 600;
 }

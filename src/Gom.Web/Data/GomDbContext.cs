@@ -22,6 +22,8 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
     public DbSet<ContactMessage> ContactMessages => Set<ContactMessage>();
     public DbSet<Call> Calls => Set<Call>();
     public DbSet<CallParty> CallParties => Set<CallParty>();
+    public DbSet<AudioRoom> Rooms => Set<AudioRoom>();
+    public DbSet<RoomParty> RoomParties => Set<RoomParty>();
     public DbSet<OneTimeLink> Links => Set<OneTimeLink>();
     public DbSet<InviteUse> InviteUses => Set<InviteUse>();
     public DbSet<Friendship> Friendships => Set<Friendship>();
@@ -199,6 +201,23 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
             e.HasIndex(x => x.CallId);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Call>().WithMany().HasForeignKey(x => x.CallId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<AudioRoom>(e =>
+        {
+            e.ToTable("audio_rooms");
+            e.Property(x => x.Name).HasMaxLength(Auth.DisplayName.MaxLength);
+            e.HasIndex(x => x.GroupId);
+            e.HasOne<Conversation>().WithMany().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<RoomParty>(e =>
+        {
+            e.ToTable("room_parties");
+            e.HasKey(x => x.UserId);
+            e.HasIndex(x => x.RoomId);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<AudioRoom>().WithMany().HasForeignKey(x => x.RoomId).OnDelete(DeleteBehavior.Restrict);
         });
 
         b.Entity<ContactMessage>(e =>

@@ -22,7 +22,8 @@ public static class CallSweeper
         if (holding.Count > 0)
         {
             var going = await db.Calls.Where(k => holding.Contains(k.Id) && k.State != CallState.Ended).Select(k => k.Id).ToListAsync(ct);
-            foreach (var id in holding.Except(going)) relay.Forget(id);
+            var inRooms = await db.RoomParties.Where(r => holding.Contains(r.UserId)).Select(r => r.UserId).ToListAsync(ct);
+            foreach (var id in holding.Except(going).Except(inRooms)) relay.Forget(id);
         }
         var rangOut = now.AddSeconds(-o.RingSeconds);
         foreach (var id in await db.Calls.Where(k => k.State == CallState.Ringing && k.CreatedAt <= rangOut).Select(k => k.Id).ToListAsync(ct))
@@ -48,6 +49,6 @@ public static class CallSweeper
             select new { k.Id, k.State }).ToListAsync(ct);
         foreach (var k in broken)
             if (await CallRecords.EndAsync(db, relay, live, push, k.Id, k.State == CallState.Active ? CallOutcome.Completed : CallOutcome.Failed, now, ct)) count++;
-        return count;
+        return count + await Social.Rooms.Sweep(db, relay, live, now, o, ct);
     }
 }
