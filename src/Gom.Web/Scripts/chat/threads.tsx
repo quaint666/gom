@@ -10,6 +10,8 @@ export interface ThreadsContext {
   chats(): Conversation[];
   openId(): string | null;
   open(id: string): void;
+  /** A last message as the chat list words it. */
+  preview(c: Conversation, last: NonNullable<GroupThread['lastMessage']>): string;
 }
 
 /** What is open over or beside the conversation: the list, or the name of a new thread (`root`: the message it starts from). */
@@ -92,9 +94,16 @@ export function createThreads(page: Page, ctx: ThreadsContext) {
       {t.unread > 0 ? <span class="badge" aria-label={say.chat.unreadCount(t.unread)}>{t.unread > 99 ? '99+' : t.unread}</span> : null}
     </button>));
 
+  /** What stands under a thread's name; nothing of what was said where its group's words are hidden. */
+  function under(t: GroupThread): string {
+    const c = conversation(t.id);
+    if (c?.wordsHidden === true) return say.chat.wordsHidden;
+    return c === undefined || t.lastMessage === null ? say.chat.noMessagesYet : ctx.preview(c, t.lastMessage);
+  }
+
   const row = (t: GroupThread) => (
     <button key={t.id} class={`mi ${t.id === ctx.openId() ? 'on' : ''}`} type="button" data-open-thread={t.id} onClick={() => openThread(t.id)}>
-      {t.closed ? icons.lock() : icons.threads()}<span>{t.name}</span>
+      {t.closed ? icons.lock() : icons.threads()}<span class="thread-row"><span>{t.name}</span><small>{under(t)}</small></span>
       {t.unread > 0 ? <span class="badge">{t.unread > 99 ? '99+' : t.unread}</span> : null}
     </button>);
 
@@ -104,7 +113,7 @@ export function createThreads(page: Page, ctx: ThreadsContext) {
     return (
       <>
         <button class="mi" type="button" data-main-chat="" onClick={() => openThread(group)}>{icons.users()}<span>{say.threads.mainChat}</span></button>
-        <h3 class="hidden-label">{say.threads.title}</h3>
+        <h3 class="threads-head">{say.threads.title}</h3>
         {open.map(row)}
         {all.length === 0 ? <p class="hint">{say.threads.none}</p> : null}
         <button class="mi" type="button" data-new-thread="" onClick={() => ask(group)}>{icons.plus()}<span>{say.threads.new}</span></button>

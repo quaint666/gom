@@ -25,6 +25,16 @@ describe('a thread of an encrypted chat', () => {
     expect([...new Set(p.keys.mock.calls.map((c) => c[0]))]).toEqual(['c']);
   });
 
+  it('THR-15: the last message the list of threads previews is opened on this device', async () => {
+    const p = await threaded();
+    await p.a.api.send('t', 'k1', 'bí mật');
+    const [said] = p.stored;
+    vi.mocked(p.b.plain.threads!).mockResolvedValue({ ok: true, data: { threads: [{ id: 't', name: 'Cơm', rootMessageId: null, startedBy: 'a', lastSeq: 1, lastReadSeq: 0, replies: 1, unread: 1, followed: false, closed: false, lastMessageAt: null,
+      lastMessage: { seq: 1, body: '', createdAt: said!.createdAt, sender: said!.sender, clientId: said!.clientId, sealed: said!.sealed!, deleted: false, removed: false, attachment: null, sticker: null, call: null } }] } });
+    const listed = await p.b.api.threads!('c');
+    expect(listed.ok && listed.data.threads[0]!.lastMessage?.body).toBe('bí mật');
+  });
+
   it('THR-15: a message of a thread does not open as one of the main chat', async () => {
     const p = await threaded();
     await p.a.api.send('t', 'k1', 'trong chủ đề');

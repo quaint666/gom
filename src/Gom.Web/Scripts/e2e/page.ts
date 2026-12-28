@@ -3,7 +3,7 @@
  * sealed opened on the way in and what goes into a one-to-one chat sealed on the way out, so that the rest of the page draws and
  * sends words as it always has (docs/encryption.md §7).
  */
-import type { Api, Attachment, ChatEvent, ChatMessage, Conversation, ErrorCode, Failure, HeldAttachment, Mentioned, Result } from '../api.js';
+import type { Api, Attachment, ChatEvent, ChatMessage, Conversation, ErrorCode, Failure, HeldAttachment, LastMessage, Mentioned, Result } from '../api.js';
 import type { LiveHandlers } from '../chat/live.js';
 import type { Shown } from '../chat/model.js';
 import type { SafetyKeeper } from '../chat/safety.js';
@@ -155,6 +155,15 @@ export function wrap(api: Api, session: Session | null, unreadable: string, wait
   }
   const messages = (all: ChatMessage[]) => Promise.all(all.map(message));
 
+  /** A row of a list, its sealed last message opened on this device. */
+  async function preview<T extends { lastMessage: LastMessage | null }>(row: T, conversation: string): Promise<T> {
+    const last = row.lastMessage;
+    if (!last?.sealed || !last.clientId) return row;
+    const said = await content(conversation, last.sender.id, last.clientId, last.sealed);
+    const read = said !== null && 'sticker' in said ? { ...last, sticker: said.sticker } : { ...last, body: said?.text ?? unreadable };
+    return { ...row, lastMessage: { ...read, noteWords: noteWords(said) } };
+  }
+
   async function conversations(): Promise<Result<Conversation[]>> {
     const listed = await api.conversations();
     if (listed.ok) await groups?.listed(listed.data).catch(() => undefined);
@@ -162,11 +171,7 @@ export function wrap(api: Api, session: Session | null, unreadable: string, wait
       listedChats.add(c.id);
       for (const t of c.threads ?? []) { homes.set(t, c.id); session?.adopt(t, c.id); }
       if (c.kind === 'direct') direct.add(c.id);
-      const last = c.lastMessage;
-      if (!last?.sealed || !last.clientId) return c;
-      const said = await content(c.id, last.sender.id, last.clientId, last.sealed);
-      const read = said !== null && 'sticker' in said ? { ...last, sticker: said.sticker } : { ...last, body: said?.text ?? unreadable };
-      return { ...c, lastMessage: { ...read, noteWords: noteWords(said) } };
+      return preview(c, c.id);
     })));
   }
 
@@ -227,7 +232,7 @@ export function wrap(api: Api, session: Session | null, unreadable: string, wait
     threads: async (group) => {
       const listed = await api.threads(group);
       if (listed.ok) for (const t of listed.data.threads) { homes.set(t.id, group); session?.adopt(t.id, group); }
-      return listed;
+      return map(listed, async (l) => ({ threads: await Promise.all(l.threads.map((t) => preview(t, t.id))) }));
     },
     edit: changes.edit,
     react: changes.react,

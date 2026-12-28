@@ -14,7 +14,10 @@
 .threads-panel label { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 13px; }
 .threads-panel label .input { min-block-size: 44px; padding-inline: 12px; color: var(--text); font: inherit; font-size: 16px; }
 .threads-panel .mi { inline-size: 100%; text-align: start; }
-.threads-panel .mi span:first-of-type { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.threads-panel .thread-row { display: flex; flex-direction: column; min-inline-size: 0; }
+.threads-panel .thread-row > span, .threads-panel .thread-row small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.threads-panel .thread-row small { color: var(--muted); font-size: 13px; }
+.threads-head { margin: 0; padding: 12px 12px 0; border-block-start: 1px solid var(--border); color: var(--muted); font-size: 13px; text-transform: uppercase; }
 .threads-panel .mi .badge { margin-inline-start: auto; }
 .threads-panel .mi.on { background: var(--hover); }
 @media (min-width: 900px) {

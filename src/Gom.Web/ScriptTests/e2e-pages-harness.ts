@@ -1,6 +1,6 @@
 /** Alice's and Bob's pages of one encrypted chat, over one pretend server, for the tests of what the page does with it. */
 import { vi } from 'vitest';
-import type { Api, Attachment, ChatMessage, Conversation, ReportRequest, Sealed } from '../Scripts/api.js';
+import type { Api, Attachment, ChatMessage, Conversation, LastMessage, ReportRequest, Sealed } from '../Scripts/api.js';
 import { wrap } from '../Scripts/e2e/page.js';
 import { chat, msg } from './chat-harness.js';
 import { owner, Server, session } from './e2e-harness.js';
@@ -54,7 +54,7 @@ export function pages({ group = false } = {}) {
         return ok(undefined);
       }),
       /** The threads of 'c', which stands for a group here. */
-      threads: vi.fn(async (_group: string) => ok({ threads: [{ id: 't', name: 'Cơm', rootMessageId: null, startedBy: id, lastSeq: 0, lastReadSeq: 0, replies: 0, unread: 0, followed: false, closed: false, lastMessageAt: null }] })),
+      threads: vi.fn(async (_group: string) => ok({ threads: [{ id: 't', name: 'Cơm', rootMessageId: null, startedBy: id, lastSeq: 0, lastReadSeq: 0, replies: 0, unread: 0, followed: false, closed: false, lastMessageAt: null, lastMessage: null as LastMessage | null }] })),
       copyAttachment: vi.fn(async (_c: string, from: string) => ok({ id: `copy-${from}`, kind: 'file' as const, name: 'a', size: 1, width: null, height: null })),
       sendSealed: vi.fn(async (_c: string, clientId: string, sent: Omit<Sealed, 'device'>, replyTo?: string, attachments?: string[]) => {
         const message: ChatMessage = { ...msg(stored.length + 1, 'mom', '', undefined, _c), clientId, sender: { id, displayName: id }, sealed: { ...sent, device: device.id, replyTo: replyTo ?? null } };

@@ -668,7 +668,7 @@ These are decided but not built; no test is expected until they are, and the che
 - THR-13 [on: server] A person who joins a group later MUST see its older threads, and in them only what is said after they joined; one who leaves or is taken out MUST see none. (H 2026-12-28)
 - THR-14 [on: server] A group MUST hold at most 50 open threads (a server setting). (H 2026-12-28)
 - THR-15 [on: server] In an encrypted group a thread's messages MUST be sealed under the group's keys, and the server MUST refuse readable ones. (H 2026-12-23, 2026-12-28)
-- THR-16 [on: web] A group's header MUST have a button that lists its threads, open and closed apart, and shows how many messages there are unread. A message a thread was started from MUST show a line under it with the thread's name, replies and unread; either opens the thread. (H 2026-12-28)
+- THR-16 [on: web] A group's header MUST have a button that lists its threads, open and closed apart, and shows how many messages there are unread. A message a thread was started from MUST show a line under it with the thread's name, replies and unread; either opens the thread. The list shows under each thread's name the last message the person may see there, or that there is none, and no words of a group whose words are hidden. (H 2026-12-28)
 - THR-17 [on: web] A message of a group's main chat MUST offer "reply in a thread", and the list of threads a new thread; both ask for its name, and the new thread opens. (H 2026-12-28)
 - THR-18 [on: web] A thread MUST show its name and its group's, and going back MUST return to the group. Its starter, the leader and a deputy MUST be offered closing and reopening it; a closed one MUST say so in place of the message field. (H 2026-12-28)
 

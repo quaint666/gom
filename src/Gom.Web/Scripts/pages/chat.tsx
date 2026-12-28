@@ -172,7 +172,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   const behind = new Set<string>();
   const page: Page = { root, api, deps, held, update: () => update(), flush: () => draw(), fail: (failure) => handleFailure(failure) };
   deps.files?.listen(() => update());
-  const topics = createThreads(page, { chats: () => state.chats ?? [], openId: () => state.openId, open: (id) => open(id) });
+  const topics = createThreads(page, { chats: () => state.chats ?? [], openId: () => state.openId, open: (id) => open(id),
+    preview: (c, last) => last.deleted ? recalledText(last.sender.id === state.me?.id, last.sender.displayName, last.removed === true) : lastLine(c, last) });
   const picker = createPicker(page, { openId: () => state.openId, setDraft: (id, text) => composer.setDraft(id, text), sendSticker: (id, code) => void composer.sendSticker(id, code), manage: () => go('/settings/mystickers'), edit: (pack) => go(`/settings/mystickers?pack=${encodeURIComponent(pack)}`) });
   const pushOffer = createPushOffer(page);
   const accountNotices = createAccountNotices(page, { changePassword: () => go('/settings/account'), arrived: (words) => { if (!deps.visible()) desktopNotes?.account(words); } });

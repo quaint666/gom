@@ -260,6 +260,7 @@ export interface GroupThread {
   /** You wrote in it or were named there. */
   followed: boolean;
   closed: boolean; lastMessageAt: string | null;
+  lastMessage: LastMessage | null;
 }
 
 export interface Api {

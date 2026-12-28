@@ -300,12 +300,7 @@ public static class ConversationEndpoints
                         Friend = db.Friendships.Any(f => ((f.UserLow == me && f.UserHigh == u.Id) || (f.UserLow == u.Id && f.UserHigh == me)) && f.Status == FriendStatus.Accepted),
                     }).OrderBy(p => p.Id).FirstOrDefault(),
                 Last = db.Messages.Where(x => x.ConversationId == c.Id && x.Seq > m.JoinedSeq && x.Seq > m.ClearedSeq && (x.Notice == null || x.Notice == NoticeKind.Call) && !db.Hides.Any(h => h.UserId == me && h.MessageId == x.Id)).OrderByDescending(x => x.Seq)
-                    .Join(db.Users, x => x.SenderId, u => u.Id, (x, u) => new
-                    {
-                        x.Seq, Body = x.Body.Length > PreviewChars ? x.Body.Substring(0, PreviewChars) : x.Body, x.Sticker, x.CreatedAt, Deleted = x.DeletedAt != null, Removed = x.RemovedBy != null, SenderId = u.Id, u.DisplayName,
-                        Attached = db.Attachments.Where(a => a.MessageId == x.Id).OrderBy(a => a.Position).Select(a => (AttachmentKind?)a.Kind).FirstOrDefault(),
-                        x.Id, x.ClientId, x.ReplyToId, x.KeyNumber, x.DeviceId, x.Ciphertext, x.Signature, x.Revision,
-                    }).FirstOrDefault(),
+                    .Select(x => (Guid?)x.Id).FirstOrDefault(),
                 // A notice is not unread, except a call this person missed (rang out, or found them busy). Counted no further than
                 // UnreadMost: the page shows "99+" past 99, and someone far behind in a big group would otherwise wait for every one.
                 Unread = db.Messages.Where(x => x.ConversationId == c.Id && x.Seq > m.LastReadSeq && x.SenderId != me && x.DeletedAt == null
@@ -319,7 +314,9 @@ public static class ConversationEndpoints
 
         // A call's line is the last thing too (Notices: a call is the one notice that is): its call is found from the lines, by their ids. Joined inside the
         // query above, EF numbers every call on the server for it.
-        var calls = await Chat.Notices.CallsOf(db, rows.Where(r => r.Last is not null).Select(r => r.Last!.Id).ToList(), ct);
+        var lastIds = rows.Where(r => r.Last is not null).Select(r => r.Last!.Value).ToList();
+        var lasts = await LastLines.Of(db, lastIds, ct);
+        var calls = await Chat.Notices.CallsOf(db, lastIds, ct);
 
         // Each group's threads by id: a thread's address or a live event of it is then known to be that group's.
         var threadIds = (await (
@@ -345,6 +342,7 @@ public static class ConversationEndpoints
 
         // The announcements first, then pinned ones, in the order this person arranged them. Hidden ones are listed too, marked, so a search can find them; the page leaves them out of view.
         var ordered = rows.OrderByDescending(r => r.Kind == ConversationKind.Announce).ThenByDescending(r => r.PinnedAt.HasValue).ThenBy(r => r.PinnedAt.HasValue ? r.PinOrder : 0).ToList();
+        LastLines.Line? LineOf(Guid? id) => id is { } known ? lasts.GetValueOrDefault(known) : null;
         return Results.Ok(ordered.Select(r => new
         {
             id = r.Id,
@@ -381,18 +379,8 @@ public static class ConversationEndpoints
             pinned = r.PinnedAt is not null,
             markedUnread = r.MarkedUnread,
             // Hidden until something is said after it was hidden (a notice does not bring it back).
-            hidden = r.Kind != ConversationKind.Announce && r.HiddenSeq is { } h && (r.Last is null || r.Last.Seq <= h),
-            lastMessage = r.Last is null ? null : new
-            {
-                seq = r.Last.Seq, body = r.Last.Body, createdAt = r.Last.CreatedAt, deleted = r.Last.Deleted, removed = r.Last.Removed,
-                attachment = r.Last.Attached is { } kind ? Uploads.AttachmentDto.KindName(kind) : null,
-                sticker = r.Last.Deleted ? null : r.Last.Sticker,
-                sender = new { id = r.Last.SenderId, displayName = r.Last.DisplayName },
-                call = calls.GetValueOrDefault(r.Last.Id),
-                clientId = r.Last.ClientId,
-                // An encrypted message is previewed by the device, which needs all of it to check the signature.
-                @sealed = r.Last.Deleted ? null : SealedDto.From(r.Last.KeyNumber, r.Last.DeviceId, r.Last.Ciphertext, r.Last.Signature, r.Last.ReplyToId, r.Last.Revision),
-            },
+            hidden = r.Kind != ConversationKind.Announce && r.HiddenSeq is { } h && (LineOf(r.Last) is not { } newest || newest.Seq <= h),
+            lastMessage = LineOf(r.Last) is { } line ? LastLines.Json(line, calls.GetValueOrDefault(line.Id)) : null,
         }));
     }
 }
