@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -23,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
@@ -155,6 +157,7 @@ private fun RequestsPart(data: OwnerData, back: () -> Unit) {
     var into by rememberSaveable { mutableStateOf<String?>(null) }
     var refusing by rememberSaveable { mutableStateOf<String?>(null) }
     var unfolded by rememberSaveable { mutableStateOf(false) }
+    var picking by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(data) { data.loadRequests() }
 
     fun reload() {
@@ -176,7 +179,7 @@ private fun RequestsPart(data: OwnerData, back: () -> Unit) {
             if (data.requestsFailure == null) Hint(words.common.loading) else Button(words.common.retry, act = ::reload)
             return@SettingsPage
         }
-        Toggle(words.owner.openSignUp, list.open) { open ->
+        BoxedToggle(words.owner.openSignUp, list.open) { open ->
             if (!sending.busy) {
                 data.requests = list.copy(open = open)
                 // Refused: the switch goes back (UX-14).
@@ -210,50 +213,27 @@ private fun RequestsPart(data: OwnerData, back: () -> Unit) {
         if (waiting.isNotEmpty() || list.open) {
             SectionTitle(words.owner.waitingCount(waiting.size))
             if (waiting.isEmpty()) Hint(words.owner.noneWaiting)
-            else if (data.groups.isNotEmpty()) Groups(data.groups, into) { into = it }
+            else if (data.groups.isNotEmpty()) GroupRow(data.groups, into, words.owner.approveInto) { picking = true }
             for (request in waiting) row(request)
         }
         if (refused.isNotEmpty()) {
-            SettingsRow(words.owner.refusedCount(refused.size)) { unfolded = !unfolded }
+            Fold(words.owner.refusedCount(refused.size), unfolded) { unfolded = !unfolded }
             if (unfolded) for (request in refused) row(request)
         }
     }
+    if (picking) GroupChoice(data.groups, into, words.owner.approveInto, { picking = false }) { into = it }
 }
 
-/** The group a person approved is also put in, or none (INV-10, UX-16). */
+/** The group a person approved is also put in, or none (INV-10, UX-16): the row, and its [GroupChoice]. */
 @Composable
-internal fun Groups(groups: List<OwnerGroup>, chosen: String?, caption: String? = LocalWords.current.owner.approveInto,
-    choose: (String?) -> Unit) {
-    val words = LocalWords.current
-    val current = chosen?.takeIf { id -> groups.any { it.id == id } }
-    caption?.let { Hint(it) }
-    Options(listOf<Pair<String?, String>>(null to words.owner.noGroup) + groups.map { it.id to it.title }, current, choose)
-}
-
-/** One of a list, the one chosen ticked. */
-@Composable
-internal fun <T> Options(options: List<Pair<T, String>>, current: T, choose: (T) -> Unit) {
-    val look = LocalLook.current
-    Column(Modifier.fillMaxWidth().selectableGroup()) {
-        for ((value, title) in options) {
-            val on = value == current
-            BasicText(
-                if (on) "✓ $title" else title,
-                Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp))
-                    .selectable(selected = on, role = Role.RadioButton) { choose(value) }.padding(horizontal = 8.dp, vertical = 12.dp),
-                style = style(look.pair.text, 16, if (on) FontWeight.SemiBold else FontWeight.Normal),
-            )
-        }
-    }
+internal fun GroupRow(groups: List<OwnerGroup>, chosen: String?, caption: String, open: () -> Unit) {
+    PickRow(caption, groups.firstOrNull { it.id == chosen }?.title ?: LocalWords.current.owner.noGroup, open)
 }
 
 @Composable
-internal fun OwnerCard(content: @Composable ColumnScope.() -> Unit) {
-    val look = LocalLook.current
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(look.colour(look.pair.surface)).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp), content = content,
-    )
+internal fun GroupChoice(groups: List<OwnerGroup>, chosen: String?, caption: String, close: () -> Unit, choose: (String?) -> Unit) {
+    ChoiceSheet(caption, listOf<Pair<String?, String>>(null to LocalWords.current.owner.noGroup) + groups.map { it.id to it.title },
+        chosen?.takeIf { id -> groups.any { it.id == id } }, close, choose)
 }
 
 /** A request with all its note. Refusing asks first, in the card (UX-10). */
@@ -272,9 +252,11 @@ private fun RequestCard(request: JoinRequest, asking: Boolean, busy: Boolean, ap
             DangerButton(words.owner.refuse, solid = true, enabled = !busy, act = refuse)
             Button(words.common.no, secondary = true) { ask(false) }
         } else {
-            Button(words.owner.approve, enabled = !busy, act = approve)
-            if (request.refused) Button(words.owner.remove, secondary = true, enabled = !busy, act = delete)
-            else DangerButton(words.owner.refuse, solid = false, enabled = !busy) { ask(true) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SmallAct(words.owner.approve, primary = true, enabled = !busy, act = approve)
+                if (request.refused) SmallAct(words.owner.remove, enabled = !busy, act = delete)
+                else SmallAct(words.owner.refuse, enabled = !busy) { ask(true) }
+            }
         }
     }
 }
@@ -319,21 +301,23 @@ private fun MessageCard(message: ContactMessage, asking: Boolean, busy: Boolean,
     val look = LocalLook.current
     val at = dated(message.createdAt, LocalLanguage.current)
     OwnerCard {
-        // Selectable, as on the web: the way to answer is there to be copied.
-        SelectionContainer {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                BasicText(listOfNotNull(at, message.replyTo?.let { words.owner.contactReply(it) }).joinToString(" · "),
-                    style = style(look.pair.muted, 14))
-                BasicText(message.body, style = style(look.pair.text, 16))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            // Selectable, as on the web: the way to answer is there to be copied.
+            SelectionContainer(Modifier.weight(1f)) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Small(listOfNotNull(at, message.replyTo?.let { words.owner.contactReply(it) }).joinToString(" · "))
+                    BasicText(message.body, style = style(look.pair.text, 16))
+                }
             }
+            if (!asking) SmallAct(words.owner.remove, enabled = !busy) { ask(true) }
         }
         if (asking) {
             BasicText(words.owner.letterQ, style = style(look.pair.text, 16, FontWeight.SemiBold))
             Hint(words.owner.letterEffect)
-            DangerButton(words.owner.letterAct, solid = true, enabled = !busy, act = delete)
-            Button(words.common.cancel, secondary = true) { ask(false) }
-        } else {
-            DangerButton(words.owner.remove, solid = false, enabled = !busy) { ask(true) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SmallAct(words.owner.letterAct, danger = true, enabled = !busy, act = delete)
+                SmallAct(words.common.cancel) { ask(false) }
+            }
         }
     }
 }

@@ -2,6 +2,7 @@ package io.github.quaint666.gom.core.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -55,6 +56,8 @@ internal class SettingsData(val api: SettingsApi) {
     /** For the owner's rows: how many ask to join and whether asking is open, and how many wrote; null until known. */
     var waiting by mutableStateOf<Pair<Int, Boolean>?>(null)
     var contactCount by mutableStateOf<Int?>(null)
+    /** A public page is open over Settings, which has no tabs under it. */
+    var reading by mutableStateOf(false)
     /** What the files kept on this phone take (MED-46). */
     var filesSize by mutableLongStateOf(0L)
 
@@ -148,7 +151,11 @@ internal fun SettingsScreen(gom: Gom, me: Me, unsent: () -> Int, signOut: () -> 
 
     val open = page
     if (open != null) {
-        PublicPageScreen(gom, open, LocalLanguage.current, close = { page = null }, LocalBrowse.current)
+        DisposableEffect(data) {
+            data.reading = true
+            onDispose { data.reading = false }
+        }
+        PublicPageScreen(gom, open, LocalLanguage.current, close = { page = null }, LocalBrowse.current, fromSettings = true)
         return
     }
     // A member asking for an owner's screen gets the menu (SET-3).

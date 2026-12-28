@@ -55,6 +55,9 @@ data class Trimmed(val pictures: Totals, val videos: Totals, val files: Totals, 
  * Nothing answered is kept on the phone. Every call blocks: never on the main thread.
  */
 class ManageApi(private val http: GomHttp) {
+    /** What each of the owner's lists read last, shown while it is read again (UX-21). Held in memory alone. */
+    val held = mutableMapOf<String, Any>()
+
     fun invites(): Read<List<Invite>> = list("/api/invites") { row ->
         row.text("id")?.let { id ->
             Invite(id, row.text("createdAt").orEmpty(), row.text("expiresAt").orEmpty(), row.optInt("uses"),

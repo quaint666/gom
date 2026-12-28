@@ -1,7 +1,17 @@
 package io.github.quaint666.gom.core.screens
 
+import androidx.compose.animation.core.StartOffset
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -10,8 +20,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -35,12 +47,37 @@ fun TypingLine(open: OpenThread, direct: Boolean, modifier: Modifier) {
     }
     // Nothing of another's typing is shown to someone who hides their own (MSG-20).
     val text = typingText(typers.takeIf { open.reads.enabled }.orEmpty(), direct, words) ?: return
-    BasicText(
-        text,
+    Row(
         modifier.padding(start = 8.dp, end = 80.dp, bottom = 2.dp).clip(RoundedCornerShape(8.dp)).background(look.colour(look.pair.bg))
-            .padding(horizontal = 8.dp, vertical = 2.dp).semantics { liveRegion = LiveRegionMode.Polite },
-        style = style(look.pair.muted, 13), maxLines = 1, overflow = TextOverflow.Ellipsis,
-    )
+            .padding(horizontal = 8.dp, vertical = 2.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TypingDots()
+        BasicText(text, style = style(look.pair.muted, 13), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** How long one rise of a dot takes, and how far behind the one before each starts (`50-motion.css`). */
+private const val BEAT = 1200
+private const val LAG = 150
+
+/** Three dots that rise in turn; they sit still where the phone asks for less motion, as Compose then runs none. */
+@Composable
+private fun TypingDots() {
+    val look = LocalLook.current
+    val beat = rememberInfiniteTransition(label = "typing")
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        repeat(3) { n ->
+            val up by beat.animateFloat(0f, 0f, infiniteRepeatable(keyframes {
+                durationMillis = BEAT
+                0f at 0
+                1f at BEAT * 3 / 10
+                0f at BEAT * 6 / 10
+            }, initialStartOffset = StartOffset(n * LAG)), label = "dot")
+            Box(Modifier.size(6.dp).graphicsLayer { translationY = -3.dp.toPx() * up; alpha = 0.35f + 0.65f * up }
+                .clip(CircleShape).background(look.colour(look.pair.muted)))
+        }
+    }
 }
 
 /** Calls [say] as this person writes a new message in [writing], at most every few seconds, while [allowed] (MSG-22). */

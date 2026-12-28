@@ -6,6 +6,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -92,9 +93,12 @@ class OwnerTest {
     fun approving_can_put_the_person_into_a_group_the_owner_leads() {
         server.route("POST /api/join-requests/lan_anh/approve", 204)
         open(start = "requests")
+        screen.await("No group")
+
+        screen.onNodeWithContentDescription("When approving, add to a group").performScrollTo()
+            .performSemanticsAction(SemanticsActions.OnClick)
         screen.await("Family")
         screen.words("Work").assertDoesNotExist()
-
         press("Family")
         press("Approve")
 

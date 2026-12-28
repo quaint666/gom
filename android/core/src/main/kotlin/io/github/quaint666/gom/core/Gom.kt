@@ -7,23 +7,23 @@ import io.github.quaint666.gom.Shares
 import io.github.quaint666.gom.core.calls.NoCalls
 import io.github.quaint666.gom.core.calls.PhoneCalls
 import io.github.quaint666.gom.core.chats.Conversation
-import io.github.quaint666.gom.core.e2e.WordStore
 import io.github.quaint666.gom.core.e2e.E2e
 import io.github.quaint666.gom.core.e2e.PhoneKeys
 import io.github.quaint666.gom.core.e2e.ReadableWords
+import io.github.quaint666.gom.core.e2e.WordStore
 import io.github.quaint666.gom.core.e2e.beginsKeys
 import io.github.quaint666.gom.core.e2e.orSealedBy
 import io.github.quaint666.gom.core.notify.NoNotices
 import io.github.quaint666.gom.core.notify.PhoneNotices
-import io.github.quaint666.gom.core.send.Tray
-import io.github.quaint666.gom.core.send.scheduleUploads
 import io.github.quaint666.gom.core.screens.KeyScreens
+import io.github.quaint666.gom.core.send.Tray
+import io.github.quaint666.gom.core.send.prepareMedia
+import io.github.quaint666.gom.core.send.preparePicture
+import io.github.quaint666.gom.core.send.scheduleUploads
 import io.github.quaint666.gom.core.share.NoShortcuts
 import io.github.quaint666.gom.core.share.PhoneShortcuts
 import io.github.quaint666.gom.core.share.Sharing
 import io.github.quaint666.gom.core.share.ShortcutPlace
-import io.github.quaint666.gom.core.send.prepareMedia
-import io.github.quaint666.gom.core.send.preparePicture
 import io.github.quaint666.gom.core.sound.AndroidMic
 import io.github.quaint666.gom.core.sound.AndroidSpeaker
 import io.github.quaint666.gom.core.sound.Player
@@ -33,14 +33,15 @@ import io.github.quaint666.gom.core.stickers.StickerArt
 import io.github.quaint666.gom.core.video.AndroidVideoCodec
 import io.github.quaint666.gom.core.video.VideoMaker
 import io.github.quaint666.gom.shared.Lists
-import java.io.File
 import org.json.JSONArray
 import org.json.JSONException
+import java.io.File
 
 /** One Gom server as this phone holds it: the requests, what is kept and the account. One for the whole app. */
 class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Account, val chats: PhoneStore,
     val keys: PhoneKeys? = null) {
     val client = ClientAddress(http, kept)
+    val pages = KeptPages(http, kept.folder)
     val doors = Doors(http, account)
     /** Files and pictures as they were fetched, in no backup (MED-45). */
     val media = MediaKept(File(kept.folder, "media")) { kept.mediaMost ?: MEDIA_CHOICES.first() }

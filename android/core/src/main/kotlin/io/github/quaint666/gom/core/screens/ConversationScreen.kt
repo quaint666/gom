@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -27,20 +28,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import io.github.quaint666.gom.core.thread.Quote
-import io.github.quaint666.gom.core.thread.MessageActions
-import io.github.quaint666.gom.core.thread.keyLines
-import io.github.quaint666.gom.core.thread.mentionedIds
-import io.github.quaint666.gom.core.thread.seen
-import io.github.quaint666.gom.core.groups.Member
-import io.github.quaint666.gom.shared.Colours
-import io.github.quaint666.gom.shared.Words
-import io.github.quaint666.gom.core.thread.Changes
-import io.github.quaint666.gom.core.number
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
@@ -49,16 +36,22 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -76,23 +69,33 @@ import io.github.quaint666.gom.core.e2e.Content
 import io.github.quaint666.gom.core.e2e.Readable
 import io.github.quaint666.gom.core.e2e.ReadableWords
 import io.github.quaint666.gom.core.e2e.Safety
+import io.github.quaint666.gom.core.groups.Member
+import io.github.quaint666.gom.core.number
 import io.github.quaint666.gom.core.say
-import io.github.quaint666.gom.shared.Lists
+import io.github.quaint666.gom.core.thread.Changes
+import io.github.quaint666.gom.core.thread.MessageActions
 import io.github.quaint666.gom.core.thread.Passed
 import io.github.quaint666.gom.core.thread.Passing
-import io.github.quaint666.gom.core.thread.forwardable
+import io.github.quaint666.gom.core.thread.Quote
 import io.github.quaint666.gom.core.thread.Reporting
 import io.github.quaint666.gom.core.thread.SendState
 import io.github.quaint666.gom.core.thread.ThreadMessage
 import io.github.quaint666.gom.core.thread.ThreadRow
+import io.github.quaint666.gom.core.thread.forwardable
+import io.github.quaint666.gom.core.thread.keyLines
+import io.github.quaint666.gom.core.thread.mentionedIds
+import io.github.quaint666.gom.core.thread.seen
 import io.github.quaint666.gom.core.thread.takeForField
 import io.github.quaint666.gom.core.thread.threadRows
-import java.time.ZoneId
+import io.github.quaint666.gom.shared.Colours
+import io.github.quaint666.gom.shared.Lists
+import io.github.quaint666.gom.shared.Words
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.ZoneId
 
 /** The test tag of the messages that scroll. */
 const val THREAD = "thread"
@@ -676,6 +679,9 @@ private fun Header(chat: Conversation, gom: Gom, back: () -> Unit, info: () -> U
     }
 }
 
+/** How long a message gone to stays outlined (`chat/search.tsx`). */
+private const val FOUND_MS = 2500L
+
 @Composable
 private fun Messages(rows: List<ThreadRow>, context: RowsContext, chat: Conversation, hasOlder: Boolean, loading: Boolean, fetched: Boolean,
     sought: String?, found: () -> Unit, older: () -> Unit, read: (Long) -> Unit, mention: String?, mentionSeen: () -> Unit,
@@ -702,15 +708,28 @@ private fun Messages(rows: List<ThreadRow>, context: RowsContext, chat: Conversa
     }
     val placed = openAtUnread(list, shown, fetched)
     // The message a quote goes to, once it is here (MSG-29).
+    var lit by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(sought, shown) {
         val at = shown.indexOfFirst { it is ThreadRow.Said && it.message.id == sought }
         if (at >= 0) {
             list.scrollToItem(at)
+            list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == at }?.let { item ->
+                list.scroll { scrollBy(-(list.layoutInfo.viewportSize.height - item.size) / 2f) }
+            }
+            lit = sought
             found()
         }
     }
+    LaunchedEffect(lit) {
+        if (lit == null) return@LaunchedEffect
+        delay(FOUND_MS)
+        lit = null
+    }
+    // What is newer than this when the chat was shown has just arrived, and rises in (the web's `.fresh`).
+    var had by remember { mutableStateOf<Long?>(null) }
 
     val newest = rows.maxOfOrNull(::seqOf) ?: 0L
+    if (placed && had == null) SideEffect { had = newest }
     var seen by rememberSaveable { mutableLongStateOf(0) }
     if (atEnd) SideEffect { seen = maxOf(seen, newest) }
     // Read is: this chat open, the app in front, and its newest message on screen (MSG-20).
@@ -729,17 +748,24 @@ private fun Messages(rows: List<ThreadRow>, context: RowsContext, chat: Conversa
     Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize().testTag(THREAD).anyPressClosesKeyboard(), state = list, reverseLayout = true,
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = TYPING_ROOM), verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.Top)) {
-            items(shown, key = { it.key }, contentType = { it::class }) { ThreadRowView(it, context) }
+            items(shown, key = { it.key }, contentType = { it::class }) { row ->
+                val arrived = had?.let { seqOf(row) > it } == true
+                Box(Modifier.comesIn(arrived, 180, from = 6.dp)) {
+                    CompositionLocalProvider(LocalLit provides lit) { ThreadRowView(row, context) }
+                }
+            }
             if (hasOlder) item(key = "older") {
                 Box(Modifier.fillMaxWidth().padding(bottom = 8.dp), contentAlignment = Alignment.Center) {
                     Box(Modifier.widthIn(max = 280.dp)) { Button(words.chat.older, secondary = true, enabled = !loading, act = older) }
                 }
             }
         }
-        if (mention != null && !inView) ToMention(Modifier.align(Alignment.BottomEnd), toMention)
+        DayInView(shown, list, Modifier.align(Alignment.TopCenter))
+        if (mention != null && !inView) ToMention(Modifier.align(Alignment.TopEnd), toMention)
         if (!atEnd) {
+            ToNewest(Modifier.align(Alignment.BottomEnd), list)
             val below = if (seen == 0L) 0 else rows.count { it is ThreadRow.Said && !it.mine && it.message.seq > seen }
-            ToNewest(below, Modifier.align(Alignment.BottomCenter), list)
+            if (below > 0) NewBelow(below, Modifier.align(Alignment.BottomCenter), list)
         }
     }
 }
@@ -780,7 +806,7 @@ private fun ToMention(modifier: Modifier, act: () -> Unit) {
     val look = LocalLook.current
     val said = LocalWords.current.chat.toMention
     Box(
-        modifier.padding(8.dp).size(48.dp).clip(CircleShape).background(look.colour(Colours.gold)).clickable(role = Role.Button, onClick = act)
+        modifier.padding(8.dp).size(40.dp).clip(CircleShape).background(look.colour(Colours.gold)).clickable(role = Role.Button, onClick = act)
             .semantics { contentDescription = said },
         contentAlignment = Alignment.Center,
     ) { BasicText("@", style = style(Colours.viewerBar, 20, FontWeight.SemiBold, TextAlign.Center)) }
@@ -803,21 +829,51 @@ internal fun seenReaders(ids: List<String>, members: List<Member>, peerId: Strin
     }
 }
 
-/** The way back to the newest, saying how many have arrived below (MSG-43). */
+/** The day of what is at the top while reading further up, standing there as the web's day line does. */
 @Composable
-private fun ToNewest(below: Int, modifier: Modifier, list: LazyListState) {
+private fun DayInView(shown: List<ThreadRow>, list: LazyListState, modifier: Modifier) {
+    val rows by rememberUpdatedState(shown)
+    val day by remember(list) {
+        derivedStateOf {
+            // The list is drawn from the bottom up: the last in view is at the top, and its day's line is further on.
+            val top = list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: return@derivedStateOf null
+            if (rows.getOrNull(top) is ThreadRow.Day) null
+            else (top + 1 until rows.size).firstNotNullOfOrNull { rows[it] as? ThreadRow.Day }?.label
+        }
+    }
+    // Said already by the line itself, so not again.
+    day?.let { Box(modifier.padding(top = 4.dp).clearAndSetSemantics {}) { DayPill(it) } }
+}
+
+/** The way back to the newest, in the corner (MSG-43). */
+@Composable
+private fun ToNewest(modifier: Modifier, list: LazyListState) {
+    val said = LocalWords.current.chat.toLatest
+    val look = LocalLook.current
+    val scope = rememberCoroutineScope()
+    Box(
+        modifier.padding(end = 14.dp, bottom = 12.dp).size(40.dp).shadow(4.dp, CircleShape).background(look.colour(look.pair.surface))
+            .border(1.dp, look.colour(look.pair.border), CircleShape).clickable(role = Role.Button) { scope.launch { list.scrollToItem(0) } }
+            .semantics { contentDescription = said },
+        contentAlignment = Alignment.Center,
+    ) { Icon(look.colour(look.pair.text), DOWN, size = 20.dp) }
+}
+
+/** How many have arrived below, and the way to them (MSG-43). */
+@Composable
+private fun NewBelow(below: Int, modifier: Modifier, list: LazyListState) {
     val words = LocalWords.current
     val look = LocalLook.current
     val scope = rememberCoroutineScope()
-    val shape = RoundedCornerShape(24.dp)
-    val said = if (below > 0) words.chat.newBelow(below) else words.chat.toLatest
+    val shape = RoundedCornerShape(16.dp)
+    val said = words.chat.newBelow(below)
     Row(
-        modifier.padding(8.dp).heightIn(min = 48.dp).widthIn(min = 48.dp).clip(shape).background(look.colour(look.pair.surface))
-            .border(1.dp, look.colour(look.pair.border), shape).clickable(role = Role.Button) { scope.launch { list.scrollToItem(0) } }
+        modifier.padding(bottom = 8.dp).heightIn(min = 36.dp).shadow(4.dp, shape).background(look.colour(look.pair.btn))
+            .clickable(role = Role.Button) { scope.launch { list.scrollToItem(0) } }
             .semantics(mergeDescendants = true) { contentDescription = said }.padding(horizontal = 14.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (below > 0) BasicText(said, style = style(look.pair.link, 14, FontWeight.SemiBold, TextAlign.Center))
-        Icon(look.colour(look.pair.link), DOWN, size = 20.dp)
+        Icon(look.colour(Colours.onBtn), DOWN, size = 16.dp)
+        BasicText(said, style = style(Colours.onBtn, 14, FontWeight.SemiBold))
     }
 }

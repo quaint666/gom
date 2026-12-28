@@ -59,8 +59,25 @@ class PublicPageTest {
         screen.tap("Who sees it")
         screen.await("The people in the chat.")
 
-        screen.onNodeWithContentDescription("Back").performClick()
+        screen.onAllNodes(hasText("Back") and hasClickAction())[0].performScrollTo().performClick()
         screen.await("Gom ID")
+    }
+
+    // Requirement: UX-21
+    @Test
+    fun a_page_read_before_is_there_as_it_opens_even_with_no_answer() {
+        server.route("GET /api/pages/en", 200, PAGES)
+        openPolicy()
+        screen.await("Privacy of this Gom")
+        screen.onAllNodes(hasText("Back") and hasClickAction())[0].performScrollTo().performClick()
+        screen.await("Gom ID")
+        server.forget("GET /api/pages/en")
+        server.route("GET /api/pages/en", 500)
+
+        screen.tap("Privacy policy")
+
+        screen.await("Privacy of this Gom")
+        screen.onNode(hasText("Try again")).assertDoesNotExist()
     }
 
     // Requirement: PLT-56

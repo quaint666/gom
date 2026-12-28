@@ -30,6 +30,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.isSecondaryPressed
@@ -42,10 +43,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -62,10 +63,10 @@ import io.github.quaint666.gom.core.stickers.decodeSticker
 import io.github.quaint666.gom.core.stickers.play
 import io.github.quaint666.gom.shared.Colours
 import io.github.quaint666.gom.shared.Tone
-import java.time.ZoneId
 import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.time.ZoneId
 
 // The three shapes a conversation takes in the list: the notice board's slim bar, a pinned card and a row (`chat/chatlist.tsx`).
 
@@ -91,10 +92,11 @@ private fun draftOf(chat: Conversation, context: RowContext): String =
 private fun line(chat: Conversation, context: RowContext): AnnotatedString {
     val words = LocalWords.current
     val typed = draftOf(chat, context)
+    val red = LocalLook.current.colour(Colours.errText)
     return buildAnnotatedString {
         if (typed.isEmpty()) append(preview(chat, context.me, words))
         else {
-            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(words.chat.draft) }
+            withStyle(SpanStyle(color = red, fontWeight = FontWeight.SemiBold)) { append(words.chat.draft) }
             append(" $typed")
         }
     }
@@ -106,13 +108,13 @@ fun titleOf(chat: Conversation): String = if (chat.announcements) LocalWords.cur
 
 /** A conversation's picture: a megaphone for the announcements, else its picture or initials. */
 @Composable
-fun Avatar(chat: Conversation, pictures: Pictures, size: Dp, onSurface: Boolean = false) =
-    Avatar(chat.title ?: chat.peerName ?: "?", chat.avatar, pictures, size, onSurface, chat.announcements)
+fun Avatar(chat: Conversation, pictures: Pictures, size: Dp, onSurface: Boolean = false, shape: Shape = CircleShape) =
+    Avatar(chat.title ?: chat.peerName ?: "?", chat.avatar, pictures, size, onSurface, chat.announcements, shape)
 
 /** The picture, or the initials in the name's own colour. */
 @Composable
 fun Avatar(name: String, id: String?, pictures: Pictures, size: Dp, onSurface: Boolean = false,
-    megaphone: Boolean = false) {
+    megaphone: Boolean = false, shape: Shape = CircleShape) {
     val look = LocalLook.current
     val (fill, ink) = if (megaphone || onSurface) look.pair.surface to look.pair.tintText else when (avatarTone(name)) {
         1 -> look.pair.tint to look.pair.tintText
@@ -128,7 +130,7 @@ fun Avatar(name: String, id: String?, pictures: Pictures, size: Dp, onSurface: B
         if (id != null) value = withContext(Dispatchers.IO) { pictures.face(id, moves) } ?: value
     }
     // Decoration: the name beside it says who it is.
-    Box(Modifier.size(size).clip(CircleShape).background(look.colour(fill)).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
+    Box(Modifier.size(size).clip(shape).background(look.colour(fill)).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
         val shown = picture
         when {
             megaphone -> Icon(look.colour(ink), *MEGAPHONE, size = size / 2)
@@ -245,7 +247,8 @@ fun PinnedCard(chat: Conversation, context: RowContext, modifier: Modifier) {
             .presses(chat, context).heightIn(min = 112.dp),
     ) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Avatar(chat, context.pictures, 40.dp, onSurface = true)
+            // A pinned group's picture is square, its corners rounded (`.hcard-face.sq`).
+            Avatar(chat, context.pictures, 40.dp, onSurface = true, shape = if (chat.group) RoundedCornerShape(8.dp) else CircleShape)
             BasicText(titleOf(chat), style = style(look.pair.text, 16, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
             BasicText(line(chat, context), style = style(if (unread) look.pair.text else look.pair.muted, 14, weight),
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -275,8 +278,12 @@ fun ChatRow(chat: Conversation, context: RowContext) {
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (chat.pinned) Mark(words.chat.pinnedMark, 14.dp, PIN_1, PIN_2)
-                BasicText(titleOf(chat), Modifier.weight(1f), style = style(look.pair.text, 16, FontWeight.SemiBold), maxLines = 1,
-                    overflow = TextOverflow.Ellipsis)
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    BasicText(titleOf(chat), Modifier.weight(1f, fill = false), style = style(look.pair.text, 16, FontWeight.SemiBold),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    // `.look-dot`: this chat has a colour of its own.
+                    chat.palette?.let { own -> Box(Modifier.size(8.dp).clip(CircleShape).background(lookFor(own).let { it.colour(it.pair.btn) })) }
+                }
                 chat.lastMessage?.createdAt?.let {
                     BasicText(listTime(it, context.now, context.zone, words), style = style(if (unread) look.pair.link else look.pair.muted, 13, weight))
                 }

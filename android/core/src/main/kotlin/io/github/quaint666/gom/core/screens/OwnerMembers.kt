@@ -28,7 +28,7 @@ private const val RESET = "reset"
 internal fun MembersPart(api: ManageApi, origin: String, limits: Map<String, Any>, back: () -> Unit) {
     val words = LocalWords.current
     val acting = rememberActing()
-    val members = listed(api) { api.members() }
+    val members = listed(api.held, "members") { api.members() }
     val typed = rememberTextFieldState()
     var locked by rememberSaveable { mutableStateOf(false) }
     var at by rememberSaveable { mutableStateOf<String?>(null) }
@@ -51,14 +51,14 @@ internal fun MembersPart(api: ManageApi, origin: String, limits: Map<String, Any
             Waiting(members)
             return@SettingsPage
         }
-        Segments(listOf(false to "${words.owner.everyone} ${all.size}",
+        ViewTabs(listOf(false to "${words.owner.everyone} ${all.size}",
             true to "${words.owner.disabledTag} ${all.count { it.disabled }}"), locked) { locked = it }
         SearchBox(typed, words.owner.findMembers, inset = 0.dp)
         val query = typed.text.toString()
         val shown = all.filter { (!locked || it.disabled) && (query.isBlank() || matches("${it.displayName} ${it.gomId}", query)) }
         if (shown.isEmpty()) Hint(words.owner.noMember)
-        for (member in shown) key(member.gomId) {
-            MemberCard(member) { ask(member.gomId, MENU) }
+        if (shown.isNotEmpty()) NavGroup {
+            for (member in shown) key(member.gomId) { MemberRow(member) { ask(member.gomId, MENU) } }
         }
     }
 
@@ -93,18 +93,16 @@ internal fun MembersPart(api: ManageApi, origin: String, limits: Map<String, Any
 }
 
 @Composable
-private fun MemberCard(member: Member, more: () -> Unit) {
+private fun MemberRow(member: Member, more: () -> Unit) {
     val words = LocalWords.current
-    val look = LocalLook.current
     val tag = when {
         member.owner -> words.owner.ownerTag
         member.deleted -> words.owner.deletedTag
         member.disabled -> words.owner.disabledTag
         else -> null
     }
-    OwnerCard {
-        BasicText(listOfNotNull(member.displayName, tag).joinToString(" · "), style = style(look.pair.text, 16, FontWeight.SemiBold))
-        Hint("@${member.gomId}")
-        if (!member.owner && !member.deleted) Button(words.friends.optionsFor(member.displayName), secondary = true, act = more)
+    ListRow(more = { if (!member.owner && !member.deleted) Dots(words.friends.optionsFor(member.displayName), more) }) {
+        RowName(member.displayName, tag)
+        Small("@${member.gomId}")
     }
 }

@@ -18,8 +18,8 @@ import kotlinx.coroutines.withContext
 
 /** A list the server is asked for when its screen opens, and again by [again]. Held in memory alone. */
 @Stable
-internal class Listed<T>(private val scope: CoroutineScope, private val ask: () -> Read<T>) {
-    var value by mutableStateOf<T?>(null)
+internal class Listed<T>(private val scope: CoroutineScope, private val ask: () -> Read<T>, had: T?, private val keep: (T) -> Unit) {
+    var value by mutableStateOf(had)
         private set
     var failure by mutableStateOf<Failure?>(null)
         private set
@@ -32,6 +32,7 @@ internal class Listed<T>(private val scope: CoroutineScope, private val ask: () 
         when (val read = withContext(Dispatchers.IO) { ask() }) {
             is Read.Got -> {
                 value = read.value
+                keep(read.value)
                 failure = null
             }
             is Read.Refused -> failure = read.failure
@@ -39,10 +40,14 @@ internal class Listed<T>(private val scope: CoroutineScope, private val ask: () 
     }
 }
 
+/** [kept] holds what each list read last, under its [key], for as long as the app has it. */
 @Composable
-internal fun <T> listed(key: Any, ask: () -> Read<T>): Listed<T> {
+internal fun <T> listed(kept: MutableMap<String, Any>, key: String, ask: () -> Read<T>): Listed<T> {
     val scope = rememberCoroutineScope()
-    val list = remember(key) { Listed(scope, ask) }
+    val list = remember(kept, key) {
+        @Suppress("UNCHECKED_CAST")
+        Listed(scope, ask, kept[key] as T?) { kept[key] = it as Any }
+    }
     LaunchedEffect(list) { list.load() }
     return list
 }

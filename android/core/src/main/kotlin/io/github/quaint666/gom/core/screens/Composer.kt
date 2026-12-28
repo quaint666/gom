@@ -1,17 +1,16 @@
 package io.github.quaint666.gom.core.screens
 
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.foundation.content.hasMediaType
-import androidx.compose.foundation.content.contentReceiver
-import androidx.compose.foundation.content.consume
-import androidx.compose.foundation.content.ReceiveContentListener
-import androidx.compose.foundation.content.MediaType
-import androidx.compose.foundation.ExperimentalFoundationApi
 import android.net.Uri
 import android.view.KeyEvent
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.content.MediaType
+import androidx.compose.foundation.content.ReceiveContentListener
+import androidx.compose.foundation.content.consume
+import androidx.compose.foundation.content.contentReceiver
+import androidx.compose.foundation.content.hasMediaType
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,13 +30,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.semantics.Role
@@ -50,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import io.github.quaint666.gom.core.send.Upload
 import io.github.quaint666.gom.core.thread.ThreadMessage
 import io.github.quaint666.gom.shared.Colours
+import kotlinx.coroutines.delay
 
 private val SEND = arrayOf("M4 12l16-8-6 16-3-7z", "M11 13l9-9")
 private val CLOSE = arrayOf("M6 6l12 12M18 6L6 18")
@@ -194,9 +196,12 @@ private fun pictureReceiver(to: () -> ((List<Uri>) -> Unit)?) = ReceiveContentLi
 @Composable
 private fun Bar(title: String, said: String?, cancel: String, act: () -> Unit) {
     val look = LocalLook.current
-    Row(Modifier.fillMaxWidth().background(look.colour(look.pair.surface)).padding(start = 16.dp, end = 4.dp),
+    val side = look.colour(look.pair.btn)
+    Row(Modifier.fillMaxWidth().background(look.colour(look.pair.surface)).padding(start = 12.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
+        // `.rb-text`: a bar in the chat's colour beside what is answered.
+        Column(Modifier.weight(1f).drawBehind { drawRect(side, size = Size(3.dp.toPx(), size.height)) }.padding(start = 11.dp)
+            .semantics(mergeDescendants = true) {}) {
             BasicText(title, style = style(look.pair.link, 13, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (said != null) BasicText(said, style = style(look.pair.muted, 13), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
