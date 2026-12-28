@@ -66,6 +66,8 @@ export interface MessagesContext {
   chips(m: Shown): ComponentChildren;
   /** What of the reactions' own is drawn on this message (the open card). */
   openOn(message: string): string | null;
+  /** What the lines of the threads started from a message say, as one value: the row is drawn again when it changes. */
+  threadLines(m: ChatMessage): string;
   gestures: ReturnType<typeof createGestures>;
 }
 
@@ -329,7 +331,7 @@ export function createMessages(page: Page, chat: MessagesContext) {
       m, item.mine, item.first, item.last, group, tick,
       seen === null ? '' : JSON.stringify(seen),
       me, c?.kind, c?.peer?.avatar, chat.members(m.conversationId),
-      chat.marked(m.id), chat.fresh(m.id), chat.menuIsFor(m.id), chat.openOn(m.id), deps.coarsePointer(),
+      chat.marked(m.id), chat.fresh(m.id), chat.menuIsFor(m.id), chat.openOn(m.id), chat.threadLines(m), deps.coarsePointer(),
       m.sticker ? chat.stickerGone(m.sticker) : false,
       // Which of its pictures move.
       (m.attachments ?? []).map((a) => a.animated && String(isMoving(a.id))).join(),

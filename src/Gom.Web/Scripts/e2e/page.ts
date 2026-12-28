@@ -160,6 +160,7 @@ export function wrap(api: Api, session: Session | null, unreadable: string, wait
     if (listed.ok) await groups?.listed(listed.data).catch(() => undefined);
     return map(listed, (chats) => Promise.all(chats.map(async (c) => {
       listedChats.add(c.id);
+      for (const t of c.threads ?? []) { homes.set(t, c.id); session?.adopt(t, c.id); }
       if (c.kind === 'direct') direct.add(c.id);
       const last = c.lastMessage;
       if (!last?.sealed || !last.clientId) return c;

@@ -202,6 +202,10 @@ export interface PushState { key: string; subscribed: boolean; level: PushLevel 
 export interface Conversation {
   /** Unread in the group's threads you wrote in or are named in. */
   threadUnread?: number;
+  /** A group's threads, by id, so that a thread's address or message is known to be that group's. */
+  threads?: string[];
+  /** Set by the page on a thread it shows as a conversation of its own. */
+  thread?: { group: string; closed: boolean; startedBy: string };
   /** `peer.gomId` is there only while you are friends (the chat stays after an unfriend or a block; their ID does not). */
   id: string; kind: 'direct' | 'group' | 'announce'; title: string | null; peer: (Omit<Person, 'gomId'> & { gomId: string | null; id: string; deleted?: boolean }) | null; lastSeq: number; lastReadSeq: number;
   /** How far your devices have said they have it. */
