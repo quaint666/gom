@@ -54,7 +54,9 @@ private data class Said(val chat: String, val sender: String, val clientId: Stri
  */
 internal class Session(val identity: Identity, private val keys: PhoneKeys,
     private val send: (method: String, path: String, json: String?) -> Answer, private val crypto: E2eCrypto,
-    private val refreshDays: () -> Long?, private val now: () -> Long) {
+    private val refreshDays: () -> Long?, private val now: () -> Long,
+    /** A thread has no keys of its own: they are its group's (THR-15). What is signed names the thread. */
+    private val home: (String) -> String = { it }) {
 
     private val userId = identity.userId
     private val accountKey = base64(crypto.publicKey(identity.accountSecret))
@@ -259,7 +261,7 @@ internal class Session(val identity: Identity, private val keys: PhoneKeys,
 
     /** The newest keys, after catching up; else why nothing may be sealed. */
     private fun newest(chat: String, make: Boolean = false, sealWith: (Sync.Ready) -> Sealing): Sealing =
-        when (val result = sync(chat, make = make)) {
+        when (val result = sync(home(chat), make = make)) {
         is Sync.Ready -> sealWith(result)
         Sync.NoAnswer -> Sealing.Refused("network")
         is Sync.Blocked, is Sync.Waiting, Sync.Refused -> Sealing.Refused("chat_blocked")
@@ -293,11 +295,11 @@ internal class Session(val identity: Identity, private val keys: PhoneKeys,
     /** Null when it cannot be opened, is not what [reactor]'s device signed, or is none of [allowed]. */
     fun openReaction(chat: String, messageId: String, reactor: String, keyNumber: Long, device: String, sealed: String,
         signature: String, allowed: List<String>): String? {
-        val signer = deviceKey(chat, reactor, device) ?: return null
+        val signer = deviceKey(home(chat), reactor, device) ?: return null
         val reaction = SealedReaction(unbase64(sealed) ?: return null, unbase64(signature) ?: return null)
         val header = ReactionHeader(chat, messageId, reactor, keyNumber)
         val open = { key: ByteArray -> openReaction(key, header, reaction, signer.key, crypto.verify, allowed) }
-        val key = contentKey(chat, keyNumber) { open(it) != null } ?: return null
+        val key = contentKey(home(chat), keyNumber) { open(it) != null } ?: return null
         return open(key)
     }
 
@@ -318,9 +320,9 @@ internal class Session(val identity: Identity, private val keys: PhoneKeys,
 
     private fun decrypt(said: Said): Opened? {
         val (chat, sender, clientId, sealed) = said
-        val signer = deviceKey(chat, sender, sealed.device) ?: return null
+        val signer = deviceKey(home(chat), sender, sealed.device) ?: return null
         val open = { key: ByteArray -> openSealed(key, signer, chat, sender, clientId, sealed, crypto.verify) }
-        val key = contentKey(chat, sealed.keyNumber) { open(it) != null } ?: return null
+        val key = contentKey(home(chat), sealed.keyNumber) { open(it) != null } ?: return null
         return open(key)
     }
 
@@ -543,8 +545,8 @@ internal class Session(val identity: Identity, private val keys: PhoneKeys,
 
     /** The key of one message, which opens it and no other, not its files: what a report hands over (E2E-52, E2E-79). */
     fun reportKey(chat: String, sender: String, clientId: String, sealed: Envelope64): String? {
-        val signer = deviceKey(chat, sender, sealed.device) ?: return null
-        val key = contentKey(chat, sealed.keyNumber) {
+        val signer = deviceKey(home(chat), sender, sealed.device) ?: return null
+        val key = contentKey(home(chat), sealed.keyNumber) {
             openSealed(it, signer, chat, sender, clientId, sealed, crypto.verify) != null
         } ?: return null
         return base64(messageKey(key, sender, clientId))

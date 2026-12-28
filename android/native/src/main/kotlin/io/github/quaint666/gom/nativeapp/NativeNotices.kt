@@ -108,7 +108,8 @@ class NativeNotices(private val context: Context, private val gom: () -> Gom) : 
         val me = phone.account.keptMe() ?: return notice
         val e2e = phone.e2e ?: return notice
         val chars = phone.client.kept()?.limits?.number("quoteChars") ?: 0
-        val found = sealedNotice(level, push.conversation, push.message, seq, chars, get("/api/conversations"), ::get) { message, envelope ->
+        val found = sealedNotice(level, push.conversation, push.message, seq, chars, get("/api/conversations"), ::get,
+            e2e::adopt) { message, envelope ->
             e2e.open(me.id, push.conversation, message.senderId, message.clientId, envelope)
         } ?: return notice
         val words = if (found.sticker) wordsFor(me.language, context.resources.configuration.locales[0]).chat.sentSticker else found.words

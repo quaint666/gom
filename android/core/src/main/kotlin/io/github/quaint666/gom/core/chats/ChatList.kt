@@ -71,7 +71,7 @@ class ChatList(private val me: String, private val store: ChatStore, private val
             rows = asked
             for ((chat, event) in since) take(chat, event)
             // A chat that is no longer the person's leaves the phone with its words.
-            val mine = asked.mapNotNull { it.text("id") }.toSet()
+            val mine = asked.flatMap { listOfNotNull(it.text("id")) + threadsOf(it) }.toSet()
             for (chat in store.cursors().keys - mine) store.forget(chat)
             keep()
             tell(State(ended = state.ended))
@@ -142,7 +142,8 @@ class ChatList(private val me: String, private val store: ChatStore, private val
     /** The person read [chat] up to [seq] on another device. False when only the server knows what is left unread. */
     @Synchronized
     private fun read(chat: String, seq: Long): Boolean {
-        val row = rows?.firstOrNull { it.text("id") == chat } ?: return true
+        // Read in a thread: only the server knows what that leaves unread of its group's.
+        val row = rows?.firstOrNull { it.text("id") == chat } ?: return rows.orEmpty().none { chat in threadsOf(it) }
         if (seq <= (row.number("lastReadSeq") ?: 0)) return true
         if (seq < (row.number("lastSeq") ?: 0)) return false
         row.put("lastReadSeq", seq).put("unread", 0).put("mentioned", false).put("markedUnread", false)
@@ -150,6 +151,8 @@ class ChatList(private val me: String, private val store: ChatStore, private val
         tell(state)
         return true
     }
+
+    private fun threadsOf(row: JSONObject) = row.optJSONArray("threads")?.items()?.filterIsInstance<String>().orEmpty()
 
     /**
      * Lays one event over the list. True when the list alone cannot say what it means: the chat is not in it, or a number was

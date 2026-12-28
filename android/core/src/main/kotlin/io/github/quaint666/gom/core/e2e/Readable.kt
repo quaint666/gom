@@ -33,11 +33,15 @@ class ReadableWords(private val kept: Kept, private val encryption: () -> Boolea
     private val ask: (String) -> Answer) {
 
     /** [id] has been seen to hold an encrypted message, or the server refused readable words there. */
-    fun sealed(id: String) = kept.keepSealed(id)
+    fun sealed(id: String) = kept.keepSealed(home(id))
+
+    /** A thread takes what its group takes. */
+    private fun home(id: String) = chat(id)?.home ?: id
 
     fun judge(id: String): Readable {
         if (kept.isSealed(id)) return Readable.NO
         val row = chat(id) ?: return Readable.UNKNOWN
+        if (kept.isSealed(row.home)) return Readable.NO
         if (row.announcements) return Readable.YES
         if (row.lastMessage?.sealed == true) {
             sealed(id)
@@ -46,7 +50,7 @@ class ReadableWords(private val kept: Kept, private val encryption: () -> Boolea
         return when (encryption()) {
             null -> Readable.UNKNOWN
             false -> Readable.YES
-            true -> if (row.group) group(id) else Readable.NO
+            true -> if (row.group) group(row.home) else Readable.NO
         }
     }
 

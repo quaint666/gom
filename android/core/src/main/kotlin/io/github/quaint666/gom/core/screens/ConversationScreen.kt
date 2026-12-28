@@ -77,6 +77,7 @@ import io.github.quaint666.gom.core.thread.MessageActions
 import io.github.quaint666.gom.core.thread.Passed
 import io.github.quaint666.gom.core.thread.Passing
 import io.github.quaint666.gom.core.thread.Quote
+import io.github.quaint666.gom.core.chats.GroupThread
 import io.github.quaint666.gom.core.thread.Reporting
 import io.github.quaint666.gom.core.thread.SendState
 import io.github.quaint666.gom.core.thread.ThreadMessage
@@ -131,7 +132,9 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     /** Passing a message on to other conversations (MSG-49). */
     forwards: Forwards? = null,
     /** Says that this person is typing here (MSG-22). */
-    typing: () -> Unit = {}, send: (String, Quote?, List<String>) -> Unit) {
+    typing: () -> Unit = {},
+    /** The groups' threads, and what a group's screen or a thread's can do with them. */
+    threads: ThreadsHere = ThreadsHere(), send: (String, Quote?, List<String>) -> Unit) {
     val words = LocalWords.current
     val scope = rememberCoroutineScope()
     var reached by rememberSaveable(chat.id) { mutableStateOf<Long?>(null) }
@@ -287,8 +290,10 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
             open.loadPins()
             if (chat.group) open.loadMembers()
             // For the chat's information, so that its rows are there when it opens.
-            safetyPart.load()
-            memberSafety.load()
+            if (chat.thread == null) {
+                safetyPart.load()
+                memberSafety.load()
+            }
         }
     }
     LaunchedEffect(state.messages) { if (state.messages != null) reached = open.thread.from }
@@ -309,7 +314,9 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     // Null until the phone's keys have been read: until then nothing is refused, so that no refusal flashes past.
     var holds by remember(chat.id) { mutableStateOf<Boolean?>(null) }
     var safety by remember(chat.id) { mutableStateOf<Safety?>(null) }
-    val group = remember(chat.id) { GroupChat(gom, me.id, chat.id) }
+    val group = remember(chat.id) { GroupChat(gom, me.id, chat.home) }
+    // A closed thread is read, and takes nothing more (THR-6).
+    val shut = chat.thread?.closed == true
     val sealable = secret && if (chat.group) group.holds else holds == true && chat.kind == "direct" && chat.peerId != null
     val asking = secret && gom.e2e != null && if (chat.group) !group.looked else holds == null
     // One sent sealed is changed only where this app seals, and one sent readable only where the chat takes readable words.
@@ -376,7 +383,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
             // A press on the messages or the name puts the panel away (MED-24).
             Box(Modifier.closing(panel)) {
                 Header(chat, gom, back, info, person, call = { gom.calls.call(chat) }.takeIf { gom.calls.offers(chat) },
-                    video = { gom.calls.call(chat, video = true) }.takeIf { gom.calls.offers(chat) })
+                    video = { gom.calls.call(chat, video = true) }.takeIf { gom.calls.offers(chat) }, threads = threads)
             }
             if (offline) Offline(words.chat.offline, reconnect)
             PinBar(open.pins, me.id, now) { open.sought = it }
@@ -395,11 +402,13 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
                         tick = tickOf(open, chat, me.id), retry = retry, discard = discard,
                         why = { words.saySettings(Failure(it), limits) }, asks = asks, files = files, stickers = gom.stickers,
                         pack = { panel.close(); pack = it },
-                        callBack = { video: Boolean -> gom.calls.call(chat, video) }.takeIf { gom.calls.offers(chat) })
+                        callBack = { video: Boolean -> gom.calls.call(chat, video) }.takeIf { gom.calls.offers(chat) },
+                        threads = { id -> if (chat.thread == null) threads.all.filter { it.rootMessageId == id } else emptyList() },
+                        openThread = threads.open)
                     val pending = open.pending
                     val rows = remember(messages, pending, words, now / 60_000, group.lines, state.hasOlder) {
                         threadRows(messages, pending, if (chat.announcements) "" else me.id, lastRead, unread, now, context.zone, words,
-                            keyLines(group.lines, messages, whole = !state.hasOlder, words))
+                            keyLines(if (chat.thread == null) group.lines else emptyList(), messages, whole = !state.hasOlder, words))
                     }
                     Messages(rows, context, chat, state.hasOlder, state.loadingOlder, fetched = state.fetched && !open.words.waiting,
                         sought = open.sought, found = { open.sought = null },
@@ -426,12 +435,12 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
                     }
                 }, restart = {
                     scope.launch(Dispatchers.IO) {
-                        gom.e2e?.restart(me.id, chat.id)
+                        gom.e2e?.restart(me.id, chat.home)
                         catchUp()
                     }
                 })
             }
-            val writable = !((secret && !sealable && !asking) || (chat.announcements && !me.owner) ||
+            val writable = !(shut || (secret && !sealable && !asking) || (chat.announcements && !me.owner) ||
                 (chat.kind == "direct" && chat.peerId == null) || state.gone)
             val waiting = safety?.waiting?.takeIf { sealable }
             if (waiting != null) {
@@ -452,6 +461,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
                 }
             }
             when {
+                shut -> NoComposer(words.threads.closedNote)
                 // An encrypted chat this app cannot seal for takes nothing from here (E2E-38).
                 secret && !sealable && !asking -> NoComposer(words.say(Failure("chat_encrypted")))
                 chat.announcements && !me.owner -> NoComposer(words.chat.ownerOnlyPost)
@@ -476,7 +486,8 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
 
     fun message(id: String?) = drawn?.firstOrNull { it.id == id && !it.deleted }
     message(menu)?.let { message ->
-        val may = May(answer = !chat.announcements, edit = editable(message),
+        val may = May(answer = !chat.announcements && !shut, edit = !shut && editable(message),
+            thread = chat.group && chat.thread == null && message.state == null && message.notice == null,
             remove = message.senderId != me.id && chat.group && (chat.role == "leader" || (me.owner && me.twoStep)),
             // A message with one picture or file offers to save it (MED-3).
             save = message.state == null &&
@@ -491,6 +502,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
             when (choice) {
                 is Choose.React -> react(message.id, choice.emoji)
                 Choose.Reply -> writing.answer(message, limits.number("quoteChars"))
+                Choose.Thread -> threads.start(message.id)
                 Choose.Edit -> writing.edit(message)
                 Choose.Copy -> {
                     device.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Gom", message.body))
@@ -637,7 +649,7 @@ private fun tickOf(open: OpenThread, chat: Conversation, me: String): (ThreadMes
 
 @Composable
 private fun Header(chat: Conversation, gom: Gom, back: () -> Unit, info: () -> Unit, person: (String) -> Unit, call: (() -> Unit)?,
-    video: (() -> Unit)?) {
+    video: (() -> Unit)?, threads: ThreadsHere) {
     val words = LocalWords.current
     val look = LocalLook.current
     Row(Modifier.topBar().padding(4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -648,7 +660,10 @@ private fun Header(chat: Conversation, gom: Gom, back: () -> Unit, info: () -> U
         val name = titleOf(chat)
         // In a one-to-one chat the name and picture open the other person's card (CON-10); else the chat's information (GRP-19).
         val peer = chat.peerId.takeIf { chat.kind == "direct" }
-        Row(Modifier.weight(1f).heightIn(min = 48.dp)
+        if (chat.thread != null) Column(Modifier.weight(1f).padding(start = 4.dp)) {
+            BasicText(name, Modifier.semantics { heading() }, style = barTitle(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(threads.groupName, style = style(look.pair.muted, 13), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        } else Row(Modifier.weight(1f).heightIn(min = 48.dp)
             .clickable(role = Role.Button, onClickLabel = words.chat.info.takeIf { peer == null }) { if (peer == null) info() else person(peer) },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Avatar(chat, gom.pictures, 44.dp)
@@ -672,12 +687,35 @@ private fun Header(chat: Conversation, gom: Gom, back: () -> Unit, info: () -> U
                 contentAlignment = Alignment.Center,
             ) { Icon(look.colour(look.pair.text), *VIDEO) }
         }
-        Box(
-            Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = info).semantics { contentDescription = words.chat.info },
-            contentAlignment = Alignment.Center,
-        ) { Icon(look.colour(look.pair.text), *INFO) }
+        threads.close?.let { close ->
+            val shut = chat.thread?.closed == true
+            HeaderButton(if (shut) words.threads.reopen else words.threads.close, if (shut) ICON_UNLOCK else ICON_LOCK) { close(!shut) }
+        }
+        if (chat.group && chat.thread == null || chat.thread != null) {
+            val unread = threads.all.sumOf { it.unread }
+            Box {
+                HeaderButton(words.threads.title, ICON_THREADS, act = threads.list)
+                if (unread > 0) BasicText(if (unread > 99) "99+" else unread.toString(),
+                    Modifier.align(Alignment.TopEnd).clip(CircleShape).background(look.colour(look.pair.badge))
+                        .semantics { contentDescription = words.chat.unreadCount(unread) }.padding(horizontal = 6.dp),
+                    style = style(Colours.onBtn, 13, FontWeight.SemiBold, TextAlign.Center))
+            }
+        }
+        // A thread has no information of its own: its group's is the group's.
+        if (chat.thread == null) HeaderButton(words.chat.info, INFO, act = info)
     }
 }
+
+@Composable
+private fun HeaderButton(label: String, icon: Array<out String>, act: () -> Unit) {
+    val look = LocalLook.current
+    Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = act).semantics { contentDescription = label },
+        contentAlignment = Alignment.Center) { Icon(look.colour(look.pair.text), *icon) }
+}
+
+/** A group's screen's threads, or a thread's: [close] is there for who may close it or open it again (THR-6). */
+class ThreadsHere(val all: List<GroupThread> = emptyList(), val groupName: String = "", val open: (String) -> Unit = {},
+    val list: () -> Unit = {}, val start: (rootMessage: String) -> Unit = {}, val close: ((closed: Boolean) -> Unit)? = null)
 
 /** How long a message gone to stays outlined (`chat/search.tsx`). */
 private const val FOUND_MS = 2500L

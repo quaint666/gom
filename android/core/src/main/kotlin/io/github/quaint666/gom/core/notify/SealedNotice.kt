@@ -7,7 +7,6 @@ import io.github.quaint666.gom.core.e2e.Opened
 import io.github.quaint666.gom.core.items
 import io.github.quaint666.gom.core.text
 import io.github.quaint666.gom.core.thread.ThreadMessage
-import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
@@ -24,13 +23,13 @@ data class SealedNotice(val words: String, val sticker: Boolean, val direct: Boo
  * [chars] characters of the words are given (0: all). Blocks.
  */
 fun sealedNotice(level: String, chat: String, message: String, seq: Long, chars: Int, list: Answer, ask: (String) -> Answer,
-    open: (ThreadMessage, Envelope64) -> Opened?): SealedNotice? {
+    /** Told when [chat] is a thread, before it is opened: the list kept on the phone may not name it yet. */
+    adopt: (thread: String, group: String) -> Unit = { _, _ -> }, open: (ThreadMessage, Envelope64) -> Opened?): SealedNotice? {
     if (!mayReply(level, chat, list)) return null
-    val direct = try {
-        JSONArray(list.body).items().filterIsInstance<JSONObject>().any { it.text("id") == chat && it.text("kind") == "direct" }
-    } catch (_: JSONException) {
-        false
-    }
+    val row = rowOf(chat, list) ?: return null
+    val group = row.text("id")?.takeIf { it != chat }
+    group?.let { adopt(chat, it) }
+    val direct = group == null && row.text("kind") == "direct"
     val path = "/api/conversations/${chat.filter { it.isLetterOrDigit() || it == '-' }}/messages?before=${seq + 1}&limit=1"
     val answer = ask(path)
     if (!answer.ok) return null

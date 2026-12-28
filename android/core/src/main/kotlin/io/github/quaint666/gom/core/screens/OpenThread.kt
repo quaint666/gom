@@ -21,6 +21,8 @@ import org.json.JSONObject
 
 /** The conversation on screen: its thread, how far the others have it, and a group's members. Blocks: never on the main thread. */
 class OpenThread(private val gom: Gom, val chat: String, me: String, was: Reads = Reads(),
+    /** A thread's group, else the chat itself: its members are there. */
+    private val home: String = chat,
     /** What of this chat did not open before. */
     shut: MutableSet<Locked> = mutableSetOf()) {
     val thread = ChatThread(chat, gom.chats) { gom.http.get(it) }
@@ -69,7 +71,7 @@ class OpenThread(private val gom: Gom, val chat: String, me: String, was: Reads 
     }
 
     fun loadMembers() {
-        GroupsApi(gom.http).members(chat)?.let { members = it }
+        GroupsApi(gom.http).members(home)?.let { members = it }
     }
 
     /** Takes off the typing line whoever was not heard of again by [now]. */
