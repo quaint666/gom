@@ -271,7 +271,7 @@ describe('settings: profile and appearance', () => {
     await flush();
     expect(['system', 'light', 'dark'].map((v) => radio(v).checked)).toEqual([true, false, false]);
     expect(root.querySelector('[data-scheme] .seg')).not.toBeNull();   // the three in one sliding-free choice, not a list of rows
-    expect([...root.querySelectorAll('[data-scheme] .seg-opt')].map((l) => text(l))).toEqual(['Theo hệ thống', 'Sáng', 'Tối']);
+    expect([...root.querySelectorAll('[data-scheme] .seg-opt')].map((l) => text(l))).toEqual(['Hệ thống', 'Sáng', 'Tối']);
   });
 
   it('SET-5: applies and remembers a choice at once, and going back to the system forgets it', async () => {

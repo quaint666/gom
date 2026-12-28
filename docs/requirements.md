@@ -271,7 +271,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - UX-20  [on: android] With the keyboard up, a press on the messages or on an empty part of a screen MUST close it; a drag MUST NOT. (H 2026-12-27)
 - UX-21  [on: android] What the app already has MUST be on a screen when it opens; an answer from the server MUST only update it in place. (H 2026-12-27)
 - UX-22  [on: android] While the phone reads what it already has, a screen MUST NOT show a loading page, a failure, part of a chat, or a box to write in, that is gone or changed a moment later. (H 2026-12-27)
-- UX-23  [on: web] Choosing Chats, Contacts or Settings MUST NOT fade on a phone, and on a computer MUST fade for all three. (H 2026-12-27)
+- UX-23  [on: web] Choosing Chats, Contacts or Settings MUST NOT fade, on a phone or a computer: the place chosen is there at once. (H 2026-12-28)
 
 ## NOT — Notifications
 
