@@ -77,8 +77,12 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
         if (job.ReadOn is { } apps) { await TellReadAsync(db, sends, job, apps, ct); return; }
         if (job.MissedCall) { await TellMissedAsync(db, sends, job, now, ct); return; }
         if (job.Friend != FriendEvent.None) { await TellFriendAsync(db, sends, job, now, ct); return; }
-        var chat = await db.Conversations.AsNoTracking().Where(c => c.Id == job.ConversationId).Select(c => new { c.Kind, c.Title }).SingleOrDefaultAsync(ct);
-        if (chat is null) return;
+        var found = await db.Conversations.AsNoTracking().Where(c => c.Id == job.ConversationId)
+            .Select(c => new { c.Kind, c.Title, c.ParentId, Group = db.Conversations.Where(g => g.Id == c.ParentId).Select(g => g.Title).FirstOrDefault() })
+            .SingleOrDefaultAsync(ct);
+        if (found is null) return;
+        // A thread is told of as its group is, under both names.
+        var chat = found.ParentId is null ? new { found.Kind, found.Title } : new { Kind = ConversationKind.Group, Title = (string?)ThreadTitle(found.Title, found.Group) };
 
         // Someone with Gom open may be reading it there right now: theirs waits, and is dropped if they did (NOT-18). Not a recall
         // or a mention added later, which stay up after the chat is read.
@@ -94,13 +98,18 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
         // Nobody is told of anything by someone they blocked. A member who muted the conversation is still told of a message that names them.
         var named = job.Mentioned?.ToArray() ?? [];
         var onlyNamed = job.OnlyMentioned;
+        // A thread tells those who wrote in it and those it names; its group's mute covers it (THR-6).
+        var parent = found.ParentId;
+        var everyoneNamed = job.MentionsAll;
         var told =
             from m in db.Members
             where m.ConversationId == job.ConversationId && m.UserId != job.SenderId && m.JoinedSeq < job.Seq
                 && !waiting.Contains(m.UserId) && (held == null || (held.Contains(m.UserId) && m.LastReadSeq < job.Seq))
                 && (!onlyNamed || named.Contains(m.UserId))
                 && !db.Blocks.Any(b => b.BlockerId == m.UserId && b.BlockedId == job.SenderId)
-                && ((!m.Muted && (m.MutedUntil == null || m.MutedUntil <= now)) || named.Contains(m.UserId))
+                && (parent == null || everyoneNamed || named.Contains(m.UserId) || db.Messages.Any(x => x.ConversationId == job.ConversationId && x.SenderId == m.UserId))
+                && (named.Contains(m.UserId) || db.Members.Any(o => o.ConversationId == (parent ?? m.ConversationId) && o.UserId == m.UserId
+                    && !o.Muted && (o.MutedUntil == null || o.MutedUntil <= now)))
             join u in db.Users.Unlocked() on m.UserId equals u.Id
             join s in db.Sessions on m.UserId equals s.UserId
             where s.RevokedAt == null && s.ExpiresAt > now
@@ -364,6 +373,9 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
     /// What a notification says: the conversation, who wrote (in a group), and what kind of message it is; with <paramref name="words"/>
     /// (a device that chose to see them), the message's own words when it has some.
     /// </summary>
+    /// <summary>What a thread's notification is headed: its name, then its group's.</summary>
+    internal static string ThreadTitle(string? thread, string? group) => $"{thread} · {group}";
+
     public static (string Title, string Body) Words(PushJob job, ConversationKind kind, string? groupTitle, ServerText say, bool words = false, Mention mention = Mention.None)
     {
         var what = What(job, say, words);

@@ -29,8 +29,8 @@ public class Block
     public DateTimeOffset CreatedAt { get; set; }
 }
 
-/// <summary>One-to-one, a group, or the announcement channel (one in all: the owner writes, everyone reads; see <see cref="Chat.Announcements"/>). Stored in lower case, at most 10 characters.</summary>
-public enum ConversationKind { Direct, Group, Announce }
+/// <summary>One-to-one, a group, a thread beside a group (<see cref="Social.Threads"/>), or the announcement channel (one in all: the owner writes, everyone reads; see <see cref="Chat.Announcements"/>). Stored in lower case, at most 10 characters.</summary>
+public enum ConversationKind { Direct, Group, Announce, Thread }
 
 public class Conversation
 {
@@ -67,6 +67,12 @@ public class Conversation
     /// (also after a restart). Null: an open conversation.
     /// </summary>
     public DateTimeOffset? ClosedAt { get; set; }
+    /// <summary>A thread's group; null for every other kind.</summary>
+    public Guid? ParentId { get; set; }
+    /// <summary>The message of the group a thread was started from, or null. No key to it: the message may go and the thread stays.</summary>
+    public Guid? RootMessageId { get; set; }
+    /// <summary>A thread somebody closed: it is read-only until reopened. Not <see cref="ClosedAt"/>, which ends a conversation.</summary>
+    public DateTimeOffset? ThreadClosedAt { get; set; }
 }
 
 /// <summary>What a member may do in a group. A one-to-one chat has only plain members.</summary>

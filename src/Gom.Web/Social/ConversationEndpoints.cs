@@ -53,6 +53,7 @@ public static class ConversationEndpoints
     {
         if (request.On is not { } on) return InvalidSwitch();
         var me = GomClaims.User(http.User);
+        if (await Threads.Refusal(db, id, ct) is { } thread) return thread;
         var row = await db.Members.Where(m => m.ConversationId == id && m.UserId == me).Select(m => new { m.PinnedAt }).SingleOrDefaultAsync(ct);
         if (row is null) return Results.NotFound();
         if (on == (row.PinnedAt is not null)) return Results.NoContent();
@@ -103,6 +104,7 @@ public static class ConversationEndpoints
     {
         if (request.On is not { } on) return InvalidSwitch();
         var me = GomClaims.User(http.User);
+        if (await Threads.Refusal(db, id, ct) is { } thread) return thread;
         var changed = await db.Members.Where(m => m.ConversationId == id && m.UserId == me).ExecuteUpdateAsync(s => s.SetProperty(m => m.MarkedUnread, on), ct);
         if (changed == 0) return Results.NotFound();
         live.ConversationsChanged([me]);
@@ -114,6 +116,7 @@ public static class ConversationEndpoints
     {
         if (request.On is not { } on) return InvalidSwitch();
         var me = GomClaims.User(http.User);
+        if (await Threads.Refusal(db, id, ct) is { } thread) return thread;
         if (await db.Members.Where(m => m.ConversationId == id && m.UserId == me).ExecuteUpdateAsync(s => s.SetProperty(m => m.WordsHidden, on), ct) == 0) return Results.NotFound();
         live.ConversationsChanged([me]);
         return Results.NoContent();
@@ -125,6 +128,7 @@ public static class ConversationEndpoints
         if (request.Palette is { } p && !Appearance.Palettes.Contains(p)) return Results.BadRequest(new { error = "invalid_palette" });
         if (request.Pattern is { } q && !Appearance.Patterns.Contains(q)) return Results.BadRequest(new { error = "invalid_pattern" });
         var me = GomClaims.User(http.User);
+        if (await Threads.Refusal(db, id, ct) is { } thread) return thread;
         var changed = await db.Members.Where(m => m.ConversationId == id && m.UserId == me)
             .ExecuteUpdateAsync(s => s.SetProperty(m => m.OwnPalette, request.Palette).SetProperty(m => m.OwnPattern, request.Pattern), ct);
         if (changed == 0) return Results.NotFound();
@@ -136,6 +140,7 @@ public static class ConversationEndpoints
     {
         if (request.On is not { } on) return InvalidSwitch();
         var me = GomClaims.User(http.User);
+        if (await Threads.Refusal(db, id, ct) is { } thread) return thread;
         if (await Announcing(db, id, ct)) return NotAllowed();
         var newest = await db.Conversations.Where(c => c.Id == id).Select(c => (long?)c.LastSeq).SingleOrDefaultAsync(ct);
         long? hidden = on ? newest : null;
@@ -152,6 +157,7 @@ public static class ConversationEndpoints
     private static async Task<IResult> Clear(Guid id, HttpContext http, GomDbContext db, Chat.Live.LiveDelivery live, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
+        if (await Threads.Refusal(db, id, ct) is { } thread) return thread;
         if (await Announcing(db, id, ct)) return NotAllowed();
         var newest = await db.Conversations.Where(c => c.Id == id).Select(c => (long?)c.LastSeq).SingleOrDefaultAsync(ct);
         if (newest is not { } upTo) return Results.NotFound();
@@ -220,6 +226,7 @@ public static class ConversationEndpoints
     private static async Task<IResult> SetMute(Guid id, MuteRequest request, HttpContext http, GomDbContext db, TimeProvider clock, Chat.Live.LiveDelivery live, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
+        if (await Threads.Refusal(db, id, ct) is { } thread) return thread;
         if (request.Muted is not { } muted) return InvalidMute();
         var now = clock.GetUtcNow();
         if (request.Until is { } until && (!muted || until <= now || until > now + LongestMute)) return InvalidMute();
@@ -251,6 +258,7 @@ public static class ConversationEndpoints
         var me = GomClaims.User(http.User);
         var access = await Access.Of(db, id, me, ct);
         if (access is null) return Results.NotFound();
+        if (access.Kind == ConversationKind.Thread) return ApiErrors.Error(StatusCodes.Status400BadRequest, "not_on_a_thread");
         if (access.Kind == ConversationKind.Announce) return Results.Json(new { error = "not_allowed" }, statusCode: StatusCodes.Status403Forbidden);   // the same for everyone
         if (access.Kind == ConversationKind.Direct && !await Friendships.StillFriends(db, id, me, ct))
             return Results.Json(new { error = "not_friends" }, statusCode: StatusCodes.Status403Forbidden);
@@ -277,6 +285,7 @@ public static class ConversationEndpoints
             from m in db.Members
             where m.UserId == me
             join c in db.Conversations on m.ConversationId equals c.Id
+            where c.Kind != ConversationKind.Thread   // a group's threads are listed inside it (ThreadEndpoints)
             orderby (c.LastMessageAt ?? c.CreatedAt) descending
             select new
             {
@@ -312,6 +321,20 @@ public static class ConversationEndpoints
         // query above, EF numbers every call on the server for it.
         var calls = await Chat.Notices.CallsOf(db, rows.Where(r => r.Last is not null).Select(r => r.Last!.Id).ToList(), ct);
 
+        // Unread messages of the threads this person wrote in or is named in, by group (THR-12).
+        var followed = await (
+            from m in db.Members
+            where m.UserId == me
+            join c in db.Conversations on m.ConversationId equals c.Id
+            where c.ParentId != null && db.Messages.Any(x => x.ConversationId == c.Id && x.Seq > m.JoinedSeq && (x.SenderId == me || x.MentionsAll || x.Mentions.Contains(me)))
+            select new
+            {
+                Group = c.ParentId!.Value,
+                Unread = db.Messages.Where(x => x.ConversationId == c.Id && x.Seq > m.LastReadSeq && x.SenderId != me && x.DeletedAt == null && x.Notice == null
+                    && !db.Hides.Any(h => h.UserId == me && h.MessageId == x.Id)).OrderBy(x => x.Seq).Take(UnreadMost).Count(),
+            }).ToListAsync(ct);
+        var threadUnread = followed.GroupBy(f => f.Group).ToDictionary(g => g.Key, g => Math.Min(UnreadMost, g.Sum(f => f.Unread)));
+
         // The announcements first, then pinned ones, in the order this person arranged them. Hidden ones are listed too, marked, so a search can find them; the page leaves them out of view.
         var ordered = rows.OrderByDescending(r => r.Kind == ConversationKind.Announce).ThenByDescending(r => r.PinnedAt.HasValue).ThenBy(r => r.PinnedAt.HasValue ? r.PinOrder : 0).ToList();
         return Results.Ok(ordered.Select(r => new
@@ -326,6 +349,7 @@ public static class ConversationEndpoints
             lastReadSeq = r.LastReadSeq,
             deliveredSeq = r.DeliveredSeq,
             unread = r.Unread,
+            threadUnread = threadUnread.GetValueOrDefault(r.Id),
             // Someone wrote your name (or "@all") in what you have not read: the list marks it, and the thread jumps to the first one.
             mentioned = r.FirstMention is not null,
             firstMentionSeq = r.FirstMention?.Seq,

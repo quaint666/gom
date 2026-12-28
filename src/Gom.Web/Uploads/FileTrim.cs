@@ -73,7 +73,7 @@ public static class FileTrim
         var q = db.Attachments.Where(a => a.MessageId != null && a.RemovedAt == null && a.Size >= rule.MinBytes
             && db.Messages.Any(m => m.Id == a.MessageId && m.CreatedAt < rule.Before));
         if (rule.Kind is { } k) q = q.Where(a => a.Kind == k);
-        if (rule.Group is { } g) q = q.Where(a => a.ConversationId == g);
+        if (rule.Group is { } g) q = q.Where(a => db.Conversations.Any(c => c.Id == a.ConversationId && (c.Id == g || c.ParentId == g)));
         else if (rule.Where == "direct") q = q.Where(a => db.Conversations.Any(c => c.Id == a.ConversationId && c.Kind == ConversationKind.Direct));
         else if (!rule.Announcements) q = q.Where(a => !db.Conversations.Any(c => c.Id == a.ConversationId && c.Kind == ConversationKind.Announce));
         return q;

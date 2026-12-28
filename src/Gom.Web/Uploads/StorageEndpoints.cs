@@ -39,9 +39,9 @@ public static class StorageEndpoints
         var groups = await db.Conversations.Where(c => c.Kind == ConversationKind.Group && c.ClosedAt == null)
             .Select(c => new GroupDto(c.Id, c.Title,
                 db.Members.Count(m => m.ConversationId == c.Id),
-                said.Count(m => m.ConversationId == c.Id),
-                sent.Count(a => a.ConversationId == c.Id),
-                sent.Where(a => a.ConversationId == c.Id).Sum(a => (long?)a.Size) ?? 0))
+                said.Count(m => db.Conversations.Any(t => t.Id == m.ConversationId && (t.Id == c.Id || t.ParentId == c.Id))),
+                sent.Count(a => db.Conversations.Any(t => t.Id == a.ConversationId && (t.Id == c.Id || t.ParentId == c.Id))),
+                sent.Where(a => db.Conversations.Any(t => t.Id == a.ConversationId && (t.Id == c.Id || t.ParentId == c.Id))).Sum(a => (long?)a.Size) ?? 0))
             .ToListAsync(ct);
 
         var direct = db.Conversations.Where(c => c.Kind == ConversationKind.Direct).Select(c => c.Id);

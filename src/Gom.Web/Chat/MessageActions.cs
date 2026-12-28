@@ -60,7 +60,7 @@ public static class MessageActions
         var access = await Access.Of(db, id, me, ct);
         if (access is null) return Results.NotFound();
         var owner = http.User.HasClaim(GomClaims.IsOwner, "true") && http.User.HasClaim(c => c.Type == GomClaims.TwoStep);
-        if (access.Kind != ConversationKind.Group || (access.Role != GroupRole.Leader && !owner)) return Error(StatusCodes.Status403Forbidden, "not_allowed");
+        if (!access.InGroup || (access.Role != GroupRole.Leader && !owner)) return Error(StatusCodes.Status403Forbidden, "not_allowed");
         var found = await db.Messages.AsNoTracking().Where(m => m.Id == messageId && m.ConversationId == id && m.Seq > access.SeesAfter && m.Notice == null).SingleOrDefaultAsync(ct);
         if (found is null) return Results.NotFound();
         if (found.SenderId == me) return Error(StatusCodes.Status403Forbidden, "not_allowed");   // your own is taken back instead
@@ -169,6 +169,7 @@ public static class MessageActions
         var found = await db.Messages.AsNoTracking().Where(m => m.Id == messageId && m.ConversationId == id && m.Seq > access.SeesAfter && m.DeletedAt == null && m.Notice == null).SingleOrDefaultAsync(ct);
         if (found is null) return Results.NotFound();
         if (found.SenderId != me) return Error(StatusCodes.Status403Forbidden, "not_your_message");
+        if (access.ThreadClosed) return Error(StatusCodes.Status403Forbidden, "thread_closed");
         // New words in the announcements are a new post.
         if (Announcements.PostRefusal(access.Kind, http.User) is { } refusal) return Error(StatusCodes.Status403Forbidden, refusal);
         if (found.Sticker is not null) return Error(StatusCodes.Status400BadRequest, "not_editable");   // a sticker has no words to change
@@ -342,6 +343,7 @@ public static class MessageActions
     {
         var access = await Access.Of(db, id, me, ct);
         if (access is null) return (Results.NotFound(), null);
+        if (access.ThreadClosed) return (Error(StatusCodes.Status403Forbidden, "thread_closed"), null);
         var found = await db.Messages.AsNoTracking().Where(m => m.Id == messageId && m.ConversationId == id && m.Seq > access.SeesAfter && m.DeletedAt == null && m.Notice == null
             && !db.Hides.Any(h => h.UserId == me && h.MessageId == m.Id)).SingleOrDefaultAsync(ct);
         if (found is null) return (Results.NotFound(), null);

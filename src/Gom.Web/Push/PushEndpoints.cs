@@ -189,7 +189,9 @@ public static class PushEndpoints
         long? left = found.Message.ExpiresAt is { } due ? Math.Max(0, (long)Math.Ceiling((due - clock.GetUtcNow()).TotalSeconds)) : null;
         if (level == PushLevel.Nothing) return Results.Ok(new NoticeDto("Gom", PushSender.NamelessWords(say, mention), url, tag, Seq: found.Message.Seq, ExpiresIn: left, NoReply: noReply));
         var spoken = level == PushLevel.Words && !await db.Members.AnyAsync(x => x.ConversationId == chat && x.UserId == me && x.WordsHidden, ct);
-        var (title, body) = PushSender.Words(job, access.Kind, found.Title, say, words: spoken, mention);
+        var (title, body) = PushSender.Words(job, access.Parent is null ? access.Kind : ConversationKind.Group,
+            access.Parent is { } parent ? PushSender.ThreadTitle(found.Title, await db.Conversations.Where(c => c.Id == parent).Select(c => c.Title).SingleAsync(ct)) : found.Title,
+            say, words: spoken, mention);
         var recalled = found.Message.DeletedAt is not null;
         var gone = found.Message.RemovedBy is null ? say.Recalled : say.Removed;
         return Results.Ok(new NoticeDto(title, recalled ? gone : body, url, tag,
