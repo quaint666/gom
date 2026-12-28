@@ -32,6 +32,7 @@ import io.github.quaint666.gom.core.thread.MessageActions
 import io.github.quaint666.gom.core.thread.keyLines
 import io.github.quaint666.gom.core.thread.mentionedIds
 import io.github.quaint666.gom.core.thread.seen
+import io.github.quaint666.gom.core.groups.Member
 import io.github.quaint666.gom.shared.Colours
 import io.github.quaint666.gom.shared.Words
 import io.github.quaint666.gom.core.thread.Changes
@@ -788,11 +789,18 @@ private fun ToMention(modifier: Modifier, act: () -> Unit) {
 /** The "seen" line as it is to be drawn: the reader's picture in a chat of two, the first faces and how many in a group. */
 private fun seenMark(messages: List<ThreadMessage>, open: OpenThread, chat: Conversation, me: String, words: Words): SeenMark? {
     val seen = seen(messages, open.pending, open.reads, me) ?: return null
-    val readers = seen.readers.map { id ->
-        val member = open.members.firstOrNull { it.id == id }
-        if (id == chat.peerId) chat.peerName.orEmpty() to chat.avatar else (member?.name ?: "?") to member?.avatar
-    }
+    val readers = seenReaders(seen.readers, open.members, chat.peerId, chat.peerName, chat.avatar, chat.group) ?: return null
     return SeenMark(seen.message.id, if (chat.group) words.chat.seenBy(seen.readers.size) else words.chat.seen, readers)
+}
+
+/** The names and pictures of [ids]; null until a group's members are here, so that no face is drawn as unknown (UX-22). */
+internal fun seenReaders(ids: List<String>, members: List<Member>, peerId: String?, peerName: String?, peerAvatar: String?,
+    group: Boolean): List<Pair<String, String?>>? {
+    if (group && members.isEmpty()) return null
+    return ids.map { id ->
+        val member = members.firstOrNull { it.id == id }
+        if (id == peerId) peerName.orEmpty() to peerAvatar else (member?.name ?: "?") to member?.avatar
+    }
 }
 
 /** The way back to the newest, saying how many have arrived below (MSG-43). */

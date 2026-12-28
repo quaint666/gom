@@ -76,6 +76,12 @@ class AttachmentPictures(private val http: GomHttp,
 
     fun held(id: String, small: Boolean): Bitmap? = cache.get(key(id, small))
 
+    /** Whether what opens this file is held: it is fetched whole, never a piece at a time. */
+    fun isSealed(id: String): Boolean = sealed.containsKey(id)
+
+    /** A sealed video, checked and opened whole, in memory (E2E-74); null when it cannot be had or is no MP4 (E2E-5). */
+    fun sealedVideo(id: String): ByteArray? = sealed[id]?.let { opened(it, id, "") }?.takeIf { it.first == "video/mp4" }?.second
+
     /** Null when the picture cannot be had now. [small] is the version shown in the conversation. */
     fun load(id: String, small: Boolean): Bitmap? {
         held(id, small)?.let { return it }
@@ -131,6 +137,11 @@ class AttachmentPictures(private val http: GomHttp,
 
     private fun ask(id: String, rest: String, take: (String, InputStream) -> Boolean): Boolean {
         val file = sealed[id] ?: return server(id, rest, take)
+        val (type, plain) = opened(file, id, rest) ?: return false
+        return take(type, ByteArrayInputStream(plain))
+    }
+
+    private fun opened(file: FileRef, id: String, rest: String): Pair<String, ByteArray>? {
         // One with no small version is its own.
         val small = file.t.takeIf { rest == "/thumb" }
         val part = small ?: file.part
@@ -144,11 +155,11 @@ class AttachmentPictures(private val http: GomHttp,
         if (opened == null) {
             // What does not open is not kept: the next look asks again.
             kept?.run { drop(attached(id, part(wanted))) }
-            return false
+            return null
         }
         // A still picture is a picture, whatever it is the picture of.
-        val type = shownType(if (small != null) FileKind.Image else file.kind, opened) ?: return false
-        return take(type, ByteArrayInputStream(opened))
+        val type = shownType(if (small != null) FileKind.Image else file.kind, opened) ?: return null
+        return type to opened
     }
 
     private fun server(id: String, rest: String, take: (String, InputStream) -> Boolean): Boolean {

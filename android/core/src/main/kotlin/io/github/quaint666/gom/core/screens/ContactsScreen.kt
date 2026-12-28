@@ -110,12 +110,15 @@ private fun Lists(gom: Gom, contacts: ContactsHolder, chats: List<Conversation>,
         Row(Modifier.topBar().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             BasicText(said.title, Modifier.semantics { heading() }, style = barTitle())
         }
-        Row(Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { SearchBox(contacts.search, if (groupsTab) said.findGroups else said.findFriends) }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) {
+                SearchBox(contacts.search, if (groupsTab) said.findGroups else said.findFriends, inset = 0.dp, gap = 12.dp)
+            }
             Box(Modifier.size(44.dp).clip(CircleShape).background(look.colour(look.pair.hover)).clickable(role = Role.Button) { menu(OpenMenu.Plus) }
                 .semantics { contentDescription = said.plus }, contentAlignment = Alignment.Center) { Icon(look.colour(look.pair.text), PLUS) }
         }
-        Box(Modifier.padding(horizontal = 12.dp)) {
+        Box(Modifier.padding(horizontal = 18.dp)) {
             // Choosing another tab drops the question of leaving (CON-6).
             Segments(listOf(false to said.friendsTab, true to said.groupsTab), groupsTab) {
                 contacts.groups = it
@@ -134,7 +137,7 @@ private fun Lists(gom: Gom, contacts: ContactsHolder, chats: List<Conversation>,
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = if (groupsTab) contacts.groupRows else contacts.friendRows) {
                 val incoming = lists?.incoming.orEmpty()
                 if (!groupsTab && incoming.isNotEmpty()) item(key = "requests") {
-                    Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    Box(Modifier.padding(horizontal = 18.dp, vertical = 8.dp)) {
                         SettingsRow(said.requestCount(incoming.size)) { contacts.open(ContactsPages.REQUESTS) }
                     }
                 }
@@ -207,7 +210,7 @@ private fun Lists(gom: Gom, contacts: ContactsHolder, chats: List<Conversation>,
 
 @Composable
 private fun SectionHeading(text: String) = BasicText(
-    text, Modifier.fillMaxWidth().padding(start = 14.dp, top = 12.dp, bottom = 4.dp).semantics { heading() },
+    text, Modifier.fillMaxWidth().padding(start = 20.dp, top = 12.dp, bottom = 4.dp).semantics { heading() },
     style = style(LocalLook.current.pair.muted, 14, FontWeight.SemiBold),
 )
 
@@ -222,7 +225,7 @@ private fun ContactRow(name: String, under: String, avatar: String?, gom: Gom, o
     val options = words.friends.optionsFor(name)
     val card = RoundedCornerShape(16.dp)
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).clip(card).background(look.colour(look.pair.surface))
+        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp).clip(card).background(look.colour(look.pair.surface))
             .border(1.dp, look.colour(look.pair.border), card)
             .combinedClickable(role = Role.Button, onLongClickLabel = options, onLongClick = menu, onClick = open)
             .heightIn(min = 64.dp).padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
@@ -270,7 +273,7 @@ private fun Answered(name: String, under: String?, act: String, run: () -> Unit)
 private fun LeaveAsk(group: Conversation, close: () -> Unit, leave: () -> Unit) {
     val words = LocalWords.current
     val look = LocalLook.current
-    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).clip(RoundedCornerShape(12.dp)).background(look.colour(look.pair.surface))
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).clip(RoundedCornerShape(12.dp)).background(look.colour(look.pair.surface))
         .padding(12.dp)) {
         if (group.role == "leader" && group.memberCount > 1) {
             Hint(words.chat.leaderMustHandOver)

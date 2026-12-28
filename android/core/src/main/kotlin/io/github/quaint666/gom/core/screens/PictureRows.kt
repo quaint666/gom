@@ -58,7 +58,7 @@ private val GAP = 4.dp
 private const val SHOWN = 4
 
 /** Whether this one is drawn as a picture, a video by its still one: the others are said in words. */
-internal fun Attached.drawn(): Boolean = (kind == "image" || (kind == "video" && sealed == null)) && !removed && !shut && id != null
+internal fun Attached.drawn(): Boolean = (kind == "image" || kind == "video") && !removed && !shut && id != null
 
 /** How long a video plays, as a player says it; nothing when it is not known. */
 internal fun playLength(ms: Long?): String = if (ms == null || ms <= 0) "" else timeOf(((ms + 500) / 1000).toInt())
@@ -105,8 +105,9 @@ private fun Tile(picture: Attached, number: Int, of: Int, pictures: AttachmentPi
     val words = LocalWords.current
     val look = LocalLook.current
     val id = picture.id ?: return
-    val bitmap = loaded(pictures, id, small = true)
     val video = picture.kind == "video"
+    // A sealed video its sender made no still of has none: asking would fetch the whole film.
+    val bitmap = if (video && picture.sealed != null && picture.sealed.t == null) null else loaded(pictures, id, small = true)
     val length = playLength(picture.durationMs)
     val said = if (video) words.chat.videoLabel(picture.name.orEmpty(), length) else words.chat.viewPicture(number, of)
     Box(modifier.clip(RoundedCornerShape(10.dp)).background(look.colour(look.pair.tint))

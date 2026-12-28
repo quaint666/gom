@@ -2,6 +2,7 @@ package io.github.quaint666.gom.core
 
 import android.content.Context
 import android.os.Build
+import android.os.SystemClock
 import io.github.quaint666.gom.Shares
 import io.github.quaint666.gom.core.calls.NoCalls
 import io.github.quaint666.gom.core.calls.PhoneCalls
@@ -63,10 +64,13 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
         (chats as? LocalCopies)?.left = media::keepOnly
     }
 
+    /** The server's word on this device's keys, from the screen that asks first to the chats that ask next (PLT-57). */
+    val keyAnswer = HandOver(SystemClock::elapsedRealtime)
+
     /** The encrypted chats; null where this phone keeps no keys. */
     var e2e: E2e? = keys?.let {
         E2e(it, send = { method, path, json -> http.send(method, path, json) },
-            refreshDays = { client.kept()?.limits?.get("keyRefreshDays") as? Long }, words = chats as? WordStore)
+            refreshDays = { client.kept()?.limits?.get("keyRefreshDays") as? Long }, words = chats as? WordStore, handed = keyAnswer::take)
     }
     /** What the recovery-key screens hold while the app runs, and never on the disk (E2E-114). */
     val keyScreens = KeyScreens()

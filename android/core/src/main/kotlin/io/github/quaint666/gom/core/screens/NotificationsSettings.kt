@@ -5,10 +5,15 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -19,7 +24,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.quaint666.gom.core.Gom
@@ -29,6 +39,7 @@ import io.github.quaint666.gom.core.notify.PushServer
 import io.github.quaint666.gom.core.notify.PushSetting
 import io.github.quaint666.gom.core.notify.PushStep
 import io.github.quaint666.gom.core.say
+import io.github.quaint666.gom.shared.Colours
 import io.github.quaint666.gom.shared.Words
 import java.util.WeakHashMap
 import kotlinx.coroutines.Dispatchers
@@ -234,14 +245,14 @@ internal fun NotificationsPart(gom: Gom, back: () -> Unit) {
                 Hint(words.app.phoneBlocked)
                 Button(words.app.phoneSettings, secondary = true, act = gom.notices::openSettings)
             }
-            is PushCard.Switch -> {
+            is PushCard.Switch -> Card {
                 Toggle(words.settings.pushOn, card.on, set = ::turn)
                 if (card.blocked || (card.on && card.channelOff)) {
                     Hint(if (card.blocked) words.app.phoneBlocked else words.app.phoneChannelOff)
                     Button(words.app.phoneSettings, secondary = true, act = gom.notices::openSettings)
                 }
                 if (card.on) {
-                    SectionTitle(words.settings.pushShows)
+                    BasicText(words.settings.pushShows, style = style(LocalLook.current.pair.text, 14, FontWeight.SemiBold))
                     Segments(listOf("words" to words.settings.pushLevelWords, "name" to words.settings.pushLevelName,
                         "nothing" to words.settings.pushLevelNothing), card.level, ::choose)
                     val preview = when (card.level) {
@@ -250,11 +261,30 @@ internal fun NotificationsPart(gom: Gom, back: () -> Unit) {
                         else -> words.settings.pushPreview.words
                     }
                     Hint(words.settings.pushPreviewLead)
-                    Note(preview[0], preview[1])
+                    PushPreview(preview[0], preview[1])
                     if (card.level == "words") Hint(words.settings.pushWordsNote)
                 }
             }
         }
         status?.let { Hint(it) }
+    }
+}
+
+/** A notification as it would be seen, with Gom's mark (`.push-preview`). */
+@Composable
+private fun PushPreview(title: String, words: String) {
+    val look = LocalLook.current
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        Modifier.fillMaxWidth().clip(shape).background(look.colour(look.pair.hover)).border(1.dp, look.colour(look.pair.border), shape)
+            .padding(horizontal = 12.dp, vertical = 10.dp).semantics(mergeDescendants = true) {},
+        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(36.dp).clip(RoundedCornerShape(8.dp)).background(look.colour(look.pair.btn)).clearAndSetSemantics {},
+            contentAlignment = Alignment.Center) { BasicText("G", style = style(Colours.onBtn, 16, FontWeight.Bold)) }
+        Column(Modifier.weight(1f)) {
+            BasicText(title, style = style(look.pair.text, 15, FontWeight.SemiBold))
+            BasicText(words, style = style(look.pair.muted, 14))
+        }
     }
 }

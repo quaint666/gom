@@ -103,7 +103,7 @@ fun GomScreens(gom: Gom, browse: (Uri) -> Unit, update: () -> Unit, link: DoorLi
 
     CompositionLocalProvider(LocalAppearance provides appearance, LocalBrowse provides browse) { GomLook(appearance.language, appearance.palette, appearance.shade) {
         val words = LocalWords.current
-        Box(Modifier.emptyPressClosesKeyboard(), propagateMinConstraints = true) { WithCallBar(gom.calls) { UpdateGate(tooOld, update = {
+        Box(Modifier.statusBarFilled().emptyPressClosesKeyboard(), propagateMinConstraints = true) { WithCallBar(gom.calls) { UpdateGate(tooOld, update = {
             UpdateScreen(words, appearance.palette, gom.account::signOutResult, onSignedOut = ::signedOut, update)
         }) {
             val open = page

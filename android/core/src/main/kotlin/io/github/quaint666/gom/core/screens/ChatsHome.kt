@@ -82,6 +82,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.Snapshot
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONException
@@ -148,9 +149,9 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
     @Volatile
     private var listAnswer: String? = null
 
-    /** No answer from the socket in time: what waited is asked for without it. */
+    /** No answer from the socket in time: what waited is asked for without it. One that connected says so itself. */
     fun settle() {
-        settled = true
+        if (!up) settled = true
     }
 
     /** Off the screen: the socket stops, and what is asked on coming back waits for it again. */
@@ -170,12 +171,16 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
     /** How far the others had each chat when it was last open, so that "seen" does not arrive after the messages. */
     private val wasRead = HashMap<String, Reads>()
 
+    /** What did not open of each chat, so that it is drawn as that at once the next time (UX-22). */
+    private val shut = java.util.concurrent.ConcurrentHashMap<String, MutableSet<Locked>>()
+    fun shutIn(chat: String): MutableSet<Locked> = shut.getOrPut(chat) { mutableSetOf() }
+
     fun show(chat: String): OpenThread {
         thread?.let { wasRead[it.chat] = it.reads }
         return open(chat)
     }
 
-    private fun open(chat: String): OpenThread = OpenThread(gom, chat, owner, wasRead[chat] ?: Reads()).also {
+    private fun open(chat: String): OpenThread = OpenThread(gom, chat, owner, wasRead[chat] ?: Reads(), shutIn(chat)).also {
         it.pending = outbox.pending(chat)
         thread = it
     }
@@ -326,8 +331,9 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
         override fun ready() {
             up = true
             // Whether the server still knows this device and its keys; one removed elsewhere wipes them (E2E-15).
+            val first = !readied
             work.launch {
-                gom.e2e?.start(owner)
+                if (first) gom.e2e?.connected(owner) else gom.e2e?.start(owner)
                 thread?.words?.again()
             }
             // The server may have been restarted with other limits, or serve this app no longer.
@@ -336,8 +342,12 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
             readied = true
             list.connected()
             listAnswer?.let { answered -> work.launch { gom.notices.connected(answered) } }
-            friendNews++
-            changes++
+            // Told together: what waits for the socket is asked for once, not once for each.
+            Snapshot.withMutableSnapshot {
+                friendNews++
+                changes++
+                settled = true
+            }
             // What the others have read and received may have moved while there was no connection.
             thread?.loadReads()
             thread?.loadPins()
@@ -347,7 +357,6 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
             }
             // What was written with no connection goes out now, while the app is in front (DLV-14).
             work.launch { outbox.resume() }
-            settled = true
         }
 
         override fun frame(text: String) {
@@ -416,7 +425,7 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
     val ahead = remember(list) { ConcurrentHashMap<String, Long>() }
     LaunchedEffect(state.chats) {
         val all = state.chats ?: return@LaunchedEffect
-        withContext(Dispatchers.IO) { openAhead(gom, me.id, all, ahead) }
+        withContext(Dispatchers.IO) { openAhead(gom, me.id, all, ahead, chats::shutIn) }
     }
     // A picture chosen before its chat was in the list could not be judged, and waited (E2E-38).
     LaunchedEffect(state.chats) { if (state.chats != null) withContext(Dispatchers.IO) { gom.tray.wake() } }
@@ -452,7 +461,7 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
     val painted = LocalAppearance.current
     // Asked for at the start, so that Settings has it when it is first opened.
     LaunchedEffect(settingsData) { settingsData.load(gom, painted, askWho = false) }
-    LaunchedEffect(chats.friendNews, contacts.news, chats.settled) { if (chats.settled) contacts.load() }
+    LaunchedEffect(chats.friendNews, contacts.news, chats.settled) { if (chats.settled) contacts.loadFor(chats.friendNews) }
 
     // A tapped notification: what it names, else Chats; Back then leads to Chats (NOT-23).
     LaunchedEffect(tapped) {
@@ -684,7 +693,8 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
 
 private enum class Place { CHATS, CONTACTS, SETTINGS }
 
-private const val PERSON = "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0 -8z M4 21a8 8 0 0 1 16 0z"
+private const val PEOPLE = "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c0-3.5 2.9-6 6.5-6s6.5 2.5 6.5 6zM17.2 11.4a2.8 2.8 0 1 0 0-5.6 2.8 2.8 0 0 0 0 5.6z" +
+    "M16.9 14c3 0 5.1 2.2 5.1 6h-5.1c0-2.2-.7-4.1-1.9-5.4.6-.4 1.2-.6 1.9-.6z"
 
 /** The places at the foot, the one you are in lit by a pill (`.tabbar`, CON-8); [requests] waiting are counted on Contacts (FRD-10). */
 @Composable
@@ -707,7 +717,7 @@ private fun Tabs(at: Place, requests: Int, choose: (Place) -> Unit) {
                 ) {
                     when (place) {
                         Place.CHATS -> Filled(tint, LOGO, box = 100f, size = 24.dp)
-                        Place.CONTACTS -> Filled(tint, PERSON, box = 24f, size = 24.dp)
+                        Place.CONTACTS -> Filled(tint, PEOPLE, box = 24f, size = 24.dp)
                         Place.SETTINGS -> Filled(tint, GEAR, box = 24f, size = 24.dp)
                     }
                     BasicText(label, style = style(if (chosen) look.pair.tintText else look.pair.muted, 13, FontWeight.SemiBold, TextAlign.Center))

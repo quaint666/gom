@@ -14,7 +14,9 @@ private const val MESSAGES_AHEAD = 50
  * is opened is kept (MSG-66), so a chat is ready when it is pressed. [done] holds each chat's last number already seen to.
  * Blocks.
  */
-internal fun openAhead(gom: Gom, me: String, chats: List<Conversation>, done: MutableMap<String, Long>) {
+internal fun openAhead(gom: Gom, me: String, chats: List<Conversation>, done: MutableMap<String, Long>,
+    /** Where what does not open of a chat is noted. */
+    shut: (String) -> MutableSet<Locked>) {
     val e2e = gom.e2e?.takeIf { it.holds(me) } ?: return
     val next = chats.filter { !it.announcements && !it.hidden && done[it.id] != it.lastSeq }
         .sortedByDescending { it.unread > 0 }.take(CHATS_AHEAD)
@@ -24,7 +26,9 @@ internal fun openAhead(gom: Gom, me: String, chats: List<Conversation>, done: Mu
         val from = gom.chats.startOf(chat.id, MESSAGES_AHEAD, Long.MAX_VALUE) ?: continue
         for (message in gom.chats.messages(chat.id, from).mapNotNull(ThreadMessage::of).asReversed()) {
             val sealed = message.envelope ?: continue
-            e2e.open(me, chat.id, message.senderId, message.clientId, sealed, chat.group)
+            if (e2e.open(me, chat.id, message.senderId, message.clientId, sealed, chat.group) == null) {
+                shut(chat.id).let { synchronized(it) { it.add(Locked(message.senderId, message.clientId, sealed)) } }
+            }
         }
     }
 }

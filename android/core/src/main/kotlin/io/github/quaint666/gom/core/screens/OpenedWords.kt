@@ -91,9 +91,13 @@ class OpenedWords(private val e2e: E2e?, private val me: String, private val cha
     /** This person's name as a mention writes it; asked only of a message that says it mentions them. */
     private val myName: () -> String? = { null },
     /** The six the server takes: nothing else is shown (E2E-78). */
-    private val reactions: () -> List<String> = { emptyList() }) {
+    private val reactions: () -> List<String> = { emptyList() },
+    /** What of this chat did not open before: drawn at once as that, and tried again (UX-22). Kept for as long as the app runs. */
+    private val shut: MutableSet<Locked> = mutableSetOf()) {
     /** What has been looked at: null for one that did not open. */
-    private var looked by mutableStateOf(emptyMap<Locked, Opened?>())
+    private var looked by mutableStateOf<Map<Locked, Opened?>>(synchronized(shut) { shut.associateWith { null } })
+    /** Those of them to be tried again; they stay drawn until then. */
+    private var stale: Set<Locked> = looked.keys
     /** Likewise for reactions, by their message. */
     private var felt by mutableStateOf(emptyMap<Pair<String, SealedBy>, String?>())
     /** A whole conversation has been looked at once: until then nothing of it is drawn, so that it appears in one piece. */
@@ -112,7 +116,7 @@ class OpenedWords(private val e2e: E2e?, private val me: String, private val cha
     /** What was kept of [messages] from before, read at once, so that a chat opens with it (MSG-65, 66). Reads the disk. */
     fun restore(messages: List<ThreadMessage>?) {
         val found = messages.orEmpty().flatMap { listOfNotNull(it.locked(), it.reply?.locked()) }.mapNotNull { locked ->
-            if (locked in looked) return@mapNotNull null
+            if (looked[locked] != null) return@mapNotNull null
             e2e?.stored(me, chat, locked.sender, locked.clientId, locked.envelope)?.let { locked to it }
         }
         if (found.isNotEmpty()) looked = looked + found
@@ -157,9 +161,13 @@ class OpenedWords(private val e2e: E2e?, private val me: String, private val cha
         for (message in messages.asReversed()) {
             for (locked in listOfNotNull(message.locked(), message.reply?.locked())) {
                 // An edit already known is still opened once, which records its revision (E2E-41).
-                if (locked in looked || (locked.envelope.revision == 0 && known(locked) != null)) continue
+                if (locked !in stale && (locked in looked || (locked.envelope.revision == 0 && known(locked) != null))) continue
                 val said = e2e?.open(me, chat, locked.sender, locked.clientId, locked.envelope, group)
-                synchronized(this) { looked = looked + (locked to said) }
+                synchronized(this) {
+                    looked = looked + (locked to said)
+                    stale = stale - locked
+                }
+                synchronized(shut) { if (said == null) shut.add(locked) else shut.remove(locked) }
             }
         }
         settled = true
@@ -176,7 +184,7 @@ class OpenedWords(private val e2e: E2e?, private val me: String, private val cha
     /** What did not open is tried again, as after a new connection. */
     @Synchronized
     fun again() {
-        looked = looked.filterValues { it != null }
+        stale = looked.filterValues { it == null }.keys
         felt = felt.filterValues { it != null }
         tries++
     }

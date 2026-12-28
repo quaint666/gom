@@ -27,6 +27,7 @@ import io.github.quaint666.gom.core.contacts.Request
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
 /** The notice that someone asked to be friends, or became one; it goes by itself after [stays] milliseconds (FRD-10). */
@@ -91,6 +92,19 @@ class ContactsHolder(
     }
 
     /** Reads the lists; someone who was not there at the last reading is announced (FRD-10). A failure keeps what is held. */
+    private var loadedFor: Pair<Int, Int>? = null
+
+    /**
+     * Reads the lists for what has been told of so far, once: begun again for the same, it does not ask again (PLT-57). What is
+     * under way ends and is kept even when the screen that asked has moved on.
+     */
+    suspend fun loadFor(told: Int) {
+        val now = told to news
+        if (now == loadedFor) return
+        loadedFor = now
+        withContext(NonCancellable) { load() }
+    }
+
     suspend fun load() {
         val now = withContext(Dispatchers.IO) { api.lists() } ?: return
         val was = lists

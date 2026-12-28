@@ -14,13 +14,18 @@ interface E2eCrypto : DeviceCrypto {
     fun mls(identity: Identity): ChatMls
 }
 
+/** How long a start stands for the first connection's. */
+private const val STARTED_MS = 30_000L
+
 /**
  * This phone's encrypted chats, for whoever is signed in: whether the server still knows this device, then [Session]'s work. Every
  * call blocks, never on the main thread, and none throws for what a server, a disk or a message can do: it says it could not.
  */
 class E2e(private val keys: PhoneKeys, private val send: (method: String, path: String, json: String?) -> Answer,
     private val crypto: E2eCrypto = PhoneCrypto, private val refreshDays: () -> Long? = { null },
-    private val now: () -> Long = System::currentTimeMillis, words: WordStore? = null) {
+    private val now: () -> Long = System::currentTimeMillis, words: WordStore? = null,
+    /** An answer just had by another, so that [start] does not ask for it again. */
+    private val handed: (path: String) -> Answer? = { null }) {
 
     private val shelf = words?.let { Shelf(keys, it) }
     /** What has come off the shelf since the app started, so that a screen can ask as it is drawn. */
@@ -44,13 +49,28 @@ class E2e(private val keys: PhoneKeys, private val send: (method: String, path: 
      * (E2E-15); one whose keys the server no longer matches keeps them and does not use them (E2E-25); another person's go (E2E-26).
      * False while nothing may be done with them.
      */
+    /** When [start] last succeeded, by [now]; 0 once that has stood in for another. */
+    private var startedAt = 0L
+
+    /**
+     * For the first connection after opening: a [start] that has just succeeded, run for the first message opened, stands for
+     * it, so that nothing is asked or sent twice (PLT-57). Every later connection starts anew.
+     */
+    @Synchronized
+    fun connected(userId: String): Boolean {
+        val just = session?.identity?.userId == userId && startedAt != 0L && now() - startedAt < STARTED_MS
+        startedAt = 0L
+        return just || start(userId)
+    }
+
     @Synchronized
     fun start(userId: String): Boolean = attempt(false) {
         if (session?.identity?.userId != userId) session = null
         keys.belongTo(userId)
         val deviceKeys = DeviceKeys(keys, crypto, send, now)
         val identity = deviceKeys.identity(userId) ?: return@attempt false
-        val answer = send("GET", "/api/keys?device=${identity.deviceId}", null)
+        val path = "/api/keys?device=${identity.deviceId}"
+        val answer = handed(path) ?: send("GET", path, null)
         if (!answer.ok) return@attempt false
         val body = try {
             JSONObject(answer.body)
@@ -73,6 +93,7 @@ class E2e(private val keys: PhoneKeys, private val send: (method: String, path: 
         next.lookAgain()
         next.publish()
         session = next
+        startedAt = now()
         true
     }
 

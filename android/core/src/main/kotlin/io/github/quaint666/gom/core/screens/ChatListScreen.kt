@@ -89,7 +89,7 @@ fun ChatListScreen(state: ChatList.State, shown: ListShown, typed: TextFieldStat
     addFriend: () -> Unit) {
     val words = LocalWords.current
     val look = LocalLook.current
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().background(look.colour(look.pair.surface))) {
         Row(Modifier.topBar().padding(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Filled(look.colour(look.pair.link), LOGO, box = 100f, size = 22.dp)
             BasicText("Gom", style = style(look.pair.text, 19, FontWeight.Bold))
@@ -97,7 +97,7 @@ fun ChatListScreen(state: ChatList.State, shown: ListShown, typed: TextFieldStat
         if (state.offline) Offline(words.chat.offline, retry)
         val chats = state.chats
         if (!chats.isNullOrEmpty()) {
-            SearchBox(typed, hint = words.common.search)
+            SearchBox(typed, inset = 14.dp, hint = words.common.search, gap = 12.dp)
             if (shown !is ListShown.Search) UnreadFilter(shown == ListShown.Unread, filter)
         }
         Column(Modifier.padding(horizontal = 12.dp)) { ErrorBox(note ?: state.failure?.let { words.say(it) }) }

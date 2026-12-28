@@ -1,21 +1,5 @@
 package io.github.quaint666.gom.core.screens
 
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import io.github.quaint666.gom.shared.Colours
 import android.content.ClipData
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -23,13 +7,26 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -45,9 +42,14 @@ import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.quaint666.gom.core.Crop
@@ -56,6 +58,7 @@ import io.github.quaint666.gom.core.number
 import io.github.quaint666.gom.core.settings.PictureKind
 import io.github.quaint666.gom.core.settings.Profile
 import io.github.quaint666.gom.core.text
+import io.github.quaint666.gom.shared.Colours
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -133,7 +136,8 @@ private fun Pictured(gom: Gom, data: SettingsData, profile: Profile, sending: Se
     }
     val card = RoundedCornerShape(16.dp)
     Column(Modifier.fillMaxWidth().clip(card).background(look.colour(look.pair.surface)).border(1.dp, look.colour(look.pair.border), card)) {
-        Box(Modifier.fillMaxWidth().height(140.dp)) {
+        val shape = if (coverWide > 0 && coverHigh > 0) coverWide.toFloat() / coverHigh else COVER_SHAPE
+        Box(Modifier.fillMaxWidth().aspectRatio(shape)) {
             Box(Modifier.fillMaxSize().background(look.colour(look.pair.tint))
                 .opensLarge(profile.cover?.let { LargePicture(it, profile.displayName, cover = true) }, words.chat.viewCover)) {
                 cover?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
@@ -147,31 +151,40 @@ private fun Pictured(gom: Gom, data: SettingsData, profile: Profile, sending: Se
                 BasicText(if (profile.cover == null) words.settings.addCover else words.settings.changeCover, style = style(look.pair.text, 14, FontWeight.SemiBold))
             }
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.Bottom) {
+        // As the pages lay it: the picture 28 over the cover's lower edge, the names starting 12 under it.
+        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val large = profile.avatar?.let { LargePicture(it, profile.displayName) }
             val choose = if (profile.avatar == null) words.settings.choosePicture else words.settings.changePicture
             // The picture stands over the cover's lower edge, ringed in the card's colour, the camera on its corner.
-            Box(Modifier.offset(y = (-20).dp).size(96.dp)) {
-                Box(Modifier.size(96.dp).clip(CircleShape).background(look.colour(look.pair.surface)), contentAlignment = Alignment.Center) {
-                    Box(Modifier.clip(CircleShape).opensLarge(large, words.chat.viewAvatar)) { Avatar(profile.displayName, profile.avatar, gom.pictures, 88.dp) }
+            Box(Modifier.layout { picture, within ->
+                val placed = picture.measure(within)
+                val over = 28.dp.roundToPx()
+                layout(placed.width, placed.height - over) { placed.place(0, -over) }
+            }.size(88.dp)) {
+                Box(Modifier.size(88.dp).clip(CircleShape).background(look.colour(look.pair.surface)), contentAlignment = Alignment.Center) {
+                    Box(Modifier.clip(CircleShape).opensLarge(large, words.chat.viewAvatar)) { Avatar(profile.displayName, profile.avatar, gom.pictures, 80.dp) }
                 }
                 Box(
-                    Modifier.align(Alignment.BottomEnd).size(36.dp).clip(CircleShape).background(look.colour(look.pair.btn))
+                    Modifier.align(Alignment.BottomEnd).offset(4.dp, 4.dp).size(36.dp).clip(CircleShape).background(look.colour(look.pair.btn))
                         .clickable(role = Role.Button) { avatarPicker.launch(pictures) }.semantics { contentDescription = choose },
                     contentAlignment = Alignment.Center,
                 ) { Icon(look.colour(Colours.onBtn), *CAMERA_STROKES, size = 18.dp) }
             }
-            Column(Modifier.weight(1f).padding(start = 16.dp, bottom = 16.dp)) {
-                BasicText(profile.displayName, style = style(look.pair.text, 20, FontWeight.Bold))
+            Column(Modifier.weight(1f).padding(top = 12.dp)) {
+                BasicText(profile.displayName, style = style(look.pair.text, 19, FontWeight.Bold))
                 BasicText("@${profile.gomId}", style = style(look.pair.muted, 14))
             }
         }
-    }
-    if (profile.avatar != null || profile.cover != null) FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
-        if (profile.avatar != null) LinkWords(words.settings.removePicture) { remove(PictureKind.AVATAR) }
-        if (profile.cover != null) LinkWords(words.settings.removeCover) { remove(PictureKind.COVER) }
+        if (profile.avatar != null || profile.cover != null) FlowRow(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (profile.avatar != null) SmallButton(words.settings.removePicture) { remove(PictureKind.AVATAR) }
+            if (profile.cover != null) SmallButton(words.settings.removeCover) { remove(PictureKind.COVER) }
+        }
+        Spacer(Modifier.height(14.dp))
     }
 }
+
+private const val COVER_SHAPE = 1600f / 600f
 
 internal val CAMERA_STROKES = arrayOf("M4 8h3l2-3h6l2 3h3v11H4z", "M12 10a3 3 0 1 0 0 6 3 3 0 0 0 0 -6z")
 internal val PENCIL_STROKES = arrayOf("M4 20h4L19 9l-4-4L4 16v4z", "M13.5 6.5l4 4")

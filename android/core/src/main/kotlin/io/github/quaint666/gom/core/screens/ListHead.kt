@@ -36,16 +36,16 @@ private val SEARCH_ICON = arrayOf("M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0 -14z", "M20 
 
 /** The search above a list, named [label] for TalkBack. */
 @Composable
-fun SearchBox(typed: TextFieldState, label: String = LocalWords.current.common.searchChats, inset: Dp = 12.dp, hint: String = label) {
+fun SearchBox(typed: TextFieldState, label: String = LocalWords.current.common.searchChats, inset: Dp = 12.dp, hint: String = label, gap: Dp = 8.dp) {
     val words = LocalWords.current
     val look = LocalLook.current
     val shape = CircleShape
     BasicTextField(
-        typed, Modifier.fillMaxWidth().padding(horizontal = inset, vertical = 8.dp).semantics { contentDescription = label },
+        typed, Modifier.fillMaxWidth().padding(horizontal = inset, vertical = gap).semantics { contentDescription = label },
         textStyle = style(look.pair.text, 16), lineLimits = TextFieldLineLimits.SingleLine, cursorBrush = SolidColor(look.colour(look.pair.text)),
         decorator = TextFieldDecorator { input ->
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).background(look.colour(look.pair.surface))
+                Modifier.fillMaxWidth().heightIn(min = 40.dp).clip(shape).background(look.colour(look.pair.surface))
                     .border(1.dp, look.colour(look.pair.edge), shape).padding(start = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
             ) {

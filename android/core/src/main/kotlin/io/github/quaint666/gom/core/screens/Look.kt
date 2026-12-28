@@ -1,5 +1,11 @@
 package io.github.quaint666.gom.core.screens
 
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.WindowInsets
 import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
@@ -59,12 +65,23 @@ fun GomLook(language: String?, palette: String?, shade: Shade = Shade(), content
         SideEffect {
             val window = (view.context as? Activity)?.window ?: return@SideEffect
             val bars = WindowCompat.getInsetsController(window, view)
-            bars.isAppearanceLightStatusBars = !look.dark
+            bars.isAppearanceLightStatusBars = look.colour(look.pair.btn).luminance() > 0.5f
             bars.isAppearanceLightNavigationBars = !look.dark
         }
         CompositionLocalProvider(
             LocalLook provides look, LocalWords provides wordsFor(language, phone), LocalLanguage provides languageFor(language, phone),
             content = content,
         )
+    }
+}
+
+/** Android's status bar filled in the pair's colour, as the live app's is (its page's `theme-color`). */
+@Composable
+internal fun Modifier.statusBarFilled(): Modifier {
+    val colour = LocalLook.current.colour(LocalLook.current.pair.btn)
+    val bar = WindowInsets.statusBars
+    return drawWithContent {
+        drawContent()
+        drawRect(colour, size = Size(size.width, bar.getTop(this).toFloat()))
     }
 }

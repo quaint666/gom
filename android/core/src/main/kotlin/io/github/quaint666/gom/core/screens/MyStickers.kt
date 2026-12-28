@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.input.TextFieldState
@@ -33,6 +34,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -320,6 +325,8 @@ private fun PackRow(gom: Gom, pack: Pack, line: String, called: String? = null, 
     }
 }
 
+private val TILE = 72.dp
+
 @Composable
 private fun PackEditor(gom: Gom, mine: MyPacks, delete: () -> Unit) {
     val words = LocalWords.current
@@ -331,21 +338,29 @@ private fun PackEditor(gom: Gom, mine: MyPacks, delete: () -> Unit) {
     Field(words.stickers.nameLabel, mine.name, ContentType.PersonFullName, KeyboardType.Text,
         most = mine.limits.number("stickerPackChars").takeIf { it > 0 })
     SectionTitle(words.stickers.stickersCount(codes.size, most))
-    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (code in codes) Box(Modifier.size(72.dp)) {
-            Box(Modifier.align(Alignment.Center)) { StickerPicture(stickerArt(gom.stickers, code, 56.dp), 56.dp) }
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (code in codes) Box(Modifier.size(TILE)) {
+            Box(Modifier.align(Alignment.Center)) { StickerPicture(stickerArt(gom.stickers, code, 52.dp), 52.dp) }
             Box(
-                Modifier.align(Alignment.TopEnd).size(32.dp).clip(RoundedCornerShape(16.dp)).background(look.colour(look.pair.tint))
+                Modifier.align(Alignment.TopEnd).size(28.dp).clip(CircleShape).background(look.colour(look.pair.text))
                     .clickable(enabled = !mine.busy, role = Role.Button) { mine.remove(code) }
                     .semantics { contentDescription = words.stickers.removeOne },
                 contentAlignment = Alignment.Center,
-            ) { Icon(look.colour(look.pair.text), "M7 7l10 10", "M17 7L7 17", size = 16.dp) }
+            ) { Icon(look.colour(look.pair.surface), "M7 7l10 10", "M17 7L7 17", size = 14.dp) }
         }
-        if (most == 0 || codes.size < most) Box(
-            Modifier.size(72.dp).alpha(if (mine.adding) 0.6f else 1f).clip(RoundedCornerShape(12.dp))
-                .background(look.colour(look.pair.tint)).clickable(enabled = !mine.adding && !mine.busy, role = Role.Button, onClick = pick),
-            contentAlignment = Alignment.Center,
-        ) { BasicText(words.stickers.addPictures, style = style(look.pair.tintText, 13, FontWeight.SemiBold)) }
+        if (most == 0 || codes.size < most) {
+            val edge = look.colour(look.pair.border)
+            Column(
+                Modifier.size(TILE).alpha(if (mine.adding) 0.6f else 1f).clip(RoundedCornerShape(16.dp)).drawBehind {
+                    val dash = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))
+                    drawRoundRect(edge, style = Stroke(4.dp.toPx(), pathEffect = dash), cornerRadius = CornerRadius(16.dp.toPx()))
+                }.clickable(enabled = !mine.adding && !mine.busy, role = Role.Button, onClick = pick),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+            ) {
+                Icon(look.colour(look.pair.link), "M12 5v14", "M5 12h14", size = 20.dp)
+                BasicText(words.stickers.addPictures, style = style(look.pair.link, 12, FontWeight.SemiBold, TextAlign.Center), maxLines = 1)
+            }
+        }
     }
     Hint(words.stickers.told)
     Button(words.stickers.done, enabled = !mine.busy && !mine.adding) { mine.finish() }
