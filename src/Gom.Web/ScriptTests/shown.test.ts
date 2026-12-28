@@ -15,7 +15,7 @@ afterEach(() => shell.stop());
 
 const open = (mount: { contacts?: (el: HTMLElement) => void; settings?: (el: HTMLElement) => void }) => {
   shell = createShell({
-    root, start: 'chats', title: () => '', still: () => true, idle: () => undefined,
+    root, start: 'chats', title: () => '', idle: () => undefined,
     mount: { chats: () => undefined, contacts: mount.contacts ?? (() => undefined), settings: mount.settings ?? (() => undefined) },
   });
 };
