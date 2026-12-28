@@ -696,12 +696,14 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
           <header class="bar">
             <a class="brand" href="/" aria-label={say.chat.home} onClick={onHome}>{icons.logo()}<span>Gom</span></a>
           </header>
-          {state.chats === null || state.chats.length === 0 ? null : (
-            <div key="search" class="searchfield input list-search">{icons.search()}
-              <input type="search" name="filter" aria-label={say.common.searchChats} placeholder={say.common.search} autocomplete="off" maxlength={limits().nameChars}
-                value={state.filter} onInput={(e) => { state.filter = e.currentTarget.value; loadFriends(); }}
-                onKeyDown={(e) => { if (e.key === 'Escape') { state.filter = ''; } }} /></div>)}
-          {state.chats === null || state.chats.length === 0 || state.filter.trim() !== '' ? null : <div key="filter" class="list-filter">{listFilter.control()}</div>}
+          <div class="list-tools">
+            {state.chats === null || state.chats.length === 0 ? null : (
+              <div key="search" class="searchfield input list-search">{icons.search()}
+                <input type="search" name="filter" aria-label={say.common.searchChats} placeholder={say.common.search} autocomplete="off" maxlength={limits().nameChars}
+                  value={state.filter} onInput={(e) => { state.filter = e.currentTarget.value; loadFriends(); }}
+                  onKeyDown={(e) => { if (e.key === 'Escape') { state.filter = ''; } }} /></div>)}
+            {state.chats === null || state.chats.length === 0 || state.filter.trim() !== '' ? null : <div key="filter" class="list-filter">{listFilter.control()}</div>}
+          </div>
           {deps.keysMissing === undefined ? null : (
             <div class="pushbar" role="status" data-keys-bar="">
               <span>{say.keys.missingBar}</span>
