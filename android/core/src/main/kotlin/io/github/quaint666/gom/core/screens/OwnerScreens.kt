@@ -34,6 +34,7 @@ import io.github.quaint666.gom.core.number
 import io.github.quaint666.gom.core.owner.ContactMessage
 import io.github.quaint666.gom.core.owner.JoinRequest
 import io.github.quaint666.gom.core.owner.JoinRequests
+import io.github.quaint666.gom.core.owner.ManageApi
 import io.github.quaint666.gom.core.owner.OwnerApi
 import io.github.quaint666.gom.core.owner.OwnerGroup
 import io.github.quaint666.gom.core.owner.Read
@@ -44,6 +45,14 @@ import org.json.JSONObject
 
 internal const val REQUESTS = "requests"
 internal const val CONTACT = "contact"
+internal const val OWNER_INVITES = "invites"
+internal const val OWNER_MEMBERS = "members"
+internal const val OWNER_PACKS = "packs"
+internal const val OWNER_REPORTS = "reports"
+internal const val OWNER_STORAGE = "storage"
+
+/** Every part of Settings that is the owner's alone. */
+internal val OWNER_PARTS = setOf(REQUESTS, CONTACT, OWNER_INVITES, OWNER_MEMBERS, OWNER_PACKS, OWNER_REPORTS, OWNER_STORAGE)
 
 /** An owner's act as [Sending] reads an answer. */
 private fun answered(refused: Failure?): Doors.Answered =
@@ -51,7 +60,21 @@ private fun answered(refused: Failure?): Doors.Answered =
 
 /** The owner's two lists as last read. Held in memory only, never in saved state: notes and messages go no further (OWN-14). */
 @Stable
-internal class OwnerData(val api: OwnerApi) {
+internal class OwnerData(val api: OwnerApi, val manage: ManageApi) {
+    /** What the menu's rows say: null until counted. */
+    var invites by mutableStateOf<Int?>(null)
+    var members by mutableStateOf<Int?>(null)
+    var packs by mutableStateOf<Int?>(null)
+    var reports by mutableStateOf<Int?>(null)
+
+    suspend fun count() {
+        suspend fun <T> got(ask: () -> Read<T>): T? = withContext(Dispatchers.IO) { (ask() as? Read.Got)?.value }
+        got { manage.invites() }?.let { all -> invites = all.count { it.status == "active" } }
+        got { manage.members() }?.let { all -> members = all.count { !it.deleted } }
+        got { manage.packs() }?.let { packs = it.size }
+        got { manage.reports() }?.let { reports = it.size }
+    }
+
     var requests by mutableStateOf<JoinRequests?>(null)
     var requestsFailure by mutableStateOf<Failure?>(null)
     var groups by mutableStateOf(emptyList<OwnerGroup>())
@@ -82,6 +105,18 @@ internal class OwnerData(val api: OwnerApi) {
 internal fun OwnerPart(part: String, settings: SettingsData, owner: OwnerData, back: () -> Unit, account: () -> Unit) {
     val words = LocalWords.current
     val title = if (part == REQUESTS) words.owner.signUp else words.owner.contactHeading
+    OwnerGate(title, settings, back, account) {
+        if (part == REQUESTS) RequestsPart(owner, back) else ContactPart(owner, settings.limits.number("contactKeepDays"), back)
+    }
+}
+
+/**
+ * [content] for the owner alone, and only with two-step sign-in on, which the screen says otherwise (OWN-11). Nothing is asked
+ * of the server until this person is known to be the owner (SET-3).
+ */
+@Composable
+internal fun OwnerGate(title: String, settings: SettingsData, back: () -> Unit, account: () -> Unit, content: @Composable () -> Unit) {
+    val words = LocalWords.current
     val profile = settings.profile
     if (profile == null) {
         // Come back to after Android ended the app: who this is has to be heard again first.
@@ -108,7 +143,7 @@ internal fun OwnerPart(part: String, settings: SettingsData, owner: OwnerData, b
         }
         return
     }
-    if (part == REQUESTS) RequestsPart(owner, back) else ContactPart(owner, settings.limits.number("contactKeepDays"), back)
+    content()
 }
 
 /** Whether asking to join is open, and who asked: waiting, then refused, folded away (OWN-12, INV-9). */
@@ -187,18 +222,25 @@ private fun RequestsPart(data: OwnerData, back: () -> Unit) {
 
 /** The group a person approved is also put in, or none (INV-10, UX-16). */
 @Composable
-private fun Groups(groups: List<OwnerGroup>, chosen: String?, choose: (String?) -> Unit) {
+internal fun Groups(groups: List<OwnerGroup>, chosen: String?, caption: String? = LocalWords.current.owner.approveInto,
+    choose: (String?) -> Unit) {
     val words = LocalWords.current
-    val look = LocalLook.current
     val current = chosen?.takeIf { id -> groups.any { it.id == id } }
-    Hint(words.owner.approveInto)
+    caption?.let { Hint(it) }
+    Options(listOf<Pair<String?, String>>(null to words.owner.noGroup) + groups.map { it.id to it.title }, current, choose)
+}
+
+/** One of a list, the one chosen ticked. */
+@Composable
+internal fun <T> Options(options: List<Pair<T, String>>, current: T, choose: (T) -> Unit) {
+    val look = LocalLook.current
     Column(Modifier.fillMaxWidth().selectableGroup()) {
-        for ((id, title) in listOf<Pair<String?, String>>(null to words.owner.noGroup) + groups.map { it.id to it.title }) {
-            val on = id == current
+        for ((value, title) in options) {
+            val on = value == current
             BasicText(
                 if (on) "✓ $title" else title,
                 Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp))
-                    .selectable(selected = on, role = Role.RadioButton) { choose(id) }.padding(horizontal = 8.dp, vertical = 12.dp),
+                    .selectable(selected = on, role = Role.RadioButton) { choose(value) }.padding(horizontal = 8.dp, vertical = 12.dp),
                 style = style(look.pair.text, 16, if (on) FontWeight.SemiBold else FontWeight.Normal),
             )
         }
@@ -206,7 +248,7 @@ private fun Groups(groups: List<OwnerGroup>, chosen: String?, choose: (String?) 
 }
 
 @Composable
-private fun OwnerCard(content: @Composable ColumnScope.() -> Unit) {
+internal fun OwnerCard(content: @Composable ColumnScope.() -> Unit) {
     val look = LocalLook.current
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(look.colour(look.pair.surface)).padding(14.dp),

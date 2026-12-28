@@ -36,11 +36,14 @@ internal fun Words.saySettings(failure: Failure, limits: Map<String, Any> = empt
 }
 
 /** Bytes as the pages write them: a whole number, or one decimal. */
-internal fun size(bytes: Int): String {
+internal fun size(bytes: Int): String = size(bytes.toLong())
+
+internal fun size(bytes: Long): String {
     fun number(value: Double) = if (value == Math.floor(value)) value.toLong().toString() else String.format(Locale.ROOT, "%.1f", value)
     return when {
         bytes < 1024 -> "$bytes B"
         bytes < 1024 * 1024 -> "${number(bytes / 1024.0)} KB"
-        else -> "${number(bytes / (1024.0 * 1024.0))} MB"
+        bytes < 1024 * 1024 * 1024 -> "${number(bytes / (1024.0 * 1024.0))} MB"
+        else -> "${number(bytes / (1024.0 * 1024.0 * 1024.0))} GB"
     }
 }

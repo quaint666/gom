@@ -31,6 +31,10 @@ pages. Encryption stays off in production until then; the order of the release i
 - Screens compared side by side with the live web pages and matched; the media page opens encrypted pictures and files.
   **Not compared:** sign-in screens, the conversation row menu, the Groups tab, friend requests, calls, the public pages.
 
+**2026-12-28, on the `share-sealed` branch** **[verified on the build VM's emulator, not on a phone]**: sharing from another app
+into encrypted chats, and all of the owner's parts as screens of the app. The owner's screens have been run against a fake server
+only; what they delete on staging is really deleted.
+
 **Left to build:**
 
 - Android: in groups the app makes the first keys, starts stuck ones again, shows the lines of the keys and members' safety numbers

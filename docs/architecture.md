@@ -376,11 +376,18 @@ colours in the account's pair.
 **Sharing and shortcuts in the native app** (`core/share/`, `screens/SharePicker.kt`). Reading another app's "Share" and holding its
 copies is `android/shares/`, which both apps are built on. The native app copies into its no-backup folder and asks which chat in
 place of whatever is open. The chat chosen gets the words in its field and the files in its tray; nothing is sent. A tray sends a
-file up as soon as it has it, so nothing is added until the chat is known to take readable things (`e2e/Readable.kt`): with
-encryption on, a one-to-one chat takes no share, and a group only while it has no keys. The four newest chats are Android
+file up as soon as it has it, so nothing is added until it is known how the chat takes it (`core/share/ShareInto.kt`): a phone that
+holds its account's keys takes a share into any chat it can write in, and the tray seals what an encrypted chat gets; a phone
+without them takes one only into a chat known to take readable things (`e2e/Readable.kt`), and the list says why the others are
+missing. The four newest chats are Android
 shortcuts, and places in its share sheet (`res/xml/shortcuts.xml`), never a hidden one or one with hidden words; they are set
 again whenever the list changes and removed at sign-out, so a chat that goes while the app is closed keeps its shortcut until
 the list is next read.
+
+**The owner's screens in the native app** (`core/owner/`, `core/screens/Owner*.kt`). Join requests, contact messages, invites,
+members, sticker packs, reports and storage are each a screen of the app over the same requests the pages make; none opens a
+browser. Their words are the pages' (`Scripts/strings/`, generated into `:shared`). A trim has 5 minutes to answer, other requests
+the usual time, and a new invite or reset link is shown once and never saved on the phone.
 
 **The core's sealed formats** (`android/core/src/main/kotlin/io/github/quaint666/gom/core/e2e/`) read and write an encrypted chat's bytes as
 the web does (`docs/encryption.md` §7): sealed files, messages, the list of a message's files with its strict reader and name
@@ -436,8 +443,7 @@ its history back on the phone and matches there (`thread/OpenedSearch.kt`); whet
 so the words go to the server only for one that is. A notification of an encrypted message is opened by the app
 (`notify/SealedNotice.kt`), at the level "words" only; Reply is offered only when its words are shown and the chat is one-to-one,
 and is sealed as any message. One that is refused is not sent: its words are kept under the Keystore key until the chat is next
-opened, and put in its message field. Not in the app yet: making a group's first keys, mentions beside a new sealed message
-and sharing from another app into an encrypted chat.
+opened, and put in its message field.
 
 **Changing what was sent** (`thread/Changes.kt`, the web's `changes.ts`): an edit of a sealed message is sealed again under the
 newest key as the next revision, with the same list of files, and a reaction is sealed for its message and person, in a

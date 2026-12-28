@@ -1081,6 +1081,7 @@ export const en: Strings = {
     forwardFailed: (name: string) => `Not yet forwarded to ${name}.`,
     shareTitle: 'Share to…',
     shareReading: 'Getting what was shared…',
+    shareNeedsKeys: 'Set up encryption on this phone to share into encrypted chats.',
     shareUnreadable: (n: number) => `${count(n, 'file', 'files')} could not be read.`,
     info: 'Conversation info',
     infoTitle: 'Info',

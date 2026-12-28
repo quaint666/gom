@@ -1092,6 +1092,7 @@ export const vi = {
     forwardFailed: (name: string) => `Chưa chuyển tiếp được đến ${name}.`,
     shareTitle: 'Chia sẻ đến…',
     shareReading: 'Đang lấy nội dung được chia sẻ…',
+    shareNeedsKeys: 'Thiết lập mã hóa trên điện thoại này để chia sẻ vào các cuộc trò chuyện được mã hóa.',
     shareUnreadable: (n: number) => `Không đọc được ${n} tệp.`,
     // the side panel and the person's card
     info: 'Thông tin cuộc trò chuyện',
