@@ -71,7 +71,7 @@ class HapticsTest {
 
     private fun message() = screen.onNodeWithText("swipe or hold me", useUnmergedTree = true)
 
-    // no requirement: proposed and not yet approved, the ticks under the finger
+    // Requirement: UX-24
     @Test
     fun a_held_message_ticks_as_its_menu_opens() {
         open()
@@ -82,7 +82,7 @@ class HapticsTest {
         assertEquals(listOf(HapticFeedbackType.LongPress), felt)
     }
 
-    // no requirement: proposed and not yet approved, the ticks under the finger
+    // Requirement: UX-24
     @Test
     fun a_held_chat_row_ticks() {
         screen.onNode(hasText("Lan") and hasClickAction()).performTouchInput { longClick(durationMillis = 800) }
@@ -91,7 +91,7 @@ class HapticsTest {
         assertEquals(listOf(HapticFeedbackType.LongPress), felt)
     }
 
-    // no requirement: proposed and not yet approved, the ticks under the finger
+    // Requirement: UX-24
     @Test
     fun a_swipe_far_enough_to_reply_ticks_once_and_a_short_one_not_at_all() {
         open()
@@ -105,7 +105,7 @@ class HapticsTest {
         assertEquals(listOf(HapticFeedbackType.GestureThresholdActivate), felt)
     }
 
-    // no requirement: proposed and not yet approved, the ticks under the finger
+    // Requirement: UX-24
     @Test
     fun a_pull_far_enough_to_reload_ticks_once() {
         screen.onNode(hasText("Lan") and hasClickAction()).performTouchInput {
