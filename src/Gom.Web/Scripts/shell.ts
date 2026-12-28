@@ -46,6 +46,9 @@ export interface Shell {
 
 type Transitioning = Document & { startViewTransition?: (update: () => void) => { finished: Promise<unknown>; ready: Promise<unknown>; updateCallbackDone: Promise<unknown> } };
 
+/** A phone (the Android app is one) changes place at once; a computer fades, unless the device asks for less motion. */
+export const changesAtOnce = (): boolean => matchMedia('(prefers-reduced-motion: reduce), (max-width: 899.98px)').matches;
+
 export function createShell(o: ShellOptions): Shell {
   const els = {} as Record<View, HTMLElement>;
   const mounted = new Set<View>();

@@ -17,7 +17,7 @@ export const en: Strings = {
   },
   link: {
     add: 'Link a device',
-    addNote: 'Give your new device your encryption keys by scanning the code on its screen.',
+    addNote: 'Give your new device your encryption keys by scanning the code on its screen. On the new device, choose "Get the keys from another device".',
     scan: 'Scan the code',
     aim: 'Point the camera at the code on the other device.',
     confirmTitle: (device: string) => `Send your keys to ${device}?`,
