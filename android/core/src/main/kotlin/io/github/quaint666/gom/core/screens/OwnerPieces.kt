@@ -200,3 +200,20 @@ internal fun <T> ViewTabs(options: List<Pair<T, String>>, current: T, choose: (T
         }
     }
 }
+
+/** A row that opens what is under it (`.pack-head`): its name and line, and a chevron that turns. */
+@Composable
+internal fun FoldRow(title: String, line: String, open: Boolean, turn: () -> Unit) {
+    val look = LocalLook.current
+    Row(
+        Modifier.fillMaxWidth().background(look.colour(look.pair.surface)).clickable(role = Role.Button, onClick = turn)
+            .heightIn(min = 64.dp).padding(horizontal = 14.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            RowName(title)
+            Small(line)
+        }
+        Icon(look.colour(look.pair.muted), if (open) "M5 9l7 7 7-7" else "M9 5l7 7-7 7", size = 18.dp)
+    }
+}

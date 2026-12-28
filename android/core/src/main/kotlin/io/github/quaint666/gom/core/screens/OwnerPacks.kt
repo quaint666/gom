@@ -37,8 +37,10 @@ internal fun PacksPart(api: ManageApi, art: StickerArt, ownGomId: String, ownNam
         }
         if (all.isEmpty()) Hint(words.owner.noPacks)
         for (pack in all) key(pack.id) {
-            SettingsRow(pack.name, words.owner.packLine(pack.maker ?: ownName, pack.count, pack.standard)) {
-                open = if (pack.id in open) open - pack.id else open + pack.id
+            NavGroup {
+                FoldRow(pack.name, words.owner.packLine(pack.maker ?: ownName, pack.count, pack.standard), pack.id in open) {
+                    open = if (pack.id in open) open - pack.id else open + pack.id
+                }
             }
             if (pack.id in open) OwnerCard {
                 val own = pack.makerGomId == null || pack.makerGomId == ownGomId

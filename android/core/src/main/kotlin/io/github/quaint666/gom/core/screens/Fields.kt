@@ -1,5 +1,6 @@
 package io.github.quaint666.gom.core.screens
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -60,6 +61,7 @@ fun Field(
     label: String, state: TextFieldState, kind: ContentType, keyboard: KeyboardType, modifier: Modifier = Modifier,
     onDone: (() -> Unit)? = null, prefix: String? = null, hidden: Boolean? = null, hint: String? = null, focus: FocusRequester? = null,
     most: Int? = null, lines: Int = 1, aside: (@Composable () -> Unit)? = null, trailing: (@Composable () -> Unit)? = null,
+    placeholder: String? = null,
 ) {
     val look = LocalLook.current
     var focused by remember { mutableStateOf(false) }
@@ -84,7 +86,11 @@ fun Field(
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 prefix?.let { BasicText(it, style = style(look.pair.muted, 16)) }
-                Box(Modifier.weight(1f)) { input() }
+                Box(Modifier.weight(1f)) {
+                    // What an empty box says in itself; TalkBack has the label.
+                    if (state.text.isEmpty()) placeholder?.let { BasicText(it, Modifier.clearAndSetSemantics {}, style = style(look.pair.muted, 16)) }
+                    input()
+                }
                 trailing?.invoke()
             }
         }

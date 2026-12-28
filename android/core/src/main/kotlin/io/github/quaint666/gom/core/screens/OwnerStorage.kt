@@ -232,7 +232,7 @@ private fun CleanUp(api: ManageApi, storage: Storage?, messages: Boolean, leave:
             }
             PickRow(words.storage.where, places.firstOrNull { it.first == where }?.second ?: words.storage.everywhere) { picking = true }
             if (where == "all") BoxedToggle(words.storage.includeAnnouncements, announcements) { choose { announcements = it } }
-            if (!messages) Field(words.storage.largerThan, least, ContentType("off"), KeyboardType.Decimal, hint = words.storage.anySize)
+            if (!messages) Field(words.storage.largerThan, least, ContentType("off"), KeyboardType.Decimal, placeholder = words.storage.anySize)
             Button(words.storage.preview, secondary = true, enabled = day != null && !acting.busy) {
                 val asked = rule() ?: return@Button
                 removed = null
