@@ -702,8 +702,15 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
                             chats.send(chat.id, body, reply, mentions)
                         }
                 }
+                var under by remember(chat.home) { mutableStateOf(emptyMap<String, String>()) }
+                val held = threads.of(chat.home)
+                LaunchedEffect(listing, held) {
+                    val group = state.chats?.firstOrNull { it.id == chat.home } ?: return@LaunchedEffect
+                    val chars = gom.client.kept()?.limits?.number("listPreviewChars") ?: 0
+                    if (listing) under = withContext(Dispatchers.IO) { threadUnder(group, held, me.id, words, gom.e2e, chars, unopened) }
+                }
                 if (listing && chat.group) ThreadsSheet(threads.of(chat.home), threads.asked(chat.home), here = chat.id, group = chat.home,
-                    open = ::show, new = { listing = false; naming = "" }, close = { listing = false })
+                    open = ::show, new = { listing = false; naming = "" }, close = { listing = false }, under = under)
                 naming?.takeIf { chat.group }?.let { root ->
                     val limits = gom.client.kept()?.limits.orEmpty()
                     NewThreadSheet(limits.number("nameChars"), namingBusy, namingFailure, start = { name ->

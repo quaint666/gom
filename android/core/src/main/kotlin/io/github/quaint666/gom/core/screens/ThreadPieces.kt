@@ -33,7 +33,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.autofill.ContentType
+import io.github.quaint666.gom.core.chats.Conversation
 import io.github.quaint666.gom.core.chats.GroupThread
+import io.github.quaint666.gom.core.chats.preview
+import io.github.quaint666.gom.core.chats.threadOf
+import io.github.quaint666.gom.core.e2e.E2e
+import io.github.quaint666.gom.core.e2e.Envelope64
+import io.github.quaint666.gom.shared.Words
 import io.github.quaint666.gom.core.chats.ThreadsApi
 import io.github.quaint666.gom.shared.Colours
 
@@ -62,6 +68,17 @@ class Threads(private val api: ThreadsApi) {
     fun close(thread: String, closed: Boolean) = api.close(thread, closed)
 }
 
+/**
+ * The line under each thread's name, worded as a chat's in the list, a sealed one opened on this phone. [chars] is how much of a
+ * message a line carries. Blocks: never on the main thread.
+ */
+internal fun threadUnder(group: Conversation, all: List<GroupThread>, me: String, words: Words, e2e: E2e?, chars: Int,
+    unopened: MutableSet<Envelope64>): Map<String, String> {
+    val rows = all.map { group.threadOf(it.id, it) }
+    val opened = previews(e2e, me, rows, unopened)
+    return rows.associate { it.id to preview(it.reading(opened[it.id], chars), me, words) }
+}
+
 /** A count of unread messages on a thread's row or line. */
 @Composable
 private fun Count(count: Int) {
@@ -75,14 +92,18 @@ private fun Count(count: Int) {
 
 /** One row of the list of threads. */
 @Composable
-private fun ThreadChoice(label: String, icon: Array<String>, unread: Int = 0, chosen: Boolean = false, act: () -> Unit) {
+private fun ThreadChoice(label: String, icon: Array<String>, unread: Int = 0, chosen: Boolean = false, under: String? = null,
+    act: () -> Unit) {
     val look = LocalLook.current
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp))
         .background(look.colour(if (chosen) look.pair.tint else look.pair.surface))
         .clickable(role = Role.Button, onClick = act).semantics { selected = chosen }.padding(horizontal = 8.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(look.colour(look.pair.link), *icon)
-        BasicText(label, Modifier.weight(1f), style = style(look.pair.text, 16), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.weight(1f)) {
+            BasicText(label, style = style(look.pair.text, 16), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            under?.let { BasicText(it, style = style(look.pair.muted, 13), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        }
         if (unread > 0) Count(unread)
     }
 }
@@ -90,17 +111,25 @@ private fun ThreadChoice(label: String, icon: Array<String>, unread: Int = 0, ch
 /** The group's threads, over the conversation: the way back to the main chat, the open ones, a new one, and the closed ones. */
 @Composable
 internal fun ThreadsSheet(all: List<GroupThread>, asked: Boolean, here: String, group: String, open: (String) -> Unit, new: () -> Unit,
-    close: () -> Unit) {
+    close: () -> Unit,
+    /** What stands under each thread's name, by its id. */
+    under: Map<String, String> = emptyMap()) {
     val words = LocalWords.current
     var shut by rememberSaveable { mutableStateOf(false) }
     Sheet(words.threads.title, close) {
         ThreadChoice(words.threads.mainChat, ICON_USERS, chosen = here == group) { open(group) }
+        Divider()
+        BasicText(words.threads.title.uppercase(), Modifier.padding(horizontal = 8.dp, vertical = 4.dp).semantics { heading() },
+            style = style(LocalLook.current.pair.muted, 13, FontWeight.SemiBold))
         val (closed, live) = all.partition { it.closed }
-        for (thread in live) ThreadChoice(thread.name, ICON_THREADS, thread.unread, chosen = here == thread.id) { open(thread.id) }
+        for (thread in live) ThreadChoice(thread.name, ICON_THREADS, thread.unread, chosen = here == thread.id, under = under[thread.id]) {
+            open(thread.id)
+        }
         if (all.isEmpty()) Hint(if (asked) words.threads.none else words.common.loading)
         Choice(words.threads.new, ICON_NEW, act = new)
         if (closed.isNotEmpty()) Choice(words.threads.closed(closed.size), ICON_LOCK) { shut = !shut }
-        if (shut) for (thread in closed) ThreadChoice(thread.name, ICON_LOCK, thread.unread, chosen = here == thread.id) { open(thread.id) }
+        if (shut) for (thread in closed) ThreadChoice(thread.name, ICON_LOCK, thread.unread, chosen = here == thread.id,
+            under = under[thread.id]) { open(thread.id) }
     }
 }
 
