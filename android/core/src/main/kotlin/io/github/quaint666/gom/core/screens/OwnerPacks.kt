@@ -23,7 +23,7 @@ import io.github.quaint666.gom.core.stickers.StickerArt
 internal fun PacksPart(api: ManageApi, art: StickerArt, ownGomId: String, ownName: String, back: () -> Unit) {
     val words = LocalWords.current
     val acting = rememberActing()
-    val packs = listed(api) { api.packs() }
+    val packs = listed(api.held, "packs") { api.packs() }
     var open by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var removing by rememberSaveable { mutableStateOf<String?>(null) }
 

@@ -24,8 +24,8 @@ private val USES = listOf(1, 10, 0)
 internal fun InvitesPart(api: ManageApi, groups: () -> List<OwnerGroup>?, origin: String, limits: Map<String, Any>, back: () -> Unit) {
     val words = LocalWords.current
     val acting = rememberActing()
-    val invites = listed(api) { api.invites() }
-    val mine = listed("groups") { io.github.quaint666.gom.core.owner.Read.Got(groups().orEmpty()) }
+    val invites = listed(api.held, "invites") { api.invites() }
+    val mine = listed(api.held, "groups") { io.github.quaint666.gom.core.owner.Read.Got(groups().orEmpty()) }
     var days by rememberSaveable { mutableIntStateOf(limits.number("inviteDefaultDays").takeIf { it in DAYS } ?: DAYS[1]) }
     var uses by rememberSaveable { mutableIntStateOf(limits.number("inviteDefaultUses").takeIf { it in USES } ?: USES[0]) }
     var group by rememberSaveable { mutableStateOf<String?>(null) }

@@ -1,5 +1,8 @@
 package io.github.quaint666.gom.core.screens
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.imePadding
 import android.annotation.SuppressLint
 import android.net.Uri
 import android.webkit.CookieManager
@@ -9,22 +12,26 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -72,19 +79,28 @@ private sealed interface PageAnswer {
  * returns (ACC-39): drawn by the app with the words the server holds (PLT-56).
  */
 @Composable
-internal fun PublicPageScreen(gom: Gom, name: String, language: String, close: () -> Unit, browse: (Uri) -> Unit) {
+internal fun PublicPageScreen(gom: Gom, name: String, language: String, close: () -> Unit, browse: (Uri) -> Unit,
+    fromSettings: Boolean = false) {
     var shown by rememberSaveable(name) { mutableStateOf(name) }
     var tried by rememberSaveable { mutableIntStateOf(0) }
-    val answer by produceState<PageAnswer?>(null, shown, language, tried) {
-        value = null
-        value = withContext(Dispatchers.IO) {
-            val got = gom.http.get("/api/pages/$language")
+    // The terms and the account-deletion page may be read in the other language.
+    var said by rememberSaveable(language) { mutableStateOf(language) }
+    // What the phone has of it is there as the page opens; what the server says then only takes its place (UX-21).
+    val had = remember(shown, said) { gom.pages.held(said)?.let { publicPageWords(it, shown) } }
+    var answer by remember(shown, said) { mutableStateOf<PageAnswer?>(had?.let { PageAnswer.Words(it) }) }
+    LaunchedEffect(shown, said, tried) {
+        if (answer == PageAnswer.Unreachable) answer = null
+        val now = withContext(Dispatchers.IO) {
+            val status = gom.pages.ask(said)
+            val words = gom.pages.held(said)?.let { publicPageWords(it, shown) }
             when {
-                got.ok -> publicPageWords(got.body, shown)?.let { PageAnswer.Words(it) } ?: PageAnswer.Web
-                got.status == 404 -> PageAnswer.Web
+                // What was kept stands where the server could not be asked.
+                words != null && status != 404 -> PageAnswer.Words(words)
+                status == 404 || status in 200..299 -> PageAnswer.Web
                 else -> PageAnswer.Unreachable
             }
         }
+        answer = now
     }
     val back = { if (shown == name) close() else shown = name }
     val now = answer
@@ -95,24 +111,55 @@ internal fun PublicPageScreen(gom: Gom, name: String, language: String, close: (
     BackHandler { back() }
     val words = LocalWords.current
     val look = LocalLook.current
-    Box(Modifier.fillMaxSize().background(look.colour(look.pair.bg)).safeDrawingPadding()) {
+    val page = (now as? PageAnswer.Words)?.page
+    val home = if (fromSettings && shown == name) words.common.backToSettings else page?.home ?: words.common.back
+    // The terms and the account-deletion page stand with the mark in the middle and one way back, at the foot.
+    val centred = shown == "terms" || shown == "delete-account"
+    val news = shown == "whats-new"
+    Box(Modifier.fillMaxSize().background(look.colour(look.pair.bg)).safeDrawingPadding().imePadding()) {
         key(shown) {
-            SettingsPage((now as? PageAnswer.Words)?.page?.title.orEmpty(), back, words.common.back) {
-                when (now) {
-                    is PageAnswer.Words -> now.page.blocks.forEach { Block(gom, it, browse) { shown = "privacy" } }
-                    PageAnswer.Unreachable -> {
-                        ErrorBox(words.errors.network)
-                        Button(words.common.retry) { tried++ }
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                if (!news) Gate()
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (!centred) Back(home, wide = false, back)
+                    Brand(if (centred) Modifier.fillMaxWidth() else Modifier)
+                    BasicText(page?.title.orEmpty(), Modifier.semantics { heading() }, style = style(look.pair.text, 22, FontWeight.Bold))
+                    when (now) {
+                        is PageAnswer.Words -> {
+                            now.page.blocks.forEach { Block(gom, it, browse, cards = news) { shown = "privacy" } }
+                            if (centred) Segments(listOf("vi" to "Tiếng Việt", "en" to "English"), said) { said = it }
+                            if (!news) Back(home, wide = true, back)
+                        }
+                        PageAnswer.Unreachable -> {
+                            ErrorBox(words.errors.network)
+                            Button(words.common.retry) { tried++ }
+                        }
+                        else -> Unit
                     }
-                    else -> Unit
                 }
             }
         }
     }
 }
 
+/** The page's own way back (`.home-btn`): small at its head, the width of the column at its foot. */
 @Composable
-private fun Block(gom: Gom, block: PageBlock, browse: (Uri) -> Unit, policy: () -> Unit) {
+private fun Back(label: String, wide: Boolean, act: () -> Unit) {
+    val look = LocalLook.current
+    val shape = RoundedCornerShape(8.dp)
+    Row(
+        (if (wide) Modifier.fillMaxWidth() else Modifier).heightIn(min = 44.dp).clip(shape).background(look.colour(look.pair.surface))
+            .border(1.dp, look.colour(look.pair.border), shape).clickable(role = Role.Button, onClick = act).padding(horizontal = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(look.colour(look.pair.text), "M15 5l-7 7 7 7", size = 18.dp)
+        BasicText(label, style = style(look.pair.text, 14, FontWeight.SemiBold))
+    }
+}
+
+@Composable
+private fun Block(gom: Gom, block: PageBlock, browse: (Uri) -> Unit, cards: Boolean = false, policy: () -> Unit) {
     val look = LocalLook.current
     val plain = style(look.pair.text, 15)
     when (block) {
@@ -127,27 +174,42 @@ private fun Block(gom: Gom, block: PageBlock, browse: (Uri) -> Unit, policy: () 
                 }
             }
         }
-        is PageBlock.Fold -> Fold(gom, block, browse, policy)
-        is PageBlock.Address -> LinkWords(block.label) { browse(block.url.toUri()) }
+        is PageBlock.Fold -> Fold(gom, block, browse, cards, policy)
+        // An address said in full is a link; one with words of its own is a button (`.btn.secondary`).
+        is PageBlock.Address -> if (block.label == block.url) LinkWords(block.label) { browse(block.url.toUri()) }
+            else Button(block.label, secondary = true) { browse(block.url.toUri()) }
         is PageBlock.Policy -> LinkWords(block.label, act = policy)
         is PageBlock.Contact -> ContactForm(gom, block)
     }
 }
 
+/** A part that opens (`.fold`), a line under it; a release of What's new is a card of its own ([card]). */
 @Composable
-private fun Fold(gom: Gom, fold: PageBlock.Fold, browse: (Uri) -> Unit, policy: () -> Unit) {
+private fun Fold(gom: Gom, fold: PageBlock.Fold, browse: (Uri) -> Unit, card: Boolean, policy: () -> Unit) {
     val look = LocalLook.current
     var open by rememberSaveable(fold.title) { mutableStateOf(fold.open) }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val shape = RoundedCornerShape(16.dp)
+    Column(
+        if (card) Modifier.fillMaxWidth().clip(shape).background(look.colour(look.pair.surface))
+            .border(1.dp, look.colour(look.pair.border), shape).padding(horizontal = 12.dp)
+        else Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { open = !open },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Box(Modifier.rotate(if (open) 90f else 0f)) { Icon(look.colour(look.pair.muted), "M9 5l7 7-7 7", size = 18.dp) }
+            if (!card) Box(Modifier.rotate(if (open) 90f else 0f)) { Icon(look.colour(look.pair.muted), "M9 5l7 7-7 7", size = 18.dp) }
             val marker = fold.marker?.let { " · $it" }.orEmpty()
-            BasicText(fold.title + marker, Modifier.semantics { heading() }, style = style(look.pair.text, 17, FontWeight.Bold))
+            BasicText(fold.title + marker, Modifier.weight(1f).semantics { heading() },
+                style = style(look.pair.text, if (card) 15 else 17, FontWeight.Bold))
+            if (card) Box(Modifier.rotate(if (open) 270f else 90f)) { Icon(look.colour(look.pair.muted), "M9 5l7 7-7 7", size = 16.dp) }
         }
-        if (open) fold.content.forEach { Block(gom, it, browse, policy) }
+        if (open) {
+            fold.content.forEach { Block(gom, it, browse, policy = policy) }
+            Spacer(Modifier.height(4.dp))
+        }
+        if (!card) Box(Modifier.fillMaxWidth().height(1.dp).background(look.colour(look.pair.border)))
     }
 }
 

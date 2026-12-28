@@ -1,12 +1,12 @@
 package io.github.quaint666.gom.core
 
+import org.json.JSONException
+import org.json.JSONObject
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 import java.time.format.FormatStyle
 import java.util.Locale
-import org.json.JSONException
-import org.json.JSONObject
 
 /** One piece of a public page, in the order it is drawn. */
 sealed interface PageBlock {
@@ -27,7 +27,8 @@ sealed interface PageBlock {
     data class Contact(val body: String, val reply: String, val replyHint: String, val send: String, val sent: String) : PageBlock
 }
 
-data class PublicPage(val title: String, val blocks: List<PageBlock>)
+/** [home] is what the page's way back says where it did not come from Settings; null where the server does not say. */
+data class PublicPage(val title: String, val blocks: List<PageBlock>, val home: String? = null)
 
 /**
  * The page [name] out of [body], the answer of `GET /api/pages/{language}` (PLT-56), laid out as the web draws it; null when the
@@ -36,6 +37,7 @@ data class PublicPage(val title: String, val blocks: List<PageBlock>)
 fun publicPageWords(body: String, name: String): PublicPage? = try {
     val pages = JSONObject(body)
     val locale = Locale.forLanguageTag(pages.getString("locale"))
+    val start = pages.optJSONObject("privacy")?.text("home")
     when (name) {
         "privacy" -> privacy(pages.getJSONObject("privacy"), locale)
         "terms" -> terms(pages.getJSONObject("terms"), locale)
@@ -43,7 +45,7 @@ fun publicPageWords(body: String, name: String): PublicPage? = try {
         "help" -> help(pages.getJSONObject("help"))
         "whats-new" -> whatsNew(pages.getJSONObject("whatsNew"))
         else -> null
-    }
+    }?.copy(home = if (name == "help") pages.getJSONObject("help").text("home") else start)
 } catch (_: JSONException) {
     null
 } catch (_: DateTimeParseException) {

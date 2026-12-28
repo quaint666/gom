@@ -28,7 +28,7 @@ private const val RESET = "reset"
 internal fun MembersPart(api: ManageApi, origin: String, limits: Map<String, Any>, back: () -> Unit) {
     val words = LocalWords.current
     val acting = rememberActing()
-    val members = listed(api) { api.members() }
+    val members = listed(api.held, "members") { api.members() }
     val typed = rememberTextFieldState()
     var locked by rememberSaveable { mutableStateOf(false) }
     var at by rememberSaveable { mutableStateOf<String?>(null) }

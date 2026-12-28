@@ -87,7 +87,7 @@ fun Door(foot: (@Composable ColumnScope.() -> Unit)? = null, centred: Boolean = 
 
 /** The iron folding gate across the top: decoration only (`wwwroot/gate.svg`). */
 @Composable
-private fun Gate() {
+internal fun Gate() {
     val look = LocalLook.current
     val tint = look.colour(look.pair.link)
     Canvas(Modifier.fillMaxWidth().height(44.dp).alpha(0.55f)) {

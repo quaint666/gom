@@ -48,7 +48,7 @@ private fun said(words: Words, line: ReportLine): String {
 internal fun ReportsPart(api: ManageApi, limits: Map<String, Any>, back: () -> Unit) {
     val words = LocalWords.current
     val acting = rememberActing()
-    val reports = listed(api) { api.reports() }
+    val reports = listed(api.held, "reports") { api.reports() }
     var at by rememberSaveable { mutableStateOf<String?>(null) }
     var asking by rememberSaveable { mutableStateOf<String?>(null) }
 

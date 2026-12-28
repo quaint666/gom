@@ -75,7 +75,7 @@ private fun nothing(found: Trimmed) = found.pictures.count + found.videos.count 
 internal fun StoragePart(api: ManageApi, back: () -> Unit) {
     val words = LocalWords.current
     val acting = rememberActing()
-    val storage = listed(api) { api.storage() }
+    val storage = listed(api.held, "storage") { api.storage() }
     var cleanup by rememberSaveable { mutableStateOf<String?>(null) }
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
 

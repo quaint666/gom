@@ -20,7 +20,7 @@ const gap = (name: string): number => `{${name}}` as unknown as number;
 const pages = (say: typeof vi, privacy: typeof privacyIn.vi, legal: typeof words.vi) => ({
   locale: say.locale,
   privacy: {
-    title: privacy.title, updated: privacy.updated('{date}'), date: POLICY_DATE,
+    title: privacy.title, updated: privacy.updated('{date}'), date: POLICY_DATE, home: privacy.home,
     operatorFallback: privacy.operatorFallback, intro: privacy.intro('{operator}'),
     sections: privacy.sections(named(false)), sectionsEncrypted: privacy.sections(named(true)),
     proxy: privacy.proxy('{proxy}'), backups: privacy.backups('{backupDays}'),
@@ -33,7 +33,7 @@ const pages = (say: typeof vi, privacy: typeof privacyIn.vi, legal: typeof words
   terms: { title: legal.terms.title, version: legal.terms.version('{date}'), intro: legal.terms.intro('{operator}'), sections: legal.terms.sections },
   removal: legal.removal,
   help: {
-    title: say.help.title, lead: say.help.lead, thisDevice: say.help.thisDevice,
+    title: say.help.title, lead: say.help.lead, thisDevice: say.help.thisDevice, home: say.help.home,
     web: say.help.web, linux: say.help.linux, android: say.help.android, iphone: say.help.iphone,
   },
   whatsNew: { title: say.whatsNew.title, lead: say.whatsNew.lead, version: say.whatsNew.version('{version}'), releases: say.whatsNew.releases },
