@@ -35,6 +35,7 @@ android {
         versionCode = rehearsalCode ?: 1
         versionName = release
         manifestPlaceholders["gomHost"] = runCatching { URI(baseUrl).host }.getOrNull() ?: "gom.example"
+        resValue("string", "asset_statements", "[{\\\"include\\\": \\\"${baseUrl.trimEnd('/')}/.well-known/assetlinks.json\\\"}]")
         buildConfigField("String", "BASE_URL", "\"" + baseUrl.replace("\\", "\\\\").replace("\"", "\\\"") + "\"")
         buildConfigField("String", "FIREBASE_PROJECT_ID", "\"${firebase("projectId")}\"")
         buildConfigField("String", "FIREBASE_APP_ID", "\"${firebase("appId")}\"")
@@ -60,6 +61,7 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+        resValues = true
     }
 
     compileOptions {

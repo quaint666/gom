@@ -139,6 +139,7 @@ private fun Password(data: SettingsData, profile: Profile, shown: Boolean, toggl
     val words = LocalWords.current
     val sending = rememberSending()
     val scope = rememberCoroutineScope()
+    val offer = saveOffer()
     val current = rememberTextFieldState()
     val next = rememberTextFieldState()
     val code = rememberTextFieldState()
@@ -152,6 +153,7 @@ private fun Password(data: SettingsData, profile: Profile, shown: Boolean, toggl
         sending.send({
             data.api.changePassword(current.text.toString(), next.text.toString(), if (profile.twoStep) code.text.toString() else null)
         }, stay = true, refused = { code.clearText(); false }) { answer ->
+            offer()
             current.clearText()
             next.clearText()
             code.clearText()

@@ -22,6 +22,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import org.json.JSONObject
 import org.junit.After
+import androidx.compose.runtime.CompositionLocalProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -46,6 +47,16 @@ class SignInTest {
     private fun open() {
         val gom = phone.gom()
         screen.setContent { GomScreens(gom, browse = {}, update = {}) }
+    }
+
+    /** How often the phone was told to offer saving what was typed. */
+    private var offered = 0
+
+    private fun openCounting() {
+        val gom = phone.gom()
+        screen.setContent {
+            CompositionLocalProvider(LocalSaveOffer provides { offered++ }) { GomScreens(gom, browse = {}, update = {}) }
+        }
     }
 
     private fun type(id: String = "minh_tam", password: String = "a long secret password") {
@@ -78,6 +89,45 @@ class SignInTest {
         assertEquals(1, server.sent("DELETE /api/session").size)
         screen.words("@minh_tam").assertDoesNotExist()
         assertEquals("", screen.field("Gom ID").holds())
+    }
+
+    // Requirement: ACC-22
+    @Test
+    fun an_accepted_password_is_offered_for_saving() {
+        signsIn()
+        openCounting()
+        type()
+
+        screen.tap("Sign in")
+        screen.awaitSignedIn()
+
+        assertEquals(1, offered)
+    }
+
+    // Requirement: ACC-22
+    @Test
+    fun a_refused_password_is_not_offered_for_saving() {
+        answers(401, """{"error":"invalid_credentials"}""")
+        openCounting()
+        type()
+
+        screen.tap("Sign in")
+        screen.await("Wrong Gom ID or password. Please try again.")
+
+        assertEquals(0, offered)
+    }
+
+    // Requirement: ACC-22
+    @Test
+    fun a_password_that_two_step_asks_a_code_after_is_offered_once_before_the_code() {
+        answers(401, """{"error":"code_required"}""")
+        openCounting()
+        type()
+
+        screen.tap("Sign in")
+        screen.await("Two-step sign-in")
+
+        assertEquals(1, offered)
     }
 
     // Requirement: ACC-7, UX-13, UX-17

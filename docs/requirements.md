@@ -517,6 +517,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - PLT-55  [on: android] After the update, invite links and a notification posted before it MUST still open in the app. (H 2026-12-26)
 - PLT-56  [on: android] The Setup guide, What's new, Privacy, Terms and Delete account pages MUST be drawn by the app in its own look, with the words the server holds, and the privacy page's contact form MUST work there. With no connection, the page MUST say so and offer to try again. (H 2026-12-27)
 - PLT-57  [on: android] On opening, the app MUST NOT ask the server for the same thing twice. (H 2026-12-27)
+- PLT-59  [on: android] The app MUST name its server's site as the one whose saved logins are its own, from the build's settings. (H 2026-12-28)
 - PLT-51  [on: android] A share MUST show the conversations the person can write in, newest first and searchable, hidden ones left out; choosing one opens it with the words and files; cancel MUST delete the copies. (H 2026-12-26)
 - PLT-52  [on: android] The choice of conversation MUST survive the screen turning, and reopening the app from recent apps MUST NOT take an old share again. (H 2026-12-26)
 - PLT-53  [on: android] The app MUST offer recent chats as Android shortcuts and share targets, never a hidden one or one with hidden words, and MUST remove them when the chat goes or the person signs out. (H 2026-12-26)

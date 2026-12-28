@@ -456,6 +456,10 @@ video or file received this way can be saved. A sealed video plays in the viewer
 whole, in memory, before the player gets any of it, and only if it is an MP4. Those keys are let go with the message, at sign-out
 and with the app.
 
+**Saved logins.** A form that had a password accepted tells Android's autofill (`screens/SaveOffer.kt`), which then offers to
+save it: a screen that changes in place is not told by itself. The app names its server's site (`asset_statements`, from the
+build's address), and the site's `assetlinks.json` allows it, so that what was saved from a page is offered in the app.
+
 **The native app's screens** (`android/core/src/main/kotlin/io/github/quaint666/gom/core/screens/`, Compose without Material, drawn in Gom's own look). `GomScreens` is the
 app from its first screen: signed out it is sign-in and nothing of anyone's (ACC-36), the code step and a new backup code after
 it, and until the chat list is built, who is signed in. It asks `Account`, which holds what each screen sends; a new backup code is

@@ -19,6 +19,9 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Native">
 
+        <!-- The site whose saved logins are this app's too: the password manager offers them here (PLT-59). -->
+        <meta-data android:name="asset_statements" android:resource="@string/asset_statements" />
+
         <!-- As the released app: FCM addresses the app by its installation id, registers only when notifications are turned on. -->
         <meta-data android:name="firebase_messaging_installation_id_enabled" android:value="true" />
         <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false" />
