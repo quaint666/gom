@@ -1,77 +1,97 @@
 package io.github.quaint666.gom.core.screens
 
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import kotlin.math.roundToInt
-import kotlin.math.abs
-import io.github.quaint666.gom.core.thread.links
-import io.github.quaint666.gom.core.thread.MENTION_ALL
-import io.github.quaint666.gom.core.thread.namedIn
-import io.github.quaint666.gom.core.thread.onlyEmoji
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.TextLinkStyles
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.LinkAnnotation
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.semantics.onLongClick
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.platform.ViewConfiguration
-import androidx.compose.ui.platform.LocalViewConfiguration
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.ViewConfiguration
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.layout.layout
 import io.github.quaint666.gom.core.AttachmentPictures
 import io.github.quaint666.gom.core.Pictures
 import io.github.quaint666.gom.core.stickers.StickerArt
 import io.github.quaint666.gom.core.stickers.stickerName
+import io.github.quaint666.gom.core.thread.MENTION_ALL
 import io.github.quaint666.gom.core.thread.Quote
 import io.github.quaint666.gom.core.thread.SendState
 import io.github.quaint666.gom.core.thread.ThreadMessage
 import io.github.quaint666.gom.core.thread.ThreadRow
 import io.github.quaint666.gom.core.thread.clock
+import io.github.quaint666.gom.core.thread.links
+import io.github.quaint666.gom.core.thread.namedIn
 import io.github.quaint666.gom.core.thread.noticeText
+import io.github.quaint666.gom.core.thread.onlyEmoji
 import io.github.quaint666.gom.shared.Colours
 import io.github.quaint666.gom.shared.Tone
 import io.github.quaint666.gom.shared.Words
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 import java.time.ZoneId
 
 // The rows of a thread as they are drawn (`chat/messages.tsx`, `Styles/30-thread.css`).
@@ -100,38 +120,77 @@ class MessageAsks(val answerable: Boolean, val menu: (ThreadMessage) -> Unit, va
 /** How long a finger is held for a message's menu (MSG-56), and how far a drag goes before it answers (MSG-31). */
 private const val HOLD_MS = 450L
 private val SWIPE = 60.dp
+/** Past [SWIPE] the message follows the finger at this share of its speed, and never goes further than [SWIPE_MOST]. */
+private const val BEYOND = 0.3f
+private val SWIPE_MOST = 100.dp
+private const val BACK_MS = 160
 private val REPLY_ARROW = arrayOf("M10 8L5 12l5 4", "M5 12h9a5 5 0 0 1 5 5v2")
+
+/** How far a message moves for a finger [pull]ed this far towards the middle of the screen (`swipe.ts`), all in pixels. */
+internal fun swiped(pull: Float, ready: Float, most: Float): Float = when {
+    pull <= 0f -> 0f
+    pull <= ready -> pull
+    else -> minOf(ready + (pull - ready) * BEYOND, most)
+}
 
 /**
  * A finger held opens the message's menu, a double tap adds a heart, and a drag towards the middle of the screen answers it
  * (MSG-31, 56). A link, a quote and a button take their own taps.
  */
 @Composable
-private fun Modifier.gestures(message: ThreadMessage, mine: Boolean, asks: MessageAsks): Modifier {
+private fun Modifier.gestures(message: ThreadMessage, mine: Boolean, asks: MessageAsks, moved: Animatable<Float, AnimationVector1D>): Modifier {
     val now by rememberUpdatedState(message)
     val does by rememberUpdatedState(asks)
-    var dragged by remember { mutableFloatStateOf(0f) }
     val far = with(LocalDensity.current) { SWIPE.toPx() }
+    val most = with(LocalDensity.current) { SWIPE_MOST.toPx() }
+    val scope = rememberCoroutineScope()
     // The bubble moves inside what is listened to: moving that too would take the finger's travel away from it.
     return pointerInput(message.key) {
             detectTapGestures(onDoubleTap = { does.heart(now) }, onLongPress = { does.menu(now) })
         }
         .pointerInput(message.key) {
             if (!does.answerable) return@pointerInput
+            var pull = 0f
+            fun back() {
+                pull = 0f
+                scope.launch { moved.animateTo(0f, tween(BACK_MS)) }
+            }
             detectHorizontalDragGestures(
+                onDragStart = { pull = 0f },
                 onDragEnd = {
-                    if (abs(dragged) >= far) does.reply(now)
-                    dragged = 0f
+                    if (abs(moved.value) >= far) does.reply(now)
+                    back()
                 },
-                onDragCancel = { dragged = 0f },
+                onDragCancel = { back() },
             ) { change, amount ->
-                // Your own goes left, someone else's right, and no further than a little past where it counts.
-                dragged = if (mine) (dragged + amount).coerceIn(-far * 1.3f, 0f) else (dragged + amount).coerceIn(0f, far * 1.3f)
+                // Your own goes left, someone else's right; a drag the other way moves nothing.
+                pull += if (mine) -amount else amount
+                val to = swiped(pull, far, most)
+                scope.launch { moved.snapTo(if (mine) -to else to) }
                 change.consume()
             }
         }
-        .offset { IntOffset(dragged.roundToInt(), 0) }
+        .offset { IntOffset(moved.value.roundToInt(), 0) }
 }
+
+/** The round reply arrow that comes in with a dragged message, from the side it leaves; filled once letting go replies. */
+@Composable
+private fun BoxScope.ReplyArrow(mine: Boolean, moved: Float) {
+    val look = LocalLook.current
+    val far = with(LocalDensity.current) { SWIPE.toPx() }
+    val on = (abs(moved) / far).coerceIn(0f, 1f)
+    val ready = abs(moved) >= far
+    Box(
+        Modifier.align(if (mine) Alignment.CenterEnd else Alignment.CenterStart)
+            .offset { IntOffset((moved + (if (mine) 44.dp else (-44).dp).toPx()).roundToInt(), 0) }
+            .graphicsLayer { alpha = on; scaleX = 0.6f + 0.4f * on; scaleY = 0.6f + 0.4f * on }
+            .size(36.dp).shadow(2.dp, CircleShape).background(look.colour(if (ready) look.pair.btn else look.pair.surface))
+            .testTag(REPLY_ARROW_TAG),
+        contentAlignment = Alignment.Center,
+    ) { Icon(look.colour(if (ready) Colours.onBtn else look.pair.muted), *REPLY_ARROW, size = 20.dp) }
+}
+
+internal const val REPLY_ARROW_TAG = "reply-arrow"
 
 internal val CHECK = arrayOf("M5 12.5l4.5 4.5L19 7.5")
 internal val CHECKS = arrayOf("M2 12.5l4.5 4.5L16 7.5", "M12.5 16.5l.5.5 9.5-9.5")
@@ -191,8 +250,10 @@ private fun spoken(row: ThreadRow.Said, context: RowsContext, words: Words, tick
 fun ThreadRowView(row: ThreadRow, context: RowsContext) {
     val words = LocalWords.current
     when (row) {
-        is ThreadRow.Day -> Pill(row.label, LocalLook.current.pair.surface, LocalLook.current.pair.muted)
-        is ThreadRow.New -> Pill(words.chat.newMessages(row.count), LocalLook.current.pair.tint, LocalLook.current.pair.tintText)
+        is ThreadRow.Day -> Box(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 10.dp), contentAlignment = Alignment.Center) {
+            DayPill(row.label)
+        }
+        is ThreadRow.New -> NewLine(words.chat.newMessages(row.count))
         is ThreadRow.Line -> Pill(row.text, LocalLook.current.pair.bg, LocalLook.current.pair.muted)
         is ThreadRow.Notice -> {
             val call = row.message.notice?.call
@@ -202,6 +263,32 @@ fun ThreadRowView(row: ThreadRow, context: RowsContext) {
         is ThreadRow.Said -> Said(row, context)
     }
 }
+
+/** `.day`: a day in a framed pill. */
+@Composable
+internal fun DayPill(label: String) {
+    val look = LocalLook.current
+    val shape = CircleShape
+    BasicText(label, Modifier.widthIn(min = 144.dp).clip(shape).background(look.colour(look.pair.surface))
+        .border(1.dp, look.colour(look.pair.border), shape).padding(horizontal = 12.dp, vertical = 2.dp),
+        style = style(look.pair.muted, 13, align = TextAlign.Center))
+}
+
+/** `.newdiv`: where the unread ones start, between two lines. */
+@Composable
+private fun NewLine(label: String) {
+    val look = LocalLook.current
+    Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f).height(1.dp).background(look.colour(look.pair.border)))
+        BasicText(label, Modifier.clip(CircleShape).background(look.colour(look.pair.tint)).padding(horizontal = 12.dp, vertical = 2.dp),
+            style = style(look.pair.tintText, 13, FontWeight.SemiBold))
+        Box(Modifier.weight(1f).height(1.dp).background(look.colour(look.pair.border)))
+    }
+}
+
+/** The message just gone to, which is outlined for a moment. */
+internal val LocalLit = compositionLocalOf<String?> { null }
 
 @Composable
 private fun Pill(text: String, fill: Tone, ink: Tone) {
@@ -213,10 +300,10 @@ private fun Pill(text: String, fill: Tone, ink: Tone) {
     }
 }
 
-/** 16 around, but 6 on the sender's side inside a run. */
+/** 16 around, but 8 on the sender's side inside a run. */
 private fun bubbleShape(row: ThreadRow.Said): RoundedCornerShape {
-    val top = if (row.first) 16.dp else 6.dp
-    val bottom = if (row.last) 16.dp else 6.dp
+    val top = if (row.first) 16.dp else 8.dp
+    val bottom = if (row.last) 16.dp else 8.dp
     return if (row.mine) RoundedCornerShape(16.dp, top, bottom, 16.dp) else RoundedCornerShape(top, 16.dp, 16.dp, bottom)
 }
 
@@ -249,9 +336,14 @@ private fun Said(row: ThreadRow.Said, context: RowsContext) {
             }
             Column(Modifier.widthIn(max = most), horizontalAlignment = if (row.mine) Alignment.End else Alignment.Start) {
                 CompositionLocalProvider(LocalViewConfiguration provides held) {
-                    Box(if (live) Modifier.gestures(message, row.mine, context.asks) else Modifier) {
-                        val sticker = message.sticker?.takeUnless { message.deleted || message.sealed }
-                        if (sticker != null) StickerMessage(row, sticker, context, tick) else Bubble(row, context, tick)
+                    val moved = remember(message.key) { Animatable(0f) }
+                    Box {
+                        // Only while dragged: at rest there is nothing of it on screen.
+                        if (moved.value != 0f) ReplyArrow(row.mine, moved.value)
+                        Box(if (live) Modifier.gestures(message, row.mine, context.asks, moved) else Modifier) {
+                            val sticker = message.sticker?.takeUnless { message.deleted || message.sealed }
+                            if (sticker != null) StickerMessage(row, sticker, context, tick) else Bubble(row, context, tick)
+                        }
                     }
                 }
                 if (message.reactions.isNotEmpty()) {
@@ -295,15 +387,24 @@ private fun Bubble(row: ThreadRow.Said, context: RowsContext, tick: Tick?) {
     val plain = message.deleted
     // One to three emoji and nothing else: large, with no bubble, the time on the wall under them (MED-12).
     val large = large(message)
-    val ink = if (plain) look.pair.muted else if (row.mine && !large) Colours.onBtn else look.pair.text
-    val faint = if (plain || !row.mine || large) look.pair.muted else Colours.glass
+    val failed = message.state == SendState.FAILED
+    val ink = if (failed) Colours.errText else if (plain) look.pair.muted else if (row.mine && !large) Colours.onBtn else look.pair.text
+    val faint = if (failed) Colours.errText else if (plain || !row.mine || large) look.pair.muted else Colours.glass
     val fill = look.colour(if (row.mine) look.pair.out else look.pair.surface)
     // A message that names you is ringed (MSG-23).
     val mentioned = !row.mine && !plain && (message.mentionsAll || context.me in message.mentions)
     val edge = look.colour(if (mentioned) look.pair.btn else if (plain || !row.mine) look.pair.border else look.pair.out)
+    val found = message.id == LocalLit.current
+    val ring = look.colour(look.pair.btn)
     Column(
-        (if (large) Modifier else Modifier.clip(shape).background(if (plain) look.colour(look.pair.bg) else fill)
-            .border(if (mentioned) 2.dp else 1.dp, edge, shape).padding(start = 12.dp, end = 12.dp, top = 8.dp,
+        // `.mrow.found`: a line around the bubble, a little off it.
+        (if (!found) Modifier else Modifier.drawBehind {
+            val off = 3.dp.toPx()
+            drawRoundRect(ring, Offset(-off, -off), Size(size.width + 2 * off, size.height + 2 * off), CornerRadius(18.dp.toPx()),
+                style = Stroke(2.dp.toPx()))
+        }).then(if (large) Modifier else Modifier.alpha(if (message.state == SendState.SENDING) 0.75f else 1f).clip(shape)
+            .background(if (failed) look.colour(Colours.errBg) else if (plain) look.colour(look.pair.bg) else fill)
+            .border(if (mentioned || failed) 2.dp else 1.dp, if (failed) look.colour(Colours.errBorder) else edge, shape).padding(start = 12.dp, end = 12.dp, top = 8.dp,
                 bottom = if (message.reactions.isNotEmpty() && !bare(message)) UNDER_REACTION else 6.dp))
             .width(IntrinsicSize.Max),
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -338,8 +439,8 @@ private fun Bubble(row: ThreadRow.Said, context: RowsContext, tick: Tick?) {
         if (row.last || edited || message.state != null) {
             Row(Modifier.align(Alignment.End).clearAndSetSemantics {}, verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (edited) BasicText(words.chat.edited, style = style(faint, 12))
-                if (message.state == null) BasicText(clock(message.createdAt, context.zone), style = style(faint, 12))
+                if (edited) BasicText(words.chat.edited, style = style(faint, 13))
+                if (message.state == null) BasicText(clock(message.createdAt, context.zone), style = style(faint, 13))
                 else Icon(look.colour(faint), *CLOCK, size = 14.dp)
                 if (tick != null) Icon(look.colour(faint), *(if (tick == Tick.SENT) CHECK else CHECKS), size = 14.dp)
             }
@@ -401,13 +502,14 @@ private fun linked(message: ThreadMessage, mine: Boolean, context: RowsContext):
 private fun Reactions(message: ThreadMessage, context: RowsContext) {
     val words = LocalWords.current
     val look = LocalLook.current
+    val had = remember(message.key) { message.reactions.map { it.emoji }.toSet() }
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        for (reaction in message.reactions) {
+        for (reaction in message.reactions) key(reaction.emoji) {
             val shape = RoundedCornerShape(16.dp)
             val mine = reaction.users.any { it.first == context.me }
             val names = reaction.users.joinToString(", ") { if (it.first == context.me) words.common.you else it.second }
             Box(
-                Modifier.heightIn(min = 32.dp).widthIn(min = 44.dp).clip(shape)
+                Modifier.comesIn(reaction.emoji !in had, 150, small = 0.96f).heightIn(min = 32.dp).widthIn(min = 44.dp).clip(shape)
                     .background(look.colour(if (mine) look.pair.tint else look.pair.surface)).border(1.dp, look.colour(look.pair.border), shape)
                     .clickable(role = Role.Button) { context.asks.reactors(message) }
                     .semantics { contentDescription = "${reaction.emoji}: $names" }.padding(horizontal = 8.dp),
