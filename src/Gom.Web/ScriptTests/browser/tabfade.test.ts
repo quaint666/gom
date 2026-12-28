@@ -5,22 +5,22 @@ import { page } from 'vitest/browser';
 
 afterEach(async () => { await page.viewport(393, 700); });
 
-const PLACES = ['.chat > .list-pane', '.contacts-menu [role="tabpanel"]', '.settings-pane .part'];
-/** Whether each of the three places, shown on a screen this wide, fades in. */
-async function fades(width: number): Promise<boolean[]> {
+const PLACES = ['.chat > .list-pane', '.chat .welcome', '.contacts-menu [role="tabpanel"]', '.contacts-pane .page', '.settings-pane .part'];
+/** Which of the places, shown on a screen this wide, fade in. */
+async function fading(width: number): Promise<string[]> {
   await page.viewport(width, 700);
-  document.body.innerHTML = '<div class="chat"><section class="list-pane"></section></div>'
-    + '<div class="contacts-menu"><div role="tabpanel"></div></div><div class="settings-pane"><section class="part"></section></div>';
-  return PLACES.map((at) => getComputedStyle(document.querySelector(at)!).animationName === 'fade');
+  document.body.innerHTML = '<div class="chat"><section class="list-pane"></section><div class="welcome"></div></div>'
+    + '<div class="contacts"><div class="contacts-menu"><div role="tabpanel"></div></div><div class="contacts-pane"><div class="page"></div></div></div>'
+    + '<div class="settings-pane"><section class="part"></section></div>';
+  return PLACES.filter((at) => getComputedStyle(document.querySelector(at)!).animationName !== 'none');
 }
 
 describe('choosing Chats, Contacts or Settings', () => {
   it('UX-23: nothing fades in on a phone', async () => {
-    const [chats, contacts] = await fades(393);
-    expect([chats, contacts]).toEqual([false, false]);
+    expect(await fading(393)).toEqual([]);
   });
 
-  it('UX-23: all three fade in on a computer', async () => {
-    expect(await fades(1280)).toEqual([true, true, true]);
+  it('UX-23: nothing fades in on a computer either', async () => {
+    expect(await fading(1280)).toEqual([]);
   });
 });
