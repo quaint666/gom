@@ -29,10 +29,12 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
@@ -69,6 +71,7 @@ fun PullDown(refreshing: Boolean, refresh: () -> Unit, label: String, modifier: 
         held = false
     }
     val latest by rememberUpdatedState({ asked++; refresh() })
+    val felt by rememberUpdatedState(LocalHapticFeedback.current)
     val pull = remember(enough) {
         object : NestedScrollConnection {
             var distance by pulled
@@ -87,7 +90,10 @@ fun PullDown(refreshing: Boolean, refresh: () -> Unit, label: String, modifier: 
                 if (source != NestedScrollSource.UserInput) return Offset.Zero
                 if (consumed.y != 0f && distance == 0f) scrolled = true
                 if (available.y <= 0 || scrolled) return Offset.Zero
+                val was = distance
                 distance = minOf(enough * 1.5f, distance + available.y * DRAG)
+                // A tick where letting go would now fetch.
+                if (was < enough && distance >= enough) felt.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
                 return Offset(0f, available.y)
             }
 
