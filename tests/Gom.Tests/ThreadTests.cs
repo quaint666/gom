@@ -140,6 +140,25 @@ public class ThreadTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal([thread], row.GetProperty("threads").EnumerateArray().Select(x => x.GetGuid()));
     }
 
+    [Fact]
+    [Trait("Requirement", "THR-16")]
+    public async Task The_list_of_threads_gives_the_last_message_of_each_that_you_may_see()
+    {
+        var t = await NewTeam();
+        var thread = await Thread(t, t.CA);
+        Assert.Equal(JsonValueKind.Null, Assert.Single(await Threads(t.Chat, t.CA)).GetProperty("lastMessage").ValueKind);
+
+        await Said(thread, t.CA, "mấy giờ?");
+        var second = await Said(thread, t.CB, "11 giờ");
+        var last = Assert.Single(await Threads(t.Chat, t.CA)).GetProperty("lastMessage");
+        Assert.Equal(("11 giờ", t.B.DisplayName), (last.GetProperty("body").GetString(), last.GetProperty("sender").GetProperty("displayName").GetString()));
+
+        // Deleted for this person alone: theirs shows the one before.
+        await Is(app.Call(Put, $"/api/conversations/{thread}/messages/{second}/hidden", cookie: t.CA), HttpStatusCode.NoContent);
+        Assert.Equal("mấy giờ?", Assert.Single(await Threads(t.Chat, t.CA)).GetProperty("lastMessage").GetProperty("body").GetString());
+        Assert.Equal("11 giờ", Assert.Single(await Threads(t.Chat, t.CC)).GetProperty("lastMessage").GetProperty("body").GetString());
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("   ")]

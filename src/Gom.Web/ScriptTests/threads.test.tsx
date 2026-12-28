@@ -5,11 +5,14 @@ import { flush, ok } from './helpers.js';
 
 const T1 = '33333333-3333-4333-8333-333333333333';
 const thread = (extra: Partial<GroupThread> = {}): GroupThread => ({
-  id: T1, name: 'Cơm Chủ nhật', rootMessageId: 'id1', startedBy: 'u-minh', lastSeq: 2, lastReadSeq: 0, replies: 2, unread: 2, followed: true, closed: false, lastMessageAt: null, ...extra,
+  id: T1, name: 'Cơm Chủ nhật', rootMessageId: 'id1', startedBy: 'u-minh', lastSeq: 2, lastReadSeq: 0, replies: 2, unread: 2, followed: true, closed: false, lastMessageAt: null, lastMessage: null, ...extra,
+});
+const last = (body: string, extra: Partial<NonNullable<GroupThread['lastMessage']>> = {}): NonNullable<GroupThread['lastMessage']> => ({
+  seq: 2, body, createdAt: '2026-12-01T09:00:00Z', sender: { id: 'u-lan', displayName: 'Lan' }, deleted: false, removed: false, attachment: null, sticker: null, call: null, ...extra,
 });
 
 /** A group with one thread, started from its first message. */
-function start(o: { thread?: Partial<GroupThread>; role?: 'leader' | 'member'; path?: string; threadUnread?: number } = {}) {
+function start(o: { thread?: Partial<GroupThread>; role?: 'leader' | 'member'; path?: string; threadUnread?: number; wordsHidden?: boolean } = {}) {
   const list = [thread(o.thread)];
   const api = {
     threads: vi.fn(async () => ok({ threads: structuredClone(list) })),
@@ -20,7 +23,7 @@ function start(o: { thread?: Partial<GroupThread>; role?: 'leader' | 'member'; p
   const root = document.body.appendChild(document.createElement('div'));
   const harness = startChat(root, {
     path: o.path ?? `/c/${C1}`,
-    chats: [chat(C1, 'Nhà', { kind: 'group', peer: null, role: o.role ?? 'member', memberCount: 3, threads: [T1], threadUnread: o.threadUnread ?? 2, lastSeq: 1, lastReadSeq: 1 })],
+    chats: [chat(C1, 'Nhà', { kind: 'group', peer: null, role: o.role ?? 'member', memberCount: 3, threads: [T1], threadUnread: o.threadUnread ?? 2, lastSeq: 1, lastReadSeq: 1, wordsHidden: o.wordsHidden ?? false })],
     history: { [C1]: [msg(1, 'minh', 'Chủ nhật ai về?')], [T1]: [msg(1, 'minh', 'con về', undefined, T1), msg(2, 'minh', 'nhớ nhé', undefined, T1)] },
     api,
   });
@@ -59,6 +62,24 @@ describe('threads of a group', () => {
     await p.tap('[data-closed-threads]');
     await p.tap('[data-thread-list] [data-open-thread]');
     expect(p.words()).toEqual(['con về', 'nhớ nhé']);
+  });
+
+  it.each([
+    ['its last message and who wrote it', { thread: { lastMessage: last('11 giờ nhé') } }, 'Lan: 11 giờ nhé'],
+    ['that a picture came, for a message of files alone', { thread: { lastMessage: last('', { attachment: 'image' }) } }, 'Lan: Đã gửi một hình ảnh'],
+    ['that nothing is said there yet', {}, 'Chưa có tin nhắn'],
+  ])('THR-16: under a thread’s name the list shows %s', async (_, given, shown) => {
+    const p = start(given);
+    await flush();
+    await p.tap('[data-threads]');
+    expect(p.one('[data-thread-list] [data-open-thread] small')?.textContent).toBe(shown);
+  });
+
+  it('THR-16: the list shows no words of a group whose words are hidden', async () => {
+    const p = start({ wordsHidden: true, thread: { lastMessage: last('11 giờ nhé') } });
+    await flush();
+    await p.tap('[data-threads]');
+    expect(p.one('[data-thread-list]')?.textContent).not.toContain('11 giờ nhé');
   });
 
   it('THR-12: the group’s row in the list counts its followed threads’ unread too', async () => {

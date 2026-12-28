@@ -78,8 +78,18 @@ public static class ThreadEndpoints
                 unread = db.Messages.Where(x => x.ConversationId == c.Id && x.Seq > m.LastReadSeq && x.SenderId != me && x.DeletedAt == null && x.Notice == null
                     && !db.Hides.Any(h => h.UserId == me && h.MessageId == x.Id)).OrderBy(x => x.Seq).Take(UnreadMost).Count(),
                 followed = db.Messages.Any(x => x.ConversationId == c.Id && x.Seq > m.JoinedSeq && (x.SenderId == me || x.MentionsAll || x.Mentions.Contains(me))),
+                last = db.Messages.Where(x => x.ConversationId == c.Id && x.Seq > m.JoinedSeq && x.Notice == null && !db.Hides.Any(h => h.UserId == me && h.MessageId == x.Id))
+                    .OrderByDescending(x => x.Seq).Select(x => (Guid?)x.Id).FirstOrDefault(),
             }).ToListAsync(ct);
-        return Results.Ok(new { threads });
+        var lasts = await LastLines.Of(db, threads.Where(t => t.last is not null).Select(t => t.last!.Value).ToList(), ct);
+        return Results.Ok(new
+        {
+            threads = threads.Select(t => new
+            {
+                t.id, t.name, t.rootMessageId, t.startedBy, t.lastSeq, t.lastReadSeq, t.closed, t.lastMessageAt, t.replies, t.unread, t.followed,
+                lastMessage = t.last is { } last && lasts.TryGetValue(last, out var line) ? LastLines.Json(line) : null,
+            }),
+        });
     }
 
     /// <summary>Its starter, the group's leader or a deputy closes a thread (read-only) or opens it again. Setting what it is changes nothing.</summary>
