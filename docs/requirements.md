@@ -503,6 +503,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - PLT-50  [no test: a CI build check] The Android app MUST run on 64-bit and 32-bit ARM phones with Android 12 or later. (H 2026-12-26)
 - PLT-54  [on: android] After the update, notifications MUST go on arriving without being turned on again, at the same level and with the person's Android settings for them. (H 2026-12-26)
 - PLT-55  [on: android] After the update, invite links and a notification posted before it MUST still open in the app. (H 2026-12-26)
+- PLT-58  [on: server] The site MUST tell Android that its app may use the logins saved for the site, so that the phone's password manager can offer the app a password or recovery key saved from the site's pages. (H 2026-12-28)
 - PLT-51  [on: android] A share MUST show the conversations the person can write in, newest first and searchable, hidden ones left out; choosing one opens it with the words and files; cancel MUST delete the copies. (H 2026-12-26)
 - PLT-52  [on: android] The choice of conversation MUST survive the screen turning, and reopening the app from recent apps MUST NOT take an old share again. (H 2026-12-26)
 - PLT-53  [on: android] The app MUST offer recent chats as Android shortcuts and share targets, never a hidden one or one with hidden words, and MUST remove them when the chat goes or the person signs out. (H 2026-12-26)
