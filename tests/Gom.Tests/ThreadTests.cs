@@ -130,6 +130,16 @@ public class ThreadTests(AppFixture app) : IClassFixture<AppFixture>
         await Is(app.Call(Put, $"/api/conversations/{thread}/mute", new { muted = true }, t.CA), HttpStatusCode.BadRequest, "not_on_a_thread");
     }
 
+    [Fact]
+    [Trait("Requirement", "THR-1")]
+    public async Task A_groups_row_in_the_list_names_its_threads_to_its_members()
+    {
+        var t = await NewTeam();
+        var thread = await Thread(t, t.CA);
+        var row = (await List(t.CB)).Single(c => c.GetProperty("id").GetGuid() == t.Chat);
+        Assert.Equal([thread], row.GetProperty("threads").EnumerateArray().Select(x => x.GetGuid()));
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("   ")]

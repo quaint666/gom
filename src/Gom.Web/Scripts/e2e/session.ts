@@ -65,6 +65,9 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
   /** Each chat's people as last read, to check a message's sender against. */
   const people = new Map<string, Person[]>();
   const pins = createPins({ api, identity, userId, box });
+  /** Threads and their groups: a thread has no keys of its own, so its group's are used; what is signed names the thread. */
+  const homes = new Map<string, string>();
+  const home = (chat: string) => homes.get(chat) ?? chat;
   const running = new Map<string, Promise<Sync | GroupSync>>();
   const asked = new Map<string, Promise<void>>();
 
@@ -315,6 +318,7 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
   return {
     sync,
     restart,
+    adopt(thread: string, group: string): void { homes.set(thread, group); },
     /** Publishes the key package, so that others can add this device before it has opened any chat. */
     start: async (): Promise<void> => {
       await publishedEncryptionKey().catch(() => undefined);
@@ -324,7 +328,7 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
     /** A Failure: the server or the network, to be tried again. */
     async seal(chat: string, clientId: string, content: Content, replyTo?: string, files?: FileRef[], revision = 0): Promise<Sealing | Failure> {
       try {
-        const now = await sync(chat);
+        const now = await sync(home(chat));
         if (now.state !== 'ready') return { ok: false, why: now.state };
         const head = header(chat, { sender: userId, clientId }, replyTo, now.number, revision);
         const whole = files === undefined || 'sticker' in content ? content : { ...content, box: await sealBox(now.key, head, files) };
@@ -345,8 +349,8 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
     /** Null when it cannot be opened: no key for it here, or it is not what its sender signed. */
     async open(chat: string, meta: Meta, sealed: Sealed): Promise<Read | null> {
       try {
-        const device = await deviceKey(chat, meta.sender, sealed.device);
-        const key = device === null ? null : await contentKeyFor(chat, sealed.keyNumber, opens(device, chat, meta, sealed));
+        const device = await deviceKey(home(chat), meta.sender, sealed.device);
+        const key = device === null ? null : await contentKeyFor(home(chat), sealed.keyNumber, opens(device, chat, meta, sealed));
         if (device === null || key === null) return null;
         const said = await openSealed(key, device, chat, meta, sealed);
         if (said === null || ('sticker' in said && !LISTED.has(said.sticker) && !isCustomSticker(said.sticker))) return null;
@@ -368,7 +372,7 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
     /** This person's reaction to a message, under the newest keys, as a message is (E2E-78, E2E-96). */
     async sealReaction(chat: string, messageId: string, emoji: string): Promise<{ ok: true; sealed: SealedEmoji } | Exclude<Sealing, { ok: true }> | Failure> {
       try {
-        const now = await sync(chat);
+        const now = await sync(home(chat));
         if (now.state !== 'ready') return { ok: false, why: now.state };
         const out = await sealReaction(now.key, { chat, messageId, reactor: userId, keyNumber: now.number }, emoji, identity.deviceSecret);
         return { ok: true, sealed: { keyNumber: now.number, sealed: toBase64(out.sealed), signature: toBase64(out.signature) } };
@@ -381,11 +385,11 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
     /** Null when it cannot be opened, is not what that person's device signed, or is none of the six. */
     async openReaction(chat: string, messageId: string, reaction: SealedReaction): Promise<string | null> {
       try {
-        const device = await deviceKey(chat, reaction.user.id, reaction.device);
+        const device = await deviceKey(home(chat), reaction.user.id, reaction.device);
         if (device === null) return null;
         const open = (key: Bytes) => openReaction(key, { chat, messageId, reactor: reaction.user.id, keyNumber: reaction.keyNumber },
           fromBase64(reaction.sealed), fromBase64(reaction.signature), device.key);
-        const key = await contentKeyFor(chat, reaction.keyNumber, async (k) => await open(k) !== null);
+        const key = await contentKeyFor(home(chat), reaction.keyNumber, async (k) => await open(k) !== null);
         return key === null ? null : await open(key);
       } catch {
         return null;
@@ -394,8 +398,8 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
 
     /** The key of one message, to report it with (E2E-47). */
     async reportKey(chat: string, meta: Meta, sealed: Sealed): Promise<string | null> {
-      const device = await deviceKey(chat, meta.sender, sealed.device);
-      const key = device === null ? null : await contentKeyFor(chat, sealed.keyNumber, opens(device, chat, meta, sealed));
+      const device = await deviceKey(home(chat), meta.sender, sealed.device);
+      const key = device === null ? null : await contentKeyFor(home(chat), sealed.keyNumber, opens(device, chat, meta, sealed));
       return key === null ? null : toBase64(await messageKey(key, meta.sender, meta.clientId));
     },
 

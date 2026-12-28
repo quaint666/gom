@@ -90,6 +90,8 @@ export const unread = icon('M12 3a9 9 0 100 18 9 9 0 000-18z', 'M12 9.5a2.5 2.5 
 export const userMinus = icon('M10 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7z', 'M3.5 20c0-3.5 2.9-6 6.5-6s6.5 2.5 6.5 6', 'M16 9h5');
 export const userPlus = icon('M10 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7z', 'M3.5 20c0-3.5 2.9-6 6.5-6s6.5 2.5 6.5 6', 'M18.5 6.5v5', 'M16 9h5');
 export const users = icon('M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7z', 'M2.5 20c0-3.5 2.9-6 6.5-6s6.5 2.5 6.5 6', 'M16 4.3a3.5 3.5 0 010 6.4', 'M18 14.3c2 .7 3.5 2.5 3.5 5.7');
+/** Two bubbles, one behind the other: a group's threads. */
+export const threads = icon('M4 4h11v9H9l-4 3v-3H4z', 'M18 9h2v9h-1v3l-4-3h-5v-2');
 export const usersFilled = filled('M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2.5 20c0-3.5 2.9-6 6.5-6s6.5 2.5 6.5 6zM17.2 11.4a2.8 2.8 0 100-5.6 2.8 2.8 0 000 5.6zM16.9 14c3 0 5.1 2.2 5.1 6h-5.1c0-2.2-.7-4.1-1.9-5.4.6-.4 1.2-.6 1.9-.6z');
 export const videoCam = icon('M4 7h10a1 1 0 011 1v8a1 1 0 01-1 1H4a1 1 0 01-1-1V8a1 1 0 011-1z', 'M15 10.5l6-3.5v10l-6-3.5');
 export const videoCamOff = icon('M4 7h10a1 1 0 011 1v8a1 1 0 01-1 1H4a1 1 0 01-1-1V8a1 1 0 011-1z', 'M15 10.5l6-3.5v10l-6-3.5', 'M3 3l18 18');

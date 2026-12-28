@@ -1,0 +1,28 @@
+/* A group's threads: the button's count, the line under the message one started from, and the list, a sheet on a phone. */
+.thread-title small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.threads-btn { position: relative; }
+.threads-btn .badge { position: absolute; inset-block-start: 0; inset-inline-end: 0; font-size: 13px; }
+.thread-line { display: flex; inline-size: max-content; align-items: center; gap: 6px; max-inline-size: 100%; margin-block-start: 4px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--link); font: inherit; font-size: 13px; cursor: pointer; }
+.thread-line .i { inline-size: 16px; block-size: 16px; flex: none; }
+.thread-line b { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.thread-line > span:not(.badge) { flex: none; color: var(--muted); }
+.threads-shade { z-index: 19; }
+.threads-panel { position: fixed; z-index: 20; inset: auto 0 0 0; max-block-size: 86dvh; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 16px 12px max(16px, env(safe-area-inset-bottom)); border-radius: 24px 24px 0 0; background: var(--surface); }
+.threads-panel > * { flex-shrink: 0; }
+.threads-panel::before { content: ""; align-self: center; flex: none; inline-size: 40px; block-size: 4px; margin-block-start: -8px; border-radius: 8px; background: var(--border); }
+.threads-panel h2 { margin: 0; font-size: 18px; }
+.threads-panel label { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 13px; }
+.threads-panel label .input { min-block-size: 44px; padding-inline: 12px; color: var(--text); font: inherit; font-size: 16px; }
+.threads-panel .mi { inline-size: 100%; text-align: start; }
+.threads-panel .mi span:first-of-type { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.threads-panel .mi .badge { margin-inline-start: auto; }
+.threads-panel .mi.on { background: var(--hover); }
+@media (min-width: 900px) {
+  .th-head .back.keep { display: inline-grid; }
+  .threads-panel::before { display: none; }
+  .threads-panel { inset: 0 0 0 auto; inline-size: var(--info-width, 340px); max-block-size: none; border-radius: 0; box-shadow: inset 1px 0 var(--border); }
+}
+@media (min-width: 1200px) {
+  .threads-shade { display: none; }
+  .threads-panel { position: static; grid-column: 3; grid-row: 1; inline-size: var(--info-width, 340px); }
+}

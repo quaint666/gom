@@ -321,6 +321,14 @@ public static class ConversationEndpoints
         // query above, EF numbers every call on the server for it.
         var calls = await Chat.Notices.CallsOf(db, rows.Where(r => r.Last is not null).Select(r => r.Last!.Id).ToList(), ct);
 
+        // Each group's threads by id: a thread's address or a live event of it is then known to be that group's.
+        var threadIds = (await (
+            from m in db.Members
+            where m.UserId == me
+            join c in db.Conversations on m.ConversationId equals c.Id
+            where c.ParentId != null
+            select new { Group = c.ParentId!.Value, c.Id }).ToListAsync(ct)).ToLookup(t => t.Group, t => t.Id);
+
         // Unread messages of the threads this person wrote in or is named in, by group (THR-12).
         var followed = await (
             from m in db.Members
@@ -350,6 +358,7 @@ public static class ConversationEndpoints
             deliveredSeq = r.DeliveredSeq,
             unread = r.Unread,
             threadUnread = threadUnread.GetValueOrDefault(r.Id),
+            threads = threadIds[r.Id],
             // Someone wrote your name (or "@all") in what you have not read: the list marks it, and the thread jumps to the first one.
             mentioned = r.FirstMention is not null,
             firstMentionSeq = r.FirstMention?.Seq,

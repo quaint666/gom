@@ -34,6 +34,7 @@ import { cardsDrag } from '../chat/cardsdrag.js';
 import { createOutbox } from '../chat/outbox.js';
 import type { Thread } from '../chat/store.js';
 import { trimmedToNewest } from '../chat/trim.js';
+import { createThreads } from '../chat/threads.js';
 import { createTray, isVideoFile, type PreparedVideo } from '../chat/tray.js';
 import { createForward } from '../chat/forward.js';
 import { createPersonCard } from '../chat/personcard.js';
@@ -171,6 +172,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   const behind = new Set<string>();
   const page: Page = { root, api, deps, held, update: () => update(), flush: () => draw(), fail: (failure) => handleFailure(failure) };
   deps.files?.listen(() => update());
+  const topics = createThreads(page, { chats: () => state.chats ?? [], openId: () => state.openId, open: (id) => open(id) });
   const picker = createPicker(page, { openId: () => state.openId, setDraft: (id, text) => composer.setDraft(id, text), sendSticker: (id, code) => void composer.sendSticker(id, code), manage: () => go('/settings/mystickers'), edit: (pack) => go(`/settings/mystickers?pack=${encodeURIComponent(pack)}`) });
   const pushOffer = createPushOffer(page);
   const accountNotices = createAccountNotices(page, { changePassword: () => go('/settings/account'), arrived: (words) => { if (!deps.visible()) desktopNotes?.account(words); } });
@@ -179,7 +181,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     send: (conversation, name, file) => tray.voice(conversation, name, file),
   });
   const mentions = createMentions(page, {
-    openId: () => state.openId, chat: (id) => chatOf(id), members: (id) => state.people.get(id), loadMembers: (id) => void loadPeople(id),
+    openId: () => state.openId, chat: (id) => chatOf(id), members: (id) => peopleIn(id), loadMembers: (id) => void loadPeople(id),
     setDraft: (id, text) => composer.setDraft(id, text), picture: (conversation, userId) => memberPicture(conversation, userId),
   });
   const typing = createTyping(page, { me: () => state.me, openId: () => state.openId, kind: (id) => chatOf(id)?.kind, tell: (id) => live?.typing(id) });
@@ -216,19 +218,19 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   });
   const stickerPack = createStickerPack(page, { send: (conversation, code) => void composer.sendSticker(conversation, code), edit: (pack) => go(`/settings/mystickers?pack=${encodeURIComponent(pack)}`) });
   const messages = createMessages(page, {
-    me: () => state.me, chat: (id) => chatOf(id), members: (id) => state.people.get(id), picture: (conversation, userId) => memberPicture(conversation, userId),
+    me: () => state.me, chat: (id) => chatOf(id), members: (id) => peopleIn(id), picture: (conversation, userId) => memberPicture(conversation, userId),
     recalled: (mine, name, removed) => recalledText(mine, name, removed), marked: (id) => search.marks(id), fresh: (id) => state.fresh.has(id), mentionsMe: (m) => mentionsMe(m),
     menuIsFor: (id) => state.menu?.id === id, toggleMenu: (id, at) => { state.menu = state.menu?.id === id ? null : { id, confirming: false, at }; },
     reply: (m) => composer.startReply(m), reveal: (message, conversationId) => void search.reveal({ id: message, conversationId }), person: (id) => personCard.open(id),
     pack: (code, message, conversation) => stickerPack.open(code, message, conversation), stickerGone: (code) => stickerPack.gone(code), markStickerGone: (code) => stickerPack.markGone(code),
     view: (conversation, attachment, local) => viewer.open(conversation, attachment, local), appFile: (a) => choices.askAppFile(a),
     retry: (conversation, clientId) => outbox.retry(conversation, clientId), discard: (conversation, clientId) => outbox.discard(conversation, clientId),
-    chips: (m) => reactions.chips(m), openOn: (id) => reactions.openOn(id), gestures,
+    chips: (m) => <>{reactions.chips(m)}{topics.line(m)}</>, openOn: (id) => reactions.openOn(id), threadLines: (m) => topics.lines(m), gestures,
   });
   const safety = createSafety(page);
   const details = createDetails(page, {
     safety,
-    myId: () => state.me?.id, members: (id) => state.people.get(id), isMuted: (c) => isMuted(c), bell: (c) => choices.bell(c), look: (c) => choices.look(c),
+    myId: () => state.me?.id, members: (id) => peopleIn(id), isMuted: (c) => isMuted(c), bell: (c) => choices.bell(c), look: (c) => choices.look(c),
     search: () => search.start(), reveal: (m) => void search.reveal(m), view: (id, attachment) => viewer.open(id, attachment, null), appFile: (a) => choices.askAppFile(a),
     picturesChanged: (id) => viewer.changed(id), pane: (c) => infoPane.view(c), closeInfoPage: () => closeInfoPage(), back: () => backFromInfoPage(), note: (words) => { state.notice = words; },
   });
@@ -239,22 +241,25 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     reveal: (message, conversation) => void search.reveal({ id: message, conversationId: conversation }), words: (body) => messages.words(body),
   });
   /** A conversation whose messages are words and stickers only, written once. */
-  const sealedOnly = (id: string): boolean => deps.encrypted === true && (isDirect(id) || deps.sealedChats?.isSealed(id) === true);
+  const sealedOnly = (id: string): boolean => deps.encrypted === true && (isDirect(home(id)) || deps.sealedChats?.isSealed(home(id)) === true);
   const isDirect = (id: string): boolean => chatOf(id)?.kind === 'direct';
   deps.sealedChats?.listen(() => update());
   /** An element of a group's keys, which e2e.js draws in. */
   const keysOf = (id: string, part: 'bar' | 'members') => <div key={`${part}:${id}`} data-group-keys={part} ref={(el: HTMLElement | null) => { if (el) deps.sealedChats?.draw(el, id, part); }} />;
   deps.keyNews?.((id, news, name) => { void safety.load(id); state.notice = (news === 'changed' ? say.chat.keyChanged : say.chat.keysGiven)(name ?? chatOf(id)?.title ?? ''); });
   const composer = createComposer(page, {
-    sealedOnly, blocked: (id) => safety.blocked(id) || deps.sealedChats?.blocked(id) === true,
-    me: () => state.me, openId: () => state.openId, thread: (id) => threadOf(id), memberName: (conversation, userId) => state.people.get(conversation)?.find((p) => p.id === userId)?.displayName,
+    sealedOnly, blocked: (id) => safety.blocked(id) || deps.sealedChats?.blocked(home(id)) === true,
+    me: () => state.me, openId: () => state.openId, thread: (id) => threadOf(id), memberName: (conversation, userId) => peopleIn(conversation)?.find((p) => p.id === userId)?.displayName,
     closeMenu: () => { state.menu = null; }, error: (failure) => { state.error = failure; }, keep: (id, words) => drafts?.save(id, words), kept: (id) => drafts?.load(id) ?? '',
     post: (id, what) => outbox.post(id, what), quoted: (reply) => messages.quoted(reply), mentions, picker, tray, typing, voice,
   });
   const notices = createFriendNotices(page, { writeTo: (gomId) => writeTo(gomId), openFriends: () => go('/friends'), asked: (name) => { if (!deps.visible()) desktopNotes?.friendRequest(name); } });
 
   function idFromPath(): string | null { return CONVERSATION_PATH.exec(deps.nav.path())?.[1]?.toLowerCase() ?? null; }
-  const chatOf = (id: string | null): Conversation | undefined => (id === null ? undefined : state.chats?.find((c) => c.id === id));
+  const chatOf = (id: string | null): Conversation | undefined => (id === null ? undefined : state.chats?.find((c) => c.id === id) ?? topics.conversation(id));
+  /** A thread's group, else the conversation itself: its people, its keys and its settings are the group's. */
+  const home = (id: string): string => chatOf(id)?.thread?.group ?? id;
+  const peopleIn = (id: string) => state.people.get(home(id));
   const newestSeq = (t: Thread): number => t.messages[t.messages.length - 1]?.seq ?? 0;
 
   /** The map without this conversation. */
@@ -279,7 +284,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     return c?.peer ? <button class="av-btn" type="button" data-peer-card-pic="" aria-label={say.chat.seeInfo(c.title ?? '')} onClick={() => personCard.open(c.peer!.id)}>{picture}</button>
       : c?.kind === 'group' ? <button class="av-btn" type="button" data-group-info-pic="" aria-label={say.chat.groupInfo} onClick={() => infoPane.openCard(c)}>{picture}</button> : picture;
   };
-  const memberPicture = (conversation: string, userId: string): string | null | undefined => state.people.get(conversation)?.find((m) => m.id === userId)?.avatar;
+  const memberPicture = (conversation: string, userId: string): string | null | undefined => peopleIn(conversation)?.find((m) => m.id === userId)?.avatar;
 
   /** What is typed and not sent in a chat that is not open: the list shows it in place of the last message. */
   function unsent(c: Conversation): string {
@@ -471,6 +476,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
                 <button key={e} class="emoji" type="button" data-react={e} aria-label={say.chat.reactWith(e)} onClick={() => void reactions.set(m, e)}>{e}</button>))}</div>
               <div class="items-grid">
                 {chatOf(m.conversationId)?.kind === 'announce' ? null : <MenuItem attr="reply" icon={icons.reply()} label={say.chat.reply} run={() => composer.startReply(m)} />}
+                {chatIn?.kind === 'group' && !chatIn.thread ? <MenuItem attr="reply-thread" icon={icons.threads()} label={say.threads.replyInThread} run={() => { state.menu = null; topics.ask(m.conversationId, m.id); }} /> : null}
                 {m.sticker ? null : <MenuItem attr="copy" icon={icons.copy()} label={say.chat.copy} run={() => void copyText(m)} />}
                 {chatOf(m.conversationId)?.kind === 'announce' && state.me?.isOwner !== true ? null : pinned
                   ? <MenuItem attr="unpin" icon={icons.pin()} label={say.chat.unpin} run={() => void setPin(m, false)} />
@@ -481,7 +487,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
                 {mine ? <MenuItem attr="recall" icon={icons.undo()} label={say.chat.removeMessage} run={() => { state.menu = { id: m.id, confirming: true }; }} danger />
                   : <MenuItem attr="hide" icon={icons.trash()} label={say.chat.deleteForMe} run={() => { state.menu = { id: m.id, confirming: false, hide: true }; }} />}
                 {!mine && deps.report !== undefined && chatIn !== undefined && chatIn.kind !== 'announce' ? <MenuItem attr="report" icon={icons.alert()} label={say.common.report} run={() => { state.menu = null; deps.report!({ name: m.sender.displayName, conversationId: m.conversationId, messageId: m.id, sealed: m.sealed,
-                  canBlock: chatIn.kind === 'direct' ? chatIn.peer?.gomId != null : state.people.get(m.conversationId)?.find((p) => p.id === m.sender.id)?.isFriend === true }); }} /> : null}
+                  canBlock: chatIn.kind === 'direct' ? chatIn.peer?.gomId != null : peopleIn(m.conversationId)?.find((p) => p.id === m.sender.id)?.isFriend === true }); }} /> : null}
                 {mayRemove ? <MenuItem attr="remove" icon={icons.block()} label={say.chat.removeForAll} run={() => { state.menu = { id: m.id, confirming: false, removing: true }; }} danger /> : null}
               </div>
               <button class="btn secondary small close-menu" type="button" data-cancel-recall="" onClick={dismiss}>{say.common.close}</button>
@@ -563,7 +569,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     if (state.infoOpen && state.openId !== null) { void loadPeople(state.openId); void details.load(state.openId, 'image'); void details.load(state.openId, 'file'); }
   }
 
-  async function loadPeople(id: string): Promise<void> {
+  async function loadPeople(of: string): Promise<void> {
+    const id = home(of);
     if (chatOf(id)?.kind !== 'group' || state.people.has(id)) return;
     const result = await api.groupMembers(id);
     if (!result.ok) return;
@@ -613,9 +620,11 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       <section key="thread" class="thread-pane" data-palette={c ? lookOf(c) : undefined} onDragOver={(e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); }}
         onDrop={(e) => { if (e.dataTransfer?.files.length) { e.preventDefault(); tray.add(state.openId!, [...e.dataTransfer.files]); } }}>
         <header class="th-head">
-          <a class="ib back" href="/" aria-label={say.common.back} onClick={onBack}>{icons.back()}</a>
-          {headAvatar(c)}
-          {c?.peer ? <button class="th-title as-link" type="button" data-peer-card="" aria-label={say.chat.seeInfo(c.title ?? '')} onClick={() => personCard.open(c.peer!.id)}>
+          <a class={`ib back ${c?.thread ? 'keep' : ''}`} href={c?.thread ? `/c/${c.thread.group}` : '/'} aria-label={say.common.back}
+            onClick={c?.thread ? (e) => { e.preventDefault(); open(c.thread!.group); } : onBack}>{icons.back()}</a>
+          {c?.thread ? null : headAvatar(c)}
+          {c?.thread ? <div class="th-title thread-title"><b>{c.title}</b><small>{chatOf(c.thread.group)?.title}</small></div>
+            : c?.peer ? <button class="th-title as-link" type="button" data-peer-card="" aria-label={say.chat.seeInfo(c.title ?? '')} onClick={() => personCard.open(c.peer!.id)}>
               <b>{c.title ?? '…'}</b><small>{details.peerLine(c)}</small></button>
             : c?.kind === 'group' ? <button class="th-title as-link" type="button" data-group-info="" aria-label={say.chat.groupInfo} onClick={() => infoPane.openCard(c)}>
               <b>{c.title ?? '…'}</b><small>{say.common.members(c.memberCount ?? 0)}</small></button>
@@ -624,13 +633,19 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
             title={say.chat.disappearIn(say.chat.lasts(c.disappearSeconds))}>{icons.clock()}</span> : null}
           {messages.callable(c) ? <button key="call" class="ib" type="button" data-call-start="" aria-label={say.calls.call} title={say.calls.call} onClick={() => messages.callIn(c)}>{icons.call()}</button> : null}
           {messages.callable(c) && deps.calls?.video() === true ? <button key="video" class="ib" type="button" data-video-start="" aria-label={say.calls.videoCall} title={say.calls.videoCall} onClick={() => messages.callIn(c, true)}>{icons.videoCam()}</button> : null}
+          {c?.thread && (c.thread.startedBy === state.me?.id || c.role === 'leader' || c.role === 'deputy') ? <button class="ib" type="button" data-close-thread=""
+            aria-label={c.thread.closed ? say.threads.reopen : say.threads.close} title={c.thread.closed ? say.threads.reopen : say.threads.close}
+            onClick={() => void topics.setClosed(c, !c.thread!.closed)}>{c.thread.closed ? icons.unlock() : icons.lock()}</button> : null}
+          {c?.kind === 'group' ? <button class="ib threads-btn" type="button" data-threads="" aria-label={say.threads.title} title={say.threads.title}
+            aria-expanded={topics.open() ? 'true' : 'false'} onClick={() => { if (!topics.open()) void topics.load(home(c.id)); topics.toggle(); }}>
+            {icons.threads()}{topics.unread(home(c.id)) > 0 ? <span class="badge">{Math.min(99, topics.unread(home(c.id)))}</span> : null}</button> : null}
           {c === undefined ? null : (
             <>
               <button class="ib wide" type="button" data-search="" aria-label={say.chat.searchIn} aria-expanded={search.isOpen() ? 'true' : 'false'} onClick={() => search.toggle()}>{icons.search()}</button>
-              <button class="ib wide" type="button" data-mute="" aria-pressed={isMuted(c) ? 'true' : 'false'}
+              {c.thread ? null : <><button class="ib wide" type="button" data-mute="" aria-pressed={isMuted(c) ? 'true' : 'false'}
                 aria-label={isMuted(c) ? say.chat.unmuteAgain : say.common.mute} onClick={() => choices.bell(c)}>{isMuted(c) ? icons.bellOff() : icons.bell()}</button>
               <button class="ib info-btn" type="button" data-info="" aria-label={say.chat.info} title={say.chat.info} aria-pressed={state.infoOpen ? 'true' : 'false'} onClick={toggleInfo}>{icons.info()}</button>
-              <button class="ib info-page-btn" type="button" data-info-page-open="" aria-label={say.chat.info} title={say.chat.info} onClick={openInfoPage}>{icons.info()}</button>
+              <button class="ib info-page-btn" type="button" data-info-page-open="" aria-label={say.chat.info} title={say.chat.info} onClick={openInfoPage}>{icons.info()}</button></>}
             </>)}
         </header>
         {search.view()}
@@ -648,8 +663,9 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
         {personCard.view()}
         {stickerPack.view()}
         {mentions.view()}
-        {c?.peer?.deleted ? <p class="closed-note" role="status" data-peer-deleted="">{say.chat.peerDeletedNote}</p>
-          : c?.kind === 'announce' && state.me?.isOwner !== true ? <p class="closed-note" role="status" data-owner-only="">{say.chat.ownerOnlyPost}</p> : <>{c?.kind === 'group' ? keysOf(c.id, 'bar') : c && sealedOnly(c.id) ? <>{keysOf(c.id, 'bar')}{safety.bar(c)}</> : null}{composer.view(state.openId)}</>}
+        {c?.thread?.closed ? <p class="closed-note" role="status" data-thread-closed="">{say.threads.closedNote}</p>
+          : c?.peer?.deleted ? <p class="closed-note" role="status" data-peer-deleted="">{say.chat.peerDeletedNote}</p>
+          : c?.kind === 'announce' && state.me?.isOwner !== true ? <p class="closed-note" role="status" data-owner-only="">{say.chat.ownerOnlyPost}</p> : <>{c?.kind === 'group' ? keysOf(home(c.id), 'bar') : c && sealedOnly(c.id) ? <>{keysOf(c.id, 'bar')}{safety.bar(c)}</> : null}{composer.view(state.openId)}</>}
       </section>
     );
   }
@@ -690,7 +706,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   const view = () => {
     const open = state.openId === null ? undefined : chatOf(state.openId);
     return (
-      <div class="chat" data-pane={state.openId === null ? 'list' : 'thread'} data-infostate={state.infoOpen && state.openId !== null ? 'open' : 'closed'}>
+      <div class="chat" data-pane={state.openId === null ? 'list' : 'thread'} data-infostate={(state.infoOpen || topics.open()) && state.openId !== null ? 'open' : 'closed'}>
         {banner()}
         <section class="list-pane">
           <header class="bar">
@@ -717,7 +733,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
           <TabBar active="chats" badge={notices.badge()} onChats={onHome} />
         </section>
         {threadPane()}
-        {open !== undefined && state.infoOpen ? details.panel(open, threadOf(state.openId!)) : null}
+        {open !== undefined && state.infoOpen && !topics.open() ? details.panel(open, threadOf(state.openId!)) : null}
+        {topics.view(state.openId === null ? undefined : home(state.openId))}
         {open !== undefined && state.infoPage ? details.sheet(open, threadOf(state.openId!)) : null}
         {listMenu.view()}
         {state.openId === null ? personCard.view() : null}
@@ -930,7 +947,10 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     if (c?.peer && !personCard.has(c.peer.id)) void personCard.load(c.peer.id);
     markRead(id);
     if (deps.encrypted === true && isDirect(id)) void safety.load(id);
-    void deps.sealedChats?.open(id);
+    void deps.sealedChats?.open(home(id));
+    topics.close();
+    // A group's threads are asked for as it, or one of them, opens: their lines and the header's count come from the list.
+    if (c?.thread || c?.threads?.length) void topics.load(home(id));
     if (state.infoOpen) { void details.load(id, 'image'); void details.load(id, 'file'); }
     // A group's members are asked for when it opens: the side panel lists them, and the thread shows their pictures.
     void loadPeople(id);
@@ -1055,6 +1075,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     // A conversation marked unread is read by opening it, even with nothing new in it.
     if (newest <= c.lastReadSeq && c.unread === 0 && !c.markedUnread) return;
     c.lastReadSeq = Math.max(c.lastReadSeq, newest);
+    if (c.thread) topics.read(id, newest);
     c.unread = 0;
     c.markedUnread = false;
     c.mentioned = false;

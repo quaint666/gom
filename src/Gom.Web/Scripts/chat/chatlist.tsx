@@ -57,7 +57,8 @@ function preview(c: Conversation, list: ListContext): ComponentChildren {
 
 /** The count of unread messages, or the dot of a chat marked unread. */
 function Unread({ c, muted }: { c: Conversation; muted: boolean }) {
-  if (c.unread > 0) return <span class={`badge ${muted ? 'muted' : ''}`} aria-label={say.chat.unreadCount(c.unread)}>{c.unread > 99 ? '99+' : c.unread}</span>;
+  const count = c.unread + (c.threadUnread ?? 0);   // a group's row counts the threads you follow too
+  if (count > 0) return <span class={`badge ${muted ? 'muted' : ''}`} aria-label={say.chat.unreadCount(count)}>{count > 99 ? '99+' : count}</span>;
   return c.markedUnread ? <span class={`badge dot ${muted ? 'muted' : ''}`} data-marked-unread="" role="img" aria-label={say.chat.markUnread} /> : null;
 }
 
@@ -77,7 +78,7 @@ const presses = (c: Conversation, list: ListContext) => ({
   onPointerLeave: list.menu.pressEnd,
 });
 
-const unreadClass = (c: Conversation): string => c.unread > 0 || c.markedUnread ? 'unread' : '';
+const unreadClass = (c: Conversation): string => c.unread > 0 || (c.threadUnread ?? 0) > 0 || c.markedUnread ? 'unread' : '';
 
 function Card({ c, list }: { c: Conversation; list: ListContext }) {
   return (
