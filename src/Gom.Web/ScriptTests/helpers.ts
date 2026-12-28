@@ -22,6 +22,7 @@ export function fakeApi(overrides: Partial<{ [K in keyof Api]: ReturnType<typeof
     setDisappear: vi.fn(async () => ok(undefined)), twoStepNew: nope(), twoStepOn: nope(), twoStepOff: nope(),
     stickerPacks: vi.fn(async () => ok([])), createStickerPack: nope(), renameStickerPack: vi.fn(async () => ok(undefined)), deleteStickerPack: vi.fn(async () => ok(undefined)), addSticker: nope(), deleteSticker: vi.fn(async () => ok(undefined)),
     packOfSticker: nope(), saveStickerPack: vi.fn(async () => ok(undefined)), unsaveStickerPack: vi.fn(async () => ok(undefined)), hideStickerPack: vi.fn(async () => ok(undefined)), showStickerPack: vi.fn(async () => ok(undefined)),
+    rooms: vi.fn(async () => ok({ rooms: [] })), makeRoom: nope(), renameRoom: vi.fn(async () => ok(undefined)), deleteRoom: vi.fn(async () => ok(undefined)), joinRoom: nope(), leaveRoom: vi.fn(async () => ok(undefined)), roomAlive: vi.fn(async () => ok(undefined)), roomRelay: nope(), roomSignal: vi.fn(async () => ok(undefined)), roomMuted: vi.fn(async () => ok(undefined)),
     allStickerPacks: vi.fn(async () => ok([])), setPackStandard: vi.fn(async () => ok(undefined)), removeStickerPack: vi.fn(async () => ok(undefined)),
   };
   return { ...base, ...overrides } as never;

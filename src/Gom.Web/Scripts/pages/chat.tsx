@@ -35,6 +35,8 @@ import { createOutbox } from '../chat/outbox.js';
 import type { Thread } from '../chat/store.js';
 import { trimmedToNewest } from '../chat/trim.js';
 import { createThreads } from '../chat/threads.js';
+import { createRoomRows } from '../chat/rooms.js';
+import type { Rooms } from '../rooms/room.js';
 import { createTray, isVideoFile, type PreparedVideo } from '../chat/tray.js';
 import { createForward } from '../chat/forward.js';
 import { createPersonCard } from '../chat/personcard.js';
@@ -123,6 +125,8 @@ export interface ChatDeps {
   recordVoice?(): Promise<Recording | 'denied' | 'unsupported'>;
   /** Voice calls: the page's own, or the Android app's; offered only when they are ready. */
   calls?: Calls;
+  /** Audio rooms, where this browser can be in one (`rooms/room.tsx`). */
+  rooms?: Rooms;
 }
 
 export interface OutboxStore {
@@ -173,7 +177,9 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   const page: Page = { root, api, deps, held, update: () => update(), flush: () => draw(), fail: (failure) => handleFailure(failure) };
   deps.files?.listen(() => update());
   const topics = createThreads(page, { chats: () => state.chats ?? [], openId: () => state.openId, open: (id) => open(id),
+    above: (group) => roomRows.section(group),
     preview: (c, last) => last.deleted ? recalledText(last.sender.id === state.me?.id, last.sender.displayName, last.removed === true) : lastLine(c, last) });
+  const roomRows = createRoomRows(page, deps.rooms, { chat: (id) => chatOf(id), me: () => state.me, panel: topics });
   const picker = createPicker(page, { openId: () => state.openId, setDraft: (id, text) => composer.setDraft(id, text), sendSticker: (id, code) => void composer.sendSticker(id, code), manage: () => go('/settings/mystickers'), edit: (pack) => go(`/settings/mystickers?pack=${encodeURIComponent(pack)}`) });
   const pushOffer = createPushOffer(page);
   const accountNotices = createAccountNotices(page, { changePassword: () => go('/settings/account'), arrived: (words) => { if (!deps.visible()) desktopNotes?.account(words); } });
@@ -226,7 +232,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     pack: (code, message, conversation) => stickerPack.open(code, message, conversation), stickerGone: (code) => stickerPack.gone(code), markStickerGone: (code) => stickerPack.markGone(code),
     view: (conversation, attachment, local) => viewer.open(conversation, attachment, local), appFile: (a) => choices.askAppFile(a),
     retry: (conversation, clientId) => outbox.retry(conversation, clientId), discard: (conversation, clientId) => outbox.discard(conversation, clientId),
-    chips: (m) => <>{reactions.chips(m)}{topics.line(m)}</>, openOn: (id) => reactions.openOn(id), threadLines: (m) => topics.lines(m), gestures,
+    chips: (m) => <>{reactions.chips(m)}{topics.line(m)}</>, openOn: (id) => reactions.openOn(id), threadLines: (m) => topics.lines(m), join: (m) => roomRows.joinLine(m), gestures,
   });
   const safety = createSafety(page);
   const details = createDetails(page, {
@@ -637,8 +643,10 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
           {c?.thread && (c.thread.startedBy === state.me?.id || c.role === 'leader' || c.role === 'deputy') ? <button class="ib" type="button" data-close-thread=""
             aria-label={c.thread.closed ? say.threads.reopen : say.threads.close} title={c.thread.closed ? say.threads.reopen : say.threads.close}
             onClick={() => void topics.setClosed(c, !c.thread!.closed)}>{c.thread.closed ? icons.unlock() : icons.lock()}</button> : null}
+          {c?.kind === 'group' && !c.thread && deps.rooms !== undefined ? <button class="ib" type="button" data-rooms="" aria-label={say.rooms.title} title={say.rooms.title}
+            aria-expanded={topics.open() ? 'true' : 'false'} onClick={() => { if (!topics.open()) { void topics.load(c.id); void deps.rooms!.load(c.id); } topics.toggle(); }}>{icons.headphones()}</button> : null}
           {c?.kind === 'group' ? <button class="ib threads-btn" type="button" data-threads="" aria-label={say.threads.title} title={say.threads.title}
-            aria-expanded={topics.open() ? 'true' : 'false'} onClick={() => { if (!topics.open()) void topics.load(home(c.id)); topics.toggle(); }}>
+            aria-expanded={topics.open() ? 'true' : 'false'} onClick={() => { if (!topics.open()) { void topics.load(home(c.id)); void deps.rooms?.load(home(c.id)); } topics.toggle(); }}>
             {icons.threads()}{topics.unread(home(c.id)) > 0 ? <span class="badge">{Math.min(99, topics.unread(home(c.id)))}</span> : null}</button> : null}
           {c === undefined ? null : (
             <>
@@ -1379,11 +1387,14 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
 
   const handlers: LiveHandlers = {
     call: (frame) => deps.calls?.frame(frame),
+    rooms: (group) => deps.rooms?.changed(group),
+    room: (frame) => deps.rooms?.frame(frame),
     state(connected) {
       state.offline = !connected;
       update();
       if (!connected) return;
       deps.calls?.resync();
+      deps.rooms?.resync();
       for (const [id, t] of threads) if (t.loaded && id !== state.openId) behind.add(id);
       askedFrom.clear();
       outbox.retryAll();
@@ -1491,7 +1502,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     drafts = deps.drafts?.(state.me.gomId) ?? null;
     for (const [id, t] of threads) if (t.draft === '' && t.editing === null) t.draft = drafts?.load(id) ?? '';
     // A reload loses files picked but not sent, and a change being made to a sent message; typed words are kept (drafts).
-    deps.holdReload?.(() => deps.calls?.busy() === true || [...threads.values()].some((t) => t.tray.length > 0 || t.editing !== null) || voice.current() !== null);
+    deps.holdReload?.(() => deps.calls?.busy() === true || deps.rooms?.busy() === true || [...threads.values()].some((t) => t.tray.length > 0 || t.editing !== null) || voice.current() !== null);
     live = deps.live(handlers);
     live.start();
     void notices.refresh(false);   // the number on the contacts icon; what is already waiting is not announced

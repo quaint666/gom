@@ -253,6 +253,13 @@ export interface GroupMember {
 }
 
 /** A thread beside a group's main chat, as the group's list gives it. */
+/** Someone in an audio room, as the list of rooms shows them. */
+export interface RoomPerson { id: string; displayName: string; avatar?: string | null; muted: boolean }
+export interface AudioRoom { id: string; name: string; createdBy: string; sharing: string | null; people: RoomPerson[] }
+/** Someone already inside the room being joined. `relayOnly`: either has blocked the other; `youBlocked`: you blocked them (THR-9). */
+export interface RoomPeer extends RoomPerson { relayOnly: boolean; youBlocked: boolean }
+export interface RoomJoin { people: RoomPeer[]; sharing: string | null; iceServers: RTCIceServer[]; relay: boolean; seconds: number; aliveSeconds: number }
+
 export interface GroupThread {
   id: string; name: string; rootMessageId: string | null; startedBy: string; lastSeq: number; lastReadSeq: number;
   /** Messages in it you may see, and of those the unread. */
@@ -268,6 +275,16 @@ export interface Api {
   startThread(group: string, name: string, rootMessageId?: string): Promise<Result<{ id: string }>>;
   /** Makes a thread read-only, or writable again. */
   closeThread(thread: string, closed: boolean): Promise<Result<void>>;
+  rooms(group: string): Promise<Result<{ rooms: AudioRoom[] }>>;
+  makeRoom(group: string, name: string): Promise<Result<{ id: string }>>;
+  renameRoom(room: string, name: string): Promise<Result<void>>;
+  deleteRoom(room: string): Promise<Result<void>>;
+  joinRoom(room: string): Promise<Result<RoomJoin>>;
+  leaveRoom(room: string, leaving?: boolean): Promise<Result<void>>;
+  roomAlive(room: string): Promise<Result<void>>;
+  roomRelay(room: string): Promise<Result<{ iceServers: RTCIceServer[]; relay: boolean; seconds: number }>>;
+  roomSignal(room: string, to: string, type: 'offer' | 'answer', sdp: string): Promise<Result<void>>;
+  roomMuted(room: string, on: boolean): Promise<Result<void>>;
   me(): Promise<Result<User>>;
   /** With two-step sign-in on, the first try answers `code_required`; the same again with the code signs in. */
   /** `code` may be the backup code; then `backupCode` is the one that replaces it, to be shown. */
@@ -797,6 +814,16 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     threads: (group) => call('GET', `/api/conversations/${enc(group)}/threads`),
     startThread: (group, name, rootMessageId) => call('POST', `/api/conversations/${enc(group)}/threads`, { name, rootMessageId }),
     closeThread: (thread, closed) => call('PUT', `/api/conversations/${enc(thread)}/closed`, { on: closed }),
+    rooms: (group) => call('GET', `/api/conversations/${enc(group)}/rooms`),
+    makeRoom: (group, name) => call('POST', `/api/conversations/${enc(group)}/rooms`, { name }),
+    renameRoom: (room, name) => call('PATCH', `/api/rooms/${enc(room)}`, { name }),
+    deleteRoom: (room) => call('DELETE', `/api/rooms/${enc(room)}`),
+    joinRoom: (room) => call('POST', `/api/rooms/${enc(room)}/join`),
+    leaveRoom: (room, leaving = false) => call('POST', `/api/rooms/${enc(room)}/leave`, undefined, REQUEST_TIMEOUT_MS, leaving),
+    roomAlive: (room) => call('POST', `/api/rooms/${enc(room)}/alive`),
+    roomRelay: (room) => call('POST', `/api/rooms/${enc(room)}/relay`),
+    roomSignal: (room, to, type, sdp) => call('POST', `/api/rooms/${enc(room)}/signal`, { to, type, sdp }),
+    roomMuted: (room, on) => call('POST', `/api/rooms/${enc(room)}/muted`, { on }),
     history: (conversation, before, to, limit) => {
       const query = new URLSearchParams({ ...(before === undefined ? {} : { before: String(before) }), ...(before === undefined || to === undefined ? {} : { to }),
         ...(limit === undefined ? {} : { limit: String(limit) }) }).toString();

@@ -674,6 +674,9 @@ These are decided but not built; no test is expected until they are, and the che
 - THR-18 [on: web, android] A thread MUST show its name and its group's, and going back MUST return to the group. Its starter, the leader and a deputy MUST be offered closing and reopening it; a closed one MUST say so in place of the message field. (H 2026-12-28)
 - THR-19 [on: server] Joining a room while in a one-to-one call MUST be refused, and starting or answering a call MUST take the person out of their room. (H 2026-12-28)
 - THR-20 [on: server, web, android] When the first person goes into a room, the group's main chat MUST get a line saying who started talking in which room; once the room empties the line MUST say how long they talked. Members MUST get one quiet notification, none where the group is muted, and no second one for that room within 10 minutes. (H 2026-12-29)
+- THR-21 [on: web] A group's header MUST have a button that lists its rooms with who is in each. Choosing one MUST join it with the microphone on and no ringing. Any member MUST be offered making a room, and its maker, the leader or a deputy renaming or deleting it while it is empty. (H 2026-12-29)
+- THR-22 [on: web] A room's screen MUST show everyone inside, who is talking and who is muted, and offer leaving and muting. Minimised, it MUST be a bar with the room's name and a mute button, and the whole bar MUST open the room. (H 2026-12-29)
+- THR-23 [on: web] The line that says someone started talking MUST offer joining while the room has people in it. (H 2026-12-29)
 
 ## Still to cross-check
 

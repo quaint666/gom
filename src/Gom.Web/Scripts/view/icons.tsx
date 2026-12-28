@@ -63,6 +63,8 @@ export const palette = icon('M12 3a9 9 0 100 18c1.1 0 1.6-.7 1.6-1.5 0-.9-.8-1.3
 export const pause = icon('M9 5.5v13', 'M15 5.5v13');
 export const pencil = icon('M4 20h4L19 9l-4-4L4 16v4z', 'M13.5 6.5l4 4');
 export const phone = icon('M8 3h8v18H8z', 'M11 18h2');
+/** Headphones: a group's audio rooms. */
+export const headphones = icon('M4 18v-6a8 8 0 0116 0v6', 'M4 15h3v6H5a1 1 0 01-1-1zM20 15h-3v6h2a1 1 0 001-1z');
 export const pin = icon('M9 3h6l-1 6 3 3v2H7v-2l3-3z', 'M12 14v7');
 export const play = icon('M8 5.5v13l10.5-6.5z');
 /** A row that opens a page of its own. */

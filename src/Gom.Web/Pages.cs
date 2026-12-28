@@ -84,7 +84,7 @@ public static class Pages
     /// The limits a page shows or enforces before asking (a field's maxlength, "at most 60 characters"), as JSON. Some can be
     /// changed in the configuration, so they are read from it, never copied.
     /// </summary>
-    public static string Limits(ChatOptions chat, UploadOptions uploads, AuthOptions auth, ContactOptions contact, bool encryption = false, ReportOptions? reports = null, string minApp = AppReleases.LowestServed, Keys.EncryptionOptions? keys = null) => JsonSerializer.Serialize(new
+    public static string Limits(ChatOptions chat, UploadOptions uploads, AuthOptions auth, ContactOptions contact, bool encryption = false, ReportOptions? reports = null, string minApp = AppReleases.LowestServed, Keys.EncryptionOptions? keys = null, Chat.CallOptions? calls = null) => JsonSerializer.Serialize(new
     {
         encryption,
         keyRefreshDays = (keys ?? new()).KeyRefreshDays,
@@ -106,6 +106,7 @@ public static class Pages
         posterBytes = uploads.MaxPosterBytes,
         uploadDailyBytes = uploads.DailyBytes,
         pins = chat.MaxPins,
+        roomPeople = (calls ?? new()).RoomPeople,
         nameChars = DisplayName.MaxLength,
         passwordMin = PasswordPolicy.MinLength,
         passwordMinTwoStep = PasswordPolicy.MinLengthTwoStep,
