@@ -36,10 +36,23 @@ public class AppLinksTests(AppLinksFixture app) : IClassFixture<AppLinksFixture>
         Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);
         var statements = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).RootElement;
         var one = Assert.Single(statements.EnumerateArray());
-        Assert.Equal(["delegate_permission/common.handle_all_urls"], one.GetProperty("relation").EnumerateArray().Select(e => e.GetString()));
+        Assert.Contains("delegate_permission/common.handle_all_urls", one.GetProperty("relation").EnumerateArray().Select(e => e.GetString()));
         Assert.Equal("android_app", one.GetProperty("target").GetProperty("namespace").GetString());
         Assert.Equal("io.example.gom", one.GetProperty("target").GetProperty("package_name").GetString());
         Assert.Equal([AppLinksFixture.One, AppLinksFixture.Two], one.GetProperty("target").GetProperty("sha256_cert_fingerprints").EnumerateArray().Select(e => e.GetString()));
+    }
+}
+
+public class AppLoginSharingTests(AppLinksFixture app) : IClassFixture<AppLinksFixture>
+{
+    [Fact]
+    [Trait("Requirement", "PLT-58")]
+    public async Task Tells_Android_that_the_app_may_use_the_logins_saved_for_the_site()
+    {
+        var body = await app.Factory.CreateClient().GetStringAsync("/.well-known/assetlinks.json", TestContext.Current.CancellationToken);
+
+        var one = Assert.Single(JsonDocument.Parse(body).RootElement.EnumerateArray());
+        Assert.Contains("delegate_permission/common.get_login_creds", one.GetProperty("relation").EnumerateArray().Select(e => e.GetString()));
     }
 }
 
