@@ -13,7 +13,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 const haveXvfb = spawnSync('which', ['xvfb-run']).status === 0;
 
 // The page's script, in the app's own bundle (the server's pages are never run); what it reports goes under /api, which is let through.
-const PAGE_A = `const post = (k, v) => fetch('/api/report', { method: 'POST', body: JSON.stringify({ k, v }) });
+const PAGE_A = `// One report after another: two sent side by side can reach the server in either order.
+let sent = Promise.resolve();
+const post = (k, v) => (sent = sent.then(() => fetch('/api/report', { method: 'POST', body: JSON.stringify({ k, v }) })));
 (async () => {
   const d = window.gomDesktop;
   await post('bridge', { postMessage: typeof d?.postMessage, listen: typeof d?.listen });
