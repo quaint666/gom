@@ -22,6 +22,7 @@ public class RouteAuthTests(AppFixture app) : IClassFixture<AppFixture>
         "GET /api/reset", "POST /api/reset",
         "POST /api/contact",
         "GET /api/client",
+        "GET /api/pages/en", "GET /api/pages/vi",
     ];
 
     [Fact]

@@ -26,6 +26,7 @@ const STYLES = 'Styles';
 const LIST = 'wwwroot/assets.json';
 /** The terms gate's words, which the server gives to a client without a page (ClientFacts.cs). */
 const TERMS_WORDS = 'wwwroot/terms-words.json';
+const PAGE_WORDS = 'wwwroot/page-words.json';
 /** The same length as the server checks for (Assets.cs). */
 const HASH_LENGTH = 10;
 /** The most the page script may weigh compressed. Over it the build fails: see what grew, and raise it only on purpose. */
@@ -39,14 +40,15 @@ async function sheet(minify) {
   await writeFile(SHEET, minify ? (await transform(joined, { loader: 'css', minify: true, target: ['chrome123', 'firefox125', 'safari17.5'] })).code : joined);
 }
 
-/** Writes the terms gate's words, run from the same TypeScript the pages show them from. */
-async function termsWords() {
-  const { outputFiles } = await build({ entryPoints: ['Scripts/legal/gatewords.ts'], bundle: true, format: 'esm', write: false,
+/** Writes words a client without a page is given, run from the same TypeScript the pages show them from. */
+async function wordsFile(source, file) {
+  const { outputFiles } = await build({ entryPoints: [source], bundle: true, format: 'esm', write: false,
     define: { localStorage: 'undefined' },   // there is none here: the page's language is asked for and not found
   });
   const { default: words } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`);
-  await writeFile(TERMS_WORDS, JSON.stringify(words, null, 2) + '\n');
+  await writeFile(file, JSON.stringify(words, null, 2) + '\n');
 }
+const allWords = () => Promise.all([wordsFile('Scripts/legal/gatewords.ts', TERMS_WORDS), wordsFile('Scripts/legal/pagedata.ts', PAGE_WORDS)]);
 
 const bundle = (watching) => ({
   entryPoints: { main: watching ? 'Scripts/dev.ts' : 'Scripts/main.ts', video: 'Scripts/video.ts', keys: 'Scripts/keys/index.ts', e2e: 'Scripts/e2e/page.ts', link: 'Scripts/link/index.ts', legal: 'Scripts/legal/index.ts' }, bundle: true, format: 'esm', target: 'es2022', jsx: 'automatic', jsxImportSource: 'preact', sourcemap: true, minify: !watching,
@@ -79,7 +81,7 @@ const notice = (watching) => ({ ...bundle(watching), entryPoints: { notice: 'Scr
 if (process.argv.includes('--watch')) {
   await rm(LIST, { force: true });
   await sheet(false);
-  await termsWords();
+  await allWords();
   watch(STYLES, () => void sheet(false));
   const watcher = await context(bundle(true));
   await watcher.watch();
@@ -89,7 +91,7 @@ if (process.argv.includes('--watch')) {
   await videoWorker();
 } else {
   await sheet(process.argv.includes('--release'));
-  await termsWords();
+  await allWords();
   await build(bundle(false));
   await build(notice(false));
   await build(heic(false));

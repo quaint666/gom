@@ -1,6 +1,9 @@
 import type { Limits } from '../limits.js';
 import { language } from '../say.js';
 
+/** When the policy's words last changed: shown at the top, in the page's language. Change it with the words. */
+export const POLICY_DATE = '2026-12-26';
+
 /**
  * The words of the privacy page, in both languages; only legal.js carries them, as the page script is loaded by every page. The
  * same shape in both languages: a line missing in English is a build error.
