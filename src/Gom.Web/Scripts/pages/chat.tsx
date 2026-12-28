@@ -623,7 +623,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
           <a class={`ib back ${c?.thread ? 'keep' : ''}`} href={c?.thread ? `/c/${c.thread.group}` : '/'} aria-label={say.common.back}
             onClick={c?.thread ? (e) => { e.preventDefault(); open(c.thread!.group); } : onBack}>{icons.back()}</a>
           {c?.thread ? null : headAvatar(c)}
-          {c?.thread ? <div class="th-title"><b>{c.title}</b><small>{chatOf(c.thread.group)?.title}</small></div>
+          {c?.thread ? <div class="th-title thread-title"><b>{c.title}</b><small>{chatOf(c.thread.group)?.title}</small></div>
             : c?.peer ? <button class="th-title as-link" type="button" data-peer-card="" aria-label={say.chat.seeInfo(c.title ?? '')} onClick={() => personCard.open(c.peer!.id)}>
               <b>{c.title ?? '…'}</b><small>{details.peerLine(c)}</small></button>
             : c?.kind === 'group' ? <button class="th-title as-link" type="button" data-group-info="" aria-label={say.chat.groupInfo} onClick={() => infoPane.openCard(c)}>

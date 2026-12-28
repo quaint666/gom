@@ -60,7 +60,11 @@ export function createThreads(page: Page, ctx: ThreadsContext) {
   const close = () => { state.value = { panel: null }; page.update(); };
   const show = (panel: Panel) => { state.value = { panel }; page.update(); };
   const openThread = (id: string) => { close(); ctx.open(id); };
-  const ask = (group: string, root?: string) => show({ kind: 'name', group, ...(root === undefined ? {} : { root }), name: '', busy: false });
+  const ask = (group: string, root?: string) => {
+    show({ kind: 'name', group, ...(root === undefined ? {} : { root }), name: '', busy: false });
+    page.flush();
+    page.root.querySelector<HTMLInputElement>('[data-thread-name]')?.focus();   // so typing, and Escape, work at once
+  };
 
   async function start(): Promise<void> {
     const panel = state.value.panel;
@@ -123,7 +127,7 @@ export function createThreads(page: Page, ctx: ThreadsContext) {
           : <form key="name" class="threads-panel" onSubmit={(e) => { e.preventDefault(); void start(); }} onKeyDown={(e) => { if (e.key === 'Escape') close(); }}>
               <h2>{say.threads.new}</h2>
               <label>{say.threads.name}
-                <input class="input" data-thread-name="" autofocus placeholder={say.threads.namePlaceholder} maxlength={limits().nameChars} value={panel.name}
+                <input class="input" data-thread-name="" placeholder={say.threads.namePlaceholder} maxlength={limits().nameChars} value={panel.name}
                   onInput={(e) => show({ ...panel, name: e.currentTarget.value })} /></label>
               <p class="hint">{say.threads.nameReadable}</p>
               <button class="btn" type="submit" data-start-thread="" disabled={panel.busy || panel.name.trim() === ''}>{say.threads.start}</button>
