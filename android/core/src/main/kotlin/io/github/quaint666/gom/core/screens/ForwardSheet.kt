@@ -131,12 +131,12 @@ internal fun ForwardSheet(gom: Gom, what: Passing, chats: List<Conversation>, ow
         SearchBox(typed)
         LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 14.dp)) {
             items(shown, key = { it.id }) { chat ->
-                Tick(name(chat), chat.id in picked, picture = { Avatar(chat, gom.pictures, 32.dp, square = chat.group) }) { tick(chat.id) }
+                Tick(name(chat), chat.id in picked, picture = { Avatar(chat, gom.pictures, 32.dp) }) { tick(chat.id) }
             }
             if (hidden.isNotEmpty()) {
                 item(key = "hidden") { Hint(words.chat.hiddenLabel) }
                 items(hidden, key = { it.id }) { chat ->
-                    Tick(name(chat), chat.id in picked, picture = { Avatar(chat, gom.pictures, 32.dp, square = chat.group) }) { tick(chat.id) }
+                    Tick(name(chat), chat.id in picked, picture = { Avatar(chat, gom.pictures, 32.dp) }) { tick(chat.id) }
                 }
             }
             if (shown.isEmpty() && hidden.isEmpty()) item(key = "none") { Hint(words.chat.noChatsFound) }

@@ -38,8 +38,8 @@ interface PhoneNotices {
     /** The conversation on screen, or none: its messages are not announced, and its notification closes. */
     fun viewing(chat: String?)
 
-    /** The app is connected: closes the notifications of what was read elsewhere. Blocks. */
-    fun connected()
+    /** The app is connected, and [list] is the conversations as just answered: closes what was read elsewhere. Blocks. */
+    fun connected(list: String)
 
     /** Nothing of the person's stays (ACC-41). */
     fun wipe()
@@ -59,6 +59,6 @@ object NoNotices : PhoneNotices {
     override fun unregister() = Unit
     override fun level(level: String) = Unit
     override fun viewing(chat: String?) = Unit
-    override fun connected() = Unit
+    override fun connected(list: String) = Unit
     override fun wipe() = Unit
 }

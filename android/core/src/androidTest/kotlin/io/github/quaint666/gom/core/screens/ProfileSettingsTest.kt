@@ -1,5 +1,12 @@
 package io.github.quaint666.gom.core.screens
 
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import android.net.Uri
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.result.ActivityResultRegistry
@@ -60,7 +67,7 @@ class ProfileSettingsTest {
         restarts.setContent { CompositionLocalProvider(LocalActivityResultRegistryOwner provides picker) { app.Settings() } }
         screen.await("Read receipts: on")
         screen.press("@minh_tam")
-        screen.await("Gom ID (cannot be changed): @minh_tam")
+        screen.await("Gom ID (cannot be changed)")
     }
 
     private fun sent(request: String): String {
@@ -73,8 +80,9 @@ class ProfileSettingsTest {
     fun the_profile_shows_the_name_the_gom_id_and_the_friend_link() {
         open()
 
-        screen.words("Friend link: ${server.origin}/add/minh_tam").assertExists()
-        screen.press("Copy link")
+        screen.words("${server.origin}/add/minh_tam").assertExists()
+        screen.onAllNodes(hasText("@minh_tam")).onFirst().assertExists()
+        screen.onNode(hasContentDescription("Copy link") and hasClickAction()).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
 
         screen.await("Copied")
     }
@@ -132,7 +140,7 @@ class ProfileSettingsTest {
 
         restarts.emulateSavedInstanceStateRestore()
 
-        screen.await("Gom ID (cannot be changed): @minh_tam")
+        screen.await("Gom ID (cannot be changed)")
         assertEquals("half a sentence", screen.field("About").holds())
     }
 
@@ -143,13 +151,13 @@ class ProfileSettingsTest {
         server.route("DELETE /api/me/avatar", 204)
         open()
 
-        screen.press("Choose a picture")
+        screen.onNode(hasContentDescription("Choose a picture") and hasClickAction()).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         assertEquals("a picture", sent("PUT /api/me/avatar"))
         screen.await("Picture saved.")
         screen.press("Remove picture")
 
         sent("DELETE /api/me/avatar")
-        screen.await("Choose a picture")
+        screen.waitUntil(10_000) { screen.onAllNodes(hasContentDescription("Choose a picture")).fetchSemanticsNodes().isNotEmpty() }
     }
 
     // Requirement: SET-13
@@ -161,6 +169,7 @@ class ProfileSettingsTest {
 
         screen.press("Add cover photo")
         assertEquals("a picture", sent("PUT /api/me/cover"))
+        screen.await("Remove cover photo")
         screen.press("Remove cover photo")
 
         sent("DELETE /api/me/cover")

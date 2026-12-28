@@ -46,7 +46,7 @@ import kotlinx.coroutines.withContext
 class KeyScreens {
     /** A new key shown and not yet taken by the server, and for starting over the password and the keys it replaces. */
     var new by mutableStateOf<NewKey?>(null)
-    var password: String? = null
+    var password by mutableStateOf<String?>(null)
     var replaces: String? = null
     /** A new recovery key for the same keys, shown in Settings and not yet taken. */
     var changing by mutableStateOf<String?>(null)
@@ -69,7 +69,11 @@ class KeyScreens {
 
 /** Null on a phone that keeps no keys. */
 internal fun keyFlows(gom: Gom): KeyFlows? = gom.keys?.let { keys ->
-    val send = { method: String, path: String, json: String? -> gom.http.send(method, path, json) }
+    val send = { method: String, path: String, json: String? ->
+        if (method != "GET") gom.keyAnswer.drop()
+        if (method == "GET" && path.startsWith("/api/keys?device=")) gom.keyAnswer.offer(path) { gom.http.send(method, path, json) }
+        else gom.http.send(method, path, json)
+    }
     KeyFlows(DeviceKeys(keys, PhoneDeviceCrypto, send), PhoneDeviceCrypto, PhoneLinkCrypto, send)
 }
 

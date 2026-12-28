@@ -8,6 +8,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -46,12 +49,16 @@ import io.github.quaint666.gom.shared.Colours
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private val ALONE = 224.dp
+/** The most a picture by itself may take, as the pages have it (`.pics.n1`). */
+private val ALONE_WIDE = 320.dp
+private val ALONE_TALL = 360.dp
 private val TILE = 110.dp
 private val GAP = 4.dp
+/** How many of a message's pictures are shown; the rest are behind the last one. */
+private const val SHOWN = 4
 
 /** Whether this one is drawn as a picture, a video by its still one: the others are said in words. */
-internal fun Attached.drawn(): Boolean = (kind == "image" || (kind == "video" && sealed == null)) && !removed && !shut && id != null
+internal fun Attached.drawn(): Boolean = (kind == "image" || kind == "video") && !removed && !shut && id != null
 
 /** How long a video plays, as a player says it; nothing when it is not known. */
 internal fun playLength(ms: Long?): String = if (ms == null || ms <= 0) "" else timeOf(((ms + 500) / 1000).toInt())
@@ -77,13 +84,16 @@ internal fun PictureGrid(shown: List<Attached>, pictures: AttachmentPictures, vi
         val shape = if (one.width != null && one.height != null && one.width > 0 && one.height > 0) {
             (one.width.toFloat() / one.height).coerceIn(0.5f, 2f)
         } else 1f
-        Tile(one, 1, 1, pictures, view, hold, Modifier.size(ALONE, ALONE / shape))
+        val wide = minOf(ALONE_WIDE, ALONE_TALL * shape)
+        Tile(one, 1, 1, pictures, view, hold, Modifier.widthIn(max = wide).fillMaxWidth().aspectRatio(shape))
         return
     }
     Column(verticalArrangement = Arrangement.spacedBy(GAP)) {
-        shown.withIndex().chunked(2).forEach { line ->
+        // Four, the fourth saying how many more there are; the viewer reaches them all (MED-43).
+        shown.take(SHOWN).withIndex().chunked(2).forEach { line ->
             Row(horizontalArrangement = Arrangement.spacedBy(GAP)) {
-                for ((index, picture) in line) Tile(picture, index + 1, shown.size, pictures, view, hold, Modifier.size(TILE))
+                for ((index, picture) in line) Tile(picture, index + 1, shown.size, pictures, view, hold, Modifier.size(TILE),
+                    more = if (index == SHOWN - 1) shown.size - SHOWN else 0)
             }
         }
     }
@@ -91,12 +101,13 @@ internal fun PictureGrid(shown: List<Attached>, pictures: AttachmentPictures, vi
 
 @Composable
 private fun Tile(picture: Attached, number: Int, of: Int, pictures: AttachmentPictures, view: (String) -> Unit, hold: () -> Unit,
-    modifier: Modifier) {
+    modifier: Modifier, more: Int = 0) {
     val words = LocalWords.current
     val look = LocalLook.current
     val id = picture.id ?: return
-    val bitmap = loaded(pictures, id, small = true)
     val video = picture.kind == "video"
+    // A sealed video its sender made no still of has none: asking would fetch the whole film.
+    val bitmap = if (video && picture.sealed != null && picture.sealed.t == null) null else loaded(pictures, id, small = true)
     val length = playLength(picture.durationMs)
     val said = if (video) words.chat.videoLabel(picture.name.orEmpty(), length) else words.chat.viewPicture(number, of)
     Box(modifier.clip(RoundedCornerShape(10.dp)).background(look.colour(look.pair.tint))
@@ -110,7 +121,10 @@ private fun Tile(picture: Attached, number: Int, of: Int, pictures: AttachmentPi
                 .background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 6.dp, vertical = 1.dp).clearAndSetSemantics {},
                 style = style(Colours.onBtn, 12))
         }
-        if (picture.animated) Playing(id, pictures)
+        if (picture.animated && more == 0) Playing(id, pictures)
+        if (more > 0) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
+            BasicText("+$more", style = style(Colours.onBtn, 26, FontWeight.Bold))
+        }
     }
 }
 

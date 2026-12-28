@@ -121,6 +121,56 @@ class LocalCopiesTest {
         assertFalse(onDisk("secretwordsone"))
     }
 
+    private fun sealed(signature: String): JSONObject.() -> Unit = { put("sealed", JSONObject().put("signature", signature)) }
+
+    // Requirement: MSG-66
+    @Test
+    fun opened_words_stay_with_their_message_and_go_when_it_changes_or_goes() {
+        val words = byteArrayOf(1, 2, 3)
+        fun keep(vararg ids: String) = ids.forEach { id ->
+            val number = id.drop(1).toLong()
+            copies.apply("c", listOf(event(number, "created", id, more = sealed("s-$id"))))
+            copies.keepWords("c", "s-$id", words)
+        }
+        fun kept(signature: String) = copies.words("c", signature) != null
+        keep("m1", "m2", "m3")
+
+        // The same message fetched again keeps them.
+        copies.apply("c", listOf(event(10, "updated", "m1", more = sealed("s-m1"))))
+        assertTrue(kept("s-m1"))
+
+        copies.apply("c", listOf(event(11, "updated", "m1", more = sealed("s-edited"))))
+        copies.apply("c", listOf(event(12, "deleted", "m2", more = sealed("s-m2"))))
+        copies.remove("c", "m3")
+        assertFalse(kept("s-m1") || kept("s-edited") || kept("s-m2") || kept("s-m3"))
+
+        // Not kept for a message the phone does not hold.
+        copies.keepWords("c", "s-nobody", words)
+        assertFalse(kept("s-nobody"))
+
+        keep("m4")
+        assertTrue(kept("s-m4"))
+        copies.forgetWords()
+        assertFalse(kept("s-m4"))
+    }
+
+    // Requirement: MED-45
+    @Test
+    fun what_is_still_carried_is_told_when_a_message_goes() {
+        var left = setOf("none yet")
+        copies.left = { left = it }
+        val file: (String) -> JSONObject.() -> Unit = { id -> { put("attachments", org.json.JSONArray().put(JSONObject().put("id", id))) } }
+        copies.apply("c", listOf(event(1, "created", "m1", more = file("f1")), event(2, "created", "m2", more = file("f2"))))
+        assertTrue(copies.carries("f1"))
+
+        copies.apply("c", listOf(event(3, "deleted", "m1")))
+        assertEquals(setOf("f2"), left)
+        assertFalse(copies.carries("f1"))
+
+        copies.forget("c")
+        assertEquals(emptySet<String>(), left)
+    }
+
     @Test
     fun an_event_of_a_kind_not_known_still_counts() {
         copies.apply("c", listOf(JSONObject().put("seq", 7).put("kind", "something-new")))

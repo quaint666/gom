@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -12,6 +13,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import io.github.quaint666.gom.core.ClientFacts
 import io.github.quaint666.gom.core.Failure
 import io.github.quaint666.gom.core.Gom
 import io.github.quaint666.gom.core.Me
@@ -24,6 +26,7 @@ import io.github.quaint666.gom.core.settings.SettingsApi
 import io.github.quaint666.gom.core.stickers.StickerPacks
 import io.github.quaint666.gom.shared.Words
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -32,6 +35,7 @@ private const val APPEARANCE = "appearance"
 private const val PRIVACY = "privacy"
 private const val NOTIFICATIONS = "notifications"
 private const val KEYS = "keys"
+private const val FILES = "files"
 internal const val ACCOUNT = "account"
 
 /** What Settings has read of the server, asked again each time it comes to the front, so that each row says how it is set now. */
@@ -47,27 +51,59 @@ internal class SettingsData(val api: SettingsApi) {
     var myPacks by mutableStateOf<Int?>(null)
     /** The server's limits, as last heard. */
     var limits by mutableStateOf<Map<String, Any>>(emptyMap())
+    /** For the owner's rows: how many ask to join and whether asking is open, and how many wrote; null until known. */
+    var waiting by mutableStateOf<Pair<Int, Boolean>?>(null)
+    var contactCount by mutableStateOf<Int?>(null)
+    /** What the files kept on this phone take (MED-46). */
+    var filesSize by mutableLongStateOf(0L)
+
+    /** Fills in what was last heard, before anything is asked (UX-21). Reads the phone's own disk. */
+    fun seed(gom: Gom): SettingsData {
+        gom.client.kept()?.let { told(it) }
+        profile = api.keptProfile()
+        blocked = api.keptBlocked()
+        sessions = api.keptSessions()
+        myPacks = api.keptPacks()
+        waiting = api.keptWaiting()
+        contactCount = api.keptContacts()
+        filesSize = gom.media.size()
+        return this
+    }
+
+    private fun told(facts: ClientFacts) {
+        limits = facts.limits
+        release = facts.release.takeIf(String::isNotBlank)
+        source = facts.source?.takeIf(String::isNotBlank)
+    }
 
     /** The devices signed in, asked again after one is ended or the password changes (ACC-21). */
     suspend fun loadSessions() {
         withContext(Dispatchers.IO) { api.sessions() }?.let { sessions = it }
     }
 
-    suspend fun load(gom: Gom, appearance: Appearance) {
+    /** [askWho] is false on opening the app, which has just asked who this is (PLT-57). */
+    suspend fun load(gom: Gom, appearance: Appearance, askWho: Boolean = true) {
         // Asked at the start and when the socket connects, so what is kept is it.
-        val facts = withContext(Dispatchers.IO) { gom.client.kept() ?: gom.client.read() }
-        limits = facts?.limits.orEmpty()
-        release = facts?.release?.takeIf(String::isNotBlank)
-        source = facts?.source?.takeIf(String::isNotBlank)
-        withContext(Dispatchers.IO) { api.profile() }?.let {
-            profile = it
-            appearance.paint(it.palette)
-            appearance.background(it.pattern)
+        withContext(Dispatchers.IO) { gom.client.kept() ?: gom.client.opening() }?.let { told(it) }
+        // Each on its own, so that none waits for another.
+        coroutineScope {
+            launch { filesSize = withContext(Dispatchers.IO) { gom.media.size() } }
+            launch {
+                withContext(Dispatchers.IO) { if (askWho) api.profile() else api.keptProfile() }?.let {
+                    profile = it
+                    appearance.paint(it.palette)
+                    appearance.background(it.pattern)
+                }
+            }
+            launch { withContext(Dispatchers.IO) { api.blocked() }?.let { blocked = it } }
+            launch { loadSessions() }
+            launch {
+                withContext(Dispatchers.IO) {
+                    StickerPacks { method, path, body -> gom.http.send(method, path, body) }.all().packs
+                        ?.count { it.mine }?.also(api::keepPacks)
+                }?.let { myPacks = it }
+            }
         }
-        withContext(Dispatchers.IO) { api.blocked() }?.let { blocked = it }
-        loadSessions()
-        withContext(Dispatchers.IO) { StickerPacks { method, path, body -> gom.http.send(method, path, body) }.all().packs }
-            ?.let { packs -> myPacks = packs.count { it.mine } }
     }
 }
 
@@ -78,11 +114,11 @@ internal class SettingsData(val api: SettingsApi) {
  * [notMe] says that a sign-in was just answered with "Not me", which leads to the password (ACC-26).
  */
 @Composable
-fun SettingsScreen(gom: Gom, me: Me, unsent: () -> Int, signOut: () -> Failure?, signedOut: () -> Unit, start: String? = null,
-    notMe: Boolean = false) {
+internal fun SettingsScreen(gom: Gom, me: Me, unsent: () -> Int, signOut: () -> Failure?, signedOut: () -> Unit, start: String? = null,
+    notMe: Boolean = false,
+    data: SettingsData = remember(me.id) { SettingsData(SettingsApi(gom.http, gom.chats)).seed(gom) }) {
     val words = LocalWords.current
     val appearance = LocalAppearance.current
-    val data = remember(me.id) { SettingsData(SettingsApi(gom.http)) }
     val owner = remember(me.id) { OwnerData(OwnerApi(gom.http)) }
     var part by rememberSaveable { mutableStateOf(start) }
     var page by rememberSaveable { mutableStateOf<String?>(null) }
@@ -94,7 +130,16 @@ fun SettingsScreen(gom: Gom, me: Me, unsent: () -> Int, signOut: () -> Failure?,
             // For what the owner's rows say.
             if (data.profile?.let { it.owner && it.twoStep } == true) {
                 owner.loadRequests()
+                owner.requests?.let { list ->
+                    val count = list.requests.count { !it.refused }
+                    data.waiting = count to list.open
+                    withContext(Dispatchers.IO) { data.api.keepWaiting(count, list.open) }
+                }
                 owner.loadContacts()
+                owner.contacts?.let { all ->
+                    data.contactCount = all.size
+                    withContext(Dispatchers.IO) { data.api.keepContacts(all.size) }
+                }
             }
         }
         onPauseOrDispose { asked.cancel() }
@@ -102,7 +147,7 @@ fun SettingsScreen(gom: Gom, me: Me, unsent: () -> Int, signOut: () -> Failure?,
 
     val open = page
     if (open != null) {
-        PublicPageScreen(gom.origin, open, LocalLanguage.current, close = { page = null }, LocalBrowse.current)
+        PublicPageScreen(gom, open, LocalLanguage.current, close = { page = null }, LocalBrowse.current)
         return
     }
     // A member asking for an owner's screen gets the menu (SET-3).
@@ -117,6 +162,7 @@ fun SettingsScreen(gom: Gom, me: Me, unsent: () -> Int, signOut: () -> Failure?,
             PRIVACY -> PrivacyPart(data, back)
             NOTIFICATIONS -> NotificationsPart(gom, back)
             KEYS -> EncryptionPart(gom, me, back)
+            FILES -> FilesPart(gom, me.id, data, back)
             ACCOUNT -> AccountPart(gom, me, data, notMe, back, signedOut, replaceKeys = { part = KEYS })
             REQUESTS, CONTACT -> OwnerPart(shown.orEmpty(), data, owner, back, account = { part = ACCOUNT })
             else -> SettingsPage(words.common.settings, back = null) {
@@ -139,35 +185,48 @@ private fun Menu(gom: Gom, me: Me, data: SettingsData, owner: OwnerData, unsent:
     val appearance = LocalAppearance.current
     val browse = LocalBrowse.current
     val profile = data.profile
-    SettingsRow(profile?.displayName ?: me.displayName, "@${me.gomId}") { choose(PROFILE) }
-    SettingsRow(words.settings.appearanceAndLanguage, listOf(
-        schemeName(words, appearance.shade.scheme), paletteName(words, appearance.palette),
-        if (LocalLanguage.current == "en") "English" else "Tiếng Việt",
-    ).joinToString(" · ")) { choose(APPEARANCE) }
-    SettingsRow(words.settings.myStickers, data.myPacks?.let { words.settings.stickersSummary(it) }) { choose(MY_STICKERS) }
-    SettingsRow(words.settings.privacy, profile?.let { words.settings.receiptsSummary(it.receipts) }) { choose(PRIVACY) }
-    NotificationsRow(gom) { choose(NOTIFICATIONS) }
-    SettingsRow(words.settings.account, data.sessions?.let { words.settings.accountSummary(it.size) }) { choose(ACCOUNT) }
-    // With encryption off nothing about keys is shown (E2E-12).
-    if (gom.keys != null && data.limits["encryption"] == true) SettingsRow(words.keys.title, words.keys.summary) { choose(KEYS) }
+    ProfileCard(gom, profile?.displayName ?: me.displayName, me.gomId, profile?.avatar, profile?.cover) { choose(PROFILE) }
+    NavGroup {
+        NotificationsRow(gom) { choose(NOTIFICATIONS) }
+        NavRow(NavIcons.appearance, words.settings.appearanceAndLanguage, listOf(
+            schemeName(words, appearance.shade.scheme), paletteName(words, appearance.palette),
+            if (LocalLanguage.current == "en") "English" else "Tiếng Việt",
+        ).joinToString(" · ")) { choose(APPEARANCE) }
+        NavRow(NavIcons.stickers, words.settings.myStickers, data.myPacks?.let { words.settings.stickersSummary(it) } ?: " ") { choose(MY_STICKERS) }
+        NavRow(NavIcons.privacy, words.settings.privacy, profile?.let { words.settings.receiptsSummary(it.receipts) } ?: " ") { choose(PRIVACY) }
+        NavRow(NavIcons.account, words.settings.account, data.sessions?.let { words.settings.accountSummary(it.size) } ?: " ") { choose(ACCOUNT) }
+        // With encryption off nothing about keys is shown (E2E-12).
+        if (gom.keys != null && data.limits["encryption"] == true) NavRow(NavIcons.keys, words.keys.title, words.keys.summary) { choose(KEYS) }
+        NavRow(NavIcons.files, words.settings.files, room(data.filesSize)) { choose(FILES) }
+    }
     if (profile?.owner == true) {
         SectionTitle(words.settings.ownerHeading)
         if (!profile.twoStep) Hint(words.settings.ownerNeedsTwoStep)
-        WebPart(gom, "invites", words.owner.invites)
-        SettingsRow(words.owner.signUp, owner.requests?.let { list ->
-            words.settings.requestsSummary(list.requests.count { !it.refused }, list.open)
-        }) { choose(REQUESTS) }
-        WebPart(gom, "members", words.owner.members)
-        WebPart(gom, "stickers", words.owner.stickers)
-        SettingsRow(words.owner.contactHeading, owner.contacts?.let { words.settings.contactSummary(it.size) }) { choose(CONTACT) }
-        WebPart(gom, "reports", words.owner.reports)
-        WebPart(gom, "storage", words.settings.storage)
+        NavGroup {
+            WebPart(gom, NavIcons.invites, "invites", words.owner.invites)
+            // What the screen itself has read is newer than what the menu last counted.
+            val waiting = owner.requests?.let { list -> list.requests.count { !it.refused } to list.open } ?: data.waiting
+            NavRow(NavIcons.people, words.owner.signUp, waiting?.let { (count, open) -> words.settings.requestsSummary(count, open) } ?: " ") {
+                choose(REQUESTS)
+            }
+            WebPart(gom, NavIcons.people, "members", words.owner.members)
+            WebPart(gom, NavIcons.packs, "stickers", words.owner.stickers)
+            NavRow(NavIcons.contact, words.owner.contactHeading, (owner.contacts?.size ?: data.contactCount)?.let { words.settings.contactSummary(it) } ?: " ") {
+                choose(CONTACT)
+            }
+            WebPart(gom, NavIcons.reports, "reports", words.owner.reports)
+            WebPart(gom, NavIcons.storage, "storage", words.settings.storage)
+        }
     }
-    SettingsRow(words.whatsNew.title, data.release?.let { words.whatsNew.latest(it) }) { read("whats-new") }
-    SettingsRow(words.help.link) { read("help") }
-    SettingsRow(words.settings.policyRow) { read("privacy") }
-    SettingsRow(words.terms.link) { read("terms") }
-    data.source?.let { source -> SettingsRow(words.settings.sourceRow) { browse(source.toUri()) } }
+    NavGroup {
+        NavRow(NavIcons.whatsNew, words.whatsNew.title, data.release?.let { words.whatsNew.latest(it) } ?: " ") { read("whats-new") }
+    }
+    NavGroup {
+        NavRow(NavIcons.help, words.help.link) { read("help") }
+        NavRow(NavIcons.policy, words.settings.policyRow) { read("privacy") }
+        NavRow(NavIcons.terms, words.terms.link) { read("terms") }
+        data.source?.let { source -> NavRow(NavIcons.source, words.settings.sourceRow) { browse(source.toUri()) } }
+    }
     // The server's release, and the app's own, which may be behind it (PLT-2).
     Hint(listOfNotNull(data.release?.let { "v$it" }, words.settings.appVersion(gom.http.release)).joinToString(" · "), centred = true)
     SignOutButton(unsent, signOut, signedOut)
@@ -175,9 +234,9 @@ private fun Menu(gom: Gom, me: Me, data: SettingsData, owner: OwnerData, unsent:
 
 /** One of the owner's parts that stays on the web: its row says so, and opens it in the browser (OWN-15). */
 @Composable
-private fun WebPart(gom: Gom, section: String, title: String) {
+private fun WebPart(gom: Gom, icon: NavIcon, section: String, title: String) {
     val browse = LocalBrowse.current
-    SettingsRow(title, LocalWords.current.settings.opensInBrowser) { browse("${gom.origin}/settings/$section".toUri()) }
+    NavRow(icon, title, LocalWords.current.settings.opensInBrowser) { browse("${gom.origin}/settings/$section".toUri()) }
 }
 
 @Composable

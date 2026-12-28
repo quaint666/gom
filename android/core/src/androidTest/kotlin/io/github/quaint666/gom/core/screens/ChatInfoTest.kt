@@ -2,6 +2,8 @@ package io.github.quaint666.gom.core.screens
 
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -92,6 +94,26 @@ class ChatInfoTest {
     private fun requested(request: String): String {
         screen.waitUntil(10_000) { server.sent(request).isNotEmpty() }
         return server.sent(request).first()
+    }
+
+    // Requirement: UX-21
+    @Test
+    fun a_groups_members_are_there_in_the_first_frame_of_its_information() {
+        val members = "GET /api/conversations/c/members"
+        server.route(members, 200, """[{"id":"u2","displayName":"Hoa","avatar":null,"isMe":false,"role":"member","isFriend":false,""" +
+            """"gomId":null,"request":"none"}]""")
+        open(chat("c", "Family", "group") { put("role", "member").put("memberCount", 2).put("lastSeq", 1).put("lastReadSeq", 1).last(said("the last one")) })
+        // "@" offers the members once they have arrived: what the chat has is then there to be had.
+        screen.onNode(hasSetTextAction()).performTextInput("@")
+        screen.waitUntil(10_000) { screen.onAllNodes(hasText("Hoa", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+
+        screen.onNode(hasContentDescription("Conversation info") and hasClickAction()).performClick()
+        screen.await("Members")
+        screen.mainClock.autoAdvance = false
+        screen.onNode(hasText("Members") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+        screen.mainClock.advanceTimeByFrame()
+
+        screen.onNode(hasText("Hoa", substring = true) and !hasSetTextAction()).assertExists()
     }
 
     // Requirement: MSG-58

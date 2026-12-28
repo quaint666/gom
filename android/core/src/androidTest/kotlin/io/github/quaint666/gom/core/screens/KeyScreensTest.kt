@@ -192,6 +192,22 @@ class KeyScreensTest {
         screen.await("Copied.")
     }
 
+    // Requirement: E2E-16
+    @Test
+    fun a_person_without_the_recovery_key_types_their_password_and_is_shown_a_new_key() {
+        serverHolds(PhoneDeviceCrypto.publicKey(accountSecret))
+        gate()
+        screen.await("Enter your recovery key")
+        screen.tap("I no longer have it")
+        screen.await("Make a new key?")
+
+        screen.field("Your password").performTextInput("correct horse battery")
+        screen.tap("Make a new key")
+
+        screen.await("Save your recovery key")
+        assertTrue(server.sent("PUT /api/keys").isEmpty())
+    }
+
     // Requirement: E2E-14
     @Test
     fun an_account_password_taken_from_the_password_manager_is_said_to_be_wrong_and_is_not_sent() {

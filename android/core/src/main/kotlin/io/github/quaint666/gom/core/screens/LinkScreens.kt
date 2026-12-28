@@ -123,6 +123,7 @@ fun JoinScreen(gom: Gom, token: String, joined: (group: String?) -> Unit, signIn
     var dead by remember { mutableStateOf(false) }
     var tries by remember { mutableStateOf(0) }
     val sending = rememberSending()
+    val offer = saveOffer()
     val asked = asked(gom.client, changed to tries)
     LinkScreen({ gom.doors.invite(token) }, words.account.deadInvite, words.account.deadInviteNote, dead, signIn, foot) { invite ->
         val facts = asked?.facts
@@ -160,7 +161,10 @@ fun JoinScreen(gom: Gom, token: String, joined: (group: String?) -> Unit, signIn
                         else -> return@send false
                     }
                     true
-                }) { joined(it.body.opt("group") as? String) }
+                }) {
+                    offer()
+                    joined(it.body.opt("group") as? String)
+                }
             }
         }
     }
@@ -176,6 +180,7 @@ fun ResetScreen(gom: Gom, token: String, saved: () -> Unit, signIn: () -> Unit, 
     var backup by rememberSaveable { mutableStateOf(false) }
     var dead by remember { mutableStateOf(false) }
     val sending = rememberSending()
+    val offer = saveOffer()
     val limits = asked(gom.client)?.facts?.limits.orEmpty()
     LinkScreen({ gom.doors.reset(token) }, words.account.deadReset, words.account.deadResetNote, dead, signIn, foot) { link ->
         val twoStep = link.opt("twoStep") == true
@@ -193,7 +198,10 @@ fun ResetScreen(gom: Gom, token: String, saved: () -> Unit, signIn: () -> Unit, 
                     code.clearText()
                     if (it.code == "invalid_link") dead = true
                     it.code == "invalid_link"
-                }) { saved() }
+                }) {
+                    offer()
+                    saved()
+                }
             }
         }
     }

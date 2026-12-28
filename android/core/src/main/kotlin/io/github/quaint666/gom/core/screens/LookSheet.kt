@@ -1,7 +1,6 @@
 package io.github.quaint666.gom.core.screens
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -25,6 +24,7 @@ internal fun LookSheet(chat: Conversation, error: String?, busy: Boolean, close:
     val shownPattern = pattern ?: chat.sharedPattern.takeIf { own } ?: account.pattern ?: Lists.patterns.first()
     val each = if (own) words.chat.lookFollow else words.chat.lookEach
     Sheet(words.chat.look, close) {
+        LookTitle(words.chat.look, close)
         ErrorBox(error)
         Segments(listOf(true to words.chat.lookOnlyMe, false to words.chat.lookEveryone), own) { mine ->
             own = mine
@@ -32,13 +32,7 @@ internal fun LookSheet(chat: Conversation, error: String?, busy: Boolean, close:
             pattern = if (mine) chat.ownPattern else chat.sharedPattern
         }
         Hint(if (own) words.chat.lookNoteMe else words.chat.lookNote)
-        CompositionLocalProvider(LocalLook provides lookFor(shownPalette)) { Preview(shownPattern) }
-        Hint("${palette?.let { paletteName(words, it) } ?: each} · ${pattern?.let { patternName(words, it) } ?: each}", centred = true)
-        SectionTitle(words.chat.lookColour)
-        PaletteDots(palette, each) { palette = it }
-        SectionTitle(words.chat.lookPattern)
-        PatternTiles(pattern, each, account.pattern ?: Lists.patterns.first()) { pattern = it }
+        LookPicker(palette, pattern, shownPalette, shownPattern, each, onPalette = { palette = it }, onPattern = { pattern = it })
         Button(words.chat.lookSave, enabled = !busy) { save(own, palette, pattern) }
-        Button(words.common.cancel, secondary = true, act = close)
     }
 }

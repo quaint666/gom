@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -37,6 +38,26 @@ internal fun Tick(sentence: String, ticked: Boolean, picture: (@Composable () ->
         ) { if (ticked) Icon(look.colour(Colours.onBtn), "M5 12.5l4.5 4.5L19 7.5", size = 16.dp) }
         picture?.invoke()
         BasicText(sentence, style = style(look.pair.text, 14))
+    }
+}
+
+/** One setting on or off, as the pages' switch: the words first, the whole row turns it. */
+@Composable
+internal fun Toggle(sentence: String, on: Boolean, set: (Boolean) -> Unit) {
+    val look = LocalLook.current
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(value = on, role = Role.Switch, onValueChange = set).padding(vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BasicText(sentence, Modifier.weight(1f), style = style(look.pair.text, 16))
+        Box(
+            Modifier.size(width = 48.dp, height = 28.dp).clip(CircleShape).background(look.colour(if (on) look.pair.btn else look.pair.edge)).padding(3.dp),
+            contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart,
+        ) {
+            Box(Modifier.size(22.dp).clip(CircleShape).background(look.colour(Colours.onBtn)), contentAlignment = Alignment.Center) {
+                if (on) Icon(look.colour(look.pair.btn), "M5 12.5l4.5 4.5L19 7.5", size = 16.dp)
+            }
+        }
     }
 }
 

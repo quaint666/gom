@@ -41,7 +41,11 @@ internal fun shownType(kind: FileKind, plain: ByteArray): String? = when {
  * behind a message that is gone, or after a sign-out (MED-39). A sealed file is checked and opened here, with keys held in memory
  * alone (E2E-74, E2E-80). Blocks: never on the main thread.
  */
-class AttachmentPictures(private val http: GomHttp) {
+class AttachmentPictures(private val http: GomHttp,
+    /** Where what was fetched stays (MED-45); null where nothing is kept. */
+    private val kept: MediaKept? = null,
+    /** Whether a saved message carries the file: only such a one is kept, so that it goes when the message does. */
+    private val carried: (String) -> Boolean = { false }) {
     private val cache = object : LruCache<String, Bitmap>(MOST_BYTES) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
     }
@@ -71,6 +75,12 @@ class AttachmentPictures(private val http: GomHttp) {
     }
 
     fun held(id: String, small: Boolean): Bitmap? = cache.get(key(id, small))
+
+    /** Whether what opens this file is held: it is fetched whole, never a piece at a time. */
+    fun isSealed(id: String): Boolean = sealed.containsKey(id)
+
+    /** A sealed video, checked and opened whole, in memory (E2E-74); null when it cannot be had or is no MP4 (E2E-5). */
+    fun sealedVideo(id: String): ByteArray? = sealed[id]?.let { opened(it, id, "") }?.takeIf { it.first == "video/mp4" }?.second
 
     /** Null when the picture cannot be had now. [small] is the version shown in the conversation. */
     fun load(id: String, small: Boolean): Bitmap? {
@@ -105,13 +115,20 @@ class AttachmentPictures(private val http: GomHttp) {
     /** Bytes [from] to [to] of a file, for a video played as it arrives; null when they cannot be had. */
     fun range(id: String, from: Long, to: Long): Ranged? {
         if (!id.all { it.isLetterOrDigit() || it == '-' }) return null
+        val name = kept?.attached(id, "$from-$to")
+        name?.let { kept.get(it) }?.let { held ->
+            val (total, whole) = held.said.split(' ').let { it.first().toLong() to (it.last() == "whole") }
+            return Ranged(held.bytes.use { it.readBytes() }, total, whole)
+        }
         val request = http.request("/api/attachments/$id").header("Accept", "*/*").header("Range", "bytes=$from-$to").build()
         return try {
             http.execute(request).use { answer ->
                 if (!answer.isSuccessful) return null
                 val bytes = answer.body.bytes()
                 val total = answer.header("Content-Range")?.substringAfterLast('/')?.toLongOrNull()
-                if (answer.code == 206 && total != null) Ranged(bytes, total, false) else Ranged(bytes, bytes.size.toLong(), true)
+                val got = if (answer.code == 206 && total != null) Ranged(bytes, total, false) else Ranged(bytes, bytes.size.toLong(), true)
+                if (name != null && carried(id)) kept.put(name, "${got.total} ${if (got.whole) "whole" else "part"}", bytes.inputStream())
+                got
             }
         } catch (_: IOException) {
             null
@@ -120,30 +137,61 @@ class AttachmentPictures(private val http: GomHttp) {
 
     private fun ask(id: String, rest: String, take: (String, InputStream) -> Boolean): Boolean {
         val file = sealed[id] ?: return server(id, rest, take)
+        val (type, plain) = opened(file, id, rest) ?: return false
+        return take(type, ByteArrayInputStream(plain))
+    }
+
+    private fun opened(file: FileRef, id: String, rest: String): Pair<String, ByteArray>? {
         // One with no small version is its own.
         val small = file.t.takeIf { rest == "/thumb" }
         val part = small ?: file.part
         var plain: ByteArray? = null
-        server(id, if (small != null) "/thumb" else "") { _, bytes ->
+        val wanted = if (small != null) "/thumb" else ""
+        server(id, wanted) { _, bytes ->
             plain = openBlob(bytes.readBytes(), Base64.getDecoder().decode(part.k), Base64.getDecoder().decode(part.sha), part.n)
             true
         }
-        val opened = plain ?: return false
+        val opened = plain
+        if (opened == null) {
+            // What does not open is not kept: the next look asks again.
+            kept?.run { drop(attached(id, part(wanted))) }
+            return null
+        }
         // A still picture is a picture, whatever it is the picture of.
-        val type = shownType(if (small != null) FileKind.Image else file.kind, opened) ?: return false
-        return take(type, ByteArrayInputStream(opened))
+        val type = shownType(if (small != null) FileKind.Image else file.kind, opened) ?: return null
+        return type to opened
     }
 
     private fun server(id: String, rest: String, take: (String, InputStream) -> Boolean): Boolean {
         // An id is a name, never a path.
         if (!id.all { it.isLetterOrDigit() || it == '-' }) return false
+        val name = kept?.attached(id, part(rest))
         return try {
+            name?.let { kept.get(it) }?.let { held -> return held.bytes.use { take(held.said, it) } }
+            val keeps = name != null && carried(id)
+            http.execute(http.request("/api/attachments/$id$rest").header("Accept", "*/*").build()).use { answer ->
+                if (!answer.isSuccessful) return false
+                val type = answer.header("Content-Type")?.substringBefore(';').orEmpty()
+                if (!keeps || !kept.put(name, type, answer.body.byteStream())) {
+                    // Too large to keep is told only while it is read: it is then asked for again, to be used.
+                    if (keeps) return@use null
+                    return take(type, answer.body.byteStream())
+                }
+                null
+            }
+            name?.let { kept.get(it) }?.let { held -> return held.bytes.use { take(held.said, it) } }
             http.execute(http.request("/api/attachments/$id$rest").header("Accept", "*/*").build()).use { answer ->
                 answer.isSuccessful && take(answer.header("Content-Type")?.substringBefore(';').orEmpty(), answer.body.byteStream())
             }
         } catch (_: IOException) {
             false
         }
+    }
+
+    private fun part(rest: String) = when (rest) {
+        "/thumb" -> "thumb"
+        "?play=true" -> "play"
+        else -> "whole"
     }
 
     fun forget() {

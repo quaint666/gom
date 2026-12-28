@@ -1,12 +1,17 @@
 package io.github.quaint666.gom.core.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import io.github.quaint666.gom.core.say
 
@@ -20,8 +25,9 @@ internal fun PrivacyPart(data: SettingsData, back: () -> Unit) {
         SectionTitle(words.settings.seen)
         val profile = data.profile
         if (profile == null) Hint(words.common.loading)
-        else {
-            Tick(words.settings.receipts, profile.receipts) { on ->
+        else Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(LocalLook.current.colour(LocalLook.current.pair.surface))
+            .padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Toggle(words.settings.receipts, profile.receipts) { on ->
                 if (!sending.busy) {
                     data.profile = profile.copy(receipts = on)
                     // Refused: the switch goes back (UX-14).

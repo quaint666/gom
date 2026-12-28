@@ -3,6 +3,7 @@ package io.github.quaint666.gom.core.screens
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -18,6 +19,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 
 private const val MOST_ZOOM = 4f
 private const val ZOOM_STEP = 1.5f
+private const val TAPPED_ZOOM = 2.5f
 
 /** The one zoom of a picture looked at (MED-19): up to four times, never past its edges. */
 @Stable
@@ -41,6 +43,12 @@ internal class Zoom {
 
     fun reset() = to(1f)
 
+    /** Closer on the place pressed, [from] the middle: it stays under the finger. */
+    fun on(from: Offset) {
+        to(TAPPED_ZOOM)
+        shift = from * (1 - scale)
+    }
+
     fun gesture(factor: Float, pan: Offset, width: Int, height: Int) {
         to(scale * factor)
         val x = width * (scale - 1) / 2
@@ -53,15 +61,24 @@ internal class Zoom {
 @Composable
 internal fun rememberZoom(): Zoom = remember { Zoom() }
 
-/** Two fingers zoom and move; one finger moves a zoomed picture, and on one that is not zoomed is left to what is around it. */
+/**
+ * Two fingers zoom and move; one finger moves a zoomed picture, and on one that is not zoomed is left to what is around it. A
+ * double press zooms in where it was, and on a zoomed picture puts it back (MED-44).
+ */
 internal fun Modifier.zooms(zoom: Zoom, key: Any): Modifier = pointerInput(key) {
+    detectTapGestures(onDoubleTap = { at -> if (zoom.zoomed) zoom.reset() else zoom.on(at - Offset(size.width / 2f, size.height / 2f)) })
+}.pointerInput(key) {
     awaitEachGesture {
         awaitFirstDown(requireUnconsumed = false)
+        var moved = Offset.Zero
         do {
             val event = awaitPointerEvent()
             if (event.changes.size > 1 || zoom.zoomed) {
-                zoom.gesture(event.calculateZoom(), event.calculatePan(), size.width, size.height)
-                event.changes.forEach { it.consume() }
+                val pan = event.calculatePan()
+                moved += pan
+                zoom.gesture(event.calculateZoom(), pan, size.width, size.height)
+                // A finger that has not moved is left to be read as a press.
+                if (event.changes.size > 1 || moved.getDistance() > viewConfiguration.touchSlop) event.changes.forEach { it.consume() }
             }
         } while (event.changes.any { it.pressed })
     }

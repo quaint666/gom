@@ -3,6 +3,7 @@ package io.github.quaint666.gom.nativeapp
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -22,6 +23,11 @@ import io.github.quaint666.gom.isShare
 import io.github.quaint666.gom.sentBy
 import kotlin.concurrent.thread
 
+private val splashThemes = mapOf(
+    "ngoc" to R.style.Theme_Native_ngoc, "la" to R.style.Theme_Native_la, "troi" to R.style.Theme_Native_troi,
+    "man" to R.style.Theme_Native_man, "nghe" to R.style.Theme_Native_nghe,
+)
+
 class MainActivity : ComponentActivity() {
     /** The Gom link whose screen is still to be seen, as it was opened. */
     private var link by mutableStateOf<String?>(null)
@@ -30,6 +36,8 @@ class MainActivity : ComponentActivity() {
     private var tapped by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // The window before the first screen is drawn is in the chosen colour too (SET-17).
+        setTheme(chosenTheme())
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val gom = (application as NativeApp).gom
@@ -55,6 +63,16 @@ class MainActivity : ComponentActivity() {
         // What could stop calls ringing here, said once each, only with notifications on (CAL-41).
         val gom = (application as NativeApp).gom
         if (gom.account.signedIn && Registration.fid(this) != null) Readiness.next(this)?.let { Readiness.show(this, it) }
+    }
+
+    private fun chosenTheme() = splashThemes[(application as NativeApp).gom.kept.palette] ?: R.style.Theme_Native_ngoc
+
+    /** The next opening is in the colour chosen by now (SET-17); Android keeps this until it is told otherwise. */
+    override fun onStop() {
+        super.onStop()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            splashScreen.setSplashScreenTheme(chosenTheme())
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

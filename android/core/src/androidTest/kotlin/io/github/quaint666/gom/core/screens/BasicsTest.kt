@@ -75,7 +75,7 @@ class BasicsTest {
 
         screen.tap("Add a profile picture first")
 
-        screen.await("Choose a picture")
+        screen.waitUntil(10_000) { screen.onAllNodes(hasContentDescription("Choose a picture")).fetchSemanticsNodes().isNotEmpty() }
     }
 
     private fun friendsPage() {

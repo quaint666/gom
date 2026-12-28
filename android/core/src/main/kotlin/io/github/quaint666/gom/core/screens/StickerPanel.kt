@@ -42,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -71,10 +72,10 @@ import kotlinx.coroutines.withContext
 
 // The panel of emoji and stickers under the message field (`chat/picker.tsx`, MED-24).
 
-private val SMILE = arrayOf("M12 3a9 9 0 100 18 9 9 0 000-18z", "M8 14.5s1.5 2 4 2 4-2 4-2", "M9 9.5h.01", "M15 9.5h.01")
+private val SMILE = arrayOf("M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0 -18z", "M8 14.5s1.5 2 4 2 4-2 4-2", "M9 9.5h.01", "M15 9.5h.01")
 
-private val GEAR = arrayOf("M12 15a3 3 0 100-6 3 3 0 000 6z",
-    "M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z")
+private val GEAR = arrayOf("M12 15a3 3 0 1 0 0 -6 3 3 0 0 0 0 6z",
+    "M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1 -2.8 2.8l-.1-.1a1.7 1.7 0 0 0 -1.8 -.3 1.7 1.7 0 0 0 -1 1.5V21a2 2 0 1 1 -4 0v-.1a1.7 1.7 0 0 0 -1.1 -1.5 1.7 1.7 0 0 0 -1.8 .3l-.1.1a2 2 0 1 1 -2.8 -2.8l.1-.1a1.7 1.7 0 0 0 .3 -1.8 1.7 1.7 0 0 0 -1.5 -1H3a2 2 0 1 1 0 -4h.1a1.7 1.7 0 0 0 1.5 -1.1 1.7 1.7 0 0 0 -.3 -1.8l-.1-.1a2 2 0 1 1 2.8 -2.8l.1.1a1.7 1.7 0 0 0 1.8 .3H9a1.7 1.7 0 0 0 1 -1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8 -.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 -.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0 -1.5 1z")
 
 /** "Gần đây", where a pack or a group is chosen by its place. */
 private const val RECENT = -1
@@ -203,12 +204,14 @@ internal fun PickerPanel(gom: Gom, me: String, panel: Panel, sticker: (String) -
 @Composable
 private fun RowScope.PanelTab(label: String, chosen: Boolean, choose: () -> Unit) {
     val look = LocalLook.current
-    Box(
-        Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(8.dp))
-            .background(look.colour(if (chosen) look.pair.tint else look.pair.surface))
-            .selectable(selected = chosen, role = Role.Tab, onClick = choose),
-        contentAlignment = Alignment.Center,
-    ) { BasicText(label, style = style(if (chosen) look.pair.tintText else look.pair.muted, 14, FontWeight.SemiBold)) }
+    // The open one is underlined, as on the pages.
+    Column(
+        Modifier.weight(1f).heightIn(min = 44.dp).selectable(selected = chosen, role = Role.Tab, onClick = choose),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom,
+    ) {
+        BasicText(label, Modifier.padding(vertical = 10.dp), style = style(if (chosen) look.pair.text else look.pair.muted, 15, FontWeight.SemiBold))
+        Box(Modifier.fillMaxWidth().height(2.dp).background(if (chosen) look.colour(look.pair.link) else Color.Transparent))
+    }
 }
 
 /** One of the row of packs or groups, lit when it is the one shown. */

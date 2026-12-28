@@ -1,6 +1,11 @@
 package io.github.quaint666.gom.core.screens
 
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
@@ -100,6 +105,26 @@ class ConversationTest {
         screen.await("kept from before")
     }
 
+    // Requirement: MSG-65
+    @Test
+    fun what_the_phone_kept_is_there_in_the_first_frame_of_the_chat() {
+        phone.copies.belongTo("u1")
+        phone.copies.begin("c", 1)
+        phone.copies.page("c", listOf(message(1, "kept from before")), 1, null, false)
+        server.route(MESSAGES, 503)
+        server.route("GET /api/conversations", 200, list(chat("c", "Lan") { put("lastSeq", 1); last(said("the last one")) }))
+        val gom = phone.gom()
+        screen.setContent { GomScreens(gom, browse = {}, update = {}) }
+        screen.await("the last one")
+
+        screen.mainClock.autoAdvance = false
+        screen.onNode(hasText("Lan") and hasClickAction()).performClick()
+        screen.mainClock.advanceTimeByFrame()
+
+        screen.onNodeWithTag(THREAD).assertExists()
+        screen.onNode(hasText("kept from before")).assertExists()
+    }
+
     // Requirement: MSG-65, DLV-12
     @Test
     fun a_conversation_that_could_not_be_fetched_is_fetched_when_the_connection_returns() {
@@ -112,6 +137,31 @@ class ConversationTest {
         sockets.take().close(1012, "restarting")
 
         screen.await("fetched later")
+    }
+
+    // Requirement: UX-20
+    @Test
+    fun a_press_on_a_message_closes_the_keyboard_and_a_drag_does_not() {
+        server.route(MESSAGES, 200, history(message(1, "first words"), message(2, "second words") {
+            put("reply", JSONObject().put("id", "m0").put("sender", JSONObject().put("id", "u2").put("displayName", "Lan")).put("snippet", "quoted words"))
+        }))
+        open(last = 2)
+        screen.await("second words")
+        val field = screen.onNode(hasSetTextAction())
+        field.performClick()
+        field.assertIsFocused()
+
+        screen.onNodeWithTag(THREAD).performTouchInput { swipeDown() }
+        field.assertIsFocused()
+
+        screen.onNode(hasText("first words")).performClick()
+        field.assertIsNotFocused()
+
+        // Also where the press is taken by what is under it: a quoted message leads to the one quoted.
+        field.performClick()
+        field.assertIsFocused()
+        screen.onNode(hasText("quoted words") and hasClickAction()).performClick()
+        field.assertIsNotFocused()
     }
 
     // Requirement: MSG-55

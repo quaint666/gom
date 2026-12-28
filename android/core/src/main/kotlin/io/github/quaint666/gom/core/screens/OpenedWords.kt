@@ -91,9 +91,13 @@ class OpenedWords(private val e2e: E2e?, private val me: String, private val cha
     /** This person's name as a mention writes it; asked only of a message that says it mentions them. */
     private val myName: () -> String? = { null },
     /** The six the server takes: nothing else is shown (E2E-78). */
-    private val reactions: () -> List<String> = { emptyList() }) {
+    private val reactions: () -> List<String> = { emptyList() },
+    /** What of this chat did not open before: drawn at once as that, and tried again (UX-22). Kept for as long as the app runs. */
+    private val shut: MutableSet<Locked> = mutableSetOf()) {
     /** What has been looked at: null for one that did not open. */
-    private var looked by mutableStateOf(emptyMap<Locked, Opened?>())
+    private var looked by mutableStateOf<Map<Locked, Opened?>>(synchronized(shut) { shut.associateWith { null } })
+    /** Those of them to be tried again; they stay drawn until then. */
+    private var stale: Set<Locked> = looked.keys
     /** Likewise for reactions, by their message. */
     private var felt by mutableStateOf(emptyMap<Pair<String, SealedBy>, String?>())
     /** A whole conversation has been looked at once: until then nothing of it is drawn, so that it appears in one piece. */
@@ -105,18 +109,33 @@ class OpenedWords(private val e2e: E2e?, private val me: String, private val cha
     private fun known(locked: Locked): Opened? =
         e2e?.peek(me, chat, locked.sender, locked.clientId, locked.envelope) ?: looked[locked]
 
+    /** Whether some message is still to open: until none is, the place a chat opens at is not final. */
+    var waiting = false
+        private set
+
+    /** What was kept of [messages] from before, read at once, so that a chat opens with it (MSG-65, 66). Reads the disk. */
+    fun restore(messages: List<ThreadMessage>?) {
+        val found = messages.orEmpty().flatMap { listOfNotNull(it.locked(), it.reply?.locked()) }.mapNotNull { locked ->
+            if (looked[locked] != null) return@mapNotNull null
+            e2e?.stored(me, chat, locked.sender, locked.clientId, locked.envelope)?.let { locked to it }
+        }
+        if (found.isNotEmpty()) looked = looked + found
+    }
+
     /** [cannot] is what a quote says when its message does not open; [chars], how much of one it carries. */
     fun draw(messages: List<ThreadMessage>?, cannot: String, chars: Int): List<ThreadMessage>? {
         if (messages == null) return null
-        var waiting = false
+        var unopened = false
+        var words = false
         val drawn = messages.mapNotNull { message ->
             val locked = message.locked()
             // Until new words are opened, those it had before stand, so that an edit does not take the row away.
             val said = locked?.let { known(it) ?: if (it in looked) null else earlier(it) }
             if (locked != null && said == null && locked !in looked) {
-                waiting = true
+                unopened = true
                 return@mapNotNull null
             }
+            if (said != null) words = true
             val read = (if (locked == null) message else message.reading(said).heldMentions(me, myName)).withFelt(felt)
             pictures?.let { read.attachments.forEach(it::hold) }
             val quote = read.reply
@@ -124,10 +143,13 @@ class OpenedWords(private val e2e: E2e?, private val me: String, private val cha
             if (quote == null || quoted == null) read else read.copy(reply = when (val content = known(quoted)?.content) {
                 is Content.Words -> quote.copy(snippet = cut(content.text, chars))
                 is Content.Sticker -> quote.copy(snippet = "", sticker = true)
-                null -> quote.copy(snippet = cannot)
+                // Not opened yet says nothing; only one that was tried and did not open says so.
+                null -> quote.copy(snippet = if (quoted in looked) cannot else "")
             })
         }
-        return drawn.takeUnless { waiting && !settled }
+        waiting = unopened
+        // With words open, they show at once and the rest fills in; with none yet, the chat waits and appears in one piece (UX-22).
+        return drawn.takeUnless { unopened && !settled && !words }
     }
 
     private fun earlier(locked: Locked): Opened? = looked.entries.firstOrNull {
@@ -139,9 +161,13 @@ class OpenedWords(private val e2e: E2e?, private val me: String, private val cha
         for (message in messages.asReversed()) {
             for (locked in listOfNotNull(message.locked(), message.reply?.locked())) {
                 // An edit already known is still opened once, which records its revision (E2E-41).
-                if (locked in looked || (locked.envelope.revision == 0 && known(locked) != null)) continue
+                if (locked !in stale && (locked in looked || (locked.envelope.revision == 0 && known(locked) != null))) continue
                 val said = e2e?.open(me, chat, locked.sender, locked.clientId, locked.envelope, group)
-                synchronized(this) { looked = looked + (locked to said) }
+                synchronized(this) {
+                    looked = looked + (locked to said)
+                    stale = stale - locked
+                }
+                synchronized(shut) { if (said == null) shut.add(locked) else shut.remove(locked) }
             }
         }
         settled = true
@@ -158,7 +184,7 @@ class OpenedWords(private val e2e: E2e?, private val me: String, private val cha
     /** What did not open is tried again, as after a new connection. */
     @Synchronized
     fun again() {
-        looked = looked.filterValues { it != null }
+        stale = looked.filterValues { it == null }.keys
         felt = felt.filterValues { it != null }
         tries++
     }
@@ -168,23 +194,29 @@ class OpenedWords(private val e2e: E2e?, private val me: String, private val cha
 internal fun previews(e2e: E2e?, me: String, chats: List<Conversation>,
     /** Those that did not open, not to be asked about at every change of the list. */
     unopened: MutableSet<Envelope64>): Map<String, Pair<Envelope64, Opened>> =
-    if (e2e == null) emptyMap() else chats.mapNotNull { chat ->
+    lastLines(chats) { chat, sender, id, sealed ->
+        if (sealed in unopened) null else e2e?.open(me, chat.id, sender, id, sealed, chat.group).also { if (it == null && e2e != null) unopened.add(sealed) }
+    }
+
+/** Those of them this phone already opened and kept, read without the server as the list is first drawn (UX-21). */
+internal fun shelvedPreviews(e2e: E2e?, me: String, chats: List<Conversation>): Map<String, Pair<Envelope64, Opened>> =
+    lastLines(chats) { chat, sender, id, sealed -> e2e?.stored(me, chat.id, sender, id, sealed) }
+
+private fun lastLines(chats: List<Conversation>, open: (Conversation, String, String, Envelope64) -> Opened?): Map<String, Pair<Envelope64, Opened>> =
+    chats.mapNotNull { chat ->
         val last = chat.lastMessage ?: return@mapNotNull null
         val sealed = last.envelope ?: return@mapNotNull null
         val sender = last.senderId
         val id = last.clientId
         if ((chat.kind != "direct" && !chat.group) || last.deleted || last.withheld || sender == null || id == null) return@mapNotNull null
-        if (sealed in unopened) return@mapNotNull null
-        val opened = e2e.open(me, chat.id, sender, id, sealed, chat.group)
-        if (opened == null) unopened.add(sealed)
-        opened?.let { chat.id to (sealed to it) }
+        open(chat, sender, id, sealed)?.let { chat.id to (sealed to it) }
     }.toMap()
 
 /** [chat]'s row with its last line read; [chars] is how much of it a line carries. */
-internal fun Conversation.reading(read: Pair<Envelope64, Opened>?, chars: Int): Conversation {
+internal fun Conversation.reading(read: Pair<Envelope64, Opened>?, chars: Int, tried: Boolean = true): Conversation {
     val last = lastMessage ?: return this
-    // A line opened before the chat's newest message is not this one's.
-    if (read == null || read.first != last.envelope) return this
+    // A line opened before the chat's newest message is not this one's. One still to be tried says nothing yet.
+    if (read == null || read.first != last.envelope) return if (tried || !last.sealed) this else copy(lastMessage = last.copy(sealed = false, body = ""))
     val content = read.second.content
     return copy(lastMessage = last.copy(sealed = false, sticker = content is Content.Sticker,
         body = (content as? Content.Words)?.let { cut(it.text, chars) }.orEmpty()))

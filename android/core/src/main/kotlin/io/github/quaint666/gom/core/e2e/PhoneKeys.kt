@@ -29,6 +29,14 @@ class KeysUnreadable : IOException("the keys cannot be read")
  */
 class PhoneKeys(private val folder: File, private val seal: Seal) : ChatKeyStore {
 
+    /**
+     * What each file held when it was last opened, by name, in memory only: [seal] is Android Keystore, slow for each use, and
+     * opening one message reads several files. The file is still read each time, and only the same bytes are answered from here.
+     */
+    private val held = HashMap<String, Pair<ByteArray, ByteArray>>()
+    /** Told as the keys go, so that what was opened with them goes too (MSG-66). */
+    var wiped: () -> Unit = {}
+
     /** Another person's keys go first (E2E-26's rule, for a phone). */
     @Synchronized
     fun belongTo(userId: String) {
@@ -42,6 +50,8 @@ class PhoneKeys(private val folder: File, private val seal: Seal) : ChatKeyStore
     /** Signed out, the account deleted or the device removed (E2E-15). */
     @Synchronized
     fun wipe() {
+        held.clear()
+        wiped()
         val files = folder.listFiles() ?: return
         // The owner last: a wipe cut short is still seen to be someone's, and another person's start removes the rest.
         val owner = file(OWNER)
@@ -159,8 +169,14 @@ class PhoneKeys(private val folder: File, private val seal: Seal) : ChatKeyStore
     /** Null when there is none. The name is sealed with the value, so one file cannot stand in for another. */
     private fun get(name: String): ByteArray? {
         val file = file(name)
-        if (!file.exists()) return null
-        val clear = seal.open(file.readBytes()) ?: throw KeysUnreadable()
+        if (!file.exists()) {
+            held.remove(name)
+            return null
+        }
+        val sealed = file.readBytes()
+        val last = held[name]
+        val clear = if (last != null && last.first.contentEquals(sealed)) last.second
+        else (seal.open(sealed) ?: throw KeysUnreadable()).also { held[name] = sealed to it }
         val head = framed(name)
         val start = head.size + Int.SIZE_BYTES
         if (clear.size < start || !clear.copyOf(head.size).contentEquals(head) ||

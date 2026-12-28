@@ -2,6 +2,7 @@ package io.github.quaint666.gom.core.screens
 
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -91,7 +92,7 @@ fun GomScreens(gom: Gom, browse: (Uri) -> Unit, update: () -> Unit, link: DoorLi
     }
 
     LaunchedEffect(Unit) {
-        withContext(Dispatchers.IO) { gom.client.read() }
+        withContext(Dispatchers.IO) { gom.client.opening() }
         tooOld = gom.http.tooOld
     }
     // On coming back: a session ended meanwhile leads to sign-in (ACC-36).
@@ -102,12 +103,12 @@ fun GomScreens(gom: Gom, browse: (Uri) -> Unit, update: () -> Unit, link: DoorLi
 
     CompositionLocalProvider(LocalAppearance provides appearance, LocalBrowse provides browse) { GomLook(appearance.language, appearance.palette, appearance.shade) {
         val words = LocalWords.current
-        WithCallBar(gom.calls) { UpdateGate(tooOld, update = {
+        Box(Modifier.statusBarFilled().emptyPressClosesKeyboard(), propagateMinConstraints = true) { WithCallBar(gom.calls) { UpdateGate(tooOld, update = {
             UpdateScreen(words, appearance.palette, gom.account::signOutResult, onSignedOut = ::signedOut, update)
         }) {
             val open = page
             if (open != null) {
-                PublicPageScreen(gom.origin, open, LocalLanguage.current, close = { page = null }, browse)
+                PublicPageScreen(gom, open, LocalLanguage.current, close = { page = null }, browse)
                 return@UpdateGate
             }
             val now = shown ?: return@UpdateGate
@@ -209,7 +210,7 @@ fun GomScreens(gom: Gom, browse: (Uri) -> Unit, update: () -> Unit, link: DoorLi
                     }
                 }
             }
-        } }
+        } } }
     } }
 }
 

@@ -85,12 +85,18 @@ class E2eTest {
         .put("devices", JSONArray().put(JSONObject().put("id", "d-$user").put("publicKey", b64(leaf(user).publicKey))
             .put("certificate", b64(vouch(Base64.getDecoder().decode(key), user, "d-$user", leaf(user).publicKey))).put("live", true).put("keyPackage", b64(user.encodeToByteArray()))))
 
+    /** Each request on the server, and whether it lists the other person's device. */
+    private var requests = 0
+    private var herDeviceListed = true
+
     private fun server(method: String, path: String, json: String?): Answer {
+        requests++
         val body = when {
             path.startsWith("/api/keys?device=") -> JSONObject().put("accountKey", accountKey).put("device", device)
             path.startsWith("/api/keys/chats/") && method == "GET" -> JSONObject().put("number", number)
                 .put("suite", if (number == 0L) JSONObject.NULL else 16).put("groupInfo", if (number == 0L) JSONObject.NULL else info)
-                .put("steps", JSONArray()).put("people", JSONArray().put(person("me", accountKey)).put(person("lan", herAccount)))
+                .put("steps", JSONArray()).put("people", JSONArray().put(person("me", accountKey))
+                    .put(person("lan", herAccount).apply { if (!herDeviceListed) put("devices", JSONArray()) }))
             path.startsWith("/api/keys/chats/") -> {
                 number = path.substringAfterLast('/').toLong()
                 info = JSONObject(json.orEmpty()).getString("groupInfo")
@@ -121,6 +127,44 @@ class E2eTest {
     private fun envelope(sealed: Sealing.Done, ciphertext: String = sealed.ciphertext) =
         Envelope64(sealed.keyNumber, "d-me", ciphertext, sealed.signature, null, 0)
 
+    /** The requests the second to thirtieth messages make, each sealed by [device] under key [number], none of which opens. */
+    private fun requestsAfterTheFirst(device: String, number: Long): Int {
+        val e2e = phone()
+        fun open(id: String) = assertNull(e2e.open("me", "c", "lan", id, Envelope64(number, device, "AA==", "AA==", null, 0)))
+        open("m1")
+        requests = 0
+        (2..30).forEach { open("m$it") }
+        return requests
+    }
+
+    // Requirement: E2E-119
+    @Test
+    fun a_device_found_to_be_gone_is_not_asked_about_for_each_further_message() {
+        assertEquals(0, requestsAfterTheFirst("d-gone", 1))
+    }
+
+    // Requirement: E2E-119
+    @Test
+    fun a_key_found_not_to_be_there_is_not_asked_for_with_each_further_message() {
+        assertEquals(0, requestsAfterTheFirst("d-lan", 7))
+    }
+
+    // Requirement: E2E-119
+    @Test
+    fun once_the_connection_or_the_keys_change_what_was_missing_is_asked_for_again() {
+        val e2e = phone()
+        fun open(id: String) = e2e.open("me", "c", "lan", id, Envelope64(1, "d-gone", "AA==", "AA==", null, 0))
+        open("m1")
+        requests = 0
+        open("m2")
+        assertEquals(0, requests)
+
+        e2e.lookAgain()
+        open("m3")
+
+        assertTrue(requests > 0)
+    }
+
     // Requirement: E2E-38
     @Test
     fun what_is_written_leaves_sealed_and_reads_back() {
@@ -130,6 +174,34 @@ class E2eTest {
         // A new start of the app, with nothing opened yet in memory.
         val opened = phone().open("me", "c", "me", "client-1", envelope(sealed))
         assertEquals(Content.Words("dinner at seven"), opened?.content)
+    }
+
+    /** The saved messages' words, as the phone's database holds them: by chat and envelope signature. */
+    private val shelf = object : WordStore {
+        val held = HashMap<Pair<String, String>, ByteArray>()
+        override fun words(chat: String, signature: String) = held[chat to signature]
+        override fun keepWords(chat: String, signature: String, words: ByteArray) {
+            held[chat to signature] = words
+        }
+        override fun forgetWords() = held.clear()
+    }
+
+    // Requirement: MSG-66
+    @Test
+    fun what_was_opened_once_is_read_after_a_restart_with_no_server_and_is_not_kept_in_the_clear() {
+        keys.wiped = shelf::forgetWords
+        val sealed = send("dinner at seven") as Sealing.Done
+        val envelope = envelope(sealed)
+        E2e(keys, ::server, crypto, words = shelf).open("me", "c", "me", "client-1", envelope)
+        assertTrue("dinner" !in shelf.held.values.single().decodeToString())
+        val offline = E2e(keys, { _, _, _ -> Answer(0, "") }, crypto, words = shelf)
+
+        assertEquals(Content.Words("dinner at seven"), offline.stored("me", "c", "me", "client-1", envelope)?.content)
+        assertEquals(Content.Words("dinner at seven"), offline.peek("me", "c", "me", "client-1", envelope)?.content)
+        // Another message's words do not stand in for it.
+        assertNull(offline.stored("me", "c", "me", "client-2", envelope))
+        keys.wipe()
+        assertTrue(shelf.held.isEmpty())
     }
 
     private val photo = FileRef("44444444-4444-4444-8444-444444444444", SealedPart(b64(ByteArray(32)), b64(ByteArray(32)), 5),

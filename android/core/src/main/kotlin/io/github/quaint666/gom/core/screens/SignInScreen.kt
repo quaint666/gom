@@ -47,6 +47,7 @@ fun SignInScreen(signIn: (gomId: String, password: String, code: String?) -> Acc
     var refusals by remember { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
     val codeFocus = remember { FocusRequester() }
+    val offer = saveOffer()
 
     fun submit() {
         // A second tap while the first is under way does nothing (UX-2); neither does a form with a field left empty.
@@ -56,8 +57,16 @@ fun SignInScreen(signIn: (gomId: String, password: String, code: String?) -> Acc
         scope.launch {
             when (val result = withContext(Dispatchers.IO) { signIn(gomId.text.toString(), password.text.toString(), if (asking) code.text.toString() else null) }) {
                 // The button stays off until the screen has gone (UX-1).
-                Account.SignIn.Done -> done()
-                Account.SignIn.CodeWanted -> { asking = true; busy = false }
+                Account.SignIn.Done -> {
+                    if (!asking) offer()
+                    done()
+                }
+                // The password was right: offered now, before its fields give way to the code's.
+                Account.SignIn.CodeWanted -> {
+                    if (!asking) offer()
+                    asking = true
+                    busy = false
+                }
                 is Account.SignIn.Refused -> {
                     if (asking) code.clearText()
                     failure = result.failure

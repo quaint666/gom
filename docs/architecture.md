@@ -436,8 +436,8 @@ its history back on the phone and matches there (`thread/OpenedSearch.kt`); whet
 so the words go to the server only for one that is. A notification of an encrypted message is opened by the app
 (`notify/SealedNotice.kt`), at the level "words" only; Reply is offered only when its words are shown and the chat is one-to-one,
 and is sealed as any message. One that is refused is not sent: its words are kept under the Keystore key until the chat is next
-opened, and put in its message field. Not in the app yet: making a group's first keys, mentions beside a new sealed message,
-playing a sealed video (it is saved), and sharing from another app into an encrypted chat.
+opened, and put in its message field. Not in the app yet: making a group's first keys, mentions beside a new sealed message
+and sharing from another app into an encrypted chat.
 
 **Changing what was sent** (`thread/Changes.kt`, the web's `changes.ts`): an edit of a sealed message is sealed again under the
 newest key as the next revision, with the same list of files, and a reaction is sealed for its message and person, in a
@@ -453,15 +453,24 @@ made ready as for any chat (below); it and any other file have their location ta
 the web's `media.ts`), and are sealed into a second file a chunk at a time, so that they are never held whole in memory.
 Receiving, what opens
 each file comes from inside its message and is held in memory by `AttachmentPictures`, which fetches, checks and opens it; a
-video or file received this way can be saved. Those keys are let go with the message, at sign-out and with the app.
+video or file received this way can be saved. A sealed video plays in the viewer as a plain one does, but is fetched and checked
+whole, in memory, before the player gets any of it, and only if it is an MP4. Those keys are let go with the message, at sign-out
+and with the app.
+
+**Saved logins.** A form that had a password accepted tells Android's autofill (`screens/SaveOffer.kt`), which then offers to
+save it: a screen that changes in place is not told by itself. The app names its server's site (`asset_statements`, from the
+build's address), and the site's `assetlinks.json` allows it, so that what was saved from a page is offered in the app.
 
 **The native app's screens** (`android/core/src/main/kotlin/io/github/quaint666/gom/core/screens/`, Compose without Material, drawn in Gom's own look). `GomScreens` is the
 app from its first screen: signed out it is sign-in and nothing of anyone's (ACC-36), the code step and a new backup code after
 it, and until the chat list is built, who is signed in. It asks `Account`, which holds what each screen sends; a new backup code is
 sealed under the cookies' Keystore key until the person says it is saved (ACC-40). What is typed is the screen's saved state,
 which Android holds in memory and never writes to disk (ACC-37), and the activity redraws itself for a turned screen, so a
-request under way goes on. The privacy, terms and help pages are a web view over the screen they were opened from, with no
-bridge and no cookie, which leaves for the browser anything else (ACC-39). The other doors are screens of the
+request under way goes on. The privacy, terms, account-deletion, help and what's-new pages are drawn by the app
+(`PublicPageScreen`) over the screen they were opened from, from the words `GET /api/pages/{language}` gives (PLT-56); with a
+server that does not give them, they are the web pages in a web view with no bridge and no cookie, which leaves for the browser
+anything else (ACC-39). Opening the app asks the server for each thing once: what would be asked again when the socket connects
+waits until the socket has said how it stands, two seconds at most (PLT-57). The other doors are screens of the
 same kind: joining by invite and the welcome after it, asking to join and waiting, the terms gate, a reset link and a friend link.
 `Doors` sends what they send, an invite's or reset link's secret in the `Gom-Link` header as the pages do (INV-14). `DoorLink` reads
 the three kinds of link, only of the build's own server, and the activity keeps the link until its screen is done with (ACC-38). The
@@ -528,7 +537,8 @@ length as the pages plan it (`VideoPlan.kt`), then decoded, drawn smaller with O
 (`AndroidVideoCodec`; AAC sound is copied as it is). Where the phone cannot, the original goes if it fits, one that is not an MP4
 only as a copy in a new MP4. Whatever goes is cleaned of location and times on the phone (`Mp4Clean.kt`, the pages' vectors). A
 still picture follows the upload. In a message a video is its still picture with its length; it plays full screen in the viewer
-(`screens/VideoPage.kt`, Android's `MediaPlayer`), asked a piece at a time and held in memory only (`StreamedVideo`).
+(`screens/VideoPage.kt`, Android's `MediaPlayer`), held in memory only (`StreamedVideo`): a plain one asked a piece at a time,
+a sealed one whole.
 
 **Files and voice messages in the app** (unencrypted chats). "+" offers Android's photo picker or its file picker; a file waits
 in the same tray. A received file is a card (`android/core/src/main/kotlin/io/github/quaint666/gom/core/screens/FileRows.kt`) and is written to the phone only when saved, streamed into a

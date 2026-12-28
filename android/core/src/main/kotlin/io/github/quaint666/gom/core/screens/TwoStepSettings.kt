@@ -73,56 +73,58 @@ internal fun TwoStep(data: SettingsData, profile: Profile, shown: Boolean, toggl
     }
 
     SectionTitle(words.settings.twoStep)
-    ErrorBox(sending.failure?.let { words.saySettings(it, data.limits) })
-    val setting = key
-    when {
-        profile.twoStep -> {
-            Hint("${words.settings.twoStepOnNote} ${words.settings.othersSignedOut}")
-            fields(anyCode = true)
-            Button(words.settings.newBackup, secondary = true, enabled = !sending.busy) {
-                act({ data.api.newBackupCode(code.text.toString(), password.text.toString()) }) { made(it.body.text("backupCode")) }
-            }
-            DangerButton(words.settings.twoStepTurnOff, solid = false, enabled = !sending.busy) {
-                act({ data.api.twoStepOff(code.text.toString(), password.text.toString()) }) {
-                    data.profile = data.profile?.copy(twoStep = false)
-                    said = false
-                    scope.launch { data.loadSessions() }
+    Card {
+        ErrorBox(sending.failure?.let { words.saySettings(it, data.limits) })
+        val setting = key
+        when {
+            profile.twoStep -> {
+                Hint("${words.settings.twoStepOnNote} ${words.settings.othersSignedOut}")
+                fields(anyCode = true)
+                Button(words.settings.newBackup, secondary = true, enabled = !sending.busy) {
+                    act({ data.api.newBackupCode(code.text.toString(), password.text.toString()) }) { made(it.body.text("backupCode")) }
+                }
+                DangerButton(words.settings.twoStepTurnOff, solid = false, enabled = !sending.busy) {
+                    act({ data.api.twoStepOff(code.text.toString(), password.text.toString()) }) {
+                        data.profile = data.profile?.copy(twoStep = false)
+                        said = false
+                        scope.launch { data.loadSessions() }
+                    }
                 }
             }
-        }
-        setting == null -> {
-            Hint(words.settings.twoStepOffNote)
-            Button(words.settings.twoStepStart, secondary = true, enabled = !sending.busy) {
-                said = null
-                sending.send({ data.api.newTwoStepKey() }, stay = true) { answer ->
-                    val secret = answer.body.text("key")
-                    val uri = answer.body.text("uri")
-                    if (secret != null && uri != null) key = TwoStepKey(secret, uri, answer.body.text("qr").orEmpty())
+            setting == null -> {
+                Hint(words.settings.twoStepOffNote)
+                Button(words.settings.twoStepStart, secondary = true, enabled = !sending.busy) {
+                    said = null
+                    sending.send({ data.api.newTwoStepKey() }, stay = true) { answer ->
+                        val secret = answer.body.text("key")
+                        val uri = answer.body.text("uri")
+                        if (secret != null && uri != null) key = TwoStepKey(secret, uri, answer.body.text("qr").orEmpty())
+                    }
                 }
             }
-        }
-        else -> {
-            SetUp(setting)
-            Hint("${words.settings.twoStepConfirm} ${words.settings.othersSignedOut}")
-            fields(anyCode = false)
-            Button(words.settings.twoStepTurnOn, enabled = !sending.busy) {
-                act({ data.api.twoStepOn(setting.key, code.text.toString(), password.text.toString()) }) {
+            else -> {
+                SetUp(setting)
+                Hint("${words.settings.twoStepConfirm} ${words.settings.othersSignedOut}")
+                fields(anyCode = false)
+                Button(words.settings.twoStepTurnOn, enabled = !sending.busy) {
+                    act({ data.api.twoStepOn(setting.key, code.text.toString(), password.text.toString()) }) {
+                        key = null
+                        data.profile = data.profile?.copy(twoStep = true)
+                        said = true
+                        made(it.body.text("backupCode"))
+                        scope.launch { data.loadSessions() }
+                    }
+                }
+                Button(words.common.cancel, secondary = true) {
                     key = null
-                    data.profile = data.profile?.copy(twoStep = true)
-                    said = true
-                    made(it.body.text("backupCode"))
-                    scope.launch { data.loadSessions() }
+                    sending.failure = null
+                    code.clearText()
+                    password.clearText()
                 }
             }
-            Button(words.common.cancel, secondary = true) {
-                key = null
-                sending.failure = null
-                code.clearText()
-                password.clearText()
-            }
         }
+        said?.let { Hint(if (it) words.settings.twoStepNowOn else words.settings.twoStepNowOff) }
     }
-    said?.let { Hint(if (it) words.settings.twoStepNowOn else words.settings.twoStepNowOff) }
 }
 
 /** The three ways to give the key to an authenticator app: open it on this phone, copy the key, or scan it from another (ACC-42). */

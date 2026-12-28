@@ -32,6 +32,7 @@ import io.github.quaint666.gom.core.thread.MessageActions
 import io.github.quaint666.gom.core.thread.keyLines
 import io.github.quaint666.gom.core.thread.mentionedIds
 import io.github.quaint666.gom.core.thread.seen
+import io.github.quaint666.gom.core.groups.Member
 import io.github.quaint666.gom.shared.Colours
 import io.github.quaint666.gom.shared.Words
 import io.github.quaint666.gom.core.thread.Changes
@@ -97,9 +98,9 @@ import kotlinx.coroutines.withContext
 const val THREAD = "thread"
 
 private const val BACK = "M15 5l-7 7 7 7"
+private val VIDEO = arrayOf("M4 7h10a1 1 0 0 1 1 1v8a1 1 0 0 1 -1 1H4a1 1 0 0 1 -1 -1V8a1 1 0 0 1 1 -1z", "M15 10.5l6-3.5v10l-6-3.5")
 private val INFO = arrayOf("M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18z", "M12 11v5", "M12 8h.01")
 private const val DOWN = "M5 9l7 7 7-7"
-private val MAGNIFIER = arrayOf("M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0 -14z", "M20 20l-4-4")
 
 /** The room under the newest message, where the typing line lies (MSG-22). */
 private val TYPING_ROOM = 24.dp
@@ -130,8 +131,15 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     typing: () -> Unit = {}, send: (String, Quote?, List<String>) -> Unit) {
     val words = LocalWords.current
     val scope = rememberCoroutineScope()
-    val state = open.state
     var reached by rememberSaveable(chat.id) { mutableStateOf<Long?>(null) }
+    // Read before the first frame, so that a chat never shows empty while its own copy is fetched (MSG-65).
+    remember(open) {
+        open.apply {
+            thread.restore(reached)
+            this.words.restore(this.state.messages)
+        }
+    }
+    val state = open.state
     // What was read when it was opened: the divider stays where it was while the chat is read.
     val lastRead by rememberSaveable(chat.id) { mutableLongStateOf(chat.lastReadSeq) }
     val unread by rememberSaveable(chat.id) { mutableStateOf(chat.unread) }
@@ -266,12 +274,18 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     }
 
     LaunchedEffect(open) {
+        // Made here, on the screen's own thread: what one holds cannot be read by the screen if another thread made it.
+        val safetyPart = open.safety(gom, chat)
+        val memberSafety = open.theirs(gom, chat)
         withContext(Dispatchers.IO) {
             open.thread.restore(reached)
             open.thread.load(chat.lastSeq)
             open.loadReads()
             open.loadPins()
             if (chat.group) open.loadMembers()
+            // For the chat's information, so that its rows are there when it opens.
+            safetyPart.load()
+            memberSafety.load()
         }
     }
     LaunchedEffect(state.messages) { if (state.messages != null) reached = open.thread.from }
@@ -289,10 +303,12 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     }
     val secret = readable == Readable.NO || sealedSeen
     // Encrypted chats are written to only with this person's keys on the phone; without them they are only read.
-    var holds by remember(chat.id) { mutableStateOf(false) }
+    // Null until the phone's keys have been read: until then nothing is refused, so that no refusal flashes past.
+    var holds by remember(chat.id) { mutableStateOf<Boolean?>(null) }
     var safety by remember(chat.id) { mutableStateOf<Safety?>(null) }
     val group = remember(chat.id) { GroupChat(gom, me.id, chat.id) }
-    val sealable = secret && if (chat.group) group.holds else holds && chat.kind == "direct" && chat.peerId != null
+    val sealable = secret && if (chat.group) group.holds else holds == true && chat.kind == "direct" && chat.peerId != null
+    val asking = secret && gom.e2e != null && if (chat.group) !group.looked else holds == null
     // One sent sealed is changed only where this app seals, and one sent readable only where the chat takes readable words.
     fun editable(message: ThreadMessage) = message.senderId == me.id && message.state == null && !message.deleted &&
         message.notice == null && message.sticker == null && message.body.isNotEmpty() && (!chat.announcements || me.owner) &&
@@ -323,7 +339,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
         if (!secret) return@LaunchedEffect
         withContext(Dispatchers.IO) {
             holds = e2e.holds(me.id)
-            if (!holds || chat.kind != "direct") return@withContext
+            if (holds != true || chat.kind != "direct") return@withContext
             // Opening a chat with messages is a chance to hand the other person what they lack (E2E-56); an empty one gets no
             // keys until something is written.
             val news = if (sealedSeen) e2e.sync(me.id, chat.id) else null
@@ -356,9 +372,8 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
         Column(Modifier.zIndex(-1f).fillMaxSize().background(look.colour(look.pair.bg)).safeDrawingPadding()) {
             // A press on the messages or the name puts the panel away (MED-24).
             Box(Modifier.closing(panel)) {
-                // An encrypted chat is searched on the phone (E2E-61): without this person's keys there is nothing to search.
                 Header(chat, gom, back, info, person, call = { gom.calls.call(chat) }.takeIf { gom.calls.offers(chat) },
-                    search = { panel.close(); searching = !searching }.takeUnless { secret && !holds })
+                    video = { gom.calls.call(chat, video = true) }.takeIf { gom.calls.offers(chat) })
             }
             if (offline) Offline(words.chat.offline, reconnect)
             PinBar(open.pins, me.id, now) { open.sought = it }
@@ -383,7 +398,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
                         threadRows(messages, pending, if (chat.announcements) "" else me.id, lastRead, unread, now, context.zone, words,
                             keyLines(group.lines, messages, whole = !state.hasOlder, words))
                     }
-                    Messages(rows, context, chat, state.hasOlder, state.loadingOlder, fetched = state.fetched,
+                    Messages(rows, context, chat, state.hasOlder, state.loadingOlder, fetched = state.fetched && !open.words.waiting,
                         sought = open.sought, found = { open.sought = null },
                         older = { scope.launch(Dispatchers.IO) { open.thread.older() } },
                         read = { upTo -> scope.launch(Dispatchers.IO) { reporting.read(chat.id, maxOf(upTo, chat.lastSeq)) } },
@@ -413,7 +428,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
                     }
                 })
             }
-            val writable = !((secret && !sealable) || (chat.announcements && !me.owner) ||
+            val writable = !((secret && !sealable && !asking) || (chat.announcements && !me.owner) ||
                 (chat.kind == "direct" && chat.peerId == null) || state.gone)
             val waiting = safety?.waiting?.takeIf { sealable }
             if (waiting != null) {
@@ -435,7 +450,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
             }
             when {
                 // An encrypted chat this app cannot seal for takes nothing from here (E2E-38).
-                secret && !sealable -> NoComposer(words.say(Failure("chat_encrypted")))
+                secret && !sealable && !asking -> NoComposer(words.say(Failure("chat_encrypted")))
                 chat.announcements && !me.owner -> NoComposer(words.chat.ownerOnlyPost)
                 chat.kind == "direct" && chat.peerId == null -> NoComposer(words.chat.peerDeletedNote)
                 // Until it is known that the chat takes readable words, the keyboard learns nothing of them (MSG-68).
@@ -493,8 +508,8 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
         })
     }
     if (adding) Sheet(words.chat.attach, { adding = false }) {
-        Choice(words.chat.picturesAndVideos) { adding = false; pickPictures() }
-        Choice(words.common.file) { adding = false; pickFiles() }
+        Choice(words.chat.picturesAndVideos, ICON_IMAGE) { adding = false; pickPictures() }
+        Choice(words.common.file, ICON_ATTACH) { adding = false; pickFiles() }
     }
     pack?.let { code ->
         PackSheet(gom, code, limits, canSend = !chat.announcements || me.owner, send = { stick(it); pack = null }, edit = myStickers,
@@ -619,11 +634,10 @@ private fun tickOf(open: OpenThread, chat: Conversation, me: String): (ThreadMes
 
 @Composable
 private fun Header(chat: Conversation, gom: Gom, back: () -> Unit, info: () -> Unit, person: (String) -> Unit, call: (() -> Unit)?,
-    search: (() -> Unit)?) {
+    video: (() -> Unit)?) {
     val words = LocalWords.current
     val look = LocalLook.current
-    Row(Modifier.fillMaxWidth().background(look.colour(look.pair.surface)).padding(4.dp), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.topBar().padding(4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         Box(
             Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = back).semantics { contentDescription = words.common.back },
             contentAlignment = Alignment.Center,
@@ -634,23 +648,26 @@ private fun Header(chat: Conversation, gom: Gom, back: () -> Unit, info: () -> U
         Row(Modifier.weight(1f).heightIn(min = 48.dp)
             .clickable(role = Role.Button, onClickLabel = words.chat.info.takeIf { peer == null }) { if (peer == null) info() else person(peer) },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Avatar(chat, gom.pictures, 36.dp, square = chat.group)
-            // A group is named with its size (MSG-54).
-            BasicText(if (chat.group) "$name (${chat.memberCount})" else name, Modifier.weight(1f).semantics { heading() },
-                style = style(look.pair.text, 18, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        search?.let {
-            Box(
-                Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = it)
-                    .semantics { contentDescription = words.chat.searchIn },
-                contentAlignment = Alignment.Center,
-            ) { Icon(look.colour(look.pair.text), *MAGNIFIER) }
+            Avatar(chat, gom.pictures, 44.dp)
+            Column(Modifier.weight(1f)) {
+                BasicText(name, Modifier.semantics { heading() }, style = barTitle(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // A group is named with its size (MSG-54), a person with their Gom ID.
+                val under = if (chat.group) words.common.members(chat.memberCount) else chat.peerGomId?.let { "@$it" }
+                under?.let { BasicText(it, style = style(look.pair.muted, 13), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            }
         }
         call?.let {
             Box(
                 Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = it).semantics { contentDescription = words.calls.call },
                 contentAlignment = Alignment.Center,
             ) { Icon(look.colour(look.pair.text), PHONE) }
+        }
+        video?.let {
+            Box(
+                Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = it)
+                    .semantics { contentDescription = words.calls.videoCall },
+                contentAlignment = Alignment.Center,
+            ) { Icon(look.colour(look.pair.text), *VIDEO) }
         }
         Box(
             Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = info).semantics { contentDescription = words.chat.info },
@@ -710,7 +727,7 @@ private fun Messages(rows: List<ThreadRow>, context: RowsContext, chat: Conversa
     if (mention != null && placed && inView) SideEffect(mentionSeen)
 
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize().testTag(THREAD), state = list, reverseLayout = true,
+        LazyColumn(Modifier.fillMaxSize().testTag(THREAD).anyPressClosesKeyboard(), state = list, reverseLayout = true,
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = TYPING_ROOM), verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.Top)) {
             items(shown, key = { it.key }, contentType = { it::class }) { ThreadRowView(it, context) }
             if (hasOlder) item(key = "older") {
@@ -772,11 +789,18 @@ private fun ToMention(modifier: Modifier, act: () -> Unit) {
 /** The "seen" line as it is to be drawn: the reader's picture in a chat of two, the first faces and how many in a group. */
 private fun seenMark(messages: List<ThreadMessage>, open: OpenThread, chat: Conversation, me: String, words: Words): SeenMark? {
     val seen = seen(messages, open.pending, open.reads, me) ?: return null
-    val readers = seen.readers.map { id ->
-        val member = open.members.firstOrNull { it.id == id }
-        if (id == chat.peerId) chat.peerName.orEmpty() to chat.avatar else (member?.name ?: "?") to member?.avatar
-    }
+    val readers = seenReaders(seen.readers, open.members, chat.peerId, chat.peerName, chat.avatar, chat.group) ?: return null
     return SeenMark(seen.message.id, if (chat.group) words.chat.seenBy(seen.readers.size) else words.chat.seen, readers)
+}
+
+/** The names and pictures of [ids]; null until a group's members are here, so that no face is drawn as unknown (UX-22). */
+internal fun seenReaders(ids: List<String>, members: List<Member>, peerId: String?, peerName: String?, peerAvatar: String?,
+    group: Boolean): List<Pair<String, String?>>? {
+    if (group && members.isEmpty()) return null
+    return ids.map { id ->
+        val member = members.firstOrNull { it.id == id }
+        if (id == peerId) peerName.orEmpty() to peerAvatar else (member?.name ?: "?") to member?.avatar
+    }
 }
 
 /** The way back to the newest, saying how many have arrived below (MSG-43). */

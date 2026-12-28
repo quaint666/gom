@@ -30,7 +30,7 @@ import okhttp3.WebSocketListener
 
 /** This phone against a server of the test's own: what a restart of the app finds again is [folder]. */
 class Phone(val server: Server = Server()) : AutoCloseable {
-    val folder = File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "screens-${UUID.randomUUID()}").apply { mkdirs() }
+    val folder = File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir, "screens-${UUID.randomUUID()}").apply { mkdirs() }
     private val seal = testSeal()
     val cookies = CookieStore(File(folder, "session"), seal)
     val kept = Kept(folder)
@@ -95,6 +95,17 @@ fun SemanticsNodeInteraction.holds(): String = fetchSemanticsNode().config[Seman
  */
 fun ComposeContentTestRule.tap(words: String) {
     onNode(hasText(words) and hasClickAction() and !hasSetTextAction()).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+}
+
+/** Goes frame by frame until [words] are drawn, [each] looking at every frame before that one. */
+fun ComposeContentTestRule.framesUntil(words: String, each: () -> Unit = {}) {
+    repeat(1000) {
+        mainClock.advanceTimeByFrame()
+        if (onAllNodes(hasText(words)).fetchSemanticsNodes().isNotEmpty()) return
+        each()
+        Thread.sleep(10)
+    }
+    error("never drawn: $words")
 }
 
 /** Waits for words to be on screen: the answer comes over a real connection. */

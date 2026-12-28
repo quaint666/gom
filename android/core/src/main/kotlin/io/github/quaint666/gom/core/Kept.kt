@@ -22,6 +22,11 @@ class Kept(val folder: File) {
         get() = get("carried") == "1"
         set(value) = set("carried", if (value) "1" else null)
 
+    /** The most the kept files may take on this phone, as chosen (MED-46); null: not chosen. */
+    var mediaMost: Long?
+        get() = get("mediaMost")?.toLongOrNull()
+        set(value) = set("mediaMost", value?.toString())
+
     var language: String?
         get() = get("language")
         set(value) = set("language", value)

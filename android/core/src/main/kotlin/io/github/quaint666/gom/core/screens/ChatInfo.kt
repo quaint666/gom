@@ -5,6 +5,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -35,20 +38,23 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.zIndex
-import io.github.quaint666.gom.core.Me
 import io.github.quaint666.gom.core.Doors
 import io.github.quaint666.gom.core.Gom
+import io.github.quaint666.gom.core.Me
 import io.github.quaint666.gom.core.chats.ChatActions
 import io.github.quaint666.gom.core.chats.Conversation
 import io.github.quaint666.gom.core.chats.Person
@@ -67,7 +73,6 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 /** How many members the information shows before "see all" (GRP-19). */
-private const val FIRST_MEMBERS = 5
 
 /** The inner views of the information. */
 private const val MEMBERS = "members"
@@ -97,7 +102,7 @@ private const val HAND_OVER = "handOver"
  */
 @Composable
 fun ChatInfo(gom: Gom, me: Me, chat: Conversation, shown: OpenThread, news: Int, now: Long, reload: () -> Unit,
-    newGroup: (String) -> Unit, report: (String) -> Unit, close: () -> Unit,
+    report: (String) -> Unit, close: () -> Unit,
     person: (String) -> Unit, search: () -> Unit) {
     val words = LocalWords.current
     val api = remember(gom) { GroupsApi(gom.http) }
@@ -105,14 +110,15 @@ fun ChatInfo(gom: Gom, me: Me, chat: Conversation, shown: OpenThread, news: Int,
     val limits = remember(gom) { gom.client.kept()?.limits.orEmpty() }
     var view by rememberSaveable(chat.id) { mutableStateOf<String?>(null) }
     var dialog by rememberSaveable(chat.id) { mutableStateOf<String?>(null) }
-    var members by remember(chat.id) { mutableStateOf<List<Member>?>(null) }
+    var members by remember(chat.id) { mutableStateOf(shown.members.takeIf { it.isNotEmpty() }) }
     var waiting by remember(chat.id) { mutableStateOf(emptyList<Waiting>()) }
     var banned by remember(chat.id) { mutableStateOf(emptyList<Banned>()) }
     var done by remember(chat.id) { mutableIntStateOf(0) }
     var asked by rememberSaveable(chat.id) { mutableStateOf(false) }
     val sending = rememberSending()
-    val safety = remember(chat.id) { SafetyPart(gom, chat) }
-    val theirs = remember(chat.id) { MemberSafety(gom, chat) }
+    // Kept with the open chat, so that they are still there the next time this is opened.
+    val safety = remember(shown) { shown.safety(gom, chat) }
+    val theirs = remember(shown) { shown.theirs(gom, chat) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(chat.id, news) {
         withContext(Dispatchers.IO) {
@@ -121,7 +127,7 @@ fun ChatInfo(gom: Gom, me: Me, chat: Conversation, shown: OpenThread, news: Int,
         }
     }
 
-    val media = rememberMedia(gom, chat, view == MEDIA)
+    val media = rememberMedia(gom, me.id, chat, view == MEDIA)
     // The pins may not have been asked for yet, where the screen was turned with the information open.
     LaunchedEffect(shown) { withContext(Dispatchers.IO) { shown.loadPins() } }
     /** Back in the conversation, at [message]. */
@@ -208,7 +214,7 @@ fun ChatInfo(gom: Gom, me: Me, chat: Conversation, shown: OpenThread, news: Int,
                         for (member in members.orEmpty()) row(member)
                     }
                     MANAGE -> {
-                        if (leads) Tick(words.group.approvalSwitch, chat.joinApproval) { on -> change({ api.approval(chat.id, on) }) }
+                        if (leads) Toggle(words.group.approvalSwitch, chat.joinApproval) { on -> change({ api.approval(chat.id, on) }) }
                         if (waiting.isEmpty() && banned.isEmpty()) Hint(words.chat.manageEmpty)
                         if (waiting.isNotEmpty()) SectionTitle(words.group.waiting)
                         for (one in waiting) {
@@ -245,49 +251,47 @@ fun ChatInfo(gom: Gom, me: Me, chat: Conversation, shown: OpenThread, news: Int,
                     }
                     else -> {
                         val name = titleOf(chat)
-                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            val large = chat.avatar?.takeUnless { chat.announcements }?.let { LargePicture(it, name) }
-                            val shape = if (chat.group) RoundedCornerShape(8.dp) else CircleShape
-                            Box(Modifier.clip(shape).opensLarge(large, words.chat.viewAvatar)) { Avatar(chat, gom.pictures, 96.dp, square = chat.group) }
+                        val large = chat.avatar?.takeUnless { chat.announcements }?.let { LargePicture(it, name) }
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                            Box {
+                                Box(Modifier.clip(CircleShape).opensLarge(large, words.chat.viewAvatar)) { Avatar(chat, gom.pictures, 72.dp) }
+                                if (chat.group && edits) GroupPicture(gom, chat, sending, limits.number("imageBytes"), Modifier.align(Alignment.BottomEnd)) { request ->
+                                    change(request)
+                                }
+                            }
+                            if (chat.group && edits) Box(
+                                Modifier.align(Alignment.TopEnd).size(44.dp).clip(CircleShape).clickable(role = Role.Button) { open(RENAME) }
+                                    .semantics { contentDescription = words.chat.renameGroup },
+                                contentAlignment = Alignment.Center,
+                            ) { Icon(LocalLook.current.colour(LocalLook.current.pair.text), *PENCIL_STROKES, size = 20.dp) }
                         }
                         Title(name)
-                        if (chat.group) {
-                            Hint(words.common.members(chat.memberCount), centred = true)
-                            if (edits) {
-                                GroupPicture(gom, chat, sending, limits.number("imageBytes")) { request -> change(request) }
-                                LinkWords(words.chat.renameGroup) { open(RENAME) }
-                                Button(words.chat.addPeople) { open(ADD) }
-                                if (asked) Hint(words.group.askedApproval)
-                            }
-                            if (!edits) OwnRequests(api, chat.id, news, done, sending.busy) { user -> takeBack(user) }
-                            for (member in members.orEmpty().take(FIRST_MEMBERS)) row(member)
-                            SettingsRow(words.chat.seeAllMembers, words.common.members(chat.memberCount)) { view = MEMBERS }
-                        } else {
-                            chat.peerGomId?.let { Hint("@$it", centred = true) }
-                            val friend = chat.peerGomId
-                            if (chat.kind == "direct" && chat.peerId != null && friend != null) {
-                                SettingsRow(words.chat.groupWith(name)) { newGroup(friend) }
-                            }
+                        if (chat.group) Hint(words.common.members(chat.memberCount), centred = true)
+                        else chat.peerGomId?.let { Hint("@$it", centred = true) }
+                        RoundActions {
+                            RoundAction(ActionIcons.search, words.chat.searchMessages) { search() }
+                            if (chat.isMuted(now)) RoundAction(ActionIcons.bellOff, words.common.unmute) { change({ answered(actions.unmute(chat.id)) }) }
+                            else RoundAction(ActionIcons.bell, words.common.mute) { open(MUTE) }
+                            if (!chat.announcements) RoundAction(ActionIcons.look, words.chat.look) { open(LOOK) }
                         }
-                        safety.now?.let { shown ->
-                            SettingsRow(words.safety.title, if (shown.verified) words.safety.verified else null) { view = SAFETY }
-                        }
-                        if (theirs.people.isNotEmpty()) SettingsRow(words.safety.title) { view = SAFETY }
-                        if (chat.isMuted(now)) SettingsRow(words.common.unmute) { change({ answered(actions.unmute(chat.id)) }) }
-                        else SettingsRow(words.common.mute) { open(MUTE) }
-                        SettingsRow(words.chat.searchMessages) { search() }
-                        if (!chat.announcements) SettingsRow(words.chat.look) { open(LOOK) }
                         PinRows(shown.pins, me.id, now, ::show)
-                        SettingsRow(words.chat.mediaRow) { view = MEDIA }
-                        if (!chat.announcements) {
-                            SettingsRow(words.chat.disappear, lasts(chat.disappearSeconds)) { view = DISAPPEAR }
+                        NavGroup {
+                            if (chat.group) NavRow(NavIcons.members, words.chat.membersHeading, value = chat.memberCount.toString()) { view = MEMBERS }
+                            NavRow(NavIcons.media, words.chat.mediaRow) { view = MEDIA }
+                            safety.now?.let { shown ->
+                                NavRow(NavIcons.safety, words.safety.title, value = if (shown.verified) words.safety.verified else null) { view = SAFETY }
+                            }
+                            if (theirs.people.isNotEmpty()) NavRow(NavIcons.safety, words.safety.title) { view = SAFETY }
+                            if (!chat.announcements) {
+                                NavRow(NavIcons.disappear, words.chat.disappear, value = lasts(chat.disappearSeconds)) { view = DISAPPEAR }
+                            }
+                            if (edits) {
+                                NavRow(NavIcons.manage, words.chat.manageGroup, value = waiting.size.takeIf { it > 0 }?.let(words.chat::waitingCount)) { view = MANAGE }
+                            }
+                            if (chat.group) NavRow(NavIcons.report, words.common.report) { report(name) }
+                            if (chat.group) NavRow(NavIcons.leave, words.common.leaveGroup, danger = true) { open(LEAVE) }
+                            if (chat.kind == "direct" && chat.peerId != null) NavRow(NavIcons.block, words.common.block, danger = true) { open(BLOCK) }
                         }
-                        if (edits) {
-                            SettingsRow(words.chat.manageGroup, waiting.size.takeIf { it > 0 }?.let(words.chat::waitingCount)) { view = MANAGE }
-                        }
-                        if (chat.group) Choice(words.common.report) { report(name) }
-                        if (chat.group) Choice(words.common.leaveGroup, danger = Colours.errText) { open(LEAVE) }
-                        if (chat.kind == "direct" && chat.peerId != null) Choice(words.common.block, danger = Colours.errText) { open(BLOCK) }
                     }
                 }
             }
@@ -311,7 +315,7 @@ fun ChatInfo(gom: Gom, me: Me, chat: Conversation, shown: OpenThread, news: Int,
                 }
                 Button(words.common.cancel, secondary = true) { open(null) }
             }
-            which == ADD -> AddPeople(gom, api, chat, members.orEmpty(), error, sending.busy, limits.number("nameChars"), { open(null) }) { picked ->
+            which == ADD -> AddPeople(gom, api, chat, members.orEmpty(), error, sending.busy, { open(null) }) { picked ->
                 asked = false
                 var pending = false
                 change({
@@ -334,11 +338,11 @@ fun ChatInfo(gom: Gom, me: Me, chat: Conversation, shown: OpenThread, news: Int,
                 change({ answered(actions.look(chat.id, own, palette, pattern)) }, closed)
             }
             which == MUTE -> Sheet(words.common.mute, { open(null) }) {
+                LookTitle(words.common.mute) { open(null) }
                 ErrorBox(error)
                 for ((length, label) in muteLengths()) {
                     Choice(label) { change({ answered(actions.mute(chat.id, length.until(now, ZoneId.systemDefault()))) }, closed) }
                 }
-                Choice(words.common.cancel) { open(null) }
             }
             which == LEAVE -> Sheet(words.common.leaveGroup, { open(null) }) {
                 ErrorBox(error)
@@ -380,7 +384,6 @@ fun ChatInfo(gom: Gom, me: Me, chat: Conversation, shown: OpenThread, news: Int,
                 if (leads || (edits && member.role == "member")) {
                     Choice(words.group.remove, danger = Colours.errText) { open("$REMOVE:${member.id}") }
                 }
-                Choice(words.common.close) { open(null) }
             }
             which == REMOVE && (leads || (edits && member.role == "member")) -> Sheet(words.group.remove, { open(null) }) {
                 ErrorBox(error)
@@ -463,7 +466,8 @@ private fun MemberRow(member: Member, gom: Gom, open: () -> Unit, manage: (() ->
 
 /** The group's picture, chosen through Android's own picker or removed (GRP-12). */
 @Composable
-private fun GroupPicture(gom: Gom, chat: Conversation, sending: Sending, imageBytes: Int, run: (() -> Doors.Answered) -> Unit) {
+private fun GroupPicture(gom: Gom, chat: Conversation, sending: Sending, imageBytes: Int, modifier: Modifier,
+    run: (() -> Doors.Answered) -> Unit) {
     val words = LocalWords.current
     val context = LocalContext.current.applicationContext
     val api = remember(gom) { SettingsApi(gom.http) }
@@ -473,17 +477,26 @@ private fun GroupPicture(gom: Gom, chat: Conversation, sending: Sending, imageBy
         run { api.setPictureAt(path + crop?.query().orEmpty(), context.contentResolver.getType(uri), { context.contentResolver.openInputStream(uri) }, most) }
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? -> uri?.let(cropped) }
-    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
-        LinkWords(if (chat.avatar == null) words.settings.choosePicture else words.settings.changePicture) {
-            if (!sending.busy) picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    val look = LocalLook.current
+    var asked by remember { mutableStateOf(false) }
+    val label = if (chat.avatar == null) words.settings.choosePicture else words.settings.changePicture
+    fun pick() {
+        if (!sending.busy) picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    }
+    Box(modifier.size(32.dp).clip(CircleShape).background(look.colour(look.pair.btn))
+        .clickable(role = Role.Button) { if (chat.avatar == null) pick() else asked = true }.semantics { contentDescription = label },
+        contentAlignment = Alignment.Center) { Icon(look.colour(Colours.onBtn), *CAMERA_STROKES, size = 16.dp) }
+    if (asked) Popup(alignment = Alignment.TopStart, onDismissRequest = { asked = false }, properties = PopupProperties(focusable = true)) {
+        Column(Modifier.width(240.dp).clip(RoundedCornerShape(12.dp)).background(look.colour(look.pair.surface)).padding(8.dp)) {
+            LinkWords(words.settings.changePicture) { asked = false; pick() }
+            LinkWords(words.settings.removePicture) { asked = false; run { api.removePictureAt(path) } }
         }
-        if (chat.avatar != null) LinkWords(words.settings.removePicture) { run { api.removePictureAt(path) } }
     }
 }
 
 /** Adding people: only your own friends who are not in it yet (GRP-3). */
 @Composable
-private fun AddPeople(gom: Gom, api: GroupsApi, chat: Conversation, members: List<Member>, error: String?, busy: Boolean, nameChars: Int,
+private fun AddPeople(gom: Gom, api: GroupsApi, chat: Conversation, members: List<Member>, error: String?, busy: Boolean,
     close: () -> Unit, add: (List<String>) -> Unit) {
     val words = LocalWords.current
     val search = rememberTextFieldState()
@@ -506,7 +519,7 @@ private fun AddPeople(gom: Gom, api: GroupsApi, chat: Conversation, members: Lis
         } else if (addable.isEmpty()) {
             Hint(words.chat.addNone)
         } else {
-            PickPeople(addable, gom.pictures, search, chosen, { picked = it }, nameChars)
+            PickPeople(addable, gom.pictures, search, chosen, { picked = it })
         }
         if (chat.joinApproval) Hint(words.chat.addNeedsApproval)
         Button(if (chosen.isEmpty()) words.group.add else words.chat.addConfirm(chosen.size), enabled = !busy && chosen.isNotEmpty()) {
@@ -521,22 +534,26 @@ private fun AddPeople(gom: Gom, api: GroupsApi, chat: Conversation, members: Lis
 private fun Disappearing(chat: Conversation, may: Boolean, offered: Any?, set: (Long?) -> Unit) {
     val words = LocalWords.current
     val look = LocalLook.current
-    Note(words.chat.disappearNote)
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(look.colour(look.pair.tint)).padding(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Icon(look.colour(look.pair.tintText), "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", "M12 11v5M12 8h.01", size = 18.dp)
+        BasicText(words.chat.disappearNote, style = style(look.pair.tintText, 14))
+    }
     if (!may) {
         Named(words.chat.disappearNow, lasts(chat.disappearSeconds))
         return
     }
     val choices = listOf<Long?>(null) + (offered as? List<*>)?.filterIsInstance<Long>().orEmpty()
-    Column(Modifier.selectableGroup()) {
+    val card = RoundedCornerShape(16.dp)
+    Column(Modifier.fillMaxWidth().clip(card).border(1.dp, look.colour(look.pair.border), card).padding(6.dp).selectableGroup()) {
         for (seconds in choices) {
             val chosen = seconds == chat.disappearSeconds
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(selected = chosen, role = Role.RadioButton) { if (!chosen) set(seconds) },
-                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.size(20.dp)) { if (chosen) Icon(look.colour(look.pair.link), "M5 12.5l4.5 4.5L19 7.5", size = 20.dp) }
-                BasicText(lasts(seconds), style = style(look.pair.text, 16))
-            }
+            Box(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
+                    .background(if (chosen) look.colour(look.pair.btn) else Color.Transparent)
+                    .selectable(selected = chosen, role = Role.RadioButton) { if (!chosen) set(seconds) }.padding(horizontal = 14.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) { BasicText(lasts(seconds), style = style(if (chosen) Colours.onBtn else look.pair.text, 16)) }
         }
     }
 }

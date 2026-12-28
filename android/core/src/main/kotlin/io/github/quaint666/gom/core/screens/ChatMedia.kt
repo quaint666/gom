@@ -84,12 +84,14 @@ private fun fetch(gom: Gom, chat: String, kind: String, pages: Int): MediaPage? 
 
 /** The lists of [chat], asked for while [shown], and again when something new is said there (GRP-22). */
 @Composable
-internal fun rememberMedia(gom: Gom, chat: Conversation, shown: Boolean): Media {
+internal fun rememberMedia(gom: Gom, me: String, chat: Conversation, shown: Boolean): Media {
     var picturePages by rememberSaveable(chat.id) { mutableIntStateOf(1) }
     var filePages by rememberSaveable(chat.id) { mutableIntStateOf(1) }
     val media = remember(chat.id) {
         Media(Shelf({ picturePages }) { picturePages = it }, Shelf({ filePages }) { filePages = it })
     }
+    // Encrypted ones are opened as the chat opens them; the words are held for as long as this is.
+    val opened = remember(chat.id) { OpenedWords(gom.e2e, me, chat.id, gom.attachments) }
     LaunchedEffect(chat.id, shown, picturePages, filePages, chat.lastSeq) {
         if (!shown) return@LaunchedEffect
         // One after the other, the pictures first.
@@ -97,12 +99,21 @@ internal fun rememberMedia(gom: Gom, chat: Conversation, shown: Boolean): Media 
             val got = withContext(Dispatchers.IO) { fetch(gom, chat.id, kind, shelf.pages) }
             shelf.failed = got == null
             if (got != null) {
-                shelf.items = got.items
+                shelf.items = withContext(Dispatchers.IO) { got.items.map { read(opened, it, chat.group) } }
                 shelf.hasMore = got.hasMore
             }
         }
     }
     return media
+}
+
+/** [item] with its message opened, where it is encrypted and this phone holds the key; else as it was. Blocks. */
+private fun read(words: OpenedWords, item: MediaItem, group: Boolean): MediaItem {
+    if (!item.message.sealed) return item
+    val one = listOf(item.message)
+    words.restore(one)
+    words.open(one, group)
+    return words.draw(one, "", 0)?.firstOrNull()?.let { MediaItem(it, item.durationMs) } ?: item
 }
 
 /** Pictures and videos apart from files, newest first, each with its sender and words; "see more" for older ones. */
@@ -113,7 +124,7 @@ internal fun MediaLists(media: Media, gom: Gom, me: String, files: Files) {
     val others = media.files.items
     if (media.pictures.failed || media.files.failed) ErrorBox(words.errors.network)
     else if (pictures == null || others == null) Hint(words.common.loading)
-    // An encrypted one needs a key this app does not hold.
+    // One still sealed did not open on this phone.
     if ((pictures.orEmpty() + others.orEmpty()).any { it.message.sealed }) Hint(words.chat.cannotOpen)
 
     val tiles = pictures.orEmpty().filter { !it.message.sealed && it.file.id != null && !it.file.removed }

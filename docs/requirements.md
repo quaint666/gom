@@ -194,8 +194,8 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - MSG-67  [on: android] Leaving the app, the screen turning or Android ending the app MUST NOT lose the conversation open, what was typed, what a message answers, or the place being read. (H 2026-12-26)
 - MSG-68  [on: android] A message's words MUST NOT be offered to the keyboard for learning in an encrypted chat. (H 2026-12-26)
 - MSG-65  [on: android] Messages kept on the phone MUST be shown at once on opening a conversation, then brought up to date; a message taken back, removed or run out, or a conversation the person is no longer in, MUST leave the phone's copy when the app learns of it, and sign-out MUST remove every copy. (H 2026-12-26)
-- MSG-66  [on: android] A copy of an encrypted message MUST be kept only as the server holds it; its words MUST NOT be written to the disk. (H 2026-12-26)
-- MSG-64  [on: android] Pulling the list down MUST fetch it again (PLT-24's circle), in place: what is shown stays until the new list replaces it, and nothing typed is lost. (H 2026-12-26)
+- MSG-66  [on: android] A copy of an encrypted message MUST be kept as the server holds it. Its opened words MAY be kept beside it, only encrypted under a key held by Android Keystore, out of backup and never logged. They MUST be deleted with the message: when it is taken back, removed, deleted for the person, run out or trimmed, when the person leaves the conversation, when the keys are wiped and at sign-out. (H 2026-12-26, 2026-12-27)
+- MSG-64  [on: android] Pulling the list down MUST fetch it again (PLT-24's circle), in place: what is shown stays until the new list replaces it, and nothing typed is lost. (H 2026-12-26) The circle MUST turn for at least half a second, and only a pull that starts with the list at its top MUST count. (H 2026-12-27)
 
 ## DLV — Live delivery
 
@@ -268,6 +268,9 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - UX-17  [on: web, android] A request that fails MUST be said in words for what went wrong, never a code; one that hangs MUST give up, an upload only when nothing has moved for a minute; a page that cannot get its lists MUST NOT send the person away. (H 2026-12-18)
 - UX-18  A dialog or call screen MUST keep the keyboard inside it. (H 2026-12-18)
 - UX-19  [on: web, android] Every button that is only an icon MUST be named for a screen reader. (H 2026-12-18)
+- UX-20  [on: android] With the keyboard up, a press on the messages or on an empty part of a screen MUST close it; a drag MUST NOT. (H 2026-12-27)
+- UX-21  [on: android] What the app already has MUST be on a screen when it opens; an answer from the server MUST only update it in place. (H 2026-12-27)
+- UX-22  [on: android] While the phone reads what it already has, a screen MUST NOT show a loading page, a failure, part of a chat, or a box to write in, that is gone or changed a moment later. (H 2026-12-27)
 - UX-23  [on: web] Choosing Chats, Contacts or Settings MUST NOT fade, on a phone or a computer: the place chosen is there at once. (H 2026-12-28)
 
 ## NOT — Notifications
@@ -356,6 +359,15 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - MED-40  [on: android] A sticker once shown, and Gom's own, MUST be drawn with no connection. (H 2026-12-26)
 - MED-41  [on: android] The stickers and emoji lately used MUST be kept per person on the phone, newest first. (H 2026-12-26)
 - MED-42  [on: android] With animations turned off in Android, a moving sticker or picture MUST start still. (H 2026-12-26)
+- MED-43  [on: web, android] A message with more than four pictures MUST show four, two by two, the fourth saying how many more there are ("+2"); opening any of them MUST reach them all. (H 2026-12-27)
+- MED-44  [on: android] In the viewer a double press on a picture MUST zoom in where it was pressed, and a double press on a zoomed picture MUST put it back to its own size; a zoomed picture MUST NOT cover the viewer's buttons. (H 2026-12-27)
+- MED-45  [on: android] A picture, video, sound or file the phone has fetched MUST be shown again without fetching it, up to the total size the person allows (MED-46), the oldest going first. What is kept MUST be as the server holds it (an encrypted one still sealed) and out of backup, and MUST go with its message, when the person leaves the conversation, when the keys are wiped and at sign-out. (H 2026-12-27)
+- MED-46  [on: android] Settings MUST have a "Files on this phone" page showing what Gom takes, its share of the phone's storage beside other apps and free room, and MUST let the person choose the most the kept files may take: 1, 2, 5 or 10 GB, 1 GB unless chosen. (H 2026-12-27)
+- MED-47  [on: android] The page MUST show what the cache takes (temporary copies and small previews) and MUST clear it in one press. (H 2026-12-27)
+- MED-48  [on: android] The page MUST show the kept files over 5 MB, each with its picture and size, and MUST let the person choose which to remove. (H 2026-12-27)
+- MED-49  [on: android] The page MUST show what each conversation's kept files take, and MUST let the person remove one conversation's files. (H 2026-12-27)
+- MED-50  [on: android] The page MUST show what else Gom takes (the app itself and its data), which cannot be removed. (H 2026-12-27)
+- MED-51  [on: android] Removing from this page MUST NOT remove any message or anything on the server, and what was removed MUST be fetched again when next looked at. Anything not yet sent, or saved to the phone, MUST NOT be touched. (H 2026-12-27)
 
 ## SET — Settings and look
 
@@ -375,6 +387,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - SET-14  [on: android] Settings MUST be a list of parts, each a screen of its own with a way back, each row saying how that part is set now; the owner's rows MUST show to the owner only. (H 2026-12-26)
 - SET-15  [on: android] What was typed or chosen and not saved MUST survive the screen turning and leaving the app; passwords and codes MUST NOT be written to the disk. (H 2026-12-26)
 - SET-16  [on: android] With the look set to the system's, the app MUST follow Android's light or dark as it changes. (H 2026-12-26)
+- SET-17  [on: android] On Android 13 and later, the opening screen MUST be in the person's chosen colour. (H 2026-12-27)
 
 ## RPT — Reporting
 
@@ -503,7 +516,10 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - PLT-50  [no test: a CI build check] The Android app MUST run on 64-bit and 32-bit ARM phones with Android 12 or later. (H 2026-12-26)
 - PLT-54  [on: android] After the update, notifications MUST go on arriving without being turned on again, at the same level and with the person's Android settings for them. (H 2026-12-26)
 - PLT-55  [on: android] After the update, invite links and a notification posted before it MUST still open in the app. (H 2026-12-26)
+- PLT-56  [on: android] The Setup guide, What's new, Privacy, Terms and Delete account pages MUST be drawn by the app in its own look, with the words the server holds, and the privacy page's contact form MUST work there. With no connection, the page MUST say so and offer to try again. (H 2026-12-27)
+- PLT-57  [on: android] On opening, the app MUST NOT ask the server for the same thing twice. (H 2026-12-27)
 - PLT-58  [on: server] The site MUST tell Android that its app may use the logins saved for the site, so that the phone's password manager can offer the app a password or recovery key saved from the site's pages. (H 2026-12-28)
+- PLT-59  [on: android] The app MUST name its server's site as the one whose saved logins are its own, from the build's settings. (H 2026-12-28)
 - PLT-51  [on: android] A share MUST show the conversations the person can write in, newest first and searchable, hidden ones left out; choosing one opens it with the words and files; cancel MUST delete the copies. (H 2026-12-26)
 - PLT-52  [on: android] The choice of conversation MUST survive the screen turning, and reopening the app from recent apps MUST NOT take an old share again. (H 2026-12-26)
 - PLT-53  [on: android] The app MUST offer recent chats as Android shortcuts and share targets, never a hidden one or one with hidden words, and MUST remove them when the chat goes or the person signs out. (H 2026-12-26)
@@ -639,6 +655,7 @@ These are decided but not built; no test is expected until they are, and the che
 - E2E-116 [on: android] A copied recovery key MUST be marked to Android as sensitive, so that no preview shows it. (H 2026-12-26)
 - E2E-117 [on: android] The camera MUST be asked for only when a code is to be scanned; a refusal leads to E2E-29, with a way to Android's settings. (H 2026-12-26)
 - E2E-118 [on: android] While a code is shown the screen MUST stay on, and the code MUST be black on white in every look. (H 2026-12-26)
+- E2E-119 [on: android] What was looked for to open a message and not found MUST NOT be asked for again for each further message that needs it, until the connection or the chat's keys change. (H 2026-12-27)
 - ~~THR-4  [planned] Big rooms (up to 12) MUST go through a self-hosted media server over IPv6 only.~~ Dropped: rooms are peer to peer only, at most 6 (H 2026-12-23).
 - THR-5  [planned] One-to-one chats and the announcement channel MUST have no threads. Every group member MUST be able to read and write in every thread; a thread follows its group's settings. (threads-and-rooms Threads 1, 5)
 - THR-6  [planned] A thread's notifications MUST go only to people who wrote in it or are mentioned; a group's mute MUST cover its threads. A thread ends when its starter, the leader or a deputy closes it: read-only, can be reopened, never by itself. (threads-and-rooms Settled)

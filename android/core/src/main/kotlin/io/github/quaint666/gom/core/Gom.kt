@@ -2,10 +2,12 @@ package io.github.quaint666.gom.core
 
 import android.content.Context
 import android.os.Build
+import android.os.SystemClock
 import io.github.quaint666.gom.Shares
 import io.github.quaint666.gom.core.calls.NoCalls
 import io.github.quaint666.gom.core.calls.PhoneCalls
 import io.github.quaint666.gom.core.chats.Conversation
+import io.github.quaint666.gom.core.e2e.WordStore
 import io.github.quaint666.gom.core.e2e.E2e
 import io.github.quaint666.gom.core.e2e.PhoneKeys
 import io.github.quaint666.gom.core.e2e.ReadableWords
@@ -40,8 +42,10 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
     val keys: PhoneKeys? = null) {
     val client = ClientAddress(http, kept)
     val doors = Doors(http, account)
-    val pictures = Pictures(http)
-    val attachments = AttachmentPictures(http)
+    /** Files and pictures as they were fetched, in no backup (MED-45). */
+    val media = MediaKept(File(kept.folder, "media")) { kept.mediaMost ?: MEDIA_CHOICES.first() }
+    val pictures = Pictures(http, media)
+    val attachments = AttachmentPictures(http, media) { (chats as? LocalCopies)?.carries(it) == true }
     private val videos = VideoMaker(AndroidVideoCodec())
     val tray = Tray(http, File(kept.folder, "tray"), videos)
     val player = Player()
@@ -52,10 +56,21 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
     val shares = Shares(File(kept.folder, "shares"), session = { account.session })
     val sharing = Sharing(shares)
     var shortcuts: ShortcutPlace = NoShortcuts
+    init {
+        keys?.wiped = {
+            (chats as? WordStore)?.forgetWords()
+            media.clear()
+        }
+        (chats as? LocalCopies)?.left = media::keepOnly
+    }
+
+    /** The server's word on this device's keys, from the screen that asks first to the chats that ask next (PLT-57). */
+    val keyAnswer = HandOver(SystemClock::elapsedRealtime)
+
     /** The encrypted chats; null where this phone keeps no keys. */
     var e2e: E2e? = keys?.let {
         E2e(it, send = { method, path, json -> http.send(method, path, json) },
-            refreshDays = { client.kept()?.limits?.get("keyRefreshDays") as? Long })
+            refreshDays = { client.kept()?.limits?.get("keyRefreshDays") as? Long }, words = chats as? WordStore, handed = keyAnswer::take)
     }
     /** What the recovery-key screens hold while the app runs, and never on the disk (E2E-114). */
     val keyScreens = KeyScreens()
@@ -108,6 +123,7 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
             player.stop()
             voice.clear()
             stickers.forget()
+            media.clear()
             recents.forget()
             notices.wipe()
             calls.end()

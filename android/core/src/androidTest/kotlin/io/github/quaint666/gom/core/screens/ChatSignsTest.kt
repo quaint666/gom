@@ -92,7 +92,9 @@ class ChatSignsTest {
         open()
         screen.await("their words")
 
-        tapOn("Search in conversation")
+        // As on a phone's page: the search is in the chat's information.
+        tapOn("Conversation info")
+        screen.tap("Search messages")
         screen.onNode(hasContentDescription("Words to search for")).performTextInput("pho")
 
         screen.await("Phở at noon")

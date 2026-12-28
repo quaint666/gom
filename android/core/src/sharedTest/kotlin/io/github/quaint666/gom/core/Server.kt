@@ -1,5 +1,6 @@
 package io.github.quaint666.gom.core
 
+import okio.Buffer
 import java.io.File
 import java.net.InetAddress
 import java.util.concurrent.TimeUnit
@@ -59,6 +60,11 @@ class Server : AutoCloseable {
         val response = MockResponse.Builder().code(status).body(body)
         for ((header, value) in headers) response.addHeader(header, value)
         routes.getOrPut(request) { ArrayDeque() }.add(response.build())
+    }
+
+    /** [route] for an answer that is not words; after [route] has been used. */
+    fun routeBytes(request: String, body: ByteArray) {
+        routes.getOrPut(request) { ArrayDeque() }.add(MockResponse.Builder().code(200).body(Buffer().write(body)).build())
     }
 
     /** Answers "GET /ws" with a socket, told of to [listener]; after [route] has been used. */

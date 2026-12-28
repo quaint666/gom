@@ -35,6 +35,7 @@ android {
         versionCode = rehearsalCode ?: 1
         versionName = release
         manifestPlaceholders["gomHost"] = runCatching { URI(baseUrl).host }.getOrNull() ?: "gom.example"
+        resValue("string", "asset_statements", "[{\\\"include\\\": \\\"${baseUrl.trimEnd('/')}/.well-known/assetlinks.json\\\"}]")
         buildConfigField("String", "BASE_URL", "\"" + baseUrl.replace("\\", "\\\\").replace("\"", "\\\"") + "\"")
         buildConfigField("String", "FIREBASE_PROJECT_ID", "\"${firebase("projectId")}\"")
         buildConfigField("String", "FIREBASE_APP_ID", "\"${firebase("appId")}\"")
@@ -42,17 +43,25 @@ android {
         buildConfigField("String", "FIREBASE_SENDER_ID", "\"${firebase("senderId")}\"")
     }
 
-    // WebRTC brings native code for four kinds of processor: a debug build keeps both of the phones' ARM ones (PLT-50,
-    // check-apk.sh) and the emulator's.
+    // Libraries bring native code for more kinds of processor than are needed: both builds keep the phones' two ARM ones
+    // (PLT-50) and x86_64, for Chromebooks and the emulator.
     buildTypes {
         debug {
             ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
+        }
+        // Shrunk by R8 as the released app's is, with its rules (docs/android.md).
+        release {
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "../app/proguard-rules.pro")
         }
     }
 
     buildFeatures {
         compose = true
         buildConfig = true
+        resValues = true
     }
 
     compileOptions {

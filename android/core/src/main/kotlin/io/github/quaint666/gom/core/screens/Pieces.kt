@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
@@ -47,12 +48,15 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.quaint666.gom.core.R
 import io.github.quaint666.gom.shared.Colours
 import io.github.quaint666.gom.shared.Tone
 
@@ -103,7 +107,7 @@ private fun Gate() {
 }
 
 /** Gom's mark (`view/icons.tsx`): filled, its three dots holes. */
-internal const val LOGO = "M24 18h52a12 12 0 0 1 12 12v32a12 12 0 0 1-12 12H46L30 86V74h-6a12 12 0 0 1-12-12V30a12 12 0 0 1 12-12zM24 47a9 9 0 1 0 18 0a9 9 0 1 0-18 0" +
+internal const val LOGO = "M24 18h52a12 12 0 0 1 12 12v32a12 12 0 0 1 -12 12H46L30 86V74h-6a12 12 0 0 1 -12 -12V30a12 12 0 0 1 12-12zM24 47a9 9 0 1 0 18 0a9 9 0 1 0 -18 0" +
     "zM46.5 48a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0-15 0zM65 49a6 6 0 1 0 12 0a6 6 0 1 0-12 0z"
 
 @Composable
@@ -133,9 +137,14 @@ fun Icon(tint: Color, vararg strokes: String, size: Dp = 22.dp) {
     }
 }
 
+/** The pages' typeface (`design/source/fonts`), in the three weights they use. */
+private val Vietnam = FontFamily(
+    Font(R.font.be_vietnam_pro_regular), Font(R.font.be_vietnam_pro_semibold, FontWeight.SemiBold), Font(R.font.be_vietnam_pro_bold, FontWeight.Bold),
+)
+
 @Composable
 fun style(tone: Tone, size: Int, weight: FontWeight = FontWeight.Normal, align: TextAlign = TextAlign.Start) =
-    TextStyle(color = LocalLook.current.colour(tone), fontSize = size.sp, fontWeight = weight, textAlign = align)
+    TextStyle(color = LocalLook.current.colour(tone), fontSize = size.sp, fontWeight = weight, textAlign = align, fontFamily = Vietnam)
 
 @Composable
 fun Title(text: String) = BasicText(
@@ -213,17 +222,15 @@ private val LANGUAGES = listOf("vi" to "Tiếng Việt", "en" to "English")
 @Composable
 fun LanguageChoice(current: String, choose: (String) -> Unit) {
     val look = LocalLook.current
-    val shape = RoundedCornerShape(10.dp)
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Row(Modifier.widthIn(max = 240.dp).fillMaxWidth().clip(shape).background(look.colour(look.pair.tint)).padding(3.dp).selectableGroup()) {
+        Row(Modifier.widthIn(max = 240.dp).fillMaxWidth().clip(CircleShape).background(look.colour(look.pair.tint)).padding(4.dp).selectableGroup()) {
             for ((code, name) in LANGUAGES) {
                 val chosen = code == current
-                val inner = RoundedCornerShape(8.dp)
                 Box(
-                    Modifier.weight(1f).heightIn(min = 44.dp).clip(inner).background(if (chosen) look.colour(look.pair.surface) else Color.Transparent)
+                    Modifier.weight(1f).heightIn(min = 44.dp).clip(CircleShape).background(if (chosen) look.colour(look.pair.btn) else Color.Transparent)
                         .selectable(selected = chosen, role = Role.RadioButton) { choose(code) },
                     contentAlignment = Alignment.Center,
-                ) { BasicText(name, style = style(if (chosen) look.pair.text else look.pair.tintText, 14, FontWeight.SemiBold, TextAlign.Center)) }
+                ) { BasicText(name, style = style(if (chosen) Colours.onBtn else look.pair.muted, 14, FontWeight.SemiBold, TextAlign.Center)) }
             }
         }
     }

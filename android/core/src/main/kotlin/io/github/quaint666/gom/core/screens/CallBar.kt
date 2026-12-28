@@ -35,8 +35,8 @@ import io.github.quaint666.gom.shared.Colours
 import kotlinx.coroutines.delay
 
 /** A handset, as the pages' (`view/icons.tsx`), and a microphone crossed out. */
-internal const val PHONE = "M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z"
-private val MIC_OFF = arrayOf("M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z", "M5 11a7 7 0 0 0 14 0", "M12 18v3", "M3 3l18 18")
+internal const val PHONE = "M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1 -2 2A16 16 0 0 1 3 6a2 2 0 0 1 2 -2z"
+private val MIC_OFF = arrayOf("M12 3a3 3 0 0 0 -3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0 -3 -3z", "M5 11a7 7 0 0 0 14 0", "M12 18v3", "M3 3l18 18")
 
 /** [content] with the bar of a shrunk call above it, on every screen (CAL-35, CAL-40). */
 @Composable

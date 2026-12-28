@@ -1,5 +1,6 @@
 package io.github.quaint666.gom.core.e2e
 
+import java.util.concurrent.ConcurrentHashMap
 import io.github.quaint666.gom.core.Answer
 import java.io.IOException
 import org.json.JSONException
@@ -13,13 +14,22 @@ interface E2eCrypto : DeviceCrypto {
     fun mls(identity: Identity): ChatMls
 }
 
+/** How long a start stands for the first connection's. */
+private const val STARTED_MS = 30_000L
+
 /**
  * This phone's encrypted chats, for whoever is signed in: whether the server still knows this device, then [Session]'s work. Every
  * call blocks, never on the main thread, and none throws for what a server, a disk or a message can do: it says it could not.
  */
 class E2e(private val keys: PhoneKeys, private val send: (method: String, path: String, json: String?) -> Answer,
     private val crypto: E2eCrypto = PhoneCrypto, private val refreshDays: () -> Long? = { null },
-    private val now: () -> Long = System::currentTimeMillis) {
+    private val now: () -> Long = System::currentTimeMillis, words: WordStore? = null,
+    /** An answer just had by another, so that [start] does not ask for it again. */
+    private val handed: (path: String) -> Answer? = { null }) {
+
+    private val shelf = words?.let { Shelf(keys, it) }
+    /** What has come off the shelf since the app started, so that a screen can ask as it is drawn. */
+    private val shelved = ConcurrentHashMap<Shelved, Opened>()
 
     @Volatile
     private var session: Session? = null
@@ -31,6 +41,7 @@ class E2e(private val keys: PhoneKeys, private val send: (method: String, path: 
     @Synchronized
     fun forget() {
         session = null
+        shelved.clear()
     }
 
     /**
@@ -38,13 +49,28 @@ class E2e(private val keys: PhoneKeys, private val send: (method: String, path: 
      * (E2E-15); one whose keys the server no longer matches keeps them and does not use them (E2E-25); another person's go (E2E-26).
      * False while nothing may be done with them.
      */
+    /** When [start] last succeeded, by [now]; 0 once that has stood in for another. */
+    private var startedAt = 0L
+
+    /**
+     * For the first connection after opening: a [start] that has just succeeded, run for the first message opened, stands for
+     * it, so that nothing is asked or sent twice (PLT-57). Every later connection starts anew.
+     */
+    @Synchronized
+    fun connected(userId: String): Boolean {
+        val just = session?.identity?.userId == userId && startedAt != 0L && now() - startedAt < STARTED_MS
+        startedAt = 0L
+        return just || start(userId)
+    }
+
     @Synchronized
     fun start(userId: String): Boolean = attempt(false) {
         if (session?.identity?.userId != userId) session = null
         keys.belongTo(userId)
         val deviceKeys = DeviceKeys(keys, crypto, send, now)
         val identity = deviceKeys.identity(userId) ?: return@attempt false
-        val answer = send("GET", "/api/keys?device=${identity.deviceId}", null)
+        val path = "/api/keys?device=${identity.deviceId}"
+        val answer = handed(path) ?: send("GET", path, null)
         if (!answer.ok) return@attempt false
         val body = try {
             JSONObject(answer.body)
@@ -64,8 +90,10 @@ class E2e(private val keys: PhoneKeys, private val send: (method: String, path: 
         }
         // The one there is stays, with what it has opened, unless the keys are others.
         val next = session?.takeIf { it.identity.deviceId == identity.deviceId } ?: Session(identity, keys, send, crypto, refreshDays, now)
+        next.lookAgain()
         next.publish()
         session = next
+        startedAt = now()
         true
     }
 
@@ -110,12 +138,23 @@ class E2e(private val keys: PhoneKeys, private val send: (method: String, path: 
     /** Without waiting for anything: it is read as a screen is drawn. */
     fun peek(userId: String, chat: String, sender: String, clientId: String, sealed: Envelope64): Opened? =
         session?.takeIf { it.identity.userId == userId }?.peek(chat, sender, clientId, sealed)
+            ?: shelved[Shelved(userId, chat, sender, clientId, sealed)]
+
+    /** What was opened before and kept on the phone, with no request to the server; null where the message is still to open. */
+    fun stored(userId: String, chat: String, sender: String, clientId: String, sealed: Envelope64): Opened? = attempt(null) {
+        val shelf = shelf ?: return@attempt null
+        if (!holds(userId)) return@attempt null
+        val kept = shelf.load(chat, sender, clientId, sealed) ?: return@attempt null
+        // An older edit than one already seen is refused, kept or not (E2E-41).
+        if (!current(keys, chat, sender, clientId, kept.content, sealed.revision)) return@attempt null
+        kept.also { shelved[Shelved(userId, chat, sender, clientId, sealed)] = it }
+    }
 
     fun open(userId: String, chat: String, sender: String, clientId: String, sealed: Envelope64, group: Boolean = false): Opened? =
-        attempt(null) {
+        stored(userId, chat, sender, clientId, sealed) ?: attempt(null) {
             val ready = session(userId)
             if (group) ready?.group(chat)
-            ready?.open(chat, sender, clientId, sealed)
+            ready?.open(chat, sender, clientId, sealed)?.also { shelf?.save(chat, sender, clientId, sealed, it) }
         }
 
     /** Catches up with a chat and hands over what the other lacks; what there is to tell of it. */
@@ -124,6 +163,9 @@ class E2e(private val keys: PhoneKeys, private val send: (method: String, path: 
         ready.sync(chat)
         ready.news(chat)
     }
+
+    /** What was not found while opening is asked for again: the chat's keys have changed (E2E-119). */
+    fun lookAgain() = session?.lookAgain() ?: Unit
 
     /** Catches up with a chat and leaves what there is to tell of it for the chat's own screen. */
     fun catchUp(userId: String, chat: String): Unit = attempt(Unit) { session(userId)?.sync(chat) }
@@ -190,3 +232,5 @@ class E2e(private val keys: PhoneKeys, private val send: (method: String, path: 
         otherwise
     }
 }
+
+private data class Shelved(val user: String, val chat: String, val sender: String, val clientId: String, val sealed: Envelope64)

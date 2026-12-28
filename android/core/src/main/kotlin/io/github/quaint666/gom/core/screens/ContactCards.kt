@@ -172,10 +172,12 @@ private fun CardSheet(gom: Gom, contacts: ContactsHolder, userId: String, versio
                 }
                 else -> {
                     if (shown.blocked) Button(words.friends.unblock, secondary = true) { done { contacts.api.unblock(shown.id) } }
-                    if (friends && shown.gomId != null) Button(words.chat.message) { message(shown.gomId) }
-                    if (friends && shown.gomId != null && call != null) Button(words.calls.callShort, secondary = true) {
-                        close()
-                        call(shown.gomId)
+                    if (friends && shown.gomId != null) RoundActions {
+                        RoundAction(ActionIcons.message, words.chat.message, primary = true) { message(shown.gomId) }
+                        if (call != null) RoundAction(ActionIcons.call, words.calls.callShort) {
+                            close()
+                            call(shown.gomId)
+                        }
                     }
                     if (shown.friend == "sent") Hint(words.common.requestSent)
                     // Someone who is not a friend is asked through a group you are both in: an id alone finds nobody.
@@ -189,8 +191,10 @@ private fun CardSheet(gom: Gom, contacts: ContactsHolder, userId: String, versio
                             }
                         }
                     }
-                    if (friends && shown.gomId != null) DangerButton(words.common.unfriend, solid = false) { asks = CardAsks.UNFRIEND }
-                    if (!shown.blocked) DangerButton(words.common.block, solid = false) { asks = CardAsks.BLOCK }
+                    if ((friends && shown.gomId != null) || !shown.blocked) NavGroup {
+                        if (friends && shown.gomId != null) NavRow(NavIcons.unfriend, words.common.unfriend, danger = true) { asks = CardAsks.UNFRIEND }
+                        if (!shown.blocked) NavRow(NavIcons.block, words.common.block, danger = true) { asks = CardAsks.BLOCK }
+                    }
                 }
             }
             if (!shown.deleted) LinkWords(words.common.report) {

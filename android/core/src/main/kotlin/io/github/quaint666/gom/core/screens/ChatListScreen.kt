@@ -24,9 +24,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.ViewConfiguration
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -89,12 +89,15 @@ fun ChatListScreen(state: ChatList.State, shown: ListShown, typed: TextFieldStat
     addFriend: () -> Unit) {
     val words = LocalWords.current
     val look = LocalLook.current
-    Column(Modifier.fillMaxSize()) {
-        Brand(Modifier.fillMaxWidth().background(look.colour(look.pair.surface)).padding(horizontal = 14.dp, vertical = 12.dp), mark = 28.dp)
+    Column(Modifier.fillMaxSize().background(look.colour(look.pair.surface))) {
+        Row(Modifier.topBar().padding(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Filled(look.colour(look.pair.link), LOGO, box = 100f, size = 22.dp)
+            BasicText("Gom", style = style(look.pair.text, 19, FontWeight.Bold))
+        }
         if (state.offline) Offline(words.chat.offline, retry)
         val chats = state.chats
         if (!chats.isNullOrEmpty()) {
-            SearchBox(typed)
+            SearchBox(typed, inset = 14.dp, hint = words.common.search, gap = 12.dp)
             if (shown !is ListShown.Search) UnreadFilter(shown == ListShown.Unread, filter)
         }
         Column(Modifier.padding(horizontal = 12.dp)) { ErrorBox(note ?: state.failure?.let { words.say(it) }) }

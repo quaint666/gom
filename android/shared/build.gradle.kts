@@ -65,10 +65,12 @@ fun generator(name: String, of: String) = tasks.register<GenerateKotlin>(name) {
 
 val generateKotlin = generator("generateKotlin", "main")
 val generateKotlinTests = generator("generateKotlinTests", "test")
+val generateResources = generator("generateResources", "res")
 
 androidComponents {
     onVariants { variant ->
         variant.sources.java?.addGeneratedSourceDirectory(generateKotlin, GenerateKotlin::out)
+        variant.sources.res?.addGeneratedSourceDirectory(generateResources, GenerateKotlin::out)
         variant.hostTests[HostTestBuilder.UNIT_TEST_TYPE]?.sources?.java?.addGeneratedSourceDirectory(generateKotlinTests, GenerateKotlin::out)
     }
 }

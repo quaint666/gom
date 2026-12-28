@@ -1,11 +1,15 @@
 package io.github.quaint666.gom.core.screens
 
+import androidx.compose.ui.test.doubleClick
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
@@ -110,6 +114,38 @@ class PictureTest {
         screen.await("2 / 2")
         press("Close")
         screen.waitUntil(10_000) { !there("Picture viewer") }
+    }
+
+    // Requirement: MED-44
+    @Test
+    fun a_double_press_zooms_in_and_another_puts_the_picture_back() {
+        open(history(carrying("p1")))
+        awaitThere("View picture 1 of 1")
+        press("View picture 1 of 1")
+        screen.await("1 / 1")
+        val out = screen.onNode(hasContentDescription("Zoom out"))
+        out.assertIsNotEnabled()
+
+        screen.onNode(hasContentDescription("Picture viewer")).performTouchInput { doubleClick() }
+        screen.waitForIdle()
+        out.assertIsEnabled()
+
+        screen.onNode(hasContentDescription("Picture viewer")).performTouchInput { doubleClick() }
+        screen.waitForIdle()
+        out.assertIsNotEnabled()
+    }
+
+    // Requirement: MED-43
+    @Test
+    fun of_six_pictures_four_are_shown_and_the_fourth_says_two_more() {
+        open(history(carrying("p1", "p2", "p3", "p4", "p5", "p6")))
+
+        awaitThere("View picture 4 of 6")
+
+        check(!there("View picture 5 of 6"))
+        screen.onNodeWithText("+2", useUnmergedTree = true).assertExists()
+        press("View picture 4 of 6")
+        screen.waitUntil(10_000) { screen.onAllNodesWithText("4 / 6").fetchSemanticsNodes().isNotEmpty() }
     }
 
     // Requirement: MED-23

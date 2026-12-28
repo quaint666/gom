@@ -8,8 +8,8 @@ private const val PIECE = 512 * 1024
 private const val PIECES_KEPT = 8
 
 /**
- * A video asked from Gom a piece at a time as the player reads it, with the sign-in, and held in memory only: nothing of it is
- * written to the phone (MED-39). The player calls it on threads of its own.
+ * A video asked from Gom as the player reads it, with the sign-in, and held in memory only: nothing of it is written to the
+ * phone (MED-39). A plain one comes a piece at a time, a sealed one whole. The player calls it on threads of its own.
  */
 class StreamedVideo(private val attachments: AttachmentPictures, private val id: String) : MediaDataSource() {
     private val pieces = object : LinkedHashMap<Long, ByteArray>(PIECES_KEPT, 0.75f, true) {
@@ -48,6 +48,13 @@ class StreamedVideo(private val attachments: AttachmentPictures, private val id:
     }
 
     private fun ask(start: Long): ByteArray {
+        // A sealed one is checked as a whole before any of it is played.
+        if (attachments.isSealed(id)) {
+            val plain = attachments.sealedVideo(id) ?: throw IOException("not had")
+            total = plain.size.toLong()
+            whole = plain
+            return plain
+        }
         val got = attachments.range(id, start, start + PIECE - 1) ?: throw IOException("not had")
         total = got.total
         if (got.whole) whole = got.bytes else pieces[start] = got.bytes

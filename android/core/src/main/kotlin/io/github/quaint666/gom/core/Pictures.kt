@@ -9,10 +9,10 @@ private const val MOST_KEPT = 200
 private const val MOST_MOVING_BYTES = 16 * 1024 * 1024
 
 /**
- * The people's and groups' pictures, asked from Gom with the sign-in and held in memory only: none is written to the phone, so
- * none is left after a sign-out (ACC-36). Blocks: never on the main thread.
+ * The people's and groups' pictures, asked from Gom with the sign-in. The still ones are kept on the phone (MED-45) until
+ * sign-out (ACC-36). Blocks: never on the main thread.
  */
-class Pictures(private val http: GomHttp) {
+class Pictures(private val http: GomHttp, private val kept: MediaKept? = null) {
     private val cache = LruCache<String, android.graphics.Bitmap>(MOST_KEPT)
 
     fun held(id: String): android.graphics.Bitmap? = cache.get(id)
@@ -22,11 +22,13 @@ class Pictures(private val http: GomHttp) {
         cache.get(id)?.let { return it }
         if (!named(id)) return null
         return try {
-            http.execute(http.request("/api/$kind/$id").build()).use { answer ->
-                if (!answer.isSuccessful) return null
-                val bytes = answer.body.bytes()
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.also { cache.put(id, it) }
-            }
+            val name = "p~$kind~$id"
+            val bytes = kept?.get(name)?.let { held -> held.bytes.use { it.readBytes() } }
+                ?: http.execute(http.request("/api/$kind/$id").build()).use { answer ->
+                    if (!answer.isSuccessful) return null
+                    answer.body.bytes().also { kept?.put(name, "", it.inputStream()) }
+                }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.also { cache.put(id, it) }
         } catch (_: IOException) {
             null
         }

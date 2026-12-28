@@ -4,16 +4,18 @@ import android.graphics.Matrix
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
@@ -22,16 +24,22 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asAndroidPath
@@ -44,9 +52,14 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import io.github.quaint666.gom.core.Doors
 import io.github.quaint666.gom.core.say
@@ -104,8 +117,10 @@ internal fun AppearancePart(data: SettingsData, back: () -> Unit) {
         sending.send(save, stay = true, refused = { draw(before); false }) {}
     }
 
+    var picking by rememberSaveable { mutableStateOf(false) }
+    Box(Modifier.fillMaxSize()) {
     SettingsPage(words.settings.appearanceAndLanguage, back) {
-        ErrorBox(sending.failure?.let { words.say(it) })
+        if (!picking) ErrorBox(sending.failure?.let { words.say(it) })
         SectionTitle(words.settings.schemeHeading)
         Segments(
             listOf<Pair<String?, String>>(null to words.settings.schemeSystem, "light" to words.settings.schemeLight, "dark" to words.settings.schemeDark),
@@ -113,21 +128,110 @@ internal fun AppearancePart(data: SettingsData, back: () -> Unit) {
         ) { appearance.draw(shade.copy(scheme = it)) }
         DepthSlider(words.settings.darkDepth, shade.lift, enabled = !shade.black) { appearance.draw(shade.copy(lift = it)) }
         Hint(words.settings.darkDepthNote)
-        Tick(words.settings.black, shade.black) { appearance.draw(shade.copy(black = it)) }
+        Box(Modifier.fillMaxWidth().clip(CARD_SHAPE).background(look.colour(look.pair.surface))
+            .border(1.dp, look.colour(look.pair.border), CARD_SHAPE).padding(horizontal = 14.dp)) {
+            Toggle(words.settings.black, shade.black) { appearance.draw(shade.copy(black = it)) }
+        }
         Hint(words.settings.blackNote)
 
         SectionTitle(words.chat.look)
-        Preview(pattern)
-        Hint("${paletteName(words, palette)} · ${patternName(words, pattern)}", centred = true)
-        PaletteDots(palette) { code -> code?.let { choose(it, palette, appearance::paint) { data.api.palette(it) } } }
-        Hint(words.settings.paletteNote)
-        PatternTiles(pattern) { code -> code?.let { choose(it, pattern, appearance::background) { data.api.pattern(it) } } }
-        Hint(words.settings.patternNote)
+        LookRow(palette, pattern) { picking = true }
 
         SectionTitle(words.settings.language)
-        LanguageChoice(language) { chosen ->
+        Segments(listOf("vi" to "Tiếng Việt", "en" to "English"), language) { chosen ->
             // Nothing changes until the server has it: the language is every device's.
             if (chosen != language) sending.send({ data.api.language(chosen) }, stay = true) { appearance.speak(chosen) }
+        }
+    }
+    // Each choice is drawn and saved as it is made, so the button only closes.
+    if (picking) Sheet(words.chat.look, { picking = false }) {
+        LookTitle(words.chat.look) { picking = false }
+        ErrorBox(sending.failure?.let { words.say(it) })
+        LookPicker(palette, pattern, palette, pattern, null,
+            onPalette = { code -> code?.let { choose(it, palette, appearance::paint) { data.api.palette(it) } } },
+            onPattern = { code -> code?.let { choose(it, pattern, appearance::background) { data.api.pattern(it) } } })
+        Button(words.chat.lookDone) { picking = false }
+    }
+    }
+}
+
+private val CARD_SHAPE = RoundedCornerShape(16.dp)
+
+/** The colour and background chosen, as one row that opens the choice. */
+@Composable
+private fun LookRow(palette: String, pattern: String, open: () -> Unit) {
+    val words = LocalWords.current
+    val look = LocalLook.current
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(CARD_SHAPE).background(look.colour(look.pair.surface))
+            .border(1.dp, look.colour(look.pair.border), CARD_SHAPE).clickable(role = Role.Button, onClick = open).padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.size(34.dp).clip(CircleShape).background(look.colour(look.pair.btn)))
+        Box(Modifier.size(34.dp).clip(RoundedCornerShape(8.dp)).background(look.colour(look.pair.wall))
+            .border(1.dp, look.colour(look.pair.border), RoundedCornerShape(8.dp))) {
+            PatternDrawing(pattern, look.colour(look.pair.pat), zoom = 0.4f, Modifier.fillMaxSize())
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            BasicText(paletteName(words, palette), style = style(look.pair.text, 16, FontWeight.SemiBold))
+            BasicText(patternName(words, pattern), style = style(look.pair.muted, 13))
+        }
+        Icon(look.colour(look.pair.muted), "M9 5l7 7-7 7", size = 18.dp)
+    }
+}
+
+/** The choice's heading, with the way out beside it. */
+@Composable
+internal fun LookTitle(title: String, close: () -> Unit) {
+    val words = LocalWords.current
+    val look = LocalLook.current
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        BasicText(title, Modifier.weight(1f).semantics { heading() }, style = style(look.pair.text, 18, FontWeight.Bold))
+        Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = close)
+            .semantics { contentDescription = words.common.close }, contentAlignment = Alignment.Center) {
+            Icon(look.colour(look.pair.text), "M6 6l12 12M18 6L6 18", size = 20.dp)
+        }
+    }
+}
+
+/**
+ * Colour and background, chosen by sight as the pages draw it: a preview in the choice, two tabs, the open tab's dots or tiles,
+ * and the names of what is chosen. With [each], a first dot and tile of that name stand for none chosen (SET-7).
+ */
+@Composable
+internal fun LookPicker(palette: String?, pattern: String?, shownPalette: String?, shownPattern: String, each: String?, note: Boolean = each == null,
+    onPalette: (String?) -> Unit, onPattern: (String?) -> Unit) {
+    val words = LocalWords.current
+    var backgrounds by rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        CompositionLocalProvider(LocalLook provides lookFor(shownPalette)) { Preview(shownPattern) }
+        LookTabs(listOf(false to words.chat.lookColour, true to words.chat.lookPattern), backgrounds) { backgrounds = it }
+        if (note) Hint(if (backgrounds) words.settings.patternNote else words.settings.paletteNote)
+        if (backgrounds) PatternTiles(pattern, each, shownPattern, onPattern) else PaletteDots(palette, each, onPalette)
+        // The names, the colour's in bold; one that says the same for both is said once.
+        val colourName = palette?.let { paletteName(words, it) } ?: each.orEmpty()
+        val backName = pattern?.let { patternName(words, it) } ?: each.orEmpty()
+        val look = LocalLook.current
+        BasicText(buildAnnotatedString {
+            withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = look.colour(look.pair.text))) { append(colourName) }
+            if (backName != colourName) append(" · $backName")
+        }, style = style(look.pair.muted, 14))
+    }
+}
+
+/** The two groups of choices, the open one raised out of the tinted strip as a tab. */
+@Composable
+private fun LookTabs(tabs: List<Pair<Boolean, String>>, current: Boolean, choose: (Boolean) -> Unit) {
+    val look = LocalLook.current
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(look.colour(look.pair.tint)).padding(4.dp).selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        for ((value, label) in tabs) {
+            val chosen = value == current
+            Box(Modifier.weight(1f).heightIn(min = 40.dp).clip(RoundedCornerShape(8.dp))
+                .background(if (chosen) look.colour(look.pair.surface) else Color.Transparent)
+                .selectable(selected = chosen, role = Role.Tab) { choose(value) }, contentAlignment = Alignment.Center) {
+                BasicText(label, style = style(if (chosen) look.pair.text else look.pair.tintText, 15, FontWeight.SemiBold))
+            }
         }
     }
 }
@@ -137,19 +241,20 @@ internal fun AppearancePart(data: SettingsData, back: () -> Unit) {
 internal fun PaletteDots(chosen: String?, each: String? = null, choose: (String?) -> Unit) {
     val words = LocalWords.current
     val look = LocalLook.current
-    FlowRow(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        val codes: List<String?> = if (each == null) Lists.palettes else listOf<String?>(null) + Lists.palettes
-        for (code in codes) {
-            val name = if (code == null) each.orEmpty() else paletteName(words, code)
-            Box(
-                Modifier.size(48.dp).clip(CircleShape).border(2.dp, if (code == chosen) look.colour(look.pair.text) else Color.Transparent, CircleShape)
-                    .selectable(selected = code == chosen, role = Role.RadioButton) { choose(code) }
-                    .semantics { contentDescription = name }.padding(6.dp),
-            ) {
-                val inside = Modifier.fillMaxSize().clip(CircleShape)
-                if (code == null) Box(inside.border(2.dp, look.colour(look.pair.edge), CircleShape))
-                else Box(inside.background(lookFor(code).let { it.colour(it.pair.btn) }))
-            }
+    val codes: List<String?> = if (each == null) Lists.palettes else listOf<String?>(null) + Lists.palettes
+    Columns(codes, DOT_COLUMNS) { code ->
+        val name = if (code == null) each.orEmpty() else paletteName(words, code)
+        Box(
+            Modifier.size(48.dp).clip(CircleShape).border(2.dp, if (code == chosen) look.colour(look.pair.text) else Color.Transparent, CircleShape)
+                .selectable(selected = code == chosen, role = Role.RadioButton) { choose(code) }
+                .semantics { contentDescription = name }.padding(6.dp),
+        ) {
+            val inside = Modifier.fillMaxSize().clip(CircleShape)
+            val dashes = look.colour(look.pair.edge)
+            if (code == null) Box(inside.drawBehind {
+                drawCircle(dashes, style = Stroke(2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))))
+            })
+            else Box(inside.background(lookFor(code).let { it.colour(it.pair.btn) }))
         }
     }
 }
@@ -159,17 +264,15 @@ internal fun PaletteDots(chosen: String?, each: String? = null, choose: (String?
 internal fun PatternTiles(chosen: String?, each: String? = null, eachDraws: String = Lists.patterns.first(), choose: (String?) -> Unit) {
     val words = LocalWords.current
     val look = LocalLook.current
-    FlowRow(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        val codes: List<String?> = if (each == null) Lists.patterns else listOf<String?>(null) + Lists.patterns
-        for (code in codes) {
-            val name = if (code == null) each.orEmpty() else patternName(words, code)
-            val shape = RoundedCornerShape(8.dp)
-            Box(
-                Modifier.size(72.dp).clip(shape).background(look.colour(look.pair.wall))
-                    .border(if (code == chosen) 2.dp else 1.dp, look.colour(if (code == chosen) look.pair.btn else look.pair.border), shape)
-                    .selectable(selected = code == chosen, role = Role.RadioButton) { choose(code) }.semantics { contentDescription = name },
-            ) { PatternDrawing(code ?: eachDraws, look.colour(look.pair.pat), zoom = 0.6f, Modifier.fillMaxSize()) }
-        }
+    val codes: List<String?> = if (each == null) Lists.patterns else listOf<String?>(null) + Lists.patterns
+    Columns(codes, TILE_COLUMNS) { code ->
+        val name = if (code == null) each.orEmpty() else patternName(words, code)
+        val shape = RoundedCornerShape(8.dp)
+        Box(
+            Modifier.fillMaxWidth().aspectRatio(1f).clip(shape).background(look.colour(look.pair.wall))
+                .border(if (code == chosen) 2.dp else 1.dp, look.colour(if (code == chosen) look.pair.btn else look.pair.border), shape)
+                .selectable(selected = code == chosen, role = Role.RadioButton) { choose(code) }.semantics { contentDescription = name },
+        ) { PatternDrawing(code ?: eachDraws, look.colour(look.pair.pat), zoom = 0.6f, Modifier.fillMaxSize()) }
     }
 }
 
@@ -256,6 +359,22 @@ private fun DepthSlider(name: String, value: Int, enabled: Boolean, set: (Int) -
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             BasicText(words.settings.darkDeeper, style = style(look.pair.muted, 13))
             BasicText(words.settings.darkLighter, style = style(look.pair.muted, 13))
+        }
+    }
+}
+
+private const val TILE_COLUMNS = 5
+private const val DOT_COLUMNS = 6
+
+/** [items] in rows of [across] equal columns, the whole width theirs. */
+@Composable
+private fun <T> Columns(items: List<T>, across: Int, item: @Composable (T) -> Unit) {
+    Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (row in items.chunked(across)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (one in row) Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { item(one) }
+                repeat(across - row.size) { Box(Modifier.weight(1f)) }
+            }
         }
     }
 }

@@ -1,7 +1,7 @@
 // no requirements in this file: the build tool that writes the Android app's Kotlin from the pages' own sources (docs/architecture.md)
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { kotlinColours } from '../kotlin/colours.js';
+import { kotlinColours, splashColours } from '../kotlin/colours.js';
 import { kotlinLists } from '../kotlin/lists.js';
 
 // Vitest gives an imported stylesheet as nothing, so it is read from the disk.
@@ -28,6 +28,14 @@ describe('the colours', () => {
     expect(kotlin).toContain('text = Tone(0xFF26231F.toInt(), 0xFFF0F4F1.toInt(), 0xFFF0F4F2.toInt()),');
     expect(kotlin).toContain('btn = Tone(0xFF3D6B35.toInt()),');
     expect(kotlin).not.toContain('val lift');
+  });
+
+  it('writes each pair\u2019s page and button colour for the app\u2019s opening screen, light and dark', () => {
+    const res = splashColours(small);
+    expect(res['values/splash.xml']).toContain('<color name="splash_bg_ngoc">#FFF5ECDC</color>');
+    expect(res['values/splash.xml']).toContain('<color name="splash_btn_la">#FF3D6B35</color>');
+    expect(res['values-night/splash.xml']).toContain('<color name="splash_bg_la">#FF111810</color>');
+    expect(res['values-night/splash.xml']).toContain('<color name="splash_btn_ngoc">#FF2F6F66</color>');
   });
 
   it.each([

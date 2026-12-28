@@ -53,21 +53,39 @@ private fun Words.of(notice: Notice): String? = with(accountNotices) {
  * [changePassword].
  */
 @Composable
-fun AccountNotices(gom: Gom, told: Int, changePassword: () -> Unit) {
-    val api = remember(gom) { SettingsApi(gom.http) }
-    var notices by remember(api) { mutableStateOf(emptyList<Notice>()) }
+fun AccountNotices(gom: Gom, told: Int, changePassword: () -> Unit) = AccountNotices(rememberAccountNotices(gom, told), changePassword)
+
+/** The cards' own copy of what there is to tell, held above the list they stand in, which may be drawn anew. */
+internal class AccountNoticesState(val api: SettingsApi) {
+    var notices by mutableStateOf(emptyList<Notice>())
+}
+
+/** Asks for the notices when the screen comes to the front and when [told] changes. */
+@Composable
+internal fun rememberAccountNotices(gom: Gom, told: Int): AccountNoticesState {
+    val state = remember(gom) { AccountNoticesState(SettingsApi(gom.http)) }
     var resumed by remember { mutableIntStateOf(0) }
-    LifecycleResumeEffect(api) {
+    LifecycleResumeEffect(state) {
         resumed++
         onPauseOrDispose {}
     }
-    LaunchedEffect(api, told, resumed) {
+    // Read here, not in the effect: one begun before the screen was in front would see the count already raised, ask, and be
+    // followed by another for that count (PLT-57).
+    val front = resumed
+    LaunchedEffect(state, told, front) {
+        if (front == 0) return@LaunchedEffect
         // A failure is ignored: the cards come with the next look.
-        withContext(Dispatchers.IO) { api.notices() }?.let { notices = it }
+        withContext(Dispatchers.IO) { state.api.notices() }?.let { state.notices = it }
     }
+    return state
+}
+
+@Composable
+internal fun AccountNotices(state: AccountNoticesState, changePassword: () -> Unit) {
+    val notices = state.notices
     for (notice in notices) {
         key(notice.id) {
-            NoticeCard(api, notice, dismissed = { notices = notices.filterNot { it.id == notice.id } }, changePassword)
+            NoticeCard(state.api, notice, dismissed = { state.notices = state.notices.filterNot { it.id == notice.id } }, changePassword)
         }
     }
 }

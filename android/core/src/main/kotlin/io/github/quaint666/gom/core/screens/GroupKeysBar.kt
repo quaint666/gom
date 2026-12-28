@@ -35,6 +35,9 @@ import io.github.quaint666.gom.shared.Words
 internal class GroupChat(private val gom: Gom, private val me: String, private val chat: String) {
     var holds by mutableStateOf(false)
         private set
+    /** The phone has been asked whether it holds this person's keys. */
+    var looked by mutableStateOf(false)
+        private set
     var view by mutableStateOf<GroupKeys?>(null)
         private set
     var members by mutableStateOf(emptyMap<String, Member>())
@@ -56,6 +59,7 @@ internal class GroupChat(private val gom: Gom, private val me: String, private v
         val none = ChatNews(emptyList(), emptyList())
         val e2e = gom.e2e ?: return none
         holds = e2e.holds(me)
+        looked = true
         if (!holds) return none
         GroupsApi(gom.http).members(chat)?.let { all -> members = all.associateBy { it.id } }
         e2e.group(me, chat, letIn)?.let { view = it }

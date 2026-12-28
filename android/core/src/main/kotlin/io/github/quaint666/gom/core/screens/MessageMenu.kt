@@ -65,18 +65,16 @@ fun MessageMenu(message: ThreadMessage, me: String, reactions: List<String>, may
             Asks.CHOICES -> {
                 val yours = message.reactions.firstOrNull { reaction -> reaction.users.any { it.first == me } }?.emoji
                 Emojis(reactions, yours) { chosen(Choose.React(if (it == yours) null else it)) }
-                if (may.answer) Choice(said.reply) { chosen(Choose.Reply) }
-                if (message.body.isNotEmpty()) Choice(said.copy) { chosen(Choose.Copy) }
-                if (may.forward) Choice(said.forward) { chosen(Choose.Forward) }
-                if (may.save) Choice(said.save) { chosen(Choose.Save) }
-                may.pinned?.let { pinned -> Choice(if (pinned) said.unpin else said.pin) { chosen(Choose.Pin(!pinned)) } }
-                if (may.edit) Choice(said.edit) { chosen(Choose.Edit) }
-                if (mine) Choice(said.removeMessage, Colours.errText) { asks = Asks.OWN }
-                else Choice(said.deleteForMe, Colours.errText) { asks = Asks.HIDE }
-                if (may.remove) Choice(said.removeForAll, Colours.errText) { asks = Asks.REMOVE }
-                if (may.report) Choice(words.common.report) { chosen(Choose.Report) }
-                Divider()
-                Choice(words.common.close, close)
+                if (may.answer) Choice(said.reply, ICON_REPLY) { chosen(Choose.Reply) }
+                if (message.body.isNotEmpty()) Choice(said.copy, ICON_COPY) { chosen(Choose.Copy) }
+                may.pinned?.let { pinned -> Choice(if (pinned) said.unpin else said.pin, ICON_PIN) { chosen(Choose.Pin(!pinned)) } }
+                if (may.forward) Choice(said.forward, ICON_FORWARD) { chosen(Choose.Forward) }
+                if (may.save) Choice(said.save, ICON_DOWNLOAD) { chosen(Choose.Save) }
+                if (may.edit) Choice(said.edit, ICON_PENCIL) { chosen(Choose.Edit) }
+                if (mine) Choice(said.removeMessage, ICON_TRASH, Colours.errText) { asks = Asks.OWN }
+                else Choice(said.deleteForMe, ICON_TRASH, Colours.errText) { asks = Asks.HIDE }
+                if (may.remove) Choice(said.removeForAll, ICON_TRASH, Colours.errText) { asks = Asks.REMOVE }
+                if (may.report) Choice(words.common.report, ICON_ALERT) { chosen(Choose.Report) }
             }
             // Your own offers one "Remove", which then asks which of the two (MSG-38).
             Asks.OWN -> {

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -43,16 +46,20 @@ fun Sheet(title: String, close: () -> Unit, content: @Composable ColumnScope.() 
     val look = LocalLook.current
     BackHandler { close() }
     Box(Modifier.fillMaxSize()) {
-        // The shade: a press on it closes; TalkBack has the Close button.
+        // The shade: a press on it closes, and TalkBack finds it by its name.
         Box(Modifier.fillMaxSize().background(look.colour(Colours.scrim))
-            .clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = words.common.close, onClick = close))
+            .clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = words.common.close, onClick = close)
+            .semantics { contentDescription = words.common.close })
         Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
                 .background(look.colour(look.pair.surface)).clickable(remember { MutableInteractionSource() }, indication = null) {}
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
                 .verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp).semantics { paneTitle = title },
-            content = content,
-        )
+        ) {
+            Box(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp).size(width = 32.dp, height = 4.dp).clip(RoundedCornerShape(2.dp))
+                .background(look.colour(look.pair.border)))
+            content()
+        }
     }
 }
 
@@ -73,14 +80,17 @@ internal fun Divider() {
     Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).heightIn(min = 1.dp).background(look.colour(look.pair.border)))
 }
 
+/** A choice with no icon, its action given in place. */
 @Composable
-internal fun Choice(label: String, act: () -> Unit) = Choice(label, null, act)
+internal fun Choice(label: String, act: () -> Unit) = Choice(label, null, null, act)
 
-/** One row of a menu; [danger] is the colour of one that takes something away. */
 @Composable
-internal fun Choice(label: String, danger: Tone?, act: () -> Unit) {
-    Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = act)
-        .padding(horizontal = 8.dp, vertical = 8.dp), contentAlignment = Alignment.CenterStart) {
-        BasicText(label, style = style(danger ?: LocalLook.current.pair.text, 16))
+internal fun Choice(label: String, icon: Array<out String>? = null, danger: Tone? = null, act: () -> Unit) {
+    val look = LocalLook.current
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = act)
+        .padding(horizontal = 8.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        // The picture is only for the eye: the words beside it say what the row does.
+        icon?.let { Icon(look.colour(danger ?: look.pair.link), *it) }
+        BasicText(label, style = style(danger ?: look.pair.text, 16))
     }
 }

@@ -11,12 +11,17 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import io.github.quaint666.gom.core.Kept
 import org.json.JSONObject
+import org.junit.Assert.assertNull
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -67,6 +72,106 @@ class SettingsTest {
         screen.press("Back to Settings", scroll = false)
 
         screen.await("Appearance and language")
+    }
+
+    // Requirement: UX-21
+    @Test
+    fun the_rows_say_what_was_last_heard_before_the_server_answers() {
+        phone.copies.belongTo("u1")
+        phone.copies.keepAnswer("/api/me", profile { put("readReceipts", false) })
+        server.route("GET /api/client", 503)
+        server.route("GET /api/me", 503)
+
+        screen.setContent { app.Settings() }
+
+        screen.words("Read receipts: off").assertExists()
+    }
+
+    // Requirement: UX-21
+    @Test
+    fun the_owners_rows_say_what_was_last_counted_before_the_server_answers() {
+        phone.copies.belongTo("u1")
+        phone.copies.keepAnswer("/api/me", profile { put("isOwner", true).put("twoStep", true) })
+        phone.copies.keepAnswer("owner-waiting", "2 open")
+        server.route("GET /api/client", 503)
+        server.route("GET /api/me", 503)
+
+        screen.setContent { app.Settings() }
+
+        screen.words("2 waiting").assertExists()
+    }
+
+    private fun keep(name: String, bytes: Int) = app.gom.media.put(name, "", ByteArray(bytes).inputStream())
+
+    private fun openFiles() {
+        open()
+        screen.press("Files on this phone")
+        screen.await("Temporary files. Clearing loses nothing.")
+    }
+
+    // Requirement: MED-47, MED-51
+    @Test
+    fun cleaning_up_clears_the_previews_and_leaves_the_files() {
+        keep("p~avatars~face", 2 * 1024 * 1024)
+        keep("a~one~thumb", 1024 * 1024)
+        keep("a~one~whole", 6 * 1024 * 1024)
+        openFiles()
+
+        screen.press("Clean up")
+
+        screen.waitUntil(10_000) { app.gom.media.previews() == 0L }
+        assertEquals(setOf("one"), app.gom.media.attachments().keys)
+    }
+
+    // Requirement: MED-48, MED-51
+    @Test
+    fun only_the_large_files_are_listed_and_the_chosen_one_is_removed_after_asking() {
+        keep("a~big~whole", 7 * 1024 * 1024)
+        keep("a~other~whole", 6 * 1024 * 1024)
+        keep("a~small~whole", 1024 * 1024)
+        openFiles()
+        screen.press("See and choose")
+        screen.await("7 MB")
+        screen.words("1 MB").assertDoesNotExist()
+
+        screen.press("7 MB")
+        screen.await("1 selected · 7 MB")
+        screen.press("Remove")
+        screen.await("Remove 1 files from this phone? Messages stay, and files download again when you open them.")
+        assertEquals(3, app.gom.media.attachments().size)
+        screen.onAllNodes(hasText("Remove") and hasClickAction()).onLast().performSemanticsAction(SemanticsActions.OnClick)
+
+        screen.waitUntil(10_000) { app.gom.media.attachments().keys == setOf("other", "small") }
+    }
+
+    // Requirement: MED-49, MED-51
+    @Test
+    fun a_conversations_files_are_counted_together_and_removed_without_its_messages() {
+        app.gom.chats.belongTo("u1")
+        app.gom.chats.keepList("u1", """[{"id":"c1","kind":"group","title":"Family"}]""")
+        val message = JSONObject("""{"id":"m1","seq":1,"attachments":[{"id":"one"}]}""")
+        app.gom.chats.page("c1", listOf(message), 1, null, false)
+        keep("a~one~whole", 2 * 1024 * 1024)
+        keep("a~elsewhere~whole", 1024 * 1024)
+        openFiles()
+
+        screen.press("Family")
+        screen.await("Remove 1 files from this phone? Messages stay, and files download again when you open them.")
+        screen.onAllNodes(hasText("Remove") and hasClickAction()).onLast().performSemanticsAction(SemanticsActions.OnClick)
+
+        screen.waitUntil(10_000) { app.gom.media.attachments().keys == setOf("elsewhere") }
+        assertEquals(1, app.gom.chats.messages("c1").size)
+    }
+
+    // Requirement: MED-46, MED-50
+    @Test
+    fun the_page_says_what_else_gom_takes_and_how_much_may_be_kept() {
+        openFiles()
+        screen.await("The app itself. It can’t be removed.")
+
+        screen.press("5 GB")
+
+        screen.waitUntil(10_000) { app.gom.kept.mediaMost == 5L * 1024 * 1024 * 1024 }
     }
 
     // Requirement: SET-3, SET-14
@@ -129,11 +234,13 @@ class SettingsTest {
         server.route("PUT /api/me/pattern", 204)
         open()
         screen.press("Appearance and language")
+        screen.press("Jade", scroll = false)
         screen.await("Jade · Plain")
 
         screen.press("Sky")
         assertEquals("troi", sent("PUT /api/me/palette").getString("palette"))
         screen.await("Sky · Plain")
+        screen.press("Background")
         screen.press("Lotus")
 
         assertEquals("lotus", sent("PUT /api/me/pattern").getString("pattern"))
@@ -147,6 +254,8 @@ class SettingsTest {
         server.route("PUT /api/me/palette", 500)
         open()
         screen.press("Appearance and language")
+
+        screen.press("Jade", scroll = false)
 
         screen.press("Plum")
 
@@ -246,6 +355,8 @@ class SettingsTest {
     fun the_chosen_background_is_marked() {
         open(profile { put("pattern", "rice") })
         screen.press("Appearance and language")
+        screen.press("Jade", scroll = false)
+        screen.press("Background")
 
         screen.onNode(isSelectable() and hasContentDescription("Rice bowl")).assertIsSelected()
     }

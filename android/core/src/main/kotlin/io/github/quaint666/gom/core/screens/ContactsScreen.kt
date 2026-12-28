@@ -2,6 +2,7 @@ package io.github.quaint666.gom.core.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -63,6 +64,7 @@ class ContactsAround(
 )
 
 private const val PLUS = "M12 5v14M5 12h14"
+private const val DOTS_DOWN = "M12 5h.01M12 12h.01M12 19h.01"
 private val MORE = arrayOf("M5 12h.01", "M12 12h.01", "M19 12h.01")
 
 /** Which menu is open over the list: the "+", a friend's or a group's. */
@@ -105,14 +107,18 @@ private fun Lists(gom: Gom, contacts: ContactsHolder, chats: List<Conversation>,
     var sentOpen by rememberSaveable { mutableStateOf(false) }
     var blockedOpen by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().background(look.colour(look.pair.surface)).padding(start = 16.dp, end = 4.dp).heightIn(min = 56.dp),
+        Row(Modifier.topBar().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+            BasicText(said.title, Modifier.semantics { heading() }, style = barTitle())
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            BasicText(said.title, Modifier.weight(1f).semantics { heading() }, style = style(look.pair.text, 20, FontWeight.Bold))
-            Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { menu(OpenMenu.Plus) }
+            Box(Modifier.weight(1f)) {
+                SearchBox(contacts.search, if (groupsTab) said.findGroups else said.findFriends, inset = 0.dp, gap = 12.dp)
+            }
+            Box(Modifier.size(44.dp).clip(CircleShape).background(look.colour(look.pair.hover)).clickable(role = Role.Button) { menu(OpenMenu.Plus) }
                 .semantics { contentDescription = said.plus }, contentAlignment = Alignment.Center) { Icon(look.colour(look.pair.text), PLUS) }
         }
-        SearchBox(contacts.search, if (groupsTab) said.findGroups else said.findFriends)
-        Box(Modifier.padding(horizontal = 12.dp)) {
+        Box(Modifier.padding(horizontal = 18.dp)) {
             // Choosing another tab drops the question of leaving (CON-6).
             Segments(listOf(false to said.friendsTab, true to said.groupsTab), groupsTab) {
                 contacts.groups = it
@@ -131,7 +137,7 @@ private fun Lists(gom: Gom, contacts: ContactsHolder, chats: List<Conversation>,
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = if (groupsTab) contacts.groupRows else contacts.friendRows) {
                 val incoming = lists?.incoming.orEmpty()
                 if (!groupsTab && incoming.isNotEmpty()) item(key = "requests") {
-                    Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    Box(Modifier.padding(horizontal = 18.dp, vertical = 8.dp)) {
                         SettingsRow(said.requestCount(incoming.size)) { contacts.open(ContactsPages.REQUESTS) }
                     }
                 }
@@ -141,7 +147,7 @@ private fun Lists(gom: Gom, contacts: ContactsHolder, chats: List<Conversation>,
                     if (lists != null && found.isEmpty()) item(key = "empty") { Empty(if (friends.isEmpty()) said.noFriends else said.noMatch) }
                     val shown = listing(found, searching, friends.size, { it.name }, { lastTalk[it.gomId] })
                     fun row(friend: Person, key: String) = item(key = key) {
-                        ContactRow(friend.name, "@${friend.gomId}", friend.avatar, gom, square = false,
+                        ContactRow(friend.name, "@${friend.gomId}", friend.avatar, gom,
                             open = { contacts.open(ContactsPages.friend(friend.gomId)) }) { menu(OpenMenu.Friend(friend.gomId)) }
                     }
                     if (shown.recent.isNotEmpty()) {
@@ -180,7 +186,7 @@ private fun Lists(gom: Gom, contacts: ContactsHolder, chats: List<Conversation>,
                     val shown = listing(found, searching, groups.size, { it.title.orEmpty() }, { it.lastMessage?.createdAt })
                     fun row(group: Conversation, key: String) = item(key = key) {
                         Column {
-                            ContactRow(group.title ?: "…", words.common.members(group.memberCount), group.avatar, gom, square = true,
+                            ContactRow(group.title ?: "…", words.common.members(group.memberCount), group.avatar, gom,
                                 open = { around.open(group.id) }) { menu(OpenMenu.Group(group.id)) }
                             if (leaving == group.id) LeaveAsk(group, close = { leave(null) }) {
                                 leave(null)
@@ -204,7 +210,7 @@ private fun Lists(gom: Gom, contacts: ContactsHolder, chats: List<Conversation>,
 
 @Composable
 private fun SectionHeading(text: String) = BasicText(
-    text, Modifier.fillMaxWidth().padding(start = 14.dp, top = 12.dp, bottom = 4.dp).semantics { heading() },
+    text, Modifier.fillMaxWidth().padding(start = 20.dp, top = 12.dp, bottom = 4.dp).semantics { heading() },
     style = style(LocalLook.current.pair.muted, 14, FontWeight.SemiBold),
 )
 
@@ -213,22 +219,25 @@ private fun Empty(text: String) = Box(Modifier.fillMaxWidth().padding(24.dp)) { 
 
 /** A friend or a group: a tap opens it, "⋯" or a held finger its menu (CON-4). */
 @Composable
-private fun ContactRow(name: String, under: String, avatar: String?, gom: Gom, square: Boolean, open: () -> Unit, menu: () -> Unit) {
+private fun ContactRow(name: String, under: String, avatar: String?, gom: Gom, open: () -> Unit, menu: () -> Unit) {
     val words = LocalWords.current
     val look = LocalLook.current
     val options = words.friends.optionsFor(name)
+    val card = RoundedCornerShape(16.dp)
     Row(
-        Modifier.fillMaxWidth().combinedClickable(role = Role.Button, onLongClickLabel = options, onLongClick = menu, onClick = open)
-            .heightIn(min = 72.dp).padding(start = 14.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp).clip(card).background(look.colour(look.pair.surface))
+            .border(1.dp, look.colour(look.pair.border), card)
+            .combinedClickable(role = Role.Button, onLongClickLabel = options, onLongClick = menu, onClick = open)
+            .heightIn(min = 64.dp).padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        Avatar(name, avatar, gom.pictures, 48.dp, square = square)
+        Avatar(name, avatar, gom.pictures, 48.dp)
         Column(Modifier.weight(1f)) {
             BasicText(name, style = style(look.pair.text, 16, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
             BasicText(under, style = style(look.pair.muted, 14), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = menu)
-            .semantics { contentDescription = options }, contentAlignment = Alignment.Center) { Icon(look.colour(look.pair.muted), *MORE) }
+            .semantics { contentDescription = options }, contentAlignment = Alignment.Center) { Icon(look.colour(look.pair.muted), DOTS_DOWN) }
     }
 }
 
@@ -264,7 +273,7 @@ private fun Answered(name: String, under: String?, act: String, run: () -> Unit)
 private fun LeaveAsk(group: Conversation, close: () -> Unit, leave: () -> Unit) {
     val words = LocalWords.current
     val look = LocalLook.current
-    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).clip(RoundedCornerShape(12.dp)).background(look.colour(look.pair.surface))
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).clip(RoundedCornerShape(12.dp)).background(look.colour(look.pair.surface))
         .padding(12.dp)) {
         if (group.role == "leader" && group.memberCount > 1) {
             Hint(words.chat.leaderMustHandOver)
@@ -286,39 +295,36 @@ private fun Menus(gom: Gom, contacts: ContactsHolder, open: OpenMenu, chats: Lis
     }
     when (open) {
         OpenMenu.Plus -> Sheet(words.friends.plus, close) {
-            Choice(words.friends.addFriend, chosen { contacts.open(ContactsPages.ADD) })
-            around.newGroup?.let { make -> Choice(words.friends.newGroup, chosen { make(null) }) }
-            Choice(words.common.close, close)
+            Choice(words.friends.addFriend, NavIcons.groupWith.strokes, act = chosen { contacts.open(ContactsPages.ADD) })
+            around.newGroup?.let { make -> Choice(words.friends.newGroup, NavIcons.members.strokes, act = chosen { make(null) }) }
         }
         is OpenMenu.Friend -> {
             val friend = contacts.lists?.friends?.firstOrNull { it.gomId == open.gomId } ?: return
             Sheet(words.friends.optionsFor(friend.name), close) {
-                Choice(words.chat.message, chosen { around.message(friend.gomId) })
-                around.call?.let { call -> Choice(words.calls.callShort, chosen { call(friend.gomId) }) }
-                around.newGroup?.let { make -> Choice(words.chat.groupWith(friend.name), chosen { make(friend.gomId) }) }
+                Choice(words.chat.message, ActionIcons.message, act = chosen { around.message(friend.gomId) })
+                around.call?.let { call -> Choice(words.calls.callShort, ActionIcons.call, act = chosen { call(friend.gomId) }) }
+                around.newGroup?.let { make -> Choice(words.chat.groupWith(friend.name), NavIcons.groupWith.strokes, act = chosen { make(friend.gomId) }) }
                 Divider()
-                Choice(words.common.unfriend, Colours.errText, chosen { contacts.sure = Sure(friend, block = false) })
-                Choice(words.common.block, Colours.errText, chosen { contacts.sure = Sure(friend, block = true) })
+                Choice(words.common.unfriend, NavIcons.unfriend.strokes, Colours.errText, chosen { contacts.sure = Sure(friend, block = false) })
+                Choice(words.common.block, NavIcons.block.strokes, Colours.errText, chosen { contacts.sure = Sure(friend, block = true) })
                 Divider()
-                Choice(words.common.close, close)
-            }
+                }
         }
         is OpenMenu.Group -> {
             val group = chats.firstOrNull { it.id == open.id } ?: return
             Sheet(words.friends.optionsFor(group.title.orEmpty()), close) {
-                Choice(words.chat.message, chosen { around.open(group.id) })
-                around.groupInfo?.let { info -> Choice(words.chat.groupInfo, chosen { info(group.id) }) }
+                Choice(words.chat.message, ActionIcons.message, act = chosen { around.open(group.id) })
+                around.groupInfo?.let { info -> Choice(words.chat.groupInfo, NavIcons.members.strokes, act = chosen { info(group.id) }) }
                 val muted = group.isMuted(System.currentTimeMillis())
-                Choice(if (muted) words.common.unmute else words.common.mute, chosen {
+                Choice(if (muted) words.common.unmute else words.common.mute, if (muted) ActionIcons.bellOff else ActionIcons.bell, act = chosen {
                     contacts.act(group.id, done = { around.chatsChanged(null) }) {
                         val actions = ChatActions(gom.http)
                         if (muted) actions.unmute(group.id) else actions.mute(group.id, MuteFor.ALWAYS.until(0, ZoneId.systemDefault()))
                     }
                 })
                 Divider()
-                Choice(words.common.leaveGroup, Colours.errText, chosen { leave(group.id) })
-                Choice(words.common.close, close)
-            }
+                Choice(words.common.leaveGroup, NavIcons.leave.strokes, Colours.errText, chosen { leave(group.id) })
+                }
         }
     }
 }

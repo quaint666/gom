@@ -77,7 +77,7 @@ class NativeNotices(private val context: Context, private val gom: () -> Gom) : 
         if (chat != null) Notices.clear(context, chat)
     }
 
-    override fun connected() = Notices.catchUp(context)
+    override fun connected(list: String) = Notices.catchUp(context, list)
 
     override fun wipe() {
         NotificationManagerCompat.from(context).cancelAll()

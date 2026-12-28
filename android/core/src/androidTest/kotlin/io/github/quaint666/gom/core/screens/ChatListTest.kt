@@ -66,6 +66,41 @@ class ChatListTest {
         screen.runOnUiThread { actions.single { it.label == "Try again" }.action() }
     }
 
+    private fun kept(vararg chats: org.json.JSONObject) {
+        phone.copies.belongTo("u1")
+        phone.copies.keepList("u1", list(*chats))
+        server.route("GET /api/conversations", 503)
+    }
+
+    // Requirement: UX-21
+    @Test
+    fun the_chats_the_phone_kept_are_there_in_the_first_frame_that_has_the_tabs() {
+        kept(chat("a", "Lan") { last(said("see you")) })
+        screen.mainClock.autoAdvance = false
+        open()
+
+        screen.framesUntil("Contacts")
+
+        screen.onNode(hasText("see you", substring = true)).assertExists()
+    }
+
+    // Requirement: UX-22
+    @Test
+    fun a_sealed_last_line_is_not_said_to_fail_before_it_has_been_tried() {
+        kept(chat("a", "Lan") {
+            last(said("") {
+                put("clientId", "k1").put("sealed", org.json.JSONObject().put("keyNumber", 0).put("device", "d9")
+                    .put("ciphertext", "AA==").put("signature", "AA==").put("revision", 0))
+            })
+        })
+        screen.mainClock.autoAdvance = false
+        open()
+
+        screen.framesUntil("Lan")
+
+        screen.onNode(hasText("cannot be opened", substring = true)).assertDoesNotExist()
+    }
+
     // Requirement: MSG-6
     @Test
     fun each_conversation_shows_its_last_message_and_unread_count_newest_first() {

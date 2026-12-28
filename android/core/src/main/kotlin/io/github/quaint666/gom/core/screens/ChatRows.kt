@@ -106,12 +106,12 @@ fun titleOf(chat: Conversation): String = if (chat.announcements) LocalWords.cur
 
 /** A conversation's picture: a megaphone for the announcements, else its picture or initials. */
 @Composable
-fun Avatar(chat: Conversation, pictures: Pictures, size: Dp, square: Boolean = false, onSurface: Boolean = false) =
-    Avatar(chat.title ?: chat.peerName ?: "?", chat.avatar, pictures, size, square, onSurface, chat.announcements)
+fun Avatar(chat: Conversation, pictures: Pictures, size: Dp, onSurface: Boolean = false) =
+    Avatar(chat.title ?: chat.peerName ?: "?", chat.avatar, pictures, size, onSurface, chat.announcements)
 
 /** The picture, or the initials in the name's own colour. */
 @Composable
-fun Avatar(name: String, id: String?, pictures: Pictures, size: Dp, square: Boolean = false, onSurface: Boolean = false,
+fun Avatar(name: String, id: String?, pictures: Pictures, size: Dp, onSurface: Boolean = false,
     megaphone: Boolean = false) {
     val look = LocalLook.current
     val (fill, ink) = if (megaphone || onSurface) look.pair.surface to look.pair.tintText else when (avatarTone(name)) {
@@ -127,9 +127,8 @@ fun Avatar(name: String, id: String?, pictures: Pictures, size: Dp, square: Bool
     val picture by produceState(id?.let { pictures.heldFace(it, moves) }, id, moves) {
         if (id != null) value = withContext(Dispatchers.IO) { pictures.face(id, moves) } ?: value
     }
-    val shape = if (square) RoundedCornerShape(8.dp) else CircleShape
     // Decoration: the name beside it says who it is.
-    Box(Modifier.size(size).clip(shape).background(look.colour(fill)).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
+    Box(Modifier.size(size).clip(CircleShape).background(look.colour(fill)).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
         val shown = picture
         when {
             megaphone -> Icon(look.colour(ink), *MEGAPHONE, size = size / 2)
@@ -142,7 +141,7 @@ fun Avatar(name: String, id: String?, pictures: Pictures, size: Dp, square: Bool
                     play(drawable)
                 })
             }
-            else -> BasicText(initials(name), style = style(ink, if (size > 40.dp) 16 else 15, FontWeight.SemiBold), maxLines = 1, softWrap = false)
+            else -> BasicText(initials(name), style = style(ink, if (size >= 64.dp) (size.value * 0.36f).toInt() else if (size > 40.dp) 16 else 15, FontWeight.SemiBold), maxLines = 1, softWrap = false)
         }
     }
 }
@@ -246,7 +245,7 @@ fun PinnedCard(chat: Conversation, context: RowContext, modifier: Modifier) {
             .presses(chat, context).heightIn(min = 112.dp),
     ) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Avatar(chat, context.pictures, 40.dp, square = chat.group, onSurface = true)
+            Avatar(chat, context.pictures, 40.dp, onSurface = true)
             BasicText(titleOf(chat), style = style(look.pair.text, 16, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
             BasicText(line(chat, context), style = style(if (unread) look.pair.text else look.pair.muted, 14, weight),
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
