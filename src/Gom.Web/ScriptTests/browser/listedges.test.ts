@@ -18,7 +18,7 @@ const edges = (selector: string): [number, number] => {
 };
 
 describe('chat list: the parts above the list and the list itself', () => {
-  it('the announcement card ends where the choice above it ends', async () => {
+  it('no requirement: a look fix — the announcement card ends where the choice above it ends', async () => {
     startChat(root, { chats: [{ ...chat(C1, 'Bảng tin'), kind: 'announce' }] });
     await vi.waitFor(() => expect(root.querySelector('.board-row')).not.toBeNull());
     expect(edges('.board-row > *')).toEqual(edges('.list-filter .seg'));
