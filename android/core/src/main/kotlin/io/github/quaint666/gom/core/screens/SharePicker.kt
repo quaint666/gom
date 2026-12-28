@@ -47,6 +47,7 @@ import io.github.quaint666.gom.core.share.handOver
 import io.github.quaint666.gom.core.share.joined
 import io.github.quaint666.gom.core.share.shareTargets
 import io.github.quaint666.gom.core.share.shortcutsOf
+import io.github.quaint666.gom.core.share.someNeedKeys
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -55,6 +56,9 @@ import kotlinx.coroutines.withContext
 private fun readableWords(gom: Gom, chats: List<Conversation>) = ReadableWords(gom.kept,
     { gom.client.kept()?.let { it.limits["encryption"] == true } }, { id -> chats.firstOrNull { it.id == id } }, { gom.http.get(it) })
 
+/** Whether this phone holds the keys to seal what goes to an encrypted chat. */
+private fun Gom.seals(me: Me): Boolean = e2e?.holds(me.id) == true
+
 /** Keeps Android's shortcuts to the recent chats as the list has them (PLT-53). */
 @Composable
 internal fun ChatShortcuts(gom: Gom, me: Me, chats: List<Conversation>?) {
@@ -62,7 +66,7 @@ internal fun ChatShortcuts(gom: Gom, me: Me, chats: List<Conversation>?) {
     LaunchedEffect(chats, announcements) {
         if (chats == null) return@LaunchedEffect
         withContext(Dispatchers.IO) {
-            val targets = shareTargets(chats, me.owner, gom.kept::isSealed, readableWords(gom, chats))
+            val targets = shareTargets(chats, me.owner, gom.kept::isSealed, readableWords(gom, chats), gom.seals(me))
             // A list that arrives while the person signs out brings nothing back (ACC-41).
             if (gom.account.signedIn) {
                 gom.shortcuts.show(shortcutsOf(chats, targets) { if (it.announcements) announcements else it.title.orEmpty() })
@@ -84,9 +88,15 @@ internal fun SharePicker(gom: Gom, me: Me, chats: List<Conversation>?, writing: 
     val typed = rememberTextFieldState()
     var busy by remember { mutableStateOf(false) }
     var refused by remember { mutableStateOf<Failure?>(null) }
+    var needKeys by remember { mutableStateOf(false) }
     val targets by produceState<List<Conversation>?>(null, chats) {
         value = chats?.let { all ->
-            withContext(Dispatchers.IO) { shareTargets(all, me.owner, gom.kept::isSealed, readableWords(gom, all)) }
+            withContext(Dispatchers.IO) {
+                val readable = readableWords(gom, all)
+                val seals = gom.seals(me)
+                needKeys = someNeedKeys(all, me.owner, gom.kept::isSealed, readable, seals)
+                shareTargets(all, me.owner, gom.kept::isSealed, readable, seals)
+            }
         }
     }
     BackHandler { if (!busy) gom.sharing.cancel() }
@@ -103,7 +113,7 @@ internal fun SharePicker(gom: Gom, me: Me, chats: List<Conversation>?, writing: 
                 val limits = gom.client.read()?.limits.orEmpty()
                 val most = limits.number("attachments")
                 var room = if (most > 0) (most - gom.tray.items(me.id, id).count { !it.voice }).coerceAtLeast(0) else Int.MAX_VALUE
-                handOver(gom.shares, id, readableWords(gom, all)) { file ->
+                handOver(gom.shares, id, readableWords(gom, all), gom.seals(me)) { file ->
                     if (room > 0) {
                         room--
                         gom.tray.addOne(context, me.id, id, file.file.toUri(), file.name, file.type, mostBytes(limits, file.type))
@@ -154,7 +164,8 @@ internal fun SharePicker(gom: Gom, me: Me, chats: List<Conversation>?, writing: 
             if (unread > 0) ErrorBox(words.chat.shareUnreadable(unread))
             ErrorBox(refused?.let { words.say(it) })
             if (busy) Hint(words.chat.shareReading)
-            if (shown?.isEmpty() == true) Hint(words.chat.noChatsFound)
+            if (needKeys) Hint(words.chat.shareNeedsKeys)
+            else if (shown?.isEmpty() == true) Hint(words.chat.noChatsFound)
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
             items(shown.orEmpty(), key = { it.id }) { chat ->

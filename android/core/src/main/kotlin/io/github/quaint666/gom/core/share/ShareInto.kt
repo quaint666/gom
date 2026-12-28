@@ -15,15 +15,21 @@ private fun writable(chat: Conversation, owner: Boolean): Boolean = when {
 }
 
 /**
- * The conversations a share can go into, newest first, hidden ones left out (PLT-51). One known to take nothing readable is left
- * out too (E2E-38); a group whose keys only the server can tell of is asked about once it is chosen. Blocks: never on the main
- * thread.
+ * The conversations a share can go into, newest first, hidden ones left out (PLT-51). Where this phone cannot seal ([seals] is
+ * false: it does not hold the person's keys), one known to take nothing readable is left out too (E2E-38); a group whose keys only
+ * the server can tell of is asked about once it is chosen. Blocks: never on the main thread.
  */
-fun shareTargets(chats: List<Conversation>, owner: Boolean, knownSealed: (String) -> Boolean, readable: ReadableWords): List<Conversation> =
+fun shareTargets(chats: List<Conversation>, owner: Boolean, knownSealed: (String) -> Boolean, readable: ReadableWords,
+    seals: Boolean = false): List<Conversation> =
     newestFirst(chats.filter { chat ->
-        !chat.hidden && writable(chat, owner) &&
-            if (chat.group) !knownSealed(chat.id) && chat.lastMessage?.sealed != true else readable.judge(chat.id) != Readable.NO
+        !chat.hidden && writable(chat, owner) && (seals ||
+            if (chat.group) !knownSealed(chat.id) && chat.lastMessage?.sealed != true else readable.judge(chat.id) != Readable.NO)
     })
+
+/** Whether some chat is off the list only because this phone holds no keys to seal for it, which is then said. Blocks. */
+fun someNeedKeys(chats: List<Conversation>, owner: Boolean, knownSealed: (String) -> Boolean, readable: ReadableWords,
+    seals: Boolean): Boolean =
+    !seals && shareTargets(chats, owner, knownSealed, readable, true).size > shareTargets(chats, owner, knownSealed, readable).size
 
 internal fun newestFirst(chats: List<Conversation>): List<Conversation> = chats.sortedByDescending { it.lastMessage?.createdAt ?: 0L }
 
@@ -38,13 +44,13 @@ sealed interface HandOver {
 }
 
 /**
- * Puts the waiting share into [chat]: each file to [add], the words to the caller. Only into a chat that is known to take readable
- * things: a tray sends a file up as soon as it has it, so nothing is added while that is not known (E2E-38). Blocks: never on the
- * main thread.
+ * Puts the waiting share into [chat]: each file to [add], the words to the caller. A tray sends a file up as soon as it has it,
+ * sealed where the chat takes nothing readable, so nothing is added while that is not known, or where it must be sealed and this
+ * phone cannot ([seals], E2E-38). Blocks: never on the main thread.
  */
-fun handOver(shares: Shares, chat: String, readable: ReadableWords, add: (SharedFile) -> Unit): HandOver {
+fun handOver(shares: Shares, chat: String, readable: ReadableWords, seals: Boolean = false, add: (SharedFile) -> Unit): HandOver {
     val held = shares.held() ?: return HandOver.Gone
-    readable.refusal(chat)?.let { return HandOver.Refused(it) }
+    readable.refusal(chat)?.takeUnless { seals && readable.judge(chat) == Readable.NO }?.let { return HandOver.Refused(it) }
     held.files.forEach(add)
     shares.taken(held)
     return HandOver.Done(held.text)

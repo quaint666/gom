@@ -68,6 +68,54 @@ class ShareIntoTest {
         assertEquals(listOf("plain"), targets(listOf(of(chat("d")), of(chat("keyed", "Nhà", "group")), of(chat("plain", "Lớp", "group")))))
     }
 
+    // Requirement: PLT-51
+    @Test
+    fun a_phone_that_holds_its_keys_is_offered_the_encrypted_chats_too() {
+        encryption = true
+        kept.keepSealed("keyed")
+        val chats = listOf(of(chat("d", more = at("2026-12-02T09:00:00+00:00"))), of(chat("keyed", "Nhà", "group")))
+
+        assertEquals(listOf("d", "keyed"), shareTargets(chats, false, kept::isSealed, readable(*chats.toTypedArray()), true).map { it.id })
+    }
+
+    // Requirement: PLT-51
+    @Test
+    fun it_is_said_only_where_a_chat_is_left_off_for_want_of_keys() {
+        encryption = true
+        val sealed = listOf(of(chat("d")))
+        fun need(chats: List<Conversation>, seals: Boolean) =
+            someNeedKeys(chats, false, kept::isSealed, readable(*chats.toTypedArray()), seals)
+
+        assertEquals(true, need(sealed, false))
+        assertEquals(false, need(sealed, true))
+        assertEquals(false, need(emptyList(), false))
+    }
+
+    // Requirement: PLT-10
+    @Test
+    fun a_share_goes_into_an_encrypted_chat_from_a_phone_that_can_seal_it() {
+        encryption = true
+        share("bí mật")
+
+        val done = handOver(shares, "d", readable(of(chat("d"))), seals = true) { added.add(it) }
+
+        assertEquals(HandOver.Done("bí mật"), done)
+        assertEquals(listOf("a.jpg"), added.map { it.name })
+    }
+
+    // Requirement: E2E-38
+    @Test
+    fun nothing_goes_while_it_is_not_known_whether_a_chat_takes_readable_things() {
+        encryption = true
+        keys = Answer(0, "")
+        share("bí mật")
+
+        val done = handOver(shares, "g", readable(of(chat("g", "Nhà", "group"))), seals = true) { added.add(it) }
+
+        assertEquals(HandOver.Refused(Failure("network")), done)
+        assertEquals(emptyList<SharedFile>(), added)
+    }
+
     // Requirement: PLT-10
     @Test
     fun the_files_and_words_go_to_a_chat_that_takes_them_and_the_share_is_over() {
