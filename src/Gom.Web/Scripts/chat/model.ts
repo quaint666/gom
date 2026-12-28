@@ -183,6 +183,7 @@ export function noticeText(m: ChatMessage, me: string): string {
     case 'renamed': return say.notices.renamed(who, notice.title ?? '');
     case 'restyled': return say.notices.restyled(who);
     case 'pictured': return say.notices.pictured(who);
+    case 'talk': return notice.seconds == null ? say.notices.talking(who, notice.title ?? '') : say.notices.talked(notice.title ?? '', Math.max(1, Math.floor(notice.seconds / 60)));
     case 'disappearing': return notice.seconds ? say.notices.disappearOn(who, say.chat.lasts(notice.seconds)) : say.notices.disappearOff(who);
     // The owner did it, but it is not about anyone: no name.
     case 'filesTrimmed': return say.notices.filesTrimmed(lastDayBefore(notice.before));

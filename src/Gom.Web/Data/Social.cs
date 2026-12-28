@@ -124,7 +124,7 @@ public class ConversationMember
 /// <see cref="FilesTrimmed"/> and <see cref="MessagesTrimmed"/>: the owner trimmed pictures and files, or messages, sent before a date
 /// (the date is the notice's body).
 /// </summary>
-public enum NoticeKind { Added = 1, Removed = 2, Left = 3, Renamed = 4, FilesTrimmed = 5, MessagesTrimmed = 6, Restyled = 7, Call = 8, Disappearing = 9, Pictured = 10 }
+public enum NoticeKind { Added = 1, Removed = 2, Left = 3, Renamed = 4, FilesTrimmed = 5, MessagesTrimmed = 6, Restyled = 7, Call = 8, Disappearing = 9, Pictured = 10, Talk = 11 }
 
 public enum CallState { Ringing = 1, Active = 2, Ended = 3 }
 
@@ -189,6 +189,10 @@ public class AudioRoom
     public DateTimeOffset CreatedAt { get; set; }
     /// <summary>Who is sharing their screen in it, one at a time.</summary>
     public Guid? SharingUserId { get; set; }
+    /// <summary>The line in the group's chat for the talk going on; null while nobody is talking.</summary>
+    public Guid? TalkLineId { get; set; }
+    /// <summary>When the group was last notified that talk began here.</summary>
+    public DateTimeOffset? ToldAt { get; set; }
 }
 
 /// <summary>One person in one room, on one device: the key is the person, so nobody is in two.</summary>

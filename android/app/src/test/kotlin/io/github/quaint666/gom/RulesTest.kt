@@ -187,6 +187,15 @@ class PushTest {
     private val c = "0b5c3a52-1111-4a2b-9c3d-123456789abc"
     private val m = "9f1e2d3c-2222-4b5a-8c7d-abcdef012345"
 
+    // Requirement: THR-20
+    @Test
+    fun the_words_for_talk_in_a_room_ask_for_no_sound_and_others_do_not() {
+        fun words(more: String) = Notice.parse("""{"title":"Family","body":"Lan is talking in Kitchen","url":"/c/$c","tag":"$c"$more}""")!!
+
+        assertEquals(true, words(""","quiet":true""").quiet)
+        assertEquals(false, words("").quiet)
+    }
+
     // Requirement: NOT-11
     @Test fun messages_recalls_and_owner_notices_are_read_with_their_word_address() {
         assertEquals("/api/push/notice?c=$c&m=$m", Push.parse(mapOf("t" to "message", "c" to c, "m" to m))!!.noticePath)

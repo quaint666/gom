@@ -217,6 +217,12 @@ describe('service worker: notifications', () => {
     expect(w.shown).toEqual([{ title: 'Nhà mình', options: expect.objectContaining({ body: 'Minh: Đã gửi 2 ảnh', tag: C, renotify: true, data: { url: `/c/${C}` } }) }]);
   });
 
+  it('THR-20: the notification that talk began in a room makes no sound', async () => {
+    const w = worker();
+    await w.fire('push', { data: { json: () => ({ c: C, title: 'Nhà mình', body: 'Minh đang nói chuyện trong Bếp', quiet: true }) } });
+    expect(w.shown).toEqual([{ title: 'Nhà mình', options: expect.objectContaining({ silent: true, renotify: false }) }]);
+  });
+
   it('ACC-25: a notice about the account adds its time, stands on its own and opens the chat list', async () => {
     const w = worker();
     await w.fire('push', { data: { json: () => ({ c: '', title: 'Gom', body: 'New sign-in: Chrome on Android', at: '2026-12-10T07:05:00Z', n: 'abc', open: '' }) } });

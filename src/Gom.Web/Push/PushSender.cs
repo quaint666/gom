@@ -76,6 +76,7 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
         if (job.Account is { } about) { await TellAccountAsync(sends, about, now, ct); return; }
         if (job.ReadOn is { } apps) { await TellReadAsync(db, sends, job, apps, ct); return; }
         if (job.MissedCall) { await TellMissedAsync(db, sends, job, now, ct); return; }
+        if (job.TalkRoom is not null) { await TellTalkAsync(db, sends, job, now, ct); return; }
         if (job.Friend != FriendEvent.None) { await TellFriendAsync(db, sends, job, now, ct); return; }
         var found = await db.Conversations.AsNoTracking().Where(c => c.Id == job.ConversationId)
             .Select(c => new { c.Kind, c.Title, c.ParentId, Group = db.Conversations.Where(g => g.Id == c.ParentId).Select(g => g.Title).FirstOrDefault() })
@@ -190,6 +191,37 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
         var apps = await db.FcmDevices.Where(d => devices.Contains(d.Id)).Select(d => new { d.Id, d.Token }).AsNoTracking().ToListAsync(ct);
         foreach (var app in apps)
             await _lanes.Add(sends, app.Id, () => SendAppAsync(app.Id, app.Token, data, high: false, ct), ct);
+    }
+
+    /// <summary>
+    /// Talk began in a room (THR-20): every member but the one who began it, unless they muted the group or blocked that person,
+    /// hears of it once and quietly. Their apps ask for the words (<c>GET /api/push/notice</c>).
+    /// </summary>
+    private async Task TellTalkAsync(GomDbContext db, List<Task> sends, PushJob job, DateTimeOffset now, CancellationToken ct)
+    {
+        var told =
+            from m in db.Members
+            where m.ConversationId == job.ConversationId && m.UserId != job.SenderId && !m.Muted && (m.MutedUntil == null || m.MutedUntil <= now)
+                && !db.Blocks.Any(b => b.BlockerId == m.UserId && b.BlockedId == job.SenderId)
+            join u in db.Users.Unlocked() on m.UserId equals u.Id
+            join s in db.Sessions on m.UserId equals s.UserId
+            where s.RevokedAt == null && s.ExpiresAt > now
+            select new { Session = s.Id, u.Language };
+        var data = new Dictionary<string, string> { ["t"] = "message", ["c"] = job.ConversationId.ToString(), ["m"] = job.MessageId.ToString() };
+        await TellAppsAsync(db, sends, told.Select(t => t.Session), onlyWords: false, data, high: true, ct, closable: job.ConversationId);
+        if (!_o.Enabled) return;
+        var title = await db.Conversations.Where(c => c.Id == job.ConversationId).Select(c => c.Title).SingleOrDefaultAsync(ct);
+        var devices = await (
+            from t in told
+            join p in db.PushSubscriptions on t.Session equals p.SessionId
+            select new { p.Id, p.Endpoint, p.P256dh, p.Auth, p.Level, t.Language }).AsNoTracking().ToListAsync(ct);
+        var topic = Base64Url.EncodeToString(job.ConversationId.ToByteArray());
+        foreach (var d in devices)
+        {
+            var say = ServerText.For(d.Language);
+            var (head, body) = d.Level == PushLevel.Nothing ? ("Gom", say.NewMessage) : (title ?? "Gom", say.TalkingIn(job.SenderName, job.TalkRoom!));
+            await SendAsync(sends, d.Id, d.Endpoint, d.P256dh, d.Auth, new { c = job.ConversationId, m = job.MessageId, s = job.Seq, title = head, body, recalled = false, quiet = true }, "normal", topic, now, ct);
+        }
     }
 
     /// <summary>

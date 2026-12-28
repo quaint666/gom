@@ -240,6 +240,14 @@ namespace Gom.Web.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("sharing_user_id");
 
+                    b.Property<Guid?>("TalkLineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("talk_line_id");
+
+                    b.Property<DateTimeOffset?>("ToldAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("told_at");
+
                     b.HasKey("Id")
                         .HasName("pk_audio_rooms");
 
@@ -1416,7 +1424,7 @@ namespace Gom.Web.Migrations
 
                     b.ToTable("messages", null, t =>
                         {
-                            t.HasCheckConstraint("ck_messages_notice", "notice IS NULL OR notice IN ('added', 'removed', 'left', 'renamed', 'files_trimmed', 'messages_trimmed', 'restyled', 'call', 'disappearing', 'pictured')");
+                            t.HasCheckConstraint("ck_messages_notice", "notice IS NULL OR notice IN ('added', 'removed', 'left', 'renamed', 'files_trimmed', 'messages_trimmed', 'restyled', 'call', 'disappearing', 'pictured', 'talk')");
 
                             t.HasCheckConstraint("ck_messages_notice_target", "(notice IS NOT NULL AND notice IN ('added', 'removed')) = (notice_target_id IS NOT NULL)");
 

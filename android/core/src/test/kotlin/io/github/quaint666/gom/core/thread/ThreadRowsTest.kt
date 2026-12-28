@@ -44,6 +44,17 @@ class ThreadRowsTest {
             drawn(rows))
     }
 
+    // Requirement: THR-20
+    @Test
+    fun a_talk_line_says_who_began_where_and_once_over_how_long() {
+        fun talk(seconds: Int?) = ThreadMessage.of(message(1, at = "2026-12-02T09:00:00+00:00") {
+            put("notice", org.json.JSONObject().put("type", "talk").put("title", "Kitchen").apply { seconds?.let { put("seconds", it) } })
+        })!!
+
+        assertEquals("Lan started talking in Kitchen", noticeText(talk(null), "u1", ZoneOffset.UTC, EnWords))
+        assertEquals("Talked in Kitchen for 42 minutes", noticeText(talk(42 * 60), "u1", ZoneOffset.UTC, EnWords))
+    }
+
     // Requirement: MSG-41
     @Test
     fun the_divider_stands_before_the_first_new_message_that_is_not_your_own() {

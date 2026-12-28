@@ -143,7 +143,7 @@ public static class AccountDeletion
 
         AttachmentFiles.Forget(blobs, files);
         AttachmentFiles.Forget(blobs, new[] { picture, cover }.OfType<Guid>());
-        await Social.Rooms.Tell(db, relay, live, inRoom, ct);
+        await Social.Rooms.Tell(db, relay, live, inRoom, clock.GetUtcNow(), ct);
         sockets.CloseUser(me);
         log.Write("session_ended", "account_deleted", me);
         foreach (var call in unfinished)

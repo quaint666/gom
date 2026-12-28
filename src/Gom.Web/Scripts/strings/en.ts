@@ -802,6 +802,8 @@ export const en: Strings = {
     renamed: (who: string, title: string) => `${who} renamed the group "${title}"`,
     restyled: (who: string) => `${who} changed the conversation's colour and background`,
     pictured: (who: string) => `${who} changed the group picture`,
+    talking: (who: string, room: string) => `${who} started talking in ${room}`,
+    talked: (room: string, minutes: number) => `Talked in ${room} for ${minutes === 1 ? '1 minute' : `${minutes} minutes`}`,
     disappearOn: (who: string, how: string) => `${who} turned on disappearing messages: ${how}`,
     disappearOff: (who: string) => `${who} turned off disappearing messages`,
     filesTrimmed: (day: string) => `Pictures and files sent up to and including ${day} were cleared out`,
