@@ -657,12 +657,17 @@ These are decided but not built; no test is expected until they are, and the che
 - E2E-118 [on: android] While a code is shown the screen MUST stay on, and the code MUST be black on white in every look. (H 2026-12-26)
 - E2E-119 [on: android] What was looked for to open a message and not found MUST NOT be asked for again for each further message that needs it, until the connection or the chat's keys change. (H 2026-12-27)
 - ~~THR-4  [planned] Big rooms (up to 12) MUST go through a self-hosted media server over IPv6 only.~~ Dropped: rooms are peer to peer only, at most 6 (H 2026-12-23).
-- THR-5  [planned] One-to-one chats and the announcement channel MUST have no threads. Every group member MUST be able to read and write in every thread; a thread follows its group's settings. (threads-and-rooms Threads 1, 5)
-- THR-6  [planned] A thread's notifications MUST go only to people who wrote in it or are mentioned; a group's mute MUST cover its threads. A thread ends when its starter, the leader or a deputy closes it: read-only, can be reopened, never by itself. (threads-and-rooms Settled)
+- THR-5  [on: server] One-to-one chats and the announcement channel MUST have no threads. Every group member MUST be able to read and write in every thread; a thread follows its group's settings. (threads-and-rooms Threads 1, 5)
+- THR-6  [on: server] A thread's notifications MUST go only to people who wrote in it or are mentioned; a group's mute MUST cover its threads. A thread ends when its starter, the leader or a deputy closes it: read-only (a message can still be taken back), can be reopened, never by itself. (threads-and-rooms Settled)
 - THR-7  [planned] Any member MAY make an audio room; its maker, the leader or a deputy MAY rename or delete it, only while it is empty. A person MUST be in one room at a time, and a second device takes over. (threads-and-rooms Rooms 1, 2, 6)
 - THR-8  [planned] A person alone in a room for 10 minutes MUST be taken out; a person removed from the group MUST be dropped at once; a leader MUST NOT be able to mute or remove others. (threads-and-rooms Rooms 6)
 - THR-9  [planned] A one-to-one call to someone in a room MUST get "busy" and a missed call. A blocked pair in a room MUST hear each other only through the relay, and the person who blocked MUST be warned. (threads-and-rooms Settled, Rooms 8)
 - THR-10 [planned] An audio room MUST have no camera video; one person at a time MAY share their screen. (H 2026-12-23)
+- THR-11 [on: server] A thread's name MUST be typed by the person who starts it, 1 to 60 characters; the server reads it, as it does a group's name. (H 2026-12-28)
+- THR-12 [on: server] A group's unread count in the list MUST include only the threads the person wrote in or is mentioned in. (H 2026-12-28)
+- THR-13 [on: server] A person who joins a group later MUST see its older threads, and in them only what is said after they joined; one who leaves or is taken out MUST see none. (H 2026-12-28)
+- THR-14 [on: server] A group MUST hold at most 50 open threads (a server setting). (H 2026-12-28)
+- THR-15 [on: server] In an encrypted group a thread's messages MUST be sealed under the group's keys, and the server MUST refuse readable ones. (H 2026-12-23, 2026-12-28)
 
 ## Still to cross-check
 

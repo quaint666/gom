@@ -60,6 +60,7 @@ public static class MessageEndpoints
         var access = await Access.Of(db, id, me, ct);
         if (access is null) return Results.NotFound();
         var kind = access.Kind;
+        if (access.ThreadClosed) return Error(StatusCodes.Status403Forbidden, "thread_closed");
         if (Announcements.PostRefusal(kind, http.User) is { } refusal) return Error(StatusCodes.Status403Forbidden, refusal);
         if (kind == ConversationKind.Announce && request.ReplyTo is not null) return Error(StatusCodes.Status400BadRequest, "invalid_reply");   // nobody answers there: it is read
 
@@ -122,6 +123,12 @@ public static class MessageEndpoints
         // The UPDATE locks the conversation row, so two sends queue up and the numbers follow the commit order.
         await using (var tx = await db.Database.BeginTransactionAsync(ct))
         {
+            // A thread: its group is held first, as every change of the group's members and keys holds it; then it may have been closed.
+            if (access.Parent is not null)
+            {
+                await Conversations.Lock(db, id, ct);
+                if (await db.Conversations.AnyAsync(c => c.Id == id && c.ThreadClosedAt != null, ct)) return Error(StatusCodes.Status403Forbidden, "thread_closed");
+            }
             var numbered = await db.Database.SqlQuery<long>(
                 $"UPDATE conversations SET last_seq = last_seq + 1, last_message_at = {now} WHERE id = {id} RETURNING last_seq AS \"Value\"").ToListAsync(ct);
             // Gone while this send waited for it (a group disbanded at that moment): not found, as for any send to it from now on.
@@ -139,7 +146,8 @@ public static class MessageEndpoints
             else if (await Keys.ChatKeyEndpoints.Encrypted(db, encryption.Value, id, ct)) return Error(StatusCodes.Status409Conflict, "chat_encrypted");
 
             // Disappearing messages: the deadline is fixed now, from the setting as it is at this moment (the row is locked by the UPDATE).
-            var lasts = await db.Conversations.Where(c => c.Id == id).Select(c => c.DisappearSeconds).SingleAsync(ct);
+            var home = access.Parent ?? id;   // a thread follows its group's settings
+            var lasts = await db.Conversations.Where(c => c.Id == home).Select(c => c.DisappearSeconds).SingleAsync(ct);
             message = new Message { Id = Guid.CreateVersion7(), ConversationId = id, Seq = seq, SenderId = me, ClientId = clientId, Body = body, Sticker = request.Sticker, CreatedAt = now, ReplyToId = request.ReplyTo,
                 Mentions = mentioned, MentionsAll = mentionsAll, ExpiresAt = lasts is { } s ? now.AddSeconds(s) : null,
                 KeyNumber = request.Sealed?.KeyNumber, DeviceId = device, Ciphertext = ciphertext, Signature = signature };

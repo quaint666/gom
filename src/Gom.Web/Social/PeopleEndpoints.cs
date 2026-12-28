@@ -35,7 +35,7 @@ public static class PeopleEndpoints
         join theirs in db.Members on mine.ConversationId equals theirs.ConversationId
         where theirs.UserId == userId
         join c in db.Conversations on mine.ConversationId equals c.Id
-        where c.Kind != ConversationKind.Announce
+        where c.Kind != ConversationKind.Announce && c.Kind != ConversationKind.Thread
         select c;
 
     /// <summary>

@@ -57,7 +57,7 @@ public static class ReplaceEndpoints
             if (account is null || !account.PublicKey.SequenceEqual(fresh.Replaces)) return Refuse(Error(StatusCodes.Status409Conflict, "keys_changed"));
             // The chats and groups are held, in the order an account deletion takes them, so a key another member hands over now is
             // seen here or refused there (E2E-67).
-            chats = await db.Members.Where(m => m.UserId == me && db.Conversations.Any(c => c.Id == m.ConversationId && c.Kind != ConversationKind.Announce))
+            chats = await db.Members.Where(m => m.UserId == me && db.Conversations.Any(c => c.Id == m.ConversationId && c.Kind != ConversationKind.Announce && c.Kind != ConversationKind.Thread))
                 .Select(m => m.ConversationId).OrderBy(id => id).ToListAsync(ct);
             foreach (var chat in chats) await Locks.Conversation(db, chat, ct);
             if (await Check(db, me, account.Generation, fresh, ct) is { } wrong) return Refuse(wrong);

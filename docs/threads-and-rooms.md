@@ -1,4 +1,4 @@
-# Threads and audio rooms (design, agreed in outline with H on 2026-12-16; nothing built)
+# Threads and audio rooms (design, agreed in outline with H on 2026-12-16; threads: the server is built)
 
 **Why:** Gom becomes a place where family, friends and a few small communities hang out. One Gom, not many servers. Discord is something to
 learn from, never to copy. Communities have several conversations at once, and today a group has one.
@@ -8,11 +8,16 @@ learn from, never to copy. Communities have several conversations at once, and t
 
 ## Threads
 1. A group's main chat stays as it is. Threads run beside it. One-to-one chats and the announcement channel have none.
-2. Start one from a message's menu ("Trả lời thành chủ đề") or "Chủ đề mới". The name is filled in from the message and can be changed.
+2. Start one from a message's menu ("Trả lời thành chủ đề") or "Chủ đề mới". Its name is typed (1 to 60 characters) and is readable by
+   the server, as a group's name is: filled in from the message it would show the server part of an encrypted one (H, 2026-12-28).
 3. In the main chat, a line under that message gives the name, the replies and the unread count.
 4. A header button (two overlapping bubbles) opens the list: main chat, audio rooms, threads. On a phone it is a sheet; on a computer the
    list is on the right and a thread takes the chat's place, with a back arrow.
-5. Every group member can read and write in every thread. A thread follows its group's settings (disappearing messages, look).
+5. Every group member can read and write in every thread. A thread follows its group's settings (disappearing messages, look). Someone who
+   joins later sees the older threads, and in them only what is said after.
+6. A group holds at most 50 open threads (`Chat:MaxOpenThreads`). The group's unread count takes in only the threads you wrote in or are
+   named in (H, 2026-12-28).
+7. A closed thread is read-only: no words, edits or reactions. A message can still be taken back or removed.
 
 ## Audio rooms
 1. A group has any number of rooms. Any member makes one; its maker, the leader or a deputy renames or deletes it, only while it is empty.
@@ -49,11 +54,12 @@ Rooms are not conversations: a table of rooms, who is in one held by the server 
 - **Threads are stored** as approach A.
 
 ## Encryption
-An encrypted group's threads use the group's keys, and encryption is built first (`docs/encryption.md`, H 2026-12-23).
+An encrypted group's threads use the group's keys (`docs/encryption.md`, H 2026-12-23). A thread has no keys of its own, so whatever asks
+"is this encrypted" or "which keys" of a thread asks its group: the server does, and each client must.
 
 ## Build order
 1. Threads: server, then pages, then natively in the Android app, which no longer shows the pages (H, 2026-12-26).
-2. A throwaway test with 6 devices: phone heat and battery, five connections with the screen off, sharing to five viewers.
+2. A throwaway test with 6 devices (before rooms, H 2026-12-28): phone heat and battery, five connections with the screen off, sharing to five viewers.
 3. Audio rooms in pages, then natively in the Android app (calls there are Kotlin, so rooms are built twice).
 4. Screen sharing in rooms.
 

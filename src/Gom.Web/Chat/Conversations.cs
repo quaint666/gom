@@ -11,6 +11,10 @@ public static class Conversations
     /// transaction, so numbers follow the commit order and who is in it cannot change under a decision. Take it first, always: taken in
     /// another order, two of them deadlocked.
     /// </summary>
-    public static Task<int> Lock(GomDbContext db, Guid id, CancellationToken ct) =>
-        db.Database.ExecuteSqlAsync($"SELECT 1 FROM conversations WHERE id = {id} FOR UPDATE", ct);
+    public static async Task<int> Lock(GomDbContext db, Guid id, CancellationToken ct)
+    {
+        // A thread's group first: its members and keys are the group's, and every change to those holds the group.
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM conversations WHERE id = (SELECT parent_id FROM conversations WHERE id = {id}) FOR UPDATE", ct);
+        return await db.Database.ExecuteSqlAsync($"SELECT 1 FROM conversations WHERE id = {id} FOR UPDATE", ct);
+    }
 }

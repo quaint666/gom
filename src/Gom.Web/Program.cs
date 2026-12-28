@@ -299,6 +299,7 @@ app.MapStickerPacks();
 app.MapFriends();
 app.MapConversations();
 app.MapGroups();
+app.MapThreads();
 app.MapStorage();
 app.MapReports();
 app.MapPeople();

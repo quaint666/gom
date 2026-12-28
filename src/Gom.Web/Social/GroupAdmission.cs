@@ -20,6 +20,7 @@ public static class GroupAdmission
         var key = await db.ChatKeys.Where(c => c.ConversationId == id).Select(c => c.Number).SingleOrDefaultAsync(ct);
         db.Members.Add(new ConversationMember { ConversationId = id, UserId = person, JoinedAt = now, JoinedSeq = seq, JoinedKey = key, LastReadSeq = seq, DeliveredSeq = seq });
         await db.SaveChangesAsync(ct);
+        await Threads.Join(db, id, person, now, key, ct);
         await Keys.ChatKeyEndpoints.Renew(db, id, ct);
         await db.JoinRequests.Where(x => x.ConversationId == id && x.UserId == person).ExecuteDeleteAsync(ct);
         return null;

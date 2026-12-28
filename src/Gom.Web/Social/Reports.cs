@@ -102,7 +102,10 @@ public static class Reports
         else return Error(StatusCodes.Status400BadRequest, "invalid_report");
 
         if (report.ConversationId is { } where)
-            report.GroupName = await db.Conversations.Where(c => c.Id == where && c.Kind == ConversationKind.Group).Select(c => c.Title).SingleOrDefaultAsync(ct);
+        {
+            var home = await Threads.HomeOf(db, where, ct);   // a message of a thread is reported under its group's name
+            report.GroupName = await db.Conversations.Where(c => c.Id == home && c.Kind == ConversationKind.Group).Select(c => c.Title).SingleOrDefaultAsync(ct);
+        }
         report.Copy = JsonSerializer.Serialize(lines);
 
         await using (var tx = await db.Database.BeginTransactionAsync(ct))

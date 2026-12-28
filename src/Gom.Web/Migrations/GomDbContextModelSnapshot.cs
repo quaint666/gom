@@ -537,10 +537,22 @@ namespace Gom.Web.Migrations
                         .HasColumnType("character varying(16)")
                         .HasColumnName("palette");
 
+                    b.Property<Guid?>("ParentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("parent_id");
+
                     b.Property<string>("Pattern")
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)")
                         .HasColumnName("pattern");
+
+                    b.Property<Guid?>("RootMessageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("root_message_id");
+
+                    b.Property<DateTimeOffset?>("ThreadClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("thread_closed_at");
 
                     b.Property<string>("Title")
                         .HasMaxLength(60)
@@ -562,17 +574,22 @@ namespace Gom.Web.Migrations
                         .HasDatabaseName("ix_conversations_kind")
                         .HasFilter("kind = 'announce'");
 
+                    b.HasIndex("ParentId")
+                        .HasDatabaseName("ix_conversations_parent_id");
+
                     b.ToTable("conversations", null, t =>
                         {
                             t.HasCheckConstraint("ck_conversations_direct_key", "(kind = 'direct') = (direct_key IS NOT NULL)");
 
                             t.HasCheckConstraint("ck_conversations_disappear", "disappear_seconds IS NULL OR disappear_seconds > 0");
 
-                            t.HasCheckConstraint("ck_conversations_kind", "kind IN ('direct', 'group', 'announce')");
+                            t.HasCheckConstraint("ck_conversations_kind", "kind IN ('direct', 'group', 'announce', 'thread')");
 
                             t.HasCheckConstraint("ck_conversations_last_seq", "last_seq >= 0");
 
                             t.HasCheckConstraint("ck_conversations_palette", "palette IS NULL OR palette IN ('ngoc', 'la', 'troi', 'man', 'nghe')");
+
+                            t.HasCheckConstraint("ck_conversations_parent", "(kind = 'thread') = (parent_id IS NOT NULL)");
 
                             t.HasCheckConstraint("ck_conversations_pattern", "pattern IS NULL OR pattern IN ('plain', 'men', 'tiles', 'terrazzo', 'chanh', 'nonla', 'banhchung', 'drum', 'lotus', 'blossom', 'dao', 'rice')");
 
@@ -2342,6 +2359,12 @@ namespace Gom.Web.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_conversations_created_by");
+
+                    b.HasOne("Gom.Web.Data.Conversation", null)
+                        .WithMany()
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_conversations_parent_id");
                 });
 
             modelBuilder.Entity("Gom.Web.Data.ConversationMember", b =>

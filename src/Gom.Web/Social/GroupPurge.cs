@@ -43,7 +43,7 @@ public static class GroupPurge
         await OneAtATime.WaitAsync(ct);
         try
         {
-            var closed = await db.Conversations.Where(c => c.ClosedAt != null).Select(c => c.Id).ToListAsync(ct);
+            var closed = await db.Conversations.Where(c => c.ClosedAt != null).OrderBy(c => c.ParentId == null).Select(c => c.Id).ToListAsync(ct);
             foreach (var id in closed) await GroupPurge.PurgeGroup(db, blobs, id, ct);
         }
         finally { OneAtATime.Release(); }
@@ -64,6 +64,7 @@ public static class GroupPurge
         await db.Bans.Where(x => x.ConversationId == id).ExecuteDeleteAsync(ct);
         await db.Pins.Where(p => p.ConversationId == id).ExecuteDeleteAsync(ct);
         await db.Members.Where(m => m.ConversationId == id).ExecuteDeleteAsync(ct);
+        await Threads.Close(db, id, now, ct);
     }
 
     /// <summary>
