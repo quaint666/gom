@@ -17,6 +17,7 @@ import io.github.quaint666.gom.core.ClientFacts
 import io.github.quaint666.gom.core.Failure
 import io.github.quaint666.gom.core.Gom
 import io.github.quaint666.gom.core.Me
+import io.github.quaint666.gom.core.owner.ManageApi
 import io.github.quaint666.gom.core.owner.OwnerApi
 import io.github.quaint666.gom.core.say
 import io.github.quaint666.gom.core.settings.Blocked
@@ -108,9 +109,8 @@ internal class SettingsData(val api: SettingsApi) {
 }
 
 /**
- * Settings: a list of parts, each a screen of its own with a way back, each row saying how that part is set now (SET-14). Of
- * the owner's parts, requests to join and contact messages are screens here and the others are the web's, opened in the browser
- * (OWN-15); only the owner is shown any of them (SET-3). [start] is the part to open at;
+ * Settings: a list of parts, each a screen of its own with a way back, each row saying how that part is set now (SET-14). The
+ * owner's parts are screens here too (OWN-15); only the owner is shown any of them (SET-3). [start] is the part to open at;
  * [notMe] says that a sign-in was just answered with "Not me", which leads to the password (ACC-26).
  */
 @Composable
@@ -119,7 +119,7 @@ internal fun SettingsScreen(gom: Gom, me: Me, unsent: () -> Int, signOut: () -> 
     data: SettingsData = remember(me.id) { SettingsData(SettingsApi(gom.http, gom.chats)).seed(gom) }) {
     val words = LocalWords.current
     val appearance = LocalAppearance.current
-    val owner = remember(me.id) { OwnerData(OwnerApi(gom.http)) }
+    val owner = remember(me.id) { OwnerData(OwnerApi(gom.http), ManageApi(gom.http)) }
     var part by rememberSaveable { mutableStateOf(start) }
     var page by rememberSaveable { mutableStateOf<String?>(null) }
     val kept = rememberSaveableStateHolder()
@@ -140,6 +140,7 @@ internal fun SettingsScreen(gom: Gom, me: Me, unsent: () -> Int, signOut: () -> 
                     data.contactCount = all.size
                     withContext(Dispatchers.IO) { data.api.keepContacts(all.size) }
                 }
+                owner.count()
             }
         }
         onPauseOrDispose { asked.cancel() }
@@ -151,7 +152,7 @@ internal fun SettingsScreen(gom: Gom, me: Me, unsent: () -> Int, signOut: () -> 
         return
     }
     // A member asking for an owner's screen gets the menu (SET-3).
-    val shown = part.takeUnless { (it == REQUESTS || it == CONTACT) && data.profile?.owner == false }
+    val shown = part.takeUnless { it in OWNER_PARTS && data.profile?.owner == false }
     if (shown != null) BackHandler { part = null }
     kept.SaveableStateProvider(shown ?: "menu") {
         val back = { part = null }
@@ -165,6 +166,15 @@ internal fun SettingsScreen(gom: Gom, me: Me, unsent: () -> Int, signOut: () -> 
             FILES -> FilesPart(gom, me.id, data, back)
             ACCOUNT -> AccountPart(gom, me, data, notMe, back, signedOut, replaceKeys = { part = KEYS })
             REQUESTS, CONTACT -> OwnerPart(shown.orEmpty(), data, owner, back, account = { part = ACCOUNT })
+            OWNER_INVITES -> OwnerGate(words.owner.invites, data, back, { part = ACCOUNT }) {
+                InvitesPart(owner.manage, owner.api::groups, gom.origin, data.limits, back)
+            }
+            OWNER_MEMBERS -> OwnerGate(words.owner.members, data, back, { part = ACCOUNT }) { MembersPart(owner.manage, gom.origin, data.limits, back) }
+            OWNER_PACKS -> OwnerGate(words.owner.stickers, data, back, { part = ACCOUNT }) {
+                PacksPart(owner.manage, gom.stickers, me.gomId, me.displayName, back)
+            }
+            OWNER_REPORTS -> OwnerGate(words.owner.reports, data, back, { part = ACCOUNT }) { ReportsPart(owner.manage, data.limits, back) }
+            OWNER_STORAGE -> OwnerGate(words.settings.storage, data, back, { part = ACCOUNT }) { StoragePart(owner.manage, back) }
             else -> SettingsPage(words.common.settings, back = null) {
                 Menu(gom, me, data, owner, unsent, signOut, signedOut, choose = { part = it }, read = { page = it })
             }
@@ -203,19 +213,19 @@ private fun Menu(gom: Gom, me: Me, data: SettingsData, owner: OwnerData, unsent:
         SectionTitle(words.settings.ownerHeading)
         if (!profile.twoStep) Hint(words.settings.ownerNeedsTwoStep)
         NavGroup {
-            WebPart(gom, NavIcons.invites, "invites", words.owner.invites)
+            NavRow(NavIcons.invites, words.owner.invites, owner.invites?.let { words.settings.invitesSummary(it) } ?: " ") { choose(OWNER_INVITES) }
             // What the screen itself has read is newer than what the menu last counted.
             val waiting = owner.requests?.let { list -> list.requests.count { !it.refused } to list.open } ?: data.waiting
             NavRow(NavIcons.people, words.owner.signUp, waiting?.let { (count, open) -> words.settings.requestsSummary(count, open) } ?: " ") {
                 choose(REQUESTS)
             }
-            WebPart(gom, NavIcons.people, "members", words.owner.members)
-            WebPart(gom, NavIcons.packs, "stickers", words.owner.stickers)
+            NavRow(NavIcons.people, words.owner.members, owner.members?.let { words.settings.membersSummary(it) } ?: " ") { choose(OWNER_MEMBERS) }
+            NavRow(NavIcons.packs, words.owner.stickers, owner.packs?.let { words.settings.stickersSummary(it) } ?: " ") { choose(OWNER_PACKS) }
             NavRow(NavIcons.contact, words.owner.contactHeading, (owner.contacts?.size ?: data.contactCount)?.let { words.settings.contactSummary(it) } ?: " ") {
                 choose(CONTACT)
             }
-            WebPart(gom, NavIcons.reports, "reports", words.owner.reports)
-            WebPart(gom, NavIcons.storage, "storage", words.settings.storage)
+            NavRow(NavIcons.reports, words.owner.reports, owner.reports?.let { words.settings.reportsSummary(it) } ?: " ") { choose(OWNER_REPORTS) }
+            NavRow(NavIcons.storage, words.settings.storage, words.settings.storageSummary) { choose(OWNER_STORAGE) }
         }
     }
     NavGroup {
@@ -230,13 +240,6 @@ private fun Menu(gom: Gom, me: Me, data: SettingsData, owner: OwnerData, unsent:
     // The server's release, and the app's own, which may be behind it (PLT-2).
     Hint(listOfNotNull(data.release?.let { "v$it" }, words.settings.appVersion(gom.http.release)).joinToString(" · "), centred = true)
     SignOutButton(unsent, signOut, signedOut)
-}
-
-/** One of the owner's parts that stays on the web: its row says so, and opens it in the browser (OWN-15). */
-@Composable
-private fun WebPart(gom: Gom, icon: NavIcon, section: String, title: String) {
-    val browse = LocalBrowse.current
-    NavRow(icon, title, LocalWords.current.settings.opensInBrowser) { browse("${gom.origin}/settings/$section".toUri()) }
 }
 
 @Composable

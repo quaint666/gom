@@ -185,12 +185,11 @@ class SettingsTest {
 
     // Requirement: SET-3, SET-14
     @Test
-    fun the_owners_parts_are_listed_to_the_owner_and_open_in_the_browser() {
+    fun the_owners_parts_are_listed_to_the_owner() {
         open(profile { put("isOwner", true) })
 
-        screen.press("Members")
-
-        assertEquals(listOf("${server.origin}/settings/members"), app.opened)
+        screen.words("Gom owner").assertExists()
+        screen.words("Members").assertExists()
     }
 
     // Requirement: PLT-2, SET-11

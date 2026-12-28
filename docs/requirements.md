@@ -416,7 +416,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - OWN-12  [on: android] The app MUST give the owner the join requests (waiting, then refused): name, ID, note and time, the open or closed switch, approve (also into a group), refuse after asking, and delete. (H 2026-12-26)
 - OWN-13  [on: android] The app MUST show the owner contact messages, newest first, each with its way to answer, and delete one after asking. (H 2026-12-26)
 - OWN-14  [on: android] Notes and contact messages MUST NOT be written to the phone's disk. (H 2026-12-26)
-- OWN-15  [on: android] The owner's other parts MUST be listed in Settings as opening in the browser. (H 2026-12-26)
+- OWN-15  [on: android] The owner's parts MUST be screens of the app, as the pages have them: none is opened in the browser. (H 2026-12-28)
 
 ## CAL — Calls (voice, video and screen sharing; rooms are planned, under THR)
 

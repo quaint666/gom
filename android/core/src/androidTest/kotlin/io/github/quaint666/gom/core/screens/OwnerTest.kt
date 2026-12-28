@@ -177,18 +177,6 @@ class OwnerTest {
         assertTrue(written.none { NOTE in it || LETTER in it })
     }
 
-    // Requirement: OWN-15, SET-14
-    @Test
-    fun the_owners_other_parts_say_they_open_in_the_browser() {
-        open()
-        screen.await("1 waiting")
-
-        press("Storage")
-
-        assertEquals(listOf("${server.origin}/settings/storage"), app.opened)
-        assertEquals(5, screen.onAllNodes(hasText("Opens in the browser")).fetchSemanticsNodes().size)
-    }
-
     // Requirement: SET-3, SEC-21
     @Test
     fun a_member_sent_to_an_owners_screen_gets_the_menu_and_nothing_is_asked() {

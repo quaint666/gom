@@ -293,7 +293,7 @@ function section(name: string, table: Table): Table {
   return { words: { kind: 'section', entries: [[name, table.words]] }, helpers: table.helpers };
 }
 
-export function translateWords(sources: Record<Language, string>, app?: string, groups?: string): { files: Record<string, string>; vi: Table } {
+export function translateWords(sources: Record<Language, string>, app?: string, groups?: string, reports?: string): { files: Record<string, string>; vi: Table } {
   const api = new API();
   try {
     // A function's body is translated while its file is open, so both stay open until everything is written.
@@ -314,6 +314,7 @@ export function translateWords(sources: Record<Language, string>, app?: string, 
       if (app !== undefined) put('/words/app.ts', app, (table) => table);
       // groupWords picks a language by the page's: the app picks by the account's.
       if (groups !== undefined) put('/words/groups.ts', groups, (table) => section('groupKeys', table), ['groupWords']);
+      if (reports !== undefined) put('/words/reports.ts', reports, (table) => section('reports', table));
       const object = (language: Language, table: Table): string => file(`Scripts/strings/${language}.ts`,
         `object ${OBJECT[language]} : Words {\n${table.helpers.map((h) => `${h}\n`).join('')}${members(vi.words, table.words, language, '', '    ')}}\n`);
       return {
