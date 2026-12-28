@@ -3,8 +3,7 @@
  * them, so changing place never loads a page again (the sockets, a half-written message and the lists stay as they were). Each place
  * is mounted when first shown (Chats always, for the socket that carries calls). The address changes as it always did (/, /friends,
  * /settings), so a reload, a link and the Back button all still work, and every page's own idea of the address is told by a
- * `popstate`. Where the browser can, the left column slides and the right one fades (a view transition); where it cannot, or less
- * motion is asked for, the screen simply changes.
+ * `popstate`. The place chosen is there at once, on a phone and a computer alike (UX-23).
  */
 export type View = 'chats' | 'contacts' | 'settings';
 
@@ -30,8 +29,6 @@ export interface ShellOptions {
   start: View;
   /** The tab's title for the window. */
   title(page: string): string;
-  /** Less motion is asked for. */
-  still(): boolean;
   /** Runs a job when the page has nothing else to do (the places not shown yet are built then); tests pass their own. */
   idle?: (job: () => void) => void;
 }
@@ -43,11 +40,6 @@ export interface Shell {
   /** Takes its listeners off (for tests; the page keeps its shell as long as it lives). */
   stop(): void;
 }
-
-type Transitioning = Document & { startViewTransition?: (update: () => void) => { finished: Promise<unknown>; ready: Promise<unknown>; updateCallbackDone: Promise<unknown> } };
-
-/** A phone (the Android app is one) changes place at once; a computer fades, unless the device asks for less motion. */
-export const changesAtOnce = (): boolean => matchMedia('(prefers-reduced-motion: reduce), (max-width: 899.98px)').matches;
 
 export function createShell(o: ShellOptions): Shell {
   const els = {} as Record<View, HTMLElement>;
@@ -69,7 +61,8 @@ export function createShell(o: ShellOptions): Shell {
   let gone = false;
   for (const v of ORDER) idle(() => { if (!gone) ensure(v); });
 
-  const swap = (next: View): void => {
+  const show = (next: View): void => {
+    if (next === now) return;
     const again = mounted.has(next);
     ensure(next);
     for (const v of ORDER) els[v].hidden = v !== next;
@@ -78,20 +71,6 @@ export function createShell(o: ShellOptions): Shell {
     document.title = o.title(PAGE_OF[next]);
     if (again) els[next].dispatchEvent(new Event(SHOWN));
   };
-
-  function show(next: View): void {
-    if (next === now) return;
-    const doc = document as Transitioning;
-    if (o.still() || typeof doc.startViewTransition !== 'function') { swap(next); return; }
-    const root = document.documentElement;
-    root.dataset['shift'] = 'tabs';
-    root.dataset['dir'] = ORDER.indexOf(next) < ORDER.indexOf(now) ? 'back' : 'fwd';
-    const run = doc.startViewTransition(() => swap(next));
-    const done = (): void => { delete root.dataset['shift']; delete root.dataset['dir']; };
-    // A second change while one is running skips the first: that is not an error, the place has changed all the same.
-    for (const p of [run.ready, run.updateCallbackDone]) p?.catch(() => undefined);
-    void run.finished.then(done, done);
-  }
 
   /** Every page keeps its own idea of the address (an open chat, a Settings part): after the address moves, each is told. */
   const told = (): void => { dispatchEvent(new PopStateEvent('popstate')); };

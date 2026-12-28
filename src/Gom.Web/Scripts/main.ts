@@ -38,7 +38,7 @@ import { language, pageTitle, rememberLanguage } from './say.js';
 import { BLACK_STORAGE_KEY, PALETTE_STORAGE_KEY, applyBlack, applyPalette, applyScheme, isPalette, isPattern, rememberPattern, storedBlack, storedPalette, storedScheme, syncThemeColor } from './theme.js';
 import { showUpdateBar, versionOf, watchForUpdate, shownOnce } from './update.js';
 import { recordVoice } from './voice.js';
-import { changesAtOnce, createShell, viewOf, type Shell } from './shell.js';
+import { createShell, viewOf, type Shell } from './shell.js';
 import { watchOverlays } from './overlay.js';
 import { draftStore, outboxStore, watchForget } from './typed.js';
 import { listenForTaps } from './taps.js';
@@ -343,7 +343,6 @@ const open = (): void => {
   if (root && SHELL_PAGES.includes(document.body.dataset['page'] ?? '')) {
     shell = createShell({
       root, start: viewOf(location.pathname), title: pageTitle,
-      still: changesAtOnce,
       mount: { chats: mountHome, contacts: (el) => mountFriends(el, api, go, location.origin), settings: mountSettingsHere },
     });
   } else if (root) {

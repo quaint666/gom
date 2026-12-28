@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { changesAtOnce, createShell, viewOf, type Shell, type View } from '../Scripts/shell.js';
+import { createShell, viewOf, type Shell, type View } from '../Scripts/shell.js';
 
 let root: HTMLElement;
 let shell: Shell;
@@ -19,7 +19,7 @@ beforeEach(() => {
   popped.mockClear();
   addEventListener('popstate', popped);
   shell = createShell({
-    root, start: viewOf(location.pathname), title: (page) => `title ${page}`, still: () => true, idle: () => undefined,
+    root, start: viewOf(location.pathname), title: (page) => `title ${page}`, idle: () => undefined,
     mount: { chats: (el) => { mounted.push('chats'); el.textContent = 'chats'; }, contacts: (el) => { mounted.push('contacts'); el.textContent = 'contacts'; }, settings: (el) => { mounted.push('settings'); el.textContent = 'settings'; } },
   });
 });
@@ -43,7 +43,7 @@ describe('shell: Chats, Contacts and Settings are one page', () => {
     mounted.length = 0;
     const jobs: (() => void)[] = [];
     shell = createShell({
-      root, start: 'contacts', title: () => '', still: () => true, idle: (job) => { jobs.push(job); },
+      root, start: 'contacts', title: () => '', idle: (job) => { jobs.push(job); },
       mount: { chats: () => { mounted.push('chats'); }, contacts: () => { mounted.push('contacts'); }, settings: () => { mounted.push('settings'); } },
     });
     expect(mounted.sort()).toEqual(['chats', 'contacts']);   // nothing waits for the idle moment that is needed now
@@ -111,42 +111,17 @@ describe('shell: Chats, Contacts and Settings are one page', () => {
     expect(shell.open('/sign-in')).toBe(false);
     expect(shell.open('/help')).toBe(false);
   });
-
-  it('UX-5: slides by a view transition where the browser has one, naming the direction, and changes at once where it has none', async () => {
-    const doc = document as unknown as { startViewTransition?: (cb: () => void) => { finished: Promise<void>; ready: Promise<void>; updateCallbackDone: Promise<void> } };
-    const seen: Array<string | undefined> = [];
-    doc.startViewTransition = (cb) => { seen.push(document.documentElement.dataset['shift'], document.documentElement.dataset['dir']); cb(); return { finished: Promise.resolve(), ready: Promise.resolve(), updateCallbackDone: Promise.resolve() }; };
-    try {
-      const still = createShell({ root: document.createElement('main'), start: 'contacts', title: () => '', still: () => false, mount: { chats: () => undefined, contacts: () => undefined, settings: () => undefined } });
-      expect(still.open('/settings')).toBe(true);
-      expect(seen).toEqual(['tabs', 'fwd']);
-      expect(still.open('/')).toBe(true);
-      expect(seen.slice(2)).toEqual(['tabs', 'back']);
-      still.stop();
-      await Promise.resolve(); await Promise.resolve();
-      expect(document.documentElement.dataset['shift']).toBeUndefined();   // the names come off when it is over
-    } finally { delete doc.startViewTransition; }
-  });
 });
 
 describe('shell: how a change of place looks', () => {
-  /** A tap on a tab of a screen this wide, and whether the browser was asked to fade between the two places. */
-  const faded = (phone: boolean): boolean => {
-    vi.spyOn(window, 'matchMedia').mockImplementation((q: string) => ({ matches: phone && q.includes('max-width: 899.98px'), media: q } as MediaQueryList));
-    const fade = vi.fn((change: () => void) => { change(); return { ready: Promise.resolve(), updateCallbackDone: Promise.resolve(), finished: Promise.resolve() }; });
-    (document as unknown as { startViewTransition?: unknown }).startViewTransition = fade;
-    shell.stop();
-    document.body.replaceChildren(); root = document.createElement('main'); document.body.append(root);
-    shell = createShell({ root, start: 'chats', title: () => '', still: changesAtOnce, idle: () => undefined, mount: { chats: () => undefined, contacts: () => undefined, settings: () => undefined } });
-    click(tab('settings'));
-    expect(visible()).toEqual(['settings']);
-    delete (document as unknown as { startViewTransition?: unknown }).startViewTransition;
-    vi.restoreAllMocks();
-    return fade.mock.calls.length > 0;
-  };
-
-  it('UX-23: on a phone another place is there at once, on a computer it fades in', () => {
-    expect(faded(true)).toBe(false);
-    expect(faded(false)).toBe(true);
+  it('UX-23: another place is there at once, with no fade asked of the browser', () => {
+    const fade = vi.fn();
+    const doc = document as unknown as { startViewTransition?: unknown };
+    doc.startViewTransition = fade;
+    try {
+      click(tab('settings'));
+      expect(visible()).toEqual(['settings']);
+      expect(fade).not.toHaveBeenCalled();
+    } finally { delete doc.startViewTransition; }
   });
 });
