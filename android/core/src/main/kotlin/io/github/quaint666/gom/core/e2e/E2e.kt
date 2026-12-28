@@ -25,7 +25,20 @@ class E2e(private val keys: PhoneKeys, private val send: (method: String, path: 
     private val crypto: E2eCrypto = PhoneCrypto, private val refreshDays: () -> Long? = { null },
     private val now: () -> Long = System::currentTimeMillis, words: WordStore? = null,
     /** An answer just had by another, so that [start] does not ask for it again. */
-    private val handed: (path: String) -> Answer? = { null }) {
+    private val handed: (path: String) -> Answer? = { null },
+    /** The group of a thread, by the chat list as kept; anything else is its own. */
+    private val listed: (chat: String) -> String? = { null }) {
+
+    /** Threads and their groups as learnt since the list was kept. */
+    private val adopted = ConcurrentHashMap<String, String>()
+
+    /** [thread] is a thread of [group]: it has no keys of its own, so its group's are used; what is signed names the thread. */
+    fun adopt(thread: String, group: String) {
+        adopted[thread] = group
+    }
+
+    /** Where the keys of [chat] are. */
+    fun home(chat: String): String = adopted[chat] ?: listed(chat) ?: chat
 
     private val shelf = words?.let { Shelf(keys, it) }
     /** What has come off the shelf since the app started, so that a screen can ask as it is drawn. */
@@ -89,7 +102,7 @@ class E2e(private val keys: PhoneKeys, private val send: (method: String, path: 
             return@attempt false
         }
         // The one there is stays, with what it has opened, unless the keys are others.
-        val next = session?.takeIf { it.identity.deviceId == identity.deviceId } ?: Session(identity, keys, send, crypto, refreshDays, now)
+        val next = session?.takeIf { it.identity.deviceId == identity.deviceId } ?: Session(identity, keys, send, crypto, refreshDays, now, ::home)
         next.lookAgain()
         next.publish()
         session = next
@@ -109,19 +122,19 @@ class E2e(private val keys: PhoneKeys, private val send: (method: String, path: 
     fun seal(userId: String, chat: String, clientId: String, content: Content, replyTo: String?,
         files: List<FileRef> = emptyList(), revision: Int = 0, group: Boolean = false): Sealing =
         sealing(userId) {
-            if (group) it.group(chat)
+            if (group) it.group(home(chat))
             it.seal(chat, clientId, content, replyTo, files, revision)
         }
 
     fun sealReaction(userId: String, chat: String, messageId: String, emoji: String, group: Boolean = false): Sealing =
         sealing(userId) {
-            if (group) it.group(chat)
+            if (group) it.group(home(chat))
             it.sealReaction(chat, messageId, emoji)
         }
 
     /** Catches up with a chat before a file is sealed for it (a group's keys are made if it has none): null, or why nothing may be. */
     fun ready(userId: String, chat: String, group: Boolean): String? = (sealing(userId) {
-        if (group) it.group(chat)
+        if (group) it.group(home(chat))
         it.ready(chat)
     } as? Sealing.Refused)?.code
 
@@ -153,7 +166,7 @@ class E2e(private val keys: PhoneKeys, private val send: (method: String, path: 
     fun open(userId: String, chat: String, sender: String, clientId: String, sealed: Envelope64, group: Boolean = false): Opened? =
         stored(userId, chat, sender, clientId, sealed) ?: attempt(null) {
             val ready = session(userId)
-            if (group) ready?.group(chat)
+            if (group) ready?.group(home(chat))
             ready?.open(chat, sender, clientId, sealed)?.also { shelf?.save(chat, sender, clientId, sealed, it) }
         }
 

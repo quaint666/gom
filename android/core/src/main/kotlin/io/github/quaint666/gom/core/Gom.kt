@@ -7,6 +7,7 @@ import io.github.quaint666.gom.Shares
 import io.github.quaint666.gom.core.calls.NoCalls
 import io.github.quaint666.gom.core.calls.PhoneCalls
 import io.github.quaint666.gom.core.chats.Conversation
+import io.github.quaint666.gom.core.chats.find
 import io.github.quaint666.gom.core.e2e.E2e
 import io.github.quaint666.gom.core.e2e.PhoneKeys
 import io.github.quaint666.gom.core.e2e.ReadableWords
@@ -71,7 +72,8 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
     /** The encrypted chats; null where this phone keeps no keys. */
     var e2e: E2e? = keys?.let {
         E2e(it, send = { method, path, json -> http.send(method, path, json) },
-            refreshDays = { client.kept()?.limits?.get("keyRefreshDays") as? Long }, words = chats as? WordStore, handed = keyAnswer::take)
+            refreshDays = { client.kept()?.limits?.get("keyRefreshDays") as? Long }, words = chats as? WordStore, handed = keyAnswer::take,
+            listed = { keptRow(it)?.thread?.group })
     }
     /** What the recovery-key screens hold while the app runs, and never on the disk (E2E-114). */
     val keyScreens = KeyScreens()
@@ -92,7 +94,7 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
     fun keptRow(chat: String): Conversation? {
         val list = account.keptMe()?.let { chats.keptList(it.id) } ?: return null
         val rows = try { JSONArray(list) } catch (_: JSONException) { return null }
-        return (0 until rows.length()).firstNotNullOfOrNull { at -> rows.optJSONObject(at)?.let(Conversation::of)?.takeIf { it.id == chat } }
+        return (0 until rows.length()).mapNotNull { at -> rows.optJSONObject(at)?.let(Conversation::of) }.find(chat)
     }
 
     /** Whether what [me] sends to [chat] now makes a group's keys (E2E-107). */

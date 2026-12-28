@@ -87,10 +87,12 @@ class E2eTest {
 
     /** Each request on the server, and whether it lists the other person's device. */
     private var requests = 0
+    private val paths = mutableListOf<String>()
     private var herDeviceListed = true
 
     private fun server(method: String, path: String, json: String?): Answer {
         requests++
+        paths.add(path)
         val body = when {
             path.startsWith("/api/keys?device=") -> JSONObject().put("accountKey", accountKey).put("device", device)
             path.startsWith("/api/keys/chats/") && method == "GET" -> JSONObject().put("number", number)
@@ -123,6 +125,22 @@ class E2eTest {
     }
 
     private fun send(words: String) = phone().seal("me", "c", "client-1", Content.Words(words), null)
+
+    // Requirement: THR-15
+    @Test
+    fun a_thread_is_sealed_with_its_groups_keys_and_what_is_signed_names_the_thread() {
+        val phone = phone()
+        phone.adopt("t", "c")
+
+        val sealed = phone.seal("me", "t", "client-1", Content.Words("in the thread"), null) as Sealing.Done
+
+        assertTrue(paths.any { it.startsWith("/api/keys/chats/c") })
+        assertTrue(paths.none { it.startsWith("/api/keys/chats/t") })
+        val there = phone().also { it.adopt("t", "c") }
+        assertEquals(Content.Words("in the thread"), there.open("me", "t", "me", "client-1", envelope(sealed))?.content)
+        // The same message said to be in the group itself is not what was signed.
+        assertNull(there.open("me", "c", "me", "client-1", envelope(sealed)))
+    }
 
     private fun envelope(sealed: Sealing.Done, ciphertext: String = sealed.ciphertext) =
         Envelope64(sealed.keyNumber, "d-me", ciphertext, sealed.signature, null, 0)

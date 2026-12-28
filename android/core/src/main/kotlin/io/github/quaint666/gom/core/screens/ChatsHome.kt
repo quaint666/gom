@@ -47,6 +47,8 @@ import io.github.quaint666.gom.core.Failure
 import io.github.quaint666.gom.core.Gom
 import io.github.quaint666.gom.core.Me
 import io.github.quaint666.gom.core.chats.ChatList
+import io.github.quaint666.gom.core.chats.ThreadsApi
+import io.github.quaint666.gom.core.chats.find
 import io.github.quaint666.gom.core.contacts.ReportTarget
 import io.github.quaint666.gom.core.contacts.ReportedSealed
 import io.github.quaint666.gom.core.e2e.Envelope64
@@ -180,7 +182,12 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
         return open(chat)
     }
 
-    private fun open(chat: String): OpenThread = OpenThread(gom, chat, owner, wasRead[chat] ?: Reads(), shutIn(chat)).also {
+    /** How often a thread may have changed: something came for a chat that is not a row of the list. */
+    var threadNews by mutableIntStateOf(0)
+        private set
+
+    private fun open(chat: String): OpenThread = OpenThread(gom, chat, owner, wasRead[chat] ?: Reads(),
+        list.state.chats?.find(chat)?.home ?: chat, shutIn(chat)).also {
         it.pending = outbox.pending(chat)
         thread = it
     }
@@ -191,11 +198,11 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
     private val kept = Dispatchers.IO.limitedParallelism(1)
     /** Asked before anything readable is sent (E2E-38). */
     val readable: ReadableWords = ReadableWords(gom.kept, { gom.client.kept()?.let { it.limits["encryption"] == true } },
-        { id -> list.state.chats?.firstOrNull { it.id == id } ?: gom.keptRow(id) }, { gom.http.get(it) })
+        { id -> list.state.chats?.find(id) ?: gom.keptRow(id) }, { gom.http.get(it) })
     val outbox: Outbox = Outbox(me.id, me.displayName, gom.chats, retries, ::post,
         sent = ::sent, changed = ::waiting, readable = readable::judge, begins = ::begins) { chat, clientId, content, replyTo, files ->
         // The announcements are never sealed, and a chat this phone does not know the kind of is not guessed at.
-        val row = list.state.chats?.firstOrNull { it.id == chat }
+        val row = list.state.chats?.find(chat)
         if (row == null || row.announcements) Sealing.Refused("chat_encrypted")
         else {
             val sealing = gom.e2e?.seal(owner, chat, clientId, content, replyTo, files, group = row.group)
@@ -206,7 +213,7 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
         }
     }
 
-    private fun begins(chat: String): Boolean = gom.begins(owner, list.state.chats?.firstOrNull { it.id == chat } ?: gom.keptRow(chat))
+    private fun begins(chat: String): Boolean = gom.begins(owner, list.state.chats?.find(chat) ?: gom.keptRow(chat))
 
     /** How what is sent to [chat] now would go: one whose first send makes its keys takes nothing readable already (E2E-107). */
     private fun way(chat: String): Readable = readable.judge(chat).orSealedBy { begins(chat) }
@@ -313,6 +320,8 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
         if (keysChanged(text)) gom.e2e?.lookAgain()
         list.frame(text)
         thread?.frame(text)
+        val frame = try { JSONObject(text) } catch (_: JSONException) { null }
+        if (frame?.opt("t") == "event" && list.state.chats?.none { it.id == frame.opt("c") } == true) threadNews++
         heard(text)
     }
 
@@ -446,10 +455,15 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
     LaunchedEffect(Unit) { atPicture() }
     // The open conversation's place, kept while its information covers it.
     val places = rememberSaveableStateHolder()
+    // The threads list over the conversation, and the name of a new one: empty, or from the message it starts from.
+    var listing by rememberSaveable { mutableStateOf(false) }
+    var naming by rememberSaveable { mutableStateOf<String?>(null) }
     /** Another conversation, or none: nothing of the one before stays over it. */
     fun show(id: String?) {
         if (id != open) open?.let(places::removeState)
         open = id
+        listing = false
+        naming = null
         info = false
         packs = null
         making = null
@@ -568,7 +582,18 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
     val offline = lasting(state.offline)
     // What was typed and not sent, and what it answers, for each chat: kept while the app is, also when Android ends it (MSG-67).
     val writings = rememberSaveable(saver = Writing.SAVER) { mutableMapOf<String, Writing>() }
-    val chat = open?.let { id -> state.chats?.firstOrNull { it.id == id } }
+    val threads = remember(me.id) { Threads(ThreadsApi { method, path, json -> gom.http.send(method, path, json) }) }
+    var namingBusy by remember { mutableStateOf(false) }
+    var namingFailure by remember { mutableStateOf<String?>(null) }
+    var threadNote by remember { mutableStateOf<Failure?>(null) }
+    val found = open?.let { id -> state.chats?.find(id, threads.held(id)) }
+    // The group on screen, or whose thread is; its threads are asked for as it opens, and as they change.
+    val groupId = found?.takeIf { it.group }?.home
+    LaunchedEffect(groupId, chats.threadNews, chats.changes) {
+        if (groupId != null) withContext(Dispatchers.IO) { threads.load(groupId) }
+    }
+    // A thread is drawn once its name and how far it was read are known, or known not to be had.
+    val chat = found?.takeIf { it.thread == null || threads.asked(it.home) }
     val look = LocalLook.current
     fun message(gomId: String) = contacts.message(gomId) { id ->
         withContext(Dispatchers.IO) { list.refresh() }
@@ -601,7 +626,7 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
     // Left, ended or removed from: the open conversation and whatever is over it give way to Chats (GRP-22).
     var there by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(chat?.id, state.chats) {
-        if (chat != null) there = chat.id else if (open != null && open == there) show(null)
+        if (chat != null) there = chat.id else if (open != null && open == there && found == null) show(null)
     }
     fun reload() = list.refresh()
     // A profile, cover or group picture being looked at, over everything (MED-19).
@@ -624,6 +649,8 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
                 show(id)
                 settings = false
             }
+        } else if (chat == null && found != null) {
+            // A thread whose name has not come yet: nothing for a moment.
         } else if (chat != null) {
             // A card can open another conversation from this one: nothing of the first screen is carried over.
             key(chat.id) {
@@ -643,8 +670,28 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
                             info = false
                         })
                 } else places.SaveableStateProvider(chat.id) {
+                    val here = ThreadsHere(if (chat.group) threads.of(chat.home) else emptyList(),
+                        state.chats?.firstOrNull { it.id == chat.home }?.title.orEmpty(), open = ::show, list = { listing = true },
+                        start = { naming = it },
+                        close = chat.thread?.takeIf { it.startedBy == me.id || chat.role == "leader" || chat.role == "deputy" }?.let {
+                            { closed: Boolean ->
+                                scope.launch(Dispatchers.IO) {
+                                    threadNote = threads.close(chat.id, closed)
+                                    threads.load(chat.home)
+                                }
+                            }
+                        })
                     ConversationScreen(gom, me, chat, shown, chats.readable, chats.reporting, offline, now,
-                        writings.getOrPut(chat.id) { Writing() }, back = { show(null) }, retry = chats::retry, discard = chats::discard,
+                        writings.getOrPut(chat.id) { Writing() },
+                        // Back from a thread is its group; what was read there is taken off the group's count.
+                        back = {
+                            val from = chat.thread?.group
+                            show(from)
+                            if (from != null) scope.launch(Dispatchers.IO) {
+                                list.refresh()
+                                threads.load(from)
+                            }
+                        }, threads = here, retry = chats::retry, discard = chats::discard,
                         reconnect = chats::reconnect, sticker = { code, reply -> chats.sendSticker(chat.id, code, reply) },
                         info = { info = true }, myStickers = { packs = it.orEmpty() }, person = contacts::openCard, report = { said ->
                             val friend = contacts.lists?.friends?.any { it.id == said.senderId } == true
@@ -654,6 +701,35 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
                             typing = { chats.typing(chat.id) }) { body, reply, mentions ->
                             chats.send(chat.id, body, reply, mentions)
                         }
+                }
+                if (listing && chat.group) ThreadsSheet(threads.of(chat.home), threads.asked(chat.home), here = chat.id, group = chat.home,
+                    open = ::show, new = { listing = false; naming = "" }, close = { listing = false })
+                naming?.takeIf { chat.group }?.let { root ->
+                    val limits = gom.client.kept()?.limits.orEmpty()
+                    NewThreadSheet(limits.number("nameChars"), namingBusy, namingFailure, start = { name ->
+                        namingBusy = true
+                        namingFailure = null
+                        scope.launch {
+                            val started = withContext(Dispatchers.IO) {
+                                threads.start(chat.home, name, root.takeIf { it.isNotEmpty() }).also {
+                                    // The list names the thread before it is shown.
+                                    if (it.id != null) {
+                                        list.refresh()
+                                        threads.load(chat.home)
+                                    }
+                                }
+                            }
+                            namingBusy = false
+                            if (started.id != null) show(started.id)
+                            else namingFailure = started.failure?.let { words.say(it, limits) }
+                        }
+                    }, close = { naming = null; namingFailure = null })
+                }
+                threadNote?.let { failure ->
+                    Sheet(words.threads.title, { threadNote = null }) {
+                        ErrorBox(words.say(failure, gom.client.kept()?.limits.orEmpty()))
+                        Choice(words.common.close) { threadNote = null }
+                    }
                 }
             }
         } else Column(Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -687,7 +763,7 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
                 notMe = false
             }
         }
-        if (!sharing && chat == null && !settings && !people && making == null) ListMenu(tab, gom, list, state, now) { making = it }
+        if (!sharing && found == null && !settings && !people && making == null) ListMenu(tab, gom, list, state, now) { making = it }
         ContactOverlays(gom, contacts, state.chats.orEmpty().map { it.id to it.memberCount }, open = { show(it) },
             message = { message(it) }, requests = { contactsAt(ContactsPages.REQUESTS) }, call = call)
         large?.let { LargeViewer(gom.pictures, it) { large = null } }

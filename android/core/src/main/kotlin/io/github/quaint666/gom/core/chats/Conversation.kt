@@ -1,6 +1,7 @@
 package io.github.quaint666.gom.core.chats
 
 import io.github.quaint666.gom.core.e2e.Envelope64
+import io.github.quaint666.gom.core.items
 import io.github.quaint666.gom.core.millis
 import io.github.quaint666.gom.core.number
 import io.github.quaint666.gom.core.text
@@ -42,7 +43,14 @@ data class Conversation(
     val sharedPalette: String? = null, val sharedPattern: String? = null, val ownPalette: String? = null, val ownPattern: String? = null,
     /** The first unread message that mentions this person (MSG-26). */
     val firstMentionId: String? = null,
+    /** A group's threads by id, and the unread of those this person follows (THR-12). */
+    val threads: List<String> = emptyList(), val threadUnread: Int = 0,
+    /** Set on a thread, which is otherwise drawn as its group. */
+    val thread: InThread? = null,
 ) {
+    /** A thread's group, else the chat itself: its people, its keys and its settings are there. */
+    val home: String get() = thread?.group ?: id
+
     val announcements: Boolean get() = kind == "announce"
     val group: Boolean get() = kind == "group"
 
@@ -66,6 +74,7 @@ data class Conversation(
                 row.number("deliveredSeq"), row.number("disappearSeconds"), row.opt("joinApproval") == true,
                 row.text("palette"), row.text("pattern"), row.text("myPalette"), row.text("myPattern"),
                 row.text("firstMentionId"),
+                row.optJSONArray("threads")?.items()?.filterIsInstance<String>().orEmpty(), (row.number("threadUnread") ?: 0).toInt(),
             )
         }
 

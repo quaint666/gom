@@ -6,6 +6,7 @@ import io.github.quaint666.gom.core.chats.Conversation
 import io.github.quaint666.gom.core.chats.chat
 import io.github.quaint666.gom.core.chats.last
 import io.github.quaint666.gom.core.chats.said
+import io.github.quaint666.gom.core.chats.threadOf
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -51,6 +52,20 @@ class ReadableWordsTest {
         keys = Answer(200, """{"number":2}""")
         assertEquals(Readable.NO, words().judge("g"))
         assertEquals("/api/keys/chats/g?after=2147483647", asked.last())
+    }
+
+    // Requirement: THR-15
+    @Test
+    fun a_thread_takes_nothing_readable_once_its_group_has_keys() {
+        val thread = rows.getValue("g")!!.threadOf("t")
+        val judged = ReadableWords(Kept(folder.root), { encryption }, { if (it == "t") thread else rows[it] }) { asked.add(it); keys }
+        assertEquals(Readable.YES, judged.judge("t"))
+
+        keys = Answer(200, """{"number":2}""")
+
+        assertEquals(Readable.NO, judged.judge("t"))
+        assertEquals("/api/keys/chats/g?after=2147483647", asked.last())
+        assertEquals(Readable.NO, judged.judge("g"))
     }
 
     // Requirement: E2E-38

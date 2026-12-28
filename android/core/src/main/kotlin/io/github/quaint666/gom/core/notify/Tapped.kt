@@ -42,7 +42,13 @@ fun tappedPath(origin: String, tapped: String?, address: String?): String? {
  */
 fun mayReply(level: String, chat: String, list: Answer): Boolean {
     if (level != "words" || !list.ok) return false
-    val rows = try { JSONArray(list.body).items().filterIsInstance<JSONObject>() } catch (_: JSONException) { return false }
-    val row = rows.firstOrNull { it.text("id") == chat } ?: return false
+    val row = rowOf(chat, list) ?: return false
     return row.opt("wordsHidden") != true
+}
+
+/** The row of the list that [chat] is, or whose thread it is. */
+internal fun rowOf(chat: String, list: Answer): JSONObject? {
+    val rows = try { JSONArray(list.body).items().filterIsInstance<JSONObject>() } catch (_: JSONException) { return null }
+    return rows.firstOrNull { it.text("id") == chat }
+        ?: rows.firstOrNull { it.optJSONArray("threads")?.items()?.contains(chat) == true }
 }

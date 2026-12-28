@@ -198,8 +198,9 @@ private fun Unread(chat: Conversation, muted: Boolean) {
     val look = LocalLook.current
     val words = LocalWords.current.chat
     val fill = look.colour(if (muted) look.pair.muted else look.pair.badge)
-    if (chat.unread > 0) {
-        Badge(if (chat.unread > 99) "99+" else chat.unread.toString(), words.unreadCount(chat.unread), fill, Colours.onBtn)
+    val count = chat.unread + chat.threadUnread
+    if (count > 0) {
+        Badge(if (count > 99) "99+" else count.toString(), words.unreadCount(count), fill, Colours.onBtn)
     } else if (chat.markedUnread) {
         Box(Modifier.size(12.dp).clip(CircleShape).background(fill).semantics { contentDescription = words.markUnread })
     }

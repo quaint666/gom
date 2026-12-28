@@ -542,7 +542,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 
 These are decided but not built; no test is expected until they are, and the check ignores a `[planned]` line.
 
-- THR-1  [on: server, web] Threads MUST run beside a group's main chat: the chat itself stays as it is, and a thread is opened from it. (D 2026-12-16)
+- THR-1  [on: server, web, android] Threads MUST run beside a group's main chat: the chat itself stays as it is, and a thread is opened from it. (D 2026-12-16)
 - THR-2  [planned] A group MUST be able to have any number of audio rooms. (D 2026-12-16)
 - THR-3  [planned] An audio room MUST be peer to peer and hold at most 6 people. (D 2026-12-17, H 2026-12-23)
 - E2E-1  [planned] Every one-to-one chat and group MUST be encrypted, with no way to turn it off; the announcement channel MUST NOT be. Earlier messages MUST stay as they were, with a line marking the start. (H 2026-12-18, encryption.md §7)
@@ -668,9 +668,9 @@ These are decided but not built; no test is expected until they are, and the che
 - THR-13 [on: server] A person who joins a group later MUST see its older threads, and in them only what is said after they joined; one who leaves or is taken out MUST see none. (H 2026-12-28)
 - THR-14 [on: server] A group MUST hold at most 50 open threads (a server setting). (H 2026-12-28)
 - THR-15 [on: server] In an encrypted group a thread's messages MUST be sealed under the group's keys, and the server MUST refuse readable ones. (H 2026-12-23, 2026-12-28)
-- THR-16 [on: web] A group's header MUST have a button that lists its threads, open and closed apart, and shows how many messages there are unread. A message a thread was started from MUST show a line under it with the thread's name, replies and unread; either opens the thread. (H 2026-12-28)
-- THR-17 [on: web] A message of a group's main chat MUST offer "reply in a thread", and the list of threads a new thread; both ask for its name, and the new thread opens. (H 2026-12-28)
-- THR-18 [on: web] A thread MUST show its name and its group's, and going back MUST return to the group. Its starter, the leader and a deputy MUST be offered closing and reopening it; a closed one MUST say so in place of the message field. (H 2026-12-28)
+- THR-16 [on: web, android] A group's header MUST have a button that lists its threads, open and closed apart, and shows how many messages there are unread. A message a thread was started from MUST show a line under it with the thread's name, replies and unread; either opens the thread. (H 2026-12-28)
+- THR-17 [on: web, android] A message of a group's main chat MUST offer "reply in a thread", and the list of threads a new thread; both ask for its name, and the new thread opens. (H 2026-12-28)
+- THR-18 [on: web, android] A thread MUST show its name and its group's, and going back MUST return to the group. Its starter, the leader and a deputy MUST be offered closing and reopening it; a closed one MUST say so in place of the message field. (H 2026-12-28)
 
 ## Still to cross-check
 
