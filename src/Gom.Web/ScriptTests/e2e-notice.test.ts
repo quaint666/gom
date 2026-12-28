@@ -10,28 +10,35 @@ import { worker } from './sw-harness.js';
 
 const C = '3f2b8c1e-0000-4000-8000-000000000001';
 const M = '3f2b8c1e-0000-4000-8000-000000000002';
+/** A thread of the group C: it has no keys of its own. */
+const T = '3f2b8c1e-0000-4000-8000-000000000003';
 
 interface Given {
   content?: { text: string } | { sticker: string };
   revision?: number;
   /** Bob's page has read an earlier message, so this browser holds the key and Alice's pin. */
   read?: boolean;
+  /** The new message is in a thread of the chat, which the chat list names. */
+  thread?: boolean;
 }
 
 /** Alice writes to Bob; Bob's browser gets the push for it, with Gom closed. */
-async function pushed({ content = { text: 'chiều về ăn cơm' }, read = true, revision }: Given = {}) {
+async function pushed({ content = { text: 'chiều về ăn cơm' }, read = true, revision, thread = false }: Given = {}) {
+  const at = thread ? T : C;
   const server = new Server();
   const [alice, bob] = [owner(server, 'alice'), owner(server, 'bob')];
   const [a, b] = [session(server, alice), session(server, bob)];
   await b.start();
-  const seal = async (clientId: string, said: Given['content'] & object, edit = 0) => {
-    const out = await a.seal(C, clientId, said, undefined, undefined, edit);
+  a.adopt(T, C);
+  b.adopt(T, C);
+  const seal = async (clientId: string, said: Given['content'] & object, edit = 0, chat = C) => {
+    const out = await a.seal(chat, clientId, said, undefined, undefined, edit);
     if (!('sealed' in out) ) throw new Error('not sealed');
     return { ...out.sealed, device: a.id, replyTo: null, ...(edit === 0 ? {} : { revision: edit }) };
   };
   const first = await seal('k1', { text: 'trước' });
   if (read) await b.open(C, { sender: 'alice', clientId: 'k1' }, first);
-  const message: ChatMessage = { ...msg(2, 'mom', ''), id: M, conversationId: C, clientId: 'k2', sender: { id: 'alice', displayName: 'Alice' }, sealed: await seal('k2', content, revision ?? 0) };
+  const message: ChatMessage = { ...msg(2, 'mom', ''), id: M, conversationId: at, clientId: 'k2', sender: { id: 'alice', displayName: 'Alice' }, sealed: await seal('k2', content, revision ?? 0, at) };
   const state = { signedIn: true, kept: { userId: 'bob', identity: b.identity } as Kept | null };
   const asked: string[] = [];
   const fetch = vi.fn(async (input: RequestInfo | URL) => {
@@ -39,12 +46,14 @@ async function pushed({ content = { text: 'chiều về ăn cơm' }, read = true
     asked.push(url);
     if (!state.signedIn) return new Response('{"error":"unauthorized"}', { status: 401 });
     if (url === '/api/me') return Response.json({ id: 'bob', displayName: 'Bình' });
-    if (url === `/api/conversations/${C}/messages?before=3&limit=1`) return Response.json({ messages: [message] });
+    if (url === `/api/conversations/${at}/messages?before=3&limit=1`) return Response.json({ messages: [message] });
     if (url === `/api/keys/chats/${C}?after=2147483647`) return Response.json(await server.read(C, 2147483647));
+    if (url === '/api/conversations') return Response.json([{ id: C, kind: 'group', threads: [T] }]);
+    if (url === `/api/keys/chats/${T}?after=2147483647`) return Response.json({ error: 'not_on_a_thread' }, { status: 400 });
     return new Response(null, { status: 404 });
   });
   const store = { load: async () => state.kept, chats: () => b.kept } as unknown as KeyStore & { chats(id: string): typeof b.kept };
-  const note = { c: C, m: M, s: 2, title: 'Alice', body: 'Tin nhắn mới', sealed: { chars: 100, sticker: 'Đã gửi 1 nhãn dán' } };
+  const note = { c: at, m: M, s: 2, title: 'Alice', body: 'Tin nhắn mới', sealed: { chars: 100, sticker: 'Đã gửi 1 nhãn dán' } };
   const show = async (over: Record<string, unknown> = {}, w = worker([], async () => new Response(null), [], createNotice(fetch, store))) => {
     await w.fire('push', { data: { json: () => ({ ...note, ...over }) } });
     return w.shown.map((s) => s.options['body']);
@@ -59,6 +68,10 @@ describe('an encrypted message in a browser notification', () => {
     expect(await (await pushed()).show()).toEqual(['chiều về ăn cơm']);
     const long = `${'a'.repeat(99)}👨‍👩‍👧 và nhiều nữa`;
     expect(await (await pushed({ content: { text: long } })).show()).toEqual([`${'a'.repeat(99)}👨‍👩‍👧`]);
+  });
+
+  it('THR-15: shows the words of a message in a thread, opened with its group’s keys', async () => {
+    expect(await (await pushed({ thread: true })).show()).toEqual(['chiều về ăn cơm']);
   });
 
   /** What the push of a group's message says stands before the words. */

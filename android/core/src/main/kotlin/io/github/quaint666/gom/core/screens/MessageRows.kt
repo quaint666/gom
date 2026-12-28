@@ -74,6 +74,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import io.github.quaint666.gom.core.AttachmentPictures
 import io.github.quaint666.gom.core.Pictures
+import io.github.quaint666.gom.core.chats.GroupThread
 import io.github.quaint666.gom.core.stickers.StickerArt
 import io.github.quaint666.gom.core.stickers.stickerName
 import io.github.quaint666.gom.core.thread.MENTION_ALL
@@ -109,7 +110,9 @@ class RowsContext(val me: String, val group: Boolean, val zone: ZoneId, val pict
     /** A member's name now, for where a message mentions them; null for one who is not one. */
     val nameOf: (String) -> String? = { null },
     /** The line under your newest message once it is read (MSG-37). */
-    val seen: SeenMark? = null)
+    val seen: SeenMark? = null,
+    /** The threads started from a message of this group, and the way into one (THR-2). */
+    val threads: (String) -> List<GroupThread> = { emptyList() }, val openThread: (String) -> Unit = {})
 
 /** What a message on screen can ask of the conversation; [answerable] where messages can be answered here. */
 class MessageAsks(val answerable: Boolean, val menu: (ThreadMessage) -> Unit, val reply: (ThreadMessage) -> Unit,
@@ -351,6 +354,7 @@ private fun Said(row: ThreadRow.Said, context: RowsContext) {
                     Box(Modifier.align(if (row.mine) Alignment.Start else Alignment.End).padding(horizontal = 10.dp)
                         .then(if (bare(message)) Modifier else Modifier.raised(OVERLAP))) { Reactions(message, context) }
                 }
+                for (thread in context.threads(message.id)) ThreadLine(thread) { context.openThread(thread.id) }
                 Waiting(message, context)
                 context.seen?.takeIf { it.message == message.id }?.let { SeenLine(it, context.pictures) }
             }

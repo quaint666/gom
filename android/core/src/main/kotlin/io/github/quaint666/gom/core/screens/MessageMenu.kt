@@ -34,6 +34,8 @@ sealed interface Choose {
     /** [emoji] in place of yours, or with null yours taken back. */
     data class React(val emoji: String?) : Choose
     data object Reply : Choose
+    /** A new thread from this message (THR-2). */
+    data object Thread : Choose
     data object Copy : Choose
     data object Save : Choose
     data object Forward : Choose
@@ -49,7 +51,7 @@ sealed interface Choose {
 class May(val answer: Boolean, val edit: Boolean, val remove: Boolean, val save: Boolean = false, val report: Boolean = false,
     /** Whether it is pinned now; null where pinning is not offered. */
     val pinned: Boolean? = null,
-    val forward: Boolean = false)
+    val forward: Boolean = false, val thread: Boolean = false)
 
 private enum class Asks { CHOICES, OWN, HIDE, REMOVE }
 
@@ -66,6 +68,7 @@ fun MessageMenu(message: ThreadMessage, me: String, reactions: List<String>, may
                 val yours = message.reactions.firstOrNull { reaction -> reaction.users.any { it.first == me } }?.emoji
                 Emojis(reactions, yours) { chosen(Choose.React(if (it == yours) null else it)) }
                 if (may.answer) Choice(said.reply, ICON_REPLY) { chosen(Choose.Reply) }
+                if (may.thread) Choice(words.threads.replyInThread, ICON_THREADS) { chosen(Choose.Thread) }
                 if (message.body.isNotEmpty()) Choice(said.copy, ICON_COPY) { chosen(Choose.Copy) }
                 may.pinned?.let { pinned -> Choice(if (pinned) said.unpin else said.pin, ICON_PIN) { chosen(Choose.Pin(!pinned)) } }
                 if (may.forward) Choice(said.forward, ICON_FORWARD) { chosen(Choose.Forward) }

@@ -27,6 +27,18 @@ class SealedNoticeTest {
         assertEquals("dinner", notice(chars = 6)?.words)
     }
 
+    // Requirement: THR-15
+    @Test
+    fun a_thread_is_opened_as_a_chat_of_its_group_and_takes_no_reply_as_a_one_to_one_chat_would() {
+        val adopted = mutableListOf<Pair<String, String>>()
+        val list = Answer(200, """[{"id":"g","kind":"group","threads":["c"]}]""")
+
+        val found = sealedNotice("words", "c", "m", 7, 0, list, { Answer(200, page) }, { t, g -> adopted.add(t to g) }) { _, _ -> opened }
+
+        assertEquals(SealedNotice("dinner at seven", sticker = false, direct = false), found)
+        assertEquals(listOf("c" to "g"), adopted)
+    }
+
     // Requirement: E2E-62, MSG-51
     @Test
     fun no_words_at_a_lower_level_or_for_a_chat_whose_words_are_hidden() {

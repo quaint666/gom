@@ -213,6 +213,9 @@ What each part is for, and the file that shows it:
   a `parent_id`, so sending, history, unread and delivery are the ones above. Its member rows are the group's, put in and taken out
   in the same transaction as the group's. It has no keys or settings of its own: whatever asks for them asks the parent, and
   `Conversations.Lock` takes the parent first. The chat list leaves threads out and counts the followed ones on the group's row.
+  A group's row names its threads by id, which is how the pages (`chat/threads.tsx`) and the app (`core/chats/Threads.kt`) find a
+  thread's group: they draw the thread as that group under its own name, seal and open with the group's keys, and sign the
+  thread's id.
 - **Messages** (`Chat/MessageEndpoints.cs` sends, `MessageReading.cs` reads, `MessageActions.cs` changes). The send path is in section 5.1. History is paged by sequence number, not time.
   Search ignores capitals and accents through a trigram index on the messages (made by the `Initial` migration).
 - **Live delivery** (`Chat/Live/`). `SocketEndpoint` accepts the upgrade; `ConnectionRegistry` holds at most five sockets per
