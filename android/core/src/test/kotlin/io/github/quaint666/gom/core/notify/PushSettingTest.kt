@@ -119,6 +119,16 @@ class PushSettingTest {
         assertEquals(listOf("name"), phone.levels)
     }
 
+    // Requirement: CAL-11, CAL-12
+    @Test
+    fun registering_says_this_phone_takes_video_and_shows_a_shared_screen() {
+        setting.save("fid-1", "name")
+
+        val body = JSONObject(sent.single().removePrefix("PUT /api/push/fcm "))
+        assertEquals(true, body.optBoolean("video"))
+        assertEquals(true, body.optBoolean("screen"))
+    }
+
     // Requirement: NOT-1
     @Test
     fun turning_off_that_the_server_did_not_take_keeps_the_address() {
