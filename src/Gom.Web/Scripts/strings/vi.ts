@@ -156,6 +156,8 @@ export const vi = {
     back: 'Quay lại',
     keepOpen: 'Giữ Gom trên màn hình khi đang ở trong phòng.',
     needMic: 'Gom cần micro để vào phòng. Hãy cho phép micro cho trang này trong cài đặt của trình duyệt, rồi thử lại.',
+    isSharing: (name: string) => `${name} đang chia sẻ màn hình`,
+    youShare: 'Bạn đang chia sẻ màn hình',
     talking: 'đang nói',
     muted: 'đã tắt mic',
   },

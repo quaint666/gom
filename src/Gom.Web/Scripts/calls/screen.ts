@@ -66,6 +66,16 @@ export const SOUND_SHARING_BITRATE = 96_000;
 /** A computer's sound is taken as it plays: these are for a voice at a microphone, and work on a film or music too unless told not to. */
 const UNPROCESSED = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
 
+/** What the browser's picker is asked for; `restricts`: it can leave this page's own sound out of what it captures. */
+export function pickerOptions(restricts: boolean): DisplayMediaStreamOptions {
+  // Their own voice must not come back to them: Gom's sound is left out of the capture, or else only a tab's sound is offered.
+  const sound: PickerOptions = restricts
+    ? { audio: { ...UNPROCESSED, restrictOwnAudio: true } as MediaTrackConstraints, systemAudio: 'include' }
+    : { audio: { ...UNPROCESSED }, systemAudio: 'exclude', windowAudio: 'exclude' };
+  const all: PickerOptions = { video: true, ...sound, selfBrowserSurface: 'exclude' };
+  return all;
+}
+
 export function createCallScreenShare(deps: ScreenDeps): CallScreenShare {
   let slot: VideoSlot | null = null;
   let voice: { sender: AudioSender; mic: MediaStreamTrack } | null = null;
@@ -169,14 +179,6 @@ export function createCallScreenShare(deps: ScreenDeps): CallScreenShare {
     run(unsend);
   }
 
-  function options(): PickerOptions {
-    // Their own voice must not come back to them: Gom's sound is left out of the capture, or else only a tab's sound is offered.
-    const sound: PickerOptions = deps.restrictsOwnAudio()
-      ? { audio: { ...UNPROCESSED, restrictOwnAudio: true } as MediaTrackConstraints, systemAudio: 'include' }
-      : { audio: { ...UNPROCESSED }, systemAudio: 'exclude', windowAudio: 'exclude' };
-    return { video: true, ...sound, selfBrowserSurface: 'exclude' };
-  }
-
   function use(to: VideoSlot, sender: AudioSender, mic: MediaStreamTrack): void {
     slot = to;
     voice = { sender, mic };
@@ -208,7 +210,7 @@ export function createCallScreenShare(deps: ScreenDeps): CallScreenShare {
       soundLost = false;
       picking = true;
       deps.changed();
-      void deps.display(options()).then((stream) => {
+      void deps.display(pickerOptions(deps.restrictsOwnAudio())).then((stream) => {
         picking = false;
         const [track] = stream.getVideoTracks();
         if (released || track === undefined) { stopTracks(stream); return; }

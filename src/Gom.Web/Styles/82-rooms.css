@@ -31,3 +31,20 @@
   .call-box.room-box { inline-size: 460px; }
   .room-faces[data-n="5"], .room-faces[data-n="6"] { grid-template-columns: repeat(3, 1fr); }
 }
+/* Someone's screen is shown: it takes what room there is, and the faces become a small row under it with their names (THR-24). */
+.room-box.with-screen .call-stage { flex: 1; align-self: stretch; position: relative; min-block-size: 0; margin-block-start: 12px; overflow: hidden; background: var(--black); border-radius: 8px; }
+.room-box.with-screen .call-picture { object-fit: contain; touch-action: none; }
+.room-box.with-screen .room-faces { grid-template-columns: repeat(3, 1fr); gap: 8px 24px; margin-block-start: 12px; }
+.room-box.with-screen .room-face .av.xl { inline-size: 60px; block-size: 60px; font-size: 22px; }
+.room-box.with-screen .call-grow { display: none; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .room-box.with-screen { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-rows: auto 1fr auto; }
+  .room-box.with-screen .call-stage { grid-row: 2; margin-block-start: 0; block-size: 100%; }
+  .room-box.with-screen .room-faces { grid-column: 2; grid-row: 1 / -1; grid-template-columns: 1fr; gap: 4px; align-content: center; margin: 0 8px; font-size: 13px; }
+  .room-box.with-screen .room-face .av.xl { inline-size: 40px; block-size: 40px; font-size: 15px; }
+  .room-box.with-screen .call-ctl { grid-column: 3; }
+}
+@media (min-width: 900px) and (min-height: 501px) {
+  .call-box.room-box.with-screen { inline-size: min(1500px, 96vw); block-size: 96vh; }
+  .room-box.with-screen .room-faces { grid-auto-flow: column; grid-template-columns: none; justify-content: center; }
+}

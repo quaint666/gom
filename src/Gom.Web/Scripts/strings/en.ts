@@ -153,6 +153,8 @@ export const en: Strings = {
     back: 'Return',
     keepOpen: 'Keep Gom on screen while you are in the room.',
     needMic: 'Gom needs the microphone to let you into a room. Allow it for this page in your browser settings, then try again.',
+    isSharing: (name: string) => `${name} is sharing their screen`,
+    youShare: 'You are sharing your screen',
     talking: 'talking',
     muted: 'muted',
   },
