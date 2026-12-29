@@ -28,6 +28,8 @@ import { createCalls, type Calls, type PeerLike } from './calls/call.js';
 import type { FloatingWindows } from './calls/float.js';
 import { mixSound } from './calls/mix.js';
 import { createRing } from './calls/ring.js';
+import { createRooms, type Rooms } from './rooms/room.js';
+import { meter } from './rooms/talking.js';
 import { screenTurner } from './calls/turn.js';
 import { screenAwake } from './calls/awake.js';
 import { createPusher, type Pusher } from './push.js';
@@ -241,6 +243,34 @@ const webCalls: Calls | undefined = browserCanCall && SHELL_PAGES.includes(docum
     return made;
   })() : undefined;
 const calls: Calls | undefined = webCalls ?? appPusher?.calls;
+/** Audio rooms, where calls are the page's own. Drawn under the call's screen: a call takes you out of the room (THR-19). */
+const rooms: Rooms | undefined = webCalls === undefined ? undefined : (() => {
+  const host = document.createElement('div');
+  host.className = 'room-host';
+  document.querySelector('.call-host')!.before(host);
+  const askBeforeLeaving = (e: BeforeUnloadEvent) => { e.preventDefault(); };
+  const made = createRooms({
+    api, host,
+    peer: (config) => new RTCPeerConnection(config) as unknown as PeerLike,
+    mic: () => navigator.mediaDevices.getUserMedia({ audio: true }),
+    player: () => {
+      const sound = document.createElement('audio');
+      sound.autoplay = true;
+      return { play: (stream) => {
+        sound.srcObject = stream;
+        if (stream === null) sound.remove();
+        else { host.after(sound); void sound.play().catch(() => undefined); }
+      } };
+    },
+    meter,
+    inCall: () => webCalls.busy(),
+    guardLeaving: (on) => { if (on) addEventListener('beforeunload', askBeforeLeaving); else removeEventListener('beforeunload', askBeforeLeaving); },
+    phone: () => matchMedia('(pointer: coarse)').matches,
+    timer: { set: (fn, ms) => window.setTimeout(fn, ms), clear: (id) => window.clearTimeout(id) },
+  });
+  addEventListener('pagehide', () => made.leaving());
+  return made;
+})();
 // Inside the desktop app: it alerts for a call that rings and has Mute and Hang up in its tray, so it is told how the call stands and
 // can ask for the page's own actions (`desktop.ts`).
 if (desktop !== undefined && webCalls !== undefined) {
@@ -266,6 +296,7 @@ const chatDeps = (): ChatDeps => ({
   // Voice messages, where this browser (or the app's web view) can record.
   ...(typeof MediaRecorder === 'function' && navigator.mediaDevices?.getUserMedia !== undefined ? { recordVoice } : {}),
   ...(calls === undefined ? {} : { calls }),
+  ...(rooms === undefined ? {} : { rooms }),
   live: (handlers) => createLive(socketAddress(),
     { ...handlers, version: (v) => updates.heard(v), tooOld: () => { handlers.tooOld?.(); updates.tooOld(); } }),
   nav: { path: () => location.pathname, push: (path) => history.pushState(null, '', path), replace: (path) => history.replaceState(null, '', path), back: () => history.back(), onPop: (callback) => addEventListener('popstate', callback) },

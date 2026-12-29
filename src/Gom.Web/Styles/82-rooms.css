@@ -1,0 +1,33 @@
+/* Audio rooms: their rows in a group's list, and the room's screen, which is the call screen with a picture for everyone inside.
+   The faces shrink as the room fills and never scroll (docs/threads-and-rooms.md, Rooms 9). */
+.room-row { display: flex; align-items: center; gap: 4px; }
+.room-row .mi { flex: 1; min-inline-size: 0; }
+.room-end { display: flex; gap: 2px; margin-inline-start: auto; }
+.room-end .av { inline-size: 28px; block-size: 28px; font-size: 13px; }
+.room-form { display: flex; flex-direction: column; gap: 8px; }
+.talk-join { margin-inline-start: 8px; min-block-size: 28px; padding: 0 14px; border: 1px solid currentColor; border-radius: 999px; background: none; color: var(--link); font: inherit; font-weight: 700; cursor: pointer; }
+.room-faces { display: grid; grid-template-columns: repeat(2, 1fr); justify-items: center; gap: 16px 36px; margin-block-start: 28px; }
+.room-face { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 14px; }
+.room-face .av.xl { inline-size: 128px; block-size: 128px; font-size: 44px; }
+.room-faces[data-n="5"] .av.xl, .room-faces[data-n="6"] .av.xl { inline-size: 100px; block-size: 100px; font-size: 34px; }
+.room-face[data-talking] .av { outline: 4px solid var(--btn); outline-offset: 3px; }
+.room-face[data-waiting] .av { opacity: .5; }
+.room-who { max-inline-size: 128px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.room-muted { position: absolute; inset-block-start: 0; inset-inline-end: 0; display: grid; padding: 5px; border: 1px solid var(--border); border-radius: 50%; background: var(--surface); }
+.room-muted .i { inline-size: 18px; block-size: 18px; }
+.call-bar .cb-open + .ib { margin-inline-end: 8px; }
+.call-bar .ib[aria-pressed="true"] { background: var(--on-btn); color: var(--btn); }
+/* A phone held sideways: the buttons stand in a column on the right; one row of faces up to four, two rows of three above. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .room-box { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto 1fr auto; }
+  .room-box > * { grid-column: 1; }
+  .room-box .call-ctl { grid-column: 2; grid-row: 1 / -1; flex-direction: column; align-items: center; justify-content: center; inline-size: auto; gap: 12px; }
+  .room-faces { grid-template-columns: repeat(4, 1fr); margin-block-start: 8px; gap: 8px 24px; align-self: center; }
+  .room-faces[data-n="5"], .room-faces[data-n="6"] { grid-template-columns: repeat(3, 1fr); }
+  .room-face .av.xl { inline-size: 112px; block-size: 112px; font-size: 38px; }
+  .room-faces[data-n="5"] .av.xl, .room-faces[data-n="6"] .av.xl { inline-size: 80px; block-size: 80px; font-size: 28px; }
+}
+@media (min-width: 900px) and (min-height: 501px) {
+  .call-box.room-box { inline-size: 460px; }
+  .room-faces[data-n="5"], .room-faces[data-n="6"] { grid-template-columns: repeat(3, 1fr); }
+}

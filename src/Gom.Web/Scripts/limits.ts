@@ -25,6 +25,8 @@ export interface Limits {
   uploadDailyBytes: number;
   /** Pinned messages in one conversation. */
   pins: number;
+  /** The most people in one audio room (THR-3). */
+  roomPeople: number;
   /** A display name or a group's name. */
   nameChars: number;
   passwordMin: number;

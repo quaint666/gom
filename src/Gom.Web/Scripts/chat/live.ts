@@ -25,6 +25,21 @@ export function callFrame(frame: Record<string, unknown>): CallFrame | null {
   return null;
 }
 
+/** An audio room's news to this device: someone inside passes an offer or answer, or this device is no longer in. */
+export type RoomFrame =
+  | { kind: 'signal'; room: string; from: string; type: 'offer' | 'answer'; sdp: string; relayOnly: boolean }
+  | { kind: 'over'; room: string; why: 'elsewhere' | 'out' };
+
+/** The frame, if it is a room frame with every part it needs; anything else is null. */
+export function roomFrame(frame: Record<string, unknown>): RoomFrame | null {
+  const { t, r, from, type, sdp } = frame;
+  if (typeof r !== 'string') return null;
+  if (t === 'roomOver') return { kind: 'over', room: r, why: frame['why'] === 'elsewhere' ? 'elsewhere' : 'out' };
+  if (t === 'room' && typeof from === 'string' && (type === 'offer' || type === 'answer') && typeof sdp === 'string')
+    return { kind: 'signal', room: r, from, type, sdp, relayOnly: frame['relayOnly'] === true };
+  return null;
+}
+
 /** The part of a WebSocket we use, so tests can stand in for it. */
 export interface SocketLike {
   onopen: (() => void) | null;
@@ -78,6 +93,9 @@ export interface LiveHandlers {
   tooOld?(): void;
   /** A voice call's news, on a page that takes calls. */
   call?(frame: CallFrame): void;
+  /** Who is in this group's audio rooms, or which rooms it has, changed: ask again. */
+  rooms?(group: string): void;
+  room?(frame: RoomFrame): void;
 }
 
 export interface LiveControl {
@@ -169,6 +187,8 @@ export function createLive(url: string, handlers: LiveHandlers, deps: LiveDeps =
       else if (frame.t === 'cleared' && typeof frame.c === 'string' && typeof frame.seq === 'number') handlers.cleared(frame.c, frame.seq);
       else if (frame.t === 'error' && frame.error === 'slow_down' && typeof frame.c === 'string') handlers.slow(frame.c);
       else if (frame.t === 'events' && typeof frame.c === 'string' && Array.isArray(frame.events)) handlers.events(frame.c, frame.events as ChatEvent[], frame.hasMore === true);
+      else if (frame.t === 'rooms' && typeof frame.c === 'string') handlers.rooms?.(frame.c);
+      else if (frame.t === 'room' || frame.t === 'roomOver') { const room = roomFrame(frame as Record<string, unknown>); if (room !== null) handlers.room?.(room); }
       else if (frame.t === 'call') { const call = callFrame(frame as Record<string, unknown>); if (call !== null) handlers.call?.(call); }
     };
     s.onclose = (e) => {

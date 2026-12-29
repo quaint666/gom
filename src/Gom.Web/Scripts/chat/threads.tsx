@@ -1,4 +1,5 @@
 /** A group's threads: what is held of them, the list, the line under a message one was started from, and starting and closing one. */
+import type { VNode } from 'preact';
 import type { ChatMessage, Conversation, GroupThread } from '../api.js';
 import * as icons from '../view/icons.js';
 import { pressOnShade } from '../menu.js';
@@ -12,10 +13,12 @@ export interface ThreadsContext {
   open(id: string): void;
   /** A last message as the chat list words it. */
   preview(c: Conversation, last: NonNullable<GroupThread['lastMessage']>): string;
+  /** The group's audio rooms, above its threads in the list. */
+  above?(group: string): VNode | null;
 }
 
 /** What is open over or beside the conversation: the list, or the name of a new thread (`root`: the message it starts from). */
-type Panel = { kind: 'list'; closed: boolean } | { kind: 'name'; group: string; root?: string; name: string; busy: boolean };
+type Panel = { kind: 'list'; closed: boolean } | { kind: 'name'; group: string; root?: string; name: string; busy: boolean } | { kind: 'other'; view: () => VNode };
 
 export function createThreads(page: Page, ctx: ThreadsContext) {
   const { api } = page;
@@ -113,6 +116,7 @@ export function createThreads(page: Page, ctx: ThreadsContext) {
     return (
       <>
         <button class="mi" type="button" data-main-chat="" onClick={() => openThread(group)}>{icons.users()}<span>{say.threads.mainChat}</span></button>
+        {ctx.above?.(group) ?? null}
         <h3 class="threads-head">{say.threads.title}</h3>
         {open.map(row)}
         {all.length === 0 ? <p class="hint">{say.threads.none}</p> : null}
@@ -133,6 +137,8 @@ export function createThreads(page: Page, ctx: ThreadsContext) {
         <div key="shade" class="scrim threads-shade" onPointerDown={pressOnShade} onClick={close} />
         {panel.kind === 'list'
           ? <aside key="list" class="threads-panel" data-thread-list="" aria-label={say.threads.title} onKeyDown={(e) => { if (e.key === 'Escape') close(); }}>{list(group, panel.closed)}</aside>
+          : panel.kind === 'other'
+          ? <div key="other" class="threads-panel" onKeyDown={(e) => { if (e.key === 'Escape') close(); }}>{panel.view()}</div>
           : <form key="name" class="threads-panel" onSubmit={(e) => { e.preventDefault(); void start(); }} onKeyDown={(e) => { if (e.key === 'Escape') close(); }}>
               <h2>{say.threads.new}</h2>
               <label>{say.threads.name}
@@ -149,5 +155,8 @@ export function createThreads(page: Page, ctx: ThreadsContext) {
     groupOf, conversation, load, unread, read, line, lines, view, close, ask, setClosed,
     toggle: () => { if (state.value.panel === null) show({ kind: 'list', closed: false }); else close(); },
     open: (): boolean => state.value.panel !== null,
+    /** Something else to fill in, in the list's place (a room's name); `list` brings the list back. */
+    show: (view: () => VNode) => show({ kind: 'other', view }),
+    list: () => show({ kind: 'list', closed: false }),
   };
 }

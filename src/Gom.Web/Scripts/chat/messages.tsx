@@ -68,6 +68,8 @@ export interface MessagesContext {
   openOn(message: string): string | null;
   /** What the lines of the threads started from a message say, as one value: the row is drawn again when it changes. */
   threadLines(m: ChatMessage): string;
+  /** The way into the room a "started talking" line is about, while there is one. */
+  join(m: ChatMessage): VNode | null;
   gestures: ReturnType<typeof createGestures>;
 }
 
@@ -344,7 +346,7 @@ export function createMessages(page: Page, chat: MessagesContext) {
     if (item.kind === 'day') return <div key={item.key} class="day">{item.label}</div>;
     if (item.kind === 'new') return <div key={item.key} class="newdiv"><span>{say.chat.newMessages(item.count)}</span></div>;
     if (item.kind === 'notice' && item.msg.notice?.call) return callCard(item.msg, item.msg.notice.call, item.key);
-    if (item.kind === 'notice') return <div key={item.key} class="notice-row" data-notice={item.msg.id} role="status"><span>{noticeText(item.msg, chat.me()?.id ?? '')}</span></div>;
+    if (item.kind === 'notice') return <div key={item.key} class="notice-row" data-notice={item.msg.id} role="status"><span>{noticeText(item.msg, chat.me()?.id ?? '')}</span>{chat.join(item.msg)}</div>;
     const seen = seenText(item.msg), mark = tick(item.msg);
     return <Kept key={item.key} inputs={shownBy(item, group, seen, mark)} draw={() => bubble(item, group, seen, mark)} />;
   };
