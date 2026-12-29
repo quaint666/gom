@@ -61,8 +61,8 @@ internal val LocalDayPicker = staticCompositionLocalOf<((picked: (LocalDate) -> 
 /** The end of [day] where the owner is, as the server takes it: the day itself is cleaned up too. */
 internal fun dayEnd(day: LocalDate, zone: ZoneId): String = day.plusDays(1).atStartOfDay(zone).toInstant().toString()
 
-private fun counted(words: Words, found: Trimmed) = words.storage.counted(found.pictures.count, size(found.pictures.bytes),
-    found.videos.count, size(found.videos.bytes), found.files.count, size(found.files.bytes))
+private fun counted(words: Words, found: Trimmed) = words.storage.counted(found.pictures.count, size(found.pictures.bytes, words.locale),
+    found.videos.count, size(found.videos.bytes, words.locale), found.files.count, size(found.files.bytes, words.locale))
 
 private fun nothing(found: Trimmed) = found.pictures.count + found.videos.count + found.files.count == 0
 
@@ -100,7 +100,7 @@ internal fun StoragePart(api: ManageApi, back: () -> Unit) {
                 val empty = group.members == 0
                 ListRow {
                     RowName(group.title ?: words.storage.group, words.storage.nobodyLeft.takeIf { empty })
-                    Small(words.storage.groupLine(group.members, group.messages, words.storage.sent(group.files, size(group.bytes))))
+                    Small(words.storage.groupLine(group.members, group.messages, words.storage.sent(group.files, size(group.bytes, words.locale))))
                     if (empty) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (deleting == group.id) {
                             SmallAct(words.storage.deleteForGood, danger = true, enabled = !acting.busy) {
@@ -116,7 +116,7 @@ internal fun StoragePart(api: ManageApi, back: () -> Unit) {
         SectionTitle(words.storage.direct)
         NavGroup {
             Line(words.storage.directChats(kept.directChats),
-                words.storage.directLine(kept.directMessages, words.storage.sent(kept.directFiles, size(kept.directBytes))))
+                words.storage.directLine(kept.directMessages, words.storage.sent(kept.directFiles, size(kept.directBytes, words.locale))))
         }
         Hint(words.storage.directNote)
         SectionTitle(words.storage.bySender)
@@ -125,7 +125,7 @@ internal fun StoragePart(api: ManageApi, back: () -> Unit) {
             for (person in kept.people) key(person.gomId) {
                 ListRow {
                     RowName(person.displayName, words.storage.deleted.takeIf { person.deleted })
-                    Small("@${person.gomId} · ${words.storage.sent(person.files, size(person.bytes))}")
+                    Small("@${person.gomId} · ${words.storage.sent(person.files, size(person.bytes, words.locale))}")
                 }
             }
         }
@@ -143,12 +143,12 @@ private fun Totalled(kept: Storage) {
     val free = kept.diskFree
     val total = kept.diskTotal
     NavGroup {
-        if (free != null && total != null) Line(words.storage.disk, words.storage.diskFree(size(free), size(total)))
-        kept.folder?.let { Line(words.storage.folder, size(it)) }
-        Line(words.storage.database, size(kept.database))
-        Line(words.storage.picturesSent, "${kept.pictures.count} · ${size(kept.pictures.bytes)}")
-        Line(words.storage.videosSent, "${kept.videos.count} · ${size(kept.videos.bytes)}")
-        Line(words.storage.filesSent, "${kept.files.count} · ${size(kept.files.bytes)}")
+        if (free != null && total != null) Line(words.storage.disk, words.storage.diskFree(size(free, words.locale), size(total, words.locale)))
+        kept.folder?.let { Line(words.storage.folder, size(it, words.locale)) }
+        Line(words.storage.database, size(kept.database, words.locale))
+        Line(words.storage.picturesSent, "${kept.pictures.count} · ${size(kept.pictures.bytes, words.locale)}")
+        Line(words.storage.videosSent, "${kept.videos.count} · ${size(kept.videos.bytes, words.locale)}")
+        Line(words.storage.filesSent, "${kept.files.count} · ${size(kept.files.bytes, words.locale)}")
     }
     Hint(words.storage.folderNote)
 }

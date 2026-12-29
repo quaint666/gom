@@ -85,7 +85,7 @@ internal fun FileCards(shown: List<Attached>, files: Files, sent: Boolean, ink: 
                 if (file.audio) Sound(file, name, files, ink)
                 else Column(Modifier.weight(1f)) {
                     BasicText(name, style = style(ink, 15, FontWeight.SemiBold), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    file.size?.let { BasicText(size(it.toInt()), style = style(ink, 12)) }
+                    file.size?.let { BasicText(size(it.toInt(), words.locale), style = style(ink, 12)) }
                 }
                 if (sent) Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { files.save(file) }
                     .semantics { contentDescription = words.chat.save }, contentAlignment = Alignment.Center) {
@@ -147,7 +147,7 @@ private fun androidx.compose.foundation.layout.RowScope.Sound(file: Attached, na
             Box(Modifier.fillMaxWidth().height(4.dp).background(look.colour(look.pair.border)))
             Box(Modifier.fillMaxWidth(part).height(4.dp).background(look.colour(look.pair.link)))
         }
-        val said = if (now != null) "${timeOf((now?.position ?: 0) / 1000)} / ${timeOf(length / 1000)}" else file.size?.let { size(it.toInt()) }
+        val said = if (now != null) "${timeOf((now?.position ?: 0) / 1000)} / ${timeOf(length / 1000)}" else file.size?.let { size(it.toInt(), words.locale) }
         said?.let { BasicText(it, style = style(ink, 12)) }
     }
     val times = if (speed == speed.toInt().toFloat()) speed.toInt().toString() else speed.toString()

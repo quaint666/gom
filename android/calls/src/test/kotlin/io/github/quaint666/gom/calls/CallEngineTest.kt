@@ -2,6 +2,7 @@ package io.github.quaint666.gom.calls
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -107,6 +108,22 @@ class CallEngineTest {
         early.engine.hangUp()
         runCurrent()
         assertEquals(listOf("servers $chat"), early.server.asked)   // given up before it was made: never sent
+    }
+
+    // Requirement: CAL-30
+    @Test
+    fun a_call_given_up_is_hung_up_even_when_the_service_has_stopped_by_then() = runTest {
+        val s = Setup(this)
+        s.server.start = Reply.Ok(info())
+        s.server.startGate = CompletableDeferred()
+        s.engine.start(chat, Peer("Minh"))
+        runCurrent()
+        s.engine.hangUp()
+        backgroundScope.cancel()   // the service's scope
+        runCurrent()
+        s.server.startGate!!.complete(Unit)
+        runCurrent()
+        assertEquals("hangup $id", s.server.asked.last())
     }
 
     // Requirement: CAL-30

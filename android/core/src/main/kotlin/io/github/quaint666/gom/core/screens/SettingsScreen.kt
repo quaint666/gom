@@ -214,7 +214,7 @@ private fun Menu(gom: Gom, me: Me, data: SettingsData, owner: OwnerData, unsent:
         NavRow(NavIcons.account, words.settings.account, data.sessions?.let { words.settings.accountSummary(it.size) } ?: " ") { choose(ACCOUNT) }
         // With encryption off nothing about keys is shown (E2E-12).
         if (gom.keys != null && data.limits["encryption"] == true) NavRow(NavIcons.keys, words.keys.title, words.keys.summary) { choose(KEYS) }
-        NavRow(NavIcons.files, words.settings.files, room(data.filesSize)) { choose(FILES) }
+        NavRow(NavIcons.files, words.settings.files, room(data.filesSize, words.locale)) { choose(FILES) }
     }
     if (profile?.owner == true) {
         SectionTitle(words.settings.ownerHeading)
