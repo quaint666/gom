@@ -42,5 +42,11 @@
             android:name=".CallService"
             android:exported="false"
             android:foregroundServiceType="phoneCall|microphone|mediaProjection" />
+
+        <!-- A stay in an audio room: the microphone goes on with the screen off (docs/threads-and-rooms.md). -->
+        <service
+            android:name=".RoomService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
     </application>
 </manifest>

@@ -68,4 +68,7 @@
     <string name="ready_sleep_text">Điện thoại có thể cho Gom “ngủ” để tiết kiệm pin, và khi đó cuộc gọi sẽ không đổ chuông. Trong trang của Gom, chọn Pin rồi chọn Không hạn chế. Trên điện thoại Samsung, vào thêm Cài đặt › Chăm sóc thiết bị › Pin › Giới hạn sử dụng nền, và thêm Gom vào Ứng dụng không bao giờ ngủ.</string>
     <string name="ready_open_settings">Mở cài đặt</string>
     <string name="ready_later">Để sau</string>
+    <string name="channel_rooms">Phòng nói chuyện</string>
+    <string name="room_in">Đang ở trong phòng %1$s</string>
+    <string name="room_leave">Rời phòng</string>
 </resources>

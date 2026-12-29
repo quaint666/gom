@@ -68,8 +68,8 @@ class WebRtcMedia(context: Context) : Media {
             ?: run { track.dispose(); source.dispose(); factory.dispose(); adm.release(); null }
     }
 
-    private companion object {
-        @Volatile var initialized = false
+    internal companion object {
+        @Volatile private var initialized = false
 
         fun initialize(context: Context) {
             if (initialized) return

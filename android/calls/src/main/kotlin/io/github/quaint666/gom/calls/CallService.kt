@@ -45,7 +45,7 @@ import kotlinx.coroutines.launch
  */
 class CallService : LifecycleService() {
     private lateinit var engine: CallEngine
-    private lateinit var socket: CallSocket
+    private lateinit var socket: LiveSocket<Frame>
     private lateinit var calls: CallsManager
     private var control: CallControlScope? = null
     private var telecom: Job? = null
@@ -67,7 +67,7 @@ class CallService : LifecycleService() {
         super.onCreate()
         running = true
         engine = CallEngine(HttpCallServer(http()), WebRtcMedia(this), lifecycleScope, System::currentTimeMillis) { UUID.randomUUID().toString() }
-        socket = CallSocket(http(), lifecycleScope, engine::frame, engine::resync)
+        socket = LiveSocket(http(), lifecycleScope, Frame::parse, engine::frame, engine::resync)
         calls = CallsManager(this)
         try { calls.registerAppWithTelecom(CallsManager.CAPABILITY_SUPPORTS_VIDEO_CALLING) } catch (_: UnsupportedOperationException) { /* no Telecom: the call goes on without it */ }
         ringer = Ringer(this)

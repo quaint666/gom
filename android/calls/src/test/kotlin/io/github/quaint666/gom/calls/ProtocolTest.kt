@@ -176,4 +176,13 @@ class ProtocolTest {
         assertEquals("3:05", callLength(185))
         assertEquals("1:02:03", callLength(3723))
     }
+
+    // no requirement: the app and a browser in one room behave alike
+    @Test
+    fun a_rooms_timings_are_the_pages() {
+        val room = page("rooms/room.tsx")
+        assertEquals(constant(room, "ROOM_RETRY_MS"), RoomTimes.RETRY_MS)
+        assertEquals(constant(room, "TALK_EVERY_MS"), RoomTimes.TALK_EVERY_MS)
+        assertTrue(page("rooms/talking.ts").contains("const TALKING = ${RoomTimes.TALKING};"))
+    }
 }
