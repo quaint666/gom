@@ -127,6 +127,20 @@ class MyStickersTest {
         screen.await("This pack already has 100 stickers.")
     }
 
+    // Requirement: MED-52
+    @Test
+    fun a_picture_too_large_for_a_sticker_is_said_with_the_sticker_limit_and_is_not_sent() {
+        picked.writeBytes(ByteArray(1048576 + 1))
+        open(pack("p1", "Cats"))
+        screen.await("Cats")
+        screen.press("Cats")
+
+        screen.press("Add pictures")
+
+        screen.await("This picture is too large for a sticker (up to 1 MB).")
+        assertEquals(0, server.sent("POST /api/sticker-packs/p1/stickers").size)
+    }
+
     // Requirement: MED-16
     @Test
     fun a_sticker_is_taken_out_and_a_new_name_is_kept_on_done() {

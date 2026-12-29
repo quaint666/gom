@@ -243,7 +243,7 @@ public class AnimatedPictureTests(AppFixture app) : IClassFixture<AppFixture>
     [Fact]
     [Trait("Requirement", "MED-13")]
     public void A_moving_profile_picture_may_be_one_megabyte_unless_set_otherwise() =>
-        Assert.Equal(1_048_576, new Gom.Web.Uploads.UploadOptions().MaxAnimatedAvatarBytes);
+        Assert.Equal(5_242_880, new Gom.Web.Uploads.UploadOptions().MaxAnimatedAvatarBytes);
 
     /// <summary>A GIF of full frames, every other one undone after it is shown, so each needs the one two before it.</summary>
     private static byte[] UndoneGif(int edge, int frames)

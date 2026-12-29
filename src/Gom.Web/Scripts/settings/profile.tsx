@@ -1,12 +1,12 @@
 import { useState } from 'preact/hooks';
-import type { User } from '../api.js';
+import type { Failure, User } from '../api.js';
 import { chooseCrop } from '../crop.js';
 import { limits } from '../limits.js';
 import { say } from '../say.js';
 import { errorText } from '../text.js';
 import { coverUrl, viewedAvatarUrl } from '../ui.js';
 import * as icons from '../view/icons.js';
-import { Avatar, CoverStrip, Viewable } from '../view/ui.js';
+import { Avatar, CoverStrip, ErrorBox, Viewable } from '../view/ui.js';
 import { useSettings } from './context.js';
 
 /** The file just picked, handed on; the field is emptied so the same one can be picked again. */
@@ -24,6 +24,7 @@ const picked = (take: (file: File) => void) => (e: Event) => {
 function PictureCard({ u }: { u: User }) {
   const { api, store, busy, start, stop, signIn } = useSettings();
   const [status, setStatus] = useState('');
+  const [failed, setFailed] = useState<Failure | null>(null);
 
   /** What every change of a picture does with the answer: the new person on success, a sign-in or a sentence otherwise. */
   const finish = (result: { ok: true; data: unknown } | { ok: false; error: string } & Parameters<typeof errorText>[0], change: Partial<User>, said: string): void => {
@@ -31,11 +32,13 @@ function PictureCard({ u }: { u: User }) {
     if (!result.ok && result.error === 'unauthorized') { signIn(); return; }
     stop();
     if (result.ok) { store.user.value = { ...store.user.value!, ...change }; setStatus(said); }
-    else setStatus(errorText(result));
+    else { setStatus(''); setFailed(result as Failure); }
   };
 
   async function choose(file: File, kind: 'avatar' | 'cover'): Promise<void> {
-    setStatus('');
+    setStatus(''); setFailed(null);
+    // The largest a picture may be; said before it is cut, and nothing of it sent. A moving one has less, which the server says.
+    if (file.size > limits().imageBytes) { setFailed({ ok: false, status: 413, error: 'picture_too_large' }); return; }
     const chosen = await (kind === 'cover' ? chooseCrop(file, 'cover') : chooseCrop(file));
     if (chosen === null || !start()) return;
     setStatus(say.settings.saving);
@@ -45,6 +48,7 @@ function PictureCard({ u }: { u: User }) {
 
   async function remove(kind: 'avatar' | 'cover'): Promise<void> {
     if (!start()) return;
+    setFailed(null);
     const r = await (kind === 'cover' ? api.removeCover() : api.removeAvatar());
     finish(r, kind === 'cover' ? { cover: null } : { avatar: null }, say.settings.pictureRemoved);
   }
@@ -69,6 +73,7 @@ function PictureCard({ u }: { u: User }) {
         </div>
         <div class="pf-name"><b>{u.displayName}</b><small>@{u.gomId}</small></div>
       </div>
+      <ErrorBox failure={failed} />
       {u.avatar || u.cover ? <div class="pf-remove">
         {u.avatar ? <button class="btn secondary small" type="button" data-avatar-remove="" disabled={busy} onClick={() => void remove('avatar')}>{say.settings.removePicture}</button> : null}
         {u.cover ? <button class="btn secondary small" type="button" data-cover-remove="" disabled={busy} onClick={() => void remove('cover')}>{say.settings.removeCover}</button> : null}

@@ -107,8 +107,12 @@ public class StickerPackTests(AppFixture app) : IClassFixture<AppFixture>
             Assert.Equal("invalid_image", Error(await AppFixture.Json(broken)));
         using (var text = await Add(ca, pack, "xin chào"u8.ToArray()))
             Assert.Equal(HttpStatusCode.UnprocessableEntity, text.StatusCode);
+        Assert.Equal(5_242_880, StickerPacks.MaxBytes);
         using (var big = await Add(ca, pack, new byte[StickerPacks.MaxBytes + 1]))
+        {
             Assert.Equal(HttpStatusCode.RequestEntityTooLarge, big.StatusCode);
+            Assert.Contains("sticker_too_large", await big.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        }
     }
 
     [Fact]
@@ -167,7 +171,7 @@ public class StickerPackTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Contains("\"stickerPackChars\":40", Gom.Web.Pages.Limits(new(), new(), new(), new()), StringComparison.Ordinal);
         Assert.Contains("\"stickerPacksPerPerson\":10", Gom.Web.Pages.Limits(new(), new(), new(), new()), StringComparison.Ordinal);
         Assert.Contains("\"stickersPerPack\":100", Gom.Web.Pages.Limits(new(), new(), new(), new()), StringComparison.Ordinal);
-        Assert.Contains("\"stickerBytes\":1048576", Gom.Web.Pages.Limits(new(), new(), new(), new()), StringComparison.Ordinal);
+        Assert.Contains("\"stickerBytes\":5242880", Gom.Web.Pages.Limits(new(), new(), new(), new()), StringComparison.Ordinal);
     }
 
     [Fact]

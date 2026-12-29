@@ -131,6 +131,8 @@ export function createInfoPane(ctx: InfoPaneContext) {
   const picking = () => ctx.root.querySelector<HTMLInputElement>('[data-group-picture-file]')?.click();
 
   async function setPicture(c: Conversation, file: File): Promise<void> {
+    error$.value = null;
+    if (file.size > limits().imageBytes) { error$.value = { ok: false, status: 413, error: 'picture_too_large' }; return; }
     const chosen = await chooseCrop(file);
     if (chosen === null) return;
     await run(c.id, () => ctx.api.setGroupAvatar(c.id, file, chosen.crop).then((r) => r.ok ? { ok: true as const } : r));

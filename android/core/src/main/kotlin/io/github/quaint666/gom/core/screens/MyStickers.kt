@@ -148,7 +148,7 @@ private class MyPacks(private val gom: Gom, private val scope: CoroutineScope, p
             for (uri in chosen) {
                 // Left the pack meanwhile.
                 if (id == null || !editing || open != id) break
-                val answer = withContext(Dispatchers.IO) { pictures.setPictureAt(api.addPath(id), type(uri), { read(uri) }, most, "POST") }
+                val answer = withContext(Dispatchers.IO) { pictures.setPictureAt(api.addPath(id), type(uri), { read(uri) }, most, "POST", "sticker_too_large") }
                 when (answer) {
                     is Doors.Answered.Ok -> answer.body.text("code")?.let { code ->
                         packs = packs?.map { if (it.id == id) it.copy(codes = it.codes + code) else it }
@@ -255,7 +255,8 @@ internal fun MyStickersScreen(gom: Gom, start: String?, backWords: String, back:
             else -> pack?.name.orEmpty()
         }
         SettingsPage(title, leave, if (mine.editing) words.stickers.back else backWords) {
-            ErrorBox(if (mine.nameFirst) words.stickers.nameFirst else mine.failure?.let { words.saySettings(it, mine.limits) })
+            // In a pack it is said under the pictures, where they are added.
+            if (!mine.editing) Said(mine)
             val all = mine.packs
             when {
                 all == null -> if (mine.failure == null) Hint(words.common.loading)
@@ -327,6 +328,13 @@ private fun PackRow(gom: Gom, pack: Pack, line: String, called: String? = null, 
 
 private val TILE = 72.dp
 
+/** Why the last thing was turned down, or that the pack needs its name. */
+@Composable
+private fun Said(mine: MyPacks) {
+    val words = LocalWords.current
+    ErrorBox(if (mine.nameFirst) words.stickers.nameFirst else mine.failure?.let { words.saySettings(it, mine.limits) })
+}
+
 @Composable
 private fun PackEditor(gom: Gom, mine: MyPacks, delete: () -> Unit) {
     val words = LocalWords.current
@@ -362,6 +370,7 @@ private fun PackEditor(gom: Gom, mine: MyPacks, delete: () -> Unit) {
             }
         }
     }
+    Said(mine)
     Hint(words.stickers.told)
     Button(words.stickers.done, enabled = !mine.busy && !mine.adding) { mine.finish() }
     if (mine.open != null) Button(words.stickers.deletePack, secondary = true, enabled = !mine.busy && !mine.adding, tone = Colours.errText, act = delete)

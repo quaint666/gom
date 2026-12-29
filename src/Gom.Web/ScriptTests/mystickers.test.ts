@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeApi, fail, flush, ok, text } from './helpers.js';
 import { mountMyStickers } from '../Scripts/pages/mystickers.js';
+import { limits } from '../Scripts/limits.js';
 
 const code = 'c-0f8fad5bd9cb469fa16570867728950e';
 const pack = (over: Record<string, unknown> = {}) => ({ id: 'p1', name: 'Mèo nhà mình', standard: false, mine: true, saved: false, hidden: false, maker: 'Bạn', stickers: [{ id: 's1', code }], ...over });
@@ -79,6 +80,20 @@ describe('my stickers', () => {
     input.dispatchEvent(new Event('change', { bubbles: true }));
     await flush(); await flush(); await flush();
     expect(text(root)).toContain('Bộ này đã đủ 100 nhãn dán.');
+  });
+
+  it('MED-52: a picture too large for a sticker is said under the pictures, with the sticker limit, and is not sent', async () => {
+    const addSticker = vi.fn(async () => ok({ id: 's9', code }));
+    mount(api({ stickerPacks: vi.fn(async () => ok([pack()])), addSticker }), 'p1');
+    await flush(); await flush();
+    const input = root.querySelector<HTMLInputElement>('[data-add-stickers] input')!;
+    Object.defineProperty(input, 'files', { value: [new File([new Uint8Array(limits().stickerBytes + 1)], 'a.png', { type: 'image/png' })], configurable: true });
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    await flush(); await flush(); await flush();
+    const said = root.querySelector('[role="alert"]')!;
+    expect(text(said)).toBe('Ảnh quá lớn để làm nhãn dán (tối đa 1 MB).');
+    expect(root.querySelector('[data-pack-grid]')!.compareDocumentPosition(said) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(addSticker).not.toHaveBeenCalled();
   });
 
   it('MED-16: opens the pack asked for, takes a sticker out, renames it on Done, and deletes it only after asking', async () => {

@@ -117,13 +117,14 @@ class SettingsApi(private val http: GomHttp,
      * part of it to keep where one was chosen; with [method] "POST", one added to a list, as a pack's sticker is. [most] is the
      * largest one read, so that a huge file is refused before it is held in memory.
      */
-    fun setPictureAt(path: String, type: String?, picture: () -> InputStream?, most: Int, method: String = "PUT"): Doors.Answered {
+    fun setPictureAt(path: String, type: String?, picture: () -> InputStream?, most: Int, method: String = "PUT",
+        tooLarge: String = "picture_too_large"): Doors.Answered {
         val bytes = try {
             picture()?.use { read(it, most) } ?: return Doors.Answered.Refused(Failure("invalid_image"))
         } catch (_: IOException) {
             return Doors.Answered.Refused(Failure("invalid_image"))
         }
-        if (bytes.size > most) return Doors.Answered.Refused(Failure("too_large"))
+        if (bytes.size > most) return Doors.Answered.Refused(Failure(tooLarge))
         val request = http.request(path).method(method, bytes.toRequestBody(type?.toMediaTypeOrNull())).build()
         // A picture on a slow line: more time than a request of words.
         val patient = http.client.newBuilder().writeTimeout(SLOW_SECONDS, TimeUnit.SECONDS).readTimeout(SLOW_SECONDS, TimeUnit.SECONDS).build()
