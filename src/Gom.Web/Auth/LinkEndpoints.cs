@@ -147,7 +147,9 @@ public static class LinkEndpoints
         if (target.IsOwner && request?.TurnOffTwoStep == true) return Results.BadRequest(new { error = "owner_two_step" });
 
         var now = clock.GetUtcNow();
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
         var (token, link) = await IssueReset(db, target.Id, GomClaims.User(http.User), now, TimeSpan.FromHours(options.Value.ResetHours), request?.TurnOffTwoStep == true, ct);
+        await tx.CommitAsync(ct);
         log.Write("reset_link_made", "ok", target.Id);
         var maker = GomClaims.Session(http.User);
         var devices = await notices.Devices(target.Id, maker, now, ct);
@@ -157,10 +159,14 @@ public static class LinkEndpoints
 
     private static string ResetPath(string token) => "/reset/#" + token;
 
-    /// <summary>Makes a reset link for one person. One live link per person: a new one cancels the old.</summary>
+    /// <summary>
+    /// Makes a reset link for one person. One live link per person: a new one cancels the old. Call it in a transaction: the person
+    /// is locked, or of two made at once neither would see the other's to cancel it.
+    /// </summary>
     private static async Task<(string Token, OneTimeLink Link)> IssueReset(GomDbContext db, Guid target, Guid maker, DateTimeOffset now,
         TimeSpan lasts, bool turnOffTwoStep, CancellationToken ct)
     {
+        await Locks.Person(db, target, ct);
         await db.Links.Where(l => l.Kind == LinkKind.Reset && l.TargetUserId == target && l.ConsumedAt == null && l.RevokedAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(l => l.RevokedAt, now), ct);
         var issued = Tokens.New();

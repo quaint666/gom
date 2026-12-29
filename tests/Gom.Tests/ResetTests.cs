@@ -57,6 +57,26 @@ public class ResetTests(AppFixture app) : IClassFixture<AppFixture>
 
     [Fact]
     [Trait("Requirement", "ACC-9")]
+    public async Task Two_reset_links_made_at_once_leave_one_that_works()
+    {
+        var member = await app.AddUser();
+        var (owner, cookie) = await app.Owner();
+
+        // The other has its link written and not committed yet; this one arrives.
+        using var response = await app.Meanwhile(async db =>
+        {
+            await Locks.Person(db, member.Id, TestContext.Current.CancellationToken);
+            db.Links.Add(new OneTimeLink { Id = Guid.NewGuid(), Kind = LinkKind.Reset, TokenHash = Tokens.New().Hash, CreatedBy = owner.Id, TargetUserId = member.Id, CreatedAt = app.Clock.Now, ExpiresAt = app.Clock.Now.AddHours(24) });
+            await db.SaveChangesAsync();
+        }, () => app.Call(HttpMethod.Post, $"/api/users/{member.GomId}/reset-link", cookie: cookie));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        await using var after = app.Db.NewContext();
+        Assert.Equal(1, await after.Links.CountAsync(l => l.TargetUserId == member.Id && l.RevokedAt == null, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    [Trait("Requirement", "ACC-9")]
     public async Task A_new_reset_link_cancels_the_earlier_one()
     {
         var member = await app.AddUser();
