@@ -228,7 +228,7 @@ export const vi = {
     keysStale: 'Khóa của trò chuyện vừa đổi. Hãy thử lại.',
     chatBlocked: 'Chưa gửi: một khóa hoặc thiết bị trong trò chuyện này không được xác nhận.',
     locationStays: 'Thiết bị này không gỡ được vị trí và thời gian khỏi video, nên chưa gửi.',
-    chatEncrypted: 'Trò chuyện này được mã hóa: chưa gửi được thứ này ở đây.',
+    chatEncrypted: 'Hãy nhập khóa khôi phục để gửi được từ thiết bị này.',
     revisionTaken: 'Tin nhắn vừa được sửa trên thiết bị khác. Hãy thử lại.',
     stepTaken: 'Thiết bị khác vừa làm trước. Hãy thử lại.',
     keysExist: 'Tài khoản này đã có khóa mã hóa. Hãy nhập khóa khôi phục.',
