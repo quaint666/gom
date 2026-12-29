@@ -68,7 +68,7 @@ public static class AvatarEndpoints
             http.Response.Headers.RetryAfter = ((int)Math.Ceiling(slow.Value.TotalSeconds)).ToString();
             return (null, Error(StatusCodes.Status429TooManyRequests, "too_many_uploads"));
         }
-        if (http.Request.ContentLength > most) return (null, Error(StatusCodes.Status413PayloadTooLarge, "too_large"));
+        if (http.Request.ContentLength > most) return (null, Error(StatusCodes.Status413PayloadTooLarge, "picture_too_large"));
         http.Features.Get<IHttpMaxRequestBodySizeFeature>()?.MaxRequestBodySize = most;
         var hold = await memory.Bodies.EnterAsync(Math.Min(http.Request.ContentLength ?? most, memory.Bodies.Total), TimeSpan.FromSeconds(o.ImageWaitSeconds));
         if (hold is null) return (null, Error(StatusCodes.Status503ServiceUnavailable, "busy"));
@@ -76,7 +76,7 @@ public static class AvatarEndpoints
         try
         {
             var received = await AttachmentFiles.ReadLimited(http.Request.Body, most, ct);
-            if (received is null) return (null, Error(StatusCodes.Status413PayloadTooLarge, "too_large"));
+            if (received is null) return (null, Error(StatusCodes.Status413PayloadTooLarge, "picture_too_large"));
             if (received.Length == 0) return (null, Error(StatusCodes.Status400BadRequest, "empty_upload"));
             kept = true;
             return (new Received(received, crop, hold), null);
@@ -112,7 +112,7 @@ public static class AvatarEndpoints
         }
         else
         {
-            if (received.Length > o.MaxImageBytes) return (null, Error(StatusCodes.Status413PayloadTooLarge, "too_large"));
+            if (received.Length > o.MaxImageBytes) return (null, Error(StatusCodes.Status413PayloadTooLarge, "picture_too_large"));
             var planned = ImageProcessor.PlanPart(received, o, 1, LargeEdge, crop);
             // Too much for the memory there is, decoded that large: as any photo then, a little less sharp.
             if (planned.Plan is { } sharp && !memory.Images.Fits(sharp.Cost)) planned = ImageProcessor.Plan(received, o);

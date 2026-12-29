@@ -98,6 +98,8 @@ export function errorText(failure: Failure): string {
     case 'missing_fields': return say.errors.missingFields;
     case 'invalid_invite': return say.errors.invalidInvite(l.inviteDays, l.inviteUses);
     case 'too_large': return say.errors.tooLarge(formatSize(l.imageBytes), formatSize(l.fileBytes));
+    case 'picture_too_large': return say.errors.pictureTooLarge(formatSize(l.imageBytes));
+    case 'sticker_too_large': return say.errors.stickerTooLarge(formatSize(l.stickerBytes));
     case 'animated_too_large': return say.errors.animatedTooLarge(formatSize(l.animatedBytes));
     case 'animated_avatar_too_large': return say.errors.animatedAvatarTooLarge(formatSize(l.avatarAnimatedBytes));
     case 'invalid_crop': return say.errors.invalidCrop;

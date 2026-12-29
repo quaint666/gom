@@ -18,6 +18,8 @@ internal fun Words.saySettings(failure: Failure, limits: Map<String, Any> = empt
     "owner_cannot_delete" -> errors.ownerCannotDelete
     "invalid_about" -> errors.invalidAbout(limits.number("aboutChars"), limits.number("aboutLines"))
     "too_large" -> errors.tooLarge(size(limits.number("imageBytes")), size(limits.number("fileBytes")))
+    "picture_too_large" -> errors.pictureTooLarge(size(limits.number("imageBytes")))
+    "sticker_too_large" -> errors.stickerTooLarge(size(limits.number("stickerBytes")))
     "animated_avatar_too_large" -> errors.animatedAvatarTooLarge(size(limits.number("avatarAnimatedBytes")))
     "animated_cover" -> errors.animatedCover
     "animated_too_large" -> errors.animatedTooLarge(size(limits.number("animatedBytes")))

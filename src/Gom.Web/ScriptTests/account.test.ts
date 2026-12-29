@@ -316,6 +316,21 @@ describe('settings: the profile picture', () => {
     vi.unstubAllGlobals();
   });
 
+  it('MED-52: a picture past the limit is said beside it, with the picture limit, and is neither cut nor sent', async () => {
+    const setAvatar = vi.fn(async () => ok({ avatar: 'a2' }));
+    mountSettings(root, withPicture(null, { setAvatar }), vi.fn());
+    await flush();
+    const input = root.querySelector<HTMLInputElement>('[data-avatar-file]')!;
+    const big = photo();
+    Object.defineProperty(big, 'size', { value: 10 * 1024 * 1024 + 1 });
+    Object.defineProperty(input, 'files', { value: [big], configurable: true });
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    await flush();
+    expect(text(root.querySelector('[data-avatar] [role="alert"]')!)).toBe('Ảnh quá lớn (tối đa 10 MB).');
+    expect(document.querySelector('[data-crop-image]')).toBeNull();
+    expect(setAvatar).not.toHaveBeenCalled();
+  });
+
   it('SET-13: shows your picture in the profile card instead of the initials', async () => {
     mountSettings(root, withPicture('a1'), vi.fn());
     await flush();
@@ -355,7 +370,7 @@ describe('settings: the profile picture', () => {
     await choose();
     document.querySelector<HTMLButtonElement>('[data-crop-save]')!.click();
     await flush();
-    expect(text(root.querySelector('[data-avatar-status]')!)).toBe(errorText(fail('invalid_image', 422)));
+    expect(text(root.querySelector('[data-avatar] [role="alert"]')!)).toBe(errorText(fail('invalid_image', 422)));
   });
 
   it('SET-13: goes back to the initials', async () => {

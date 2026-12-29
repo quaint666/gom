@@ -68,6 +68,8 @@ function usePacks(api: Api, o: Options) {
     busy.value = true;
     for (const file of files) {
       if (draft.value?.id !== id) break;   // left the pack meanwhile
+      // Said at once, and nothing of it sent.
+      if (file.size > limits().stickerBytes) { error.value ??= { ok: false, status: 413, error: 'sticker_too_large' }; continue; }
       const result = await api.addSticker(id, file);
       if (!result.ok) { error.value ??= result; if (result.error === 'pack_full') break; continue; }
       const now: Draft | null = draft.value;
@@ -193,6 +195,7 @@ function PackEditor({ s, d }: { s: Packs; d: Draft }) {
             <input class="file-input" type="file" accept="image/png,image/webp,image/jpeg,image/gif" multiple disabled={busy}
               onChange={(e) => { const input = e.currentTarget; const files = [...input.files ?? []]; input.value = ''; void s.addFiles(files); }} /></label>)}
       </div>
+      <ErrorLine error={s.error} />
       <p class="hint" data-pack-told="">{say.stickers.told}</p>
       <button class="btn" type="button" data-pack-done="" disabled={busy} onClick={() => void s.finish()}>{say.stickers.done}</button>
       {d.id === null ? null : <button class="btn danger ask" type="button" data-delete-pack="" onClick={() => { s.asking.value = true; }}>{say.stickers.deletePack}</button>}
@@ -211,7 +214,7 @@ function MyStickers({ api, o }: { api: Api; o: Options }) {
   return (
     <>
       <div class="my-stickers" data-my-stickers="">
-        <ErrorLine error={s.error} />
+        {d === null ? <ErrorLine error={s.error} /> : null}
         {!s.loaded.value ? null : d === null ? <PackList s={s} /> : <PackEditor s={s} d={d} />}
       </div>
       {d === null || d.id === null || !s.asking.value ? null : (

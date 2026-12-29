@@ -240,9 +240,9 @@ small harmless limits, and the trim notice's reload.
   at a time, and a restart carries on where it stopped (`docs/decisions.md`). The group is gone for everyone at once; its
   storage is freed over the next minutes **[inferred]**.
 
-- A moving profile or group picture is kept as sent: at most 1 MB, not cut; what a camera or an editor put beside its frames
+- A moving profile or group picture is kept as sent: at most 5 MB, not cut; what a camera or an editor put beside its frames
   (where, when, with what) is taken out. A cover cannot move. A picture set on 1.8.1 or earlier has only the 256 px square until set again.
-- A moving profile or group picture moves in every circle it is shown in, with no pause button: up to 1 MB to fetch each,
+- A moving profile or group picture moves in every circle it is shown in, with no pause button: up to 5 MB to fetch each,
   and more work for a phone when a list shows several (not measured). Where less motion is asked for, its first frame
   stands in its place, which for some GIFs is nearly blank **[stated: H's own GIF]**.
 - "Giới thiệu" is 200 characters in 5 lines. The pages' fields count a joined emoji as several characters, so fewer of
