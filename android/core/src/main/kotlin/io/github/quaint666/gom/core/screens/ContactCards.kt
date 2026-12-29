@@ -110,7 +110,8 @@ private fun RequestSheet(gom: Gom, contacts: ContactsHolder, from: Request) {
         failure = refused
     }
     Sheet(words.friends.requestTitle, close) {
-        PersonHead(gom, from.name, card?.avatar ?: from.avatar, card?.cover, "@${from.gomId}")
+        LookTitle(words.friends.requestTitle, close)
+        PersonHead(gom, from.name, card?.avatar ?: from.avatar, card?.cover, "@${from.gomId}", picture = 72.dp)
         ErrorBox((contacts.error ?: failure)?.let { words.say(it) })
         card?.let {
             val how = if (it.groups.isEmpty()) words.friends.foundByGomId else words.friends.foundInGroup
@@ -120,14 +121,13 @@ private fun RequestSheet(gom: Gom, contacts: ContactsHolder, from: Request) {
         }
         Hint(words.friends.acceptNote(from.name))
         if (asking) {
-            Question(words.common.blockQ(from.name), words.common.blockNote(from.name, false), words.common.block, words.common.no,
+            Ask(words.common.blockQ(from.name), words.common.blockNote(from.name, false), words.common.block, words.common.no,
                 { asking = false }) { contacts.act(from.gomId, done = close) { contacts.api.block(from.gomId, from.id) } }
-        } else {
-            Button(words.friends.accept) { contacts.accept(from) }
-            Button(words.friends.decline, secondary = true) { contacts.decline(from) }
-            DangerButton(words.common.block, solid = false) { asking = true }
+        } else ButtonRow {
+            Fit { Button(words.friends.accept) { contacts.accept(from) } }
+            Fit { Button(words.friends.decline, secondary = true) { contacts.decline(from) } }
+            Fit { DangerButton(words.common.block, solid = false) { asking = true } }
         }
-        Choice(words.common.close, close)
     }
 }
 
@@ -139,17 +139,18 @@ private enum class CardAsks { NOTHING, UNFRIEND, BLOCK }
 private fun CardSheet(gom: Gom, contacts: ContactsHolder, userId: String, version: Any, open: (String) -> Unit, message: (String) -> Unit,
     call: ((String) -> Unit)?) {
     val words = LocalWords.current
-    var card by remember { mutableStateOf<Card?>(null) }
+    var card by remember(userId) { mutableStateOf(contacts.seen[userId]) }
     var failure by remember { mutableStateOf<Failure?>(null) }
     var asks by rememberSaveable { mutableStateOf(CardAsks.NOTHING) }
     val close = contacts::closeCard
     // Read again after an act and when something changed elsewhere (CON-12).
     LaunchedEffect(contacts.news, version) {
         val (read, refused) = withContext(Dispatchers.IO) { contacts.api.card(userId) }
-        if (read != null) card = read
+        if (read != null) card = read.also { contacts.seen[userId] = it }
         failure = refused
     }
     Sheet(words.chat.accountInfo, close) {
+        LookTitle(words.chat.accountInfo, close)
         val shown = card
         if (shown == null) {
             ErrorBox(failure?.let { words.say(it) })
@@ -164,37 +165,27 @@ private fun CardSheet(gom: Gom, contacts: ContactsHolder, userId: String, versio
             }
             when {
                 shown.deleted -> Hint(words.common.accountDeleted)
-                asks == CardAsks.UNFRIEND -> Question(words.common.unfriendQ(shown.name), words.common.unfriendNote, words.common.unfriend,
+                asks == CardAsks.UNFRIEND -> Ask(words.common.unfriendQ(shown.name), words.common.unfriendNote, words.common.unfriend,
                     words.common.no, { asks = CardAsks.NOTHING }) { done { contacts.api.unfriend(shown.gomId.orEmpty()) } }
-                asks == CardAsks.BLOCK && !shown.blocked -> Question(words.common.blockQ(shown.name),
-                    words.common.blockNote(shown.name, friends), words.common.block, words.common.no, { asks = CardAsks.NOTHING }) {
-                    done { contacts.api.block(shown.gomId, shown.id) }
-                }
-                else -> {
-                    if (shown.blocked) Button(words.friends.unblock, secondary = true) { done { contacts.api.unblock(shown.id) } }
-                    if (friends && shown.gomId != null) RoundActions {
-                        RoundAction(ActionIcons.message, words.chat.message, primary = true) { message(shown.gomId) }
-                        if (call != null) RoundAction(ActionIcons.call, words.calls.callShort) {
-                            close()
-                            call(shown.gomId)
-                        }
-                    }
+                asks == CardAsks.BLOCK && !shown.blocked -> Ask(words.common.blockQ(shown.name), words.common.blockNote(shown.name, friends),
+                    words.common.block, words.common.no, { asks = CardAsks.NOTHING }) { done { contacts.api.block(shown.gomId, shown.id) } }
+                else -> ButtonRow {
+                    if (shown.blocked) Fit { Button(words.friends.unblock, secondary = true) { done { contacts.api.unblock(shown.id) } } }
+                    if (friends && shown.gomId != null) Fit { Button(words.chat.message) { message(shown.gomId) } }
                     if (shown.friend == "sent") Hint(words.common.requestSent)
                     // Someone who is not a friend is asked through a group you are both in: an id alone finds nobody.
                     val via = shown.groups.firstOrNull()?.id
                     if (!shown.blocked && (shown.friend == "none" || shown.friend == "received")) {
                         if (shown.friend == "received" && shown.gomId != null) {
-                            Button(words.common.acceptFriend) { done { contacts.api.accept(shown.gomId) } }
-                        } else if (via != null) {
+                            Fit { Button(words.common.acceptFriend) { done { contacts.api.accept(shown.gomId) } } }
+                        } else if (via != null) Fit {
                             Button(if (shown.friend == "received") words.common.acceptFriend else words.common.befriend) {
                                 done { contacts.api.askMember(via, shown.id) }
                             }
                         }
                     }
-                    if ((friends && shown.gomId != null) || !shown.blocked) NavGroup {
-                        if (friends && shown.gomId != null) NavRow(NavIcons.unfriend, words.common.unfriend, danger = true) { asks = CardAsks.UNFRIEND }
-                        if (!shown.blocked) NavRow(NavIcons.block, words.common.block, danger = true) { asks = CardAsks.BLOCK }
-                    }
+                    if (friends && shown.gomId != null) Fit { Button(words.common.unfriend, secondary = true) { asks = CardAsks.UNFRIEND } }
+                    if (!shown.blocked) Fit { DangerButton(words.common.block, solid = false) { asks = CardAsks.BLOCK } }
                 }
             }
             if (!shown.deleted) LinkWords(words.common.report) {
@@ -215,7 +206,6 @@ private fun CardSheet(gom: Gom, contacts: ContactsHolder, userId: String, versio
                 }
             }
         }
-        Choice(words.common.close, close)
     }
 }
 
@@ -233,18 +223,18 @@ private fun ReportSheet(gom: Gom, contacts: ContactsHolder, target: ReportTarget
     val most = remember(gom) { gom.client.kept()?.limits?.number("reportNoteChars") ?: 0 }
     val close = { contacts.report = null }
     Sheet(words.report.title(target.name), close) {
-        BasicText(words.report.title(target.name), style = style(look.pair.text, 18, FontWeight.SemiBold))
+        LookTitle(words.report.title(target.name), close)
         ErrorBox(failure?.let { words.say(it) })
         if (sent) {
             Lead(words.report.sent)
-            Button(words.common.close, act = close)
+            ButtonRow(end = true) { Fit { Button(words.common.close, act = close) } }
         } else {
             Hint(words.report.note)
             // Said before sending: the owner can then read an encrypted message's words (E2E-79).
             if (target.messageId != null) Hint(if (target.sealed != null) words.report.wordsOnly else words.report.copyNote)
             Field(words.report.what, note, ContentType("note"), KeyboardType.Text, most = most.takeIf { it > 0 }, lines = 3)
             if (target.canBlock) Tick(words.report.block(target.name), block) { block = it }
-            Button(words.report.send, enabled = !sending) {
+            val send = {
                 sending = true
                 scope.launch {
                     failure = withContext(Dispatchers.IO) {
@@ -263,8 +253,12 @@ private fun ReportSheet(gom: Gom, contacts: ContactsHolder, target: ReportTarget
                         if (block) contacts.changed()
                     }
                 }
+                Unit
             }
-            Button(words.common.cancel, secondary = true, act = close)
+            ButtonRow(end = true) {
+                Fit { Button(words.common.cancel, secondary = true, act = close) }
+                Fit { Button(words.report.send, enabled = !sending, act = send) }
+            }
         }
     }
 }

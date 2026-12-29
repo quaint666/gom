@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -20,6 +22,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -161,5 +164,43 @@ internal fun Choice(label: String, icon: Array<out String>? = null, danger: Tone
         // The picture is only for the eye: the words beside it say what the row does.
         icon?.let { Icon(look.colour(danger ?: look.pair.link), *it) }
         BasicText(label, style = style(danger ?: look.pair.text, 16))
+    }
+}
+
+/** Buttons beside each other, each as wide as its words, as the pages' `.pcard-actions`; [end] puts them at the right (`.gd-foot`). */
+@Composable
+internal fun ButtonRow(end: Boolean = false, content: @Composable () -> Unit) = FlowRow(
+    Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, if (end) Alignment.End else Alignment.CenterHorizontally),
+    verticalArrangement = Arrangement.spacedBy(8.dp),
+) { content() }
+
+/** A button of a [ButtonRow]. */
+@Composable
+internal fun Fit(button: @Composable () -> Unit) = Box(Modifier.width(IntrinsicSize.Max)) { button() }
+
+/** A question in the place of the buttons it came from (the pages' `.ask`): the answer that does it, then the way out. */
+@Composable
+internal fun Ask(question: String, note: String?, yes: String, no: String, back: () -> Unit, danger: Boolean = false, confirmed: () -> Unit) {
+    Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        BasicText(question, style = style(LocalLook.current.pair.text, 16, FontWeight.SemiBold))
+        note?.let { Hint(it) }
+        ButtonRow {
+            Fit { if (danger) DangerButton(yes, solid = true, act = confirmed) else Button(yes, act = confirmed) }
+            Fit { Button(no, secondary = true, act = back) }
+        }
+    }
+}
+
+/** A choice with what it does under its name (`.mi.two`). */
+@Composable
+internal fun Explained(label: String, note: String, icon: Array<out String>, danger: Tone? = null, act: () -> Unit) {
+    val look = LocalLook.current
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = act)
+        .padding(horizontal = 8.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(look.colour(danger ?: look.pair.link), *icon)
+        Column {
+            BasicText(label, style = style(danger ?: look.pair.text, 16))
+            BasicText(note, style = style(look.pair.muted, 13))
+        }
     }
 }

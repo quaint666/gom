@@ -57,8 +57,9 @@ internal fun PackSheet(gom: Gom, code: String, limits: Map<String, Any>, canSend
     val pack = found?.pack
     Sheet(pack?.name ?: "…", close) {
         val failure = refused ?: found?.failure
-        if (found != null && pack == null && failure == null) Hint(words.stickers.gone)
-        else BasicText(pack?.name ?: "…", Modifier.semantics { heading() }, style = style(look.pair.text, 18, FontWeight.SemiBold))
+        val gone = found != null && pack == null && failure == null
+        LookTitle(if (gone) "" else pack?.name ?: "…", close)
+        if (gone) Hint(words.stickers.gone)
         ErrorBox(failure?.let { words.say(it, limits) })
         if (pack != null) {
             Hint(if (pack.mine) words.stickers.byYou(pack.codes.size) else words.stickers.byMaker(pack.maker ?: "…", pack.codes.size))
@@ -72,17 +73,20 @@ internal fun PackSheet(gom: Gom, code: String, limits: Map<String, Any>, canSend
                 ) { StickerPicture(stickerArt(gom.stickers, one, 56.dp), 56.dp) }
             }
             if (saved && !pack.mine) Hint(words.stickers.savedNote)
-            if (pack.mine) Button(words.stickers.edit, secondary = true) { close(); edit(pack.id) }
-            else Button(if (saved) words.stickers.unsave else words.stickers.save, secondary = saved, enabled = !busy) {
-                busy = true
-                refused = null
-                scope.launch {
-                    val answer = withContext(Dispatchers.IO) { if (saved) api.unsave(pack.id) else api.save(pack.id, code) }
-                    if (answer == null) saved = !saved else refused = answer
-                    busy = false
+            ButtonRow {
+                if (pack.mine) Fit { Button(words.stickers.edit, secondary = true) { close(); edit(pack.id) } }
+                else Fit {
+                    Button(if (saved) words.stickers.unsave else words.stickers.save, secondary = saved, enabled = !busy) {
+                        busy = true
+                        refused = null
+                        scope.launch {
+                            val answer = withContext(Dispatchers.IO) { if (saved) api.unsave(pack.id) else api.save(pack.id, code) }
+                            if (answer == null) saved = !saved else refused = answer
+                            busy = false
+                        }
+                    }
                 }
             }
         }
-        Button(words.common.close, secondary = true, act = close)
     }
 }

@@ -46,7 +46,7 @@ fun RowMenu(chat: Conversation, pins: List<String>, now: Long, zone: ZoneId, act
                 LookTitle(words.common.mute, close)
                 for ((length, label) in muteLengths()) Choice(label) { act(Act { it.mute(chat.id, length.until(now, zone)) }) }
             }
-            Shows.CLEAR -> Question(words.chat.clearQ, null, words.chat.deleteForMe, words.common.cancel, close) {
+            Shows.CLEAR -> Ask(words.chat.clearQ, null, words.chat.deleteForMe, words.common.cancel, close) {
                 act(Act(forgets = true) { it.clear(chat.id) })
             }
             Shows.BLOCK -> {
@@ -57,10 +57,10 @@ fun RowMenu(chat: Conversation, pins: List<String>, now: Long, zone: ZoneId, act
             // A leader with others in the group hands over first: there is nothing to confirm.
             Shows.LEAVE -> if (chat.role == "leader" && chat.memberCount > 1) {
                 Hint(words.chat.leaderMustHandOver)
-                Choice(words.common.close, close)
+                ButtonRow { Fit { Button(words.common.close, act = close) } }
             } else {
-                Question(words.chat.leaveQ, if (chat.role == "leader") words.chat.lastOneDeletes else words.group.leaveNote,
-                    words.common.leaveGroup, words.chat.stay, close) { act(Act(forgets = true) { it.leave(chat.id) }) }
+                Ask(words.chat.leaveQ, if (chat.role == "leader") words.chat.lastOneDeletes else words.group.leaveNote,
+                    words.common.leaveGroup, words.chat.stay, close, danger = true) { act(Act(forgets = true) { it.leave(chat.id) }) }
             }
         }
     }

@@ -3,6 +3,7 @@ package io.github.quaint666.gom.core.screens
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -81,12 +82,33 @@ class GroupTest {
         openInformation()
     }
 
-    /** From the list to the group's information: its row, then the chat's header, which alone says how many are in it. */
+    /** From the list to the group's information: its row, then the header's ⓘ. */
     private fun openInformation() {
         tap("Family")
         screen.await("3 members")
-        tap("Family")
+        screen.onNode(hasContentDescription("Conversation info") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
         screen.await("Leave group")
+    }
+
+    // Requirement: GRP-19
+    @Test
+    fun a_groups_name_opens_its_card_and_the_card_leads_to_everyone_in_it() {
+        server.route(MEMBERS, 200, "[${member("u1", "Minh", "leader", me = true)},${member("u2", "Binh")}]")
+        server.route("GET /api/conversations/g/requests", 200, """{"requests":[]}""")
+        server.route("GET /api/conversations/g/bans", 200, """{"bans":[]}""")
+        start(family("leader"))
+        tap("Family")
+        screen.await("3 members")
+
+        tap("Family")
+
+        screen.await("Leave group")
+        screen.onNode(hasContentDescription("Rename the group") and hasClickAction()).assertExists()
+        screen.words("Add people").assertExists()
+        // The card, not the information: that has the pictures and files.
+        screen.words("Pictures, videos and files").assertDoesNotExist()
+        screen.onNode(hasContentDescription("See all members") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+        screen.await("Binh")
     }
 
     /** From the information to who is in it. */

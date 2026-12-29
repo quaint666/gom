@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.quaint666.gom.core.Pictures
 import io.github.quaint666.gom.core.thread.ThreadMessage
@@ -81,12 +82,15 @@ fun MessageMenu(message: ThreadMessage, me: String, reactions: List<String>, may
             }
             // Your own offers one "Remove", which then asks which of the two (MSG-38).
             Asks.OWN -> {
-                Question(said.removeQ, said.recallAll + ": " + said.recallAllNote + ". " + said.deleteForMe + ": " + said.deleteForMeNote + ".",
-                    said.recallAll, said.deleteForMe, { chosen(Choose.Hide) }) { chosen(Choose.Recall) }
-                Choice(words.common.cancel, close)
+                BasicText(said.removeQ, Modifier.padding(8.dp), style = style(LocalLook.current.pair.text, 16, FontWeight.SemiBold))
+                Explained(said.recallAll, said.recallAllNote, ICON_UNDO, Colours.errText) { chosen(Choose.Recall) }
+                Explained(said.deleteForMe, said.deleteForMeNote, ICON_TRASH) { chosen(Choose.Hide) }
+                ButtonRow { Fit { Button(words.common.cancel, secondary = true, act = close) } }
             }
-            Asks.HIDE -> Question(said.hideQ, null, said.deleteForMe, words.common.cancel, close) { chosen(Choose.Hide) }
-            Asks.REMOVE -> Question(said.removeQ, said.removeOtherNote, said.removeForAll, words.common.cancel, close) { chosen(Choose.Remove) }
+            Asks.HIDE -> Ask(said.hideQ, null, said.deleteForMe, words.common.cancel, close) { chosen(Choose.Hide) }
+            Asks.REMOVE -> Ask(said.removeQ, said.removeOtherNote, said.removeForAll, words.common.cancel, close, danger = true) {
+                chosen(Choose.Remove)
+            }
         }
     }
 }

@@ -3,6 +3,7 @@ package io.github.quaint666.gom.core.screens
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
@@ -244,6 +245,32 @@ class ContactsTest {
 
         wait("DELETE /api/friends/hoa_le")
         screen.await("No friends yet. Send a request above.")
+    }
+
+    // Requirement: UX-34
+    @Test
+    fun a_friends_card_has_a_title_a_cross_and_its_buttons_beside_each_other_as_the_page_has_them() {
+        server.forget("GET /api/conversations")
+        server.route("GET /api/conversations", 200, list(chat("a", "Hoa") {
+            put("peer", JSONObject().put("id", "u7").put("displayName", "Hoa"))
+            last(said("see you"))
+        }))
+        server.route("GET /api/people/u7", 200, card("friends"))
+        open(NONE)
+        choose("Hoa")
+        screen.waitUntil(10_000) { screen.onAllNodes(hasText("Hoa") and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
+        choose("Hoa")
+        screen.await("Likes tea")
+
+        screen.words("Account information").assertExists()
+        // The shade and the ✕.
+        screen.onAllNodes(hasContentDescription("Close")).assertCountEquals(2)
+        screen.words("Close").assertDoesNotExist()
+        screen.words("Call").assertDoesNotExist()
+        val message = screen.onNode(hasText("Message") and hasClickAction()).fetchSemanticsNode().boundsInRoot
+        val unfriend = screen.onNode(hasText("Unfriend") and hasClickAction()).fetchSemanticsNode().boundsInRoot
+        assertEquals(message.top, unfriend.top)
+        assertTrue(message.right <= unfriend.left)
     }
 
     // Requirement: FRD-15

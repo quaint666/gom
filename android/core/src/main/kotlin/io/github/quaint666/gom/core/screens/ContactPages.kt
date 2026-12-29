@@ -34,6 +34,7 @@ import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
@@ -45,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.quaint666.gom.core.Gom
 import io.github.quaint666.gom.core.Me
@@ -185,9 +187,11 @@ private fun FriendPage(gom: Gom, contacts: ContactsHolder, friend: Person, aroun
 /** The cover (a plain band where there is none), the picture, the name and what is under it. On a friend's own [page] the cover
  *  is tall and the picture stands over its lower edge. */
 @Composable
-internal fun PersonHead(gom: Gom, name: String, avatar: String?, cover: String?, under: String?, page: Boolean = false) {
+internal fun PersonHead(gom: Gom, name: String, avatar: String?, cover: String?, under: String?, page: Boolean = false,
+    /** The size of a card's picture, which stands beside the name and over the cover's lower edge. */
+    picture: Dp = 88.dp) {
     val look = LocalLook.current
-    val picture by produceState<android.graphics.Bitmap?>(null, cover) {
+    val covered by produceState<android.graphics.Bitmap?>(null, cover) {
         value = cover?.let { withContext(Dispatchers.IO) { gom.pictures.load(it, "covers") } }
     }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -197,20 +201,39 @@ internal fun PersonHead(gom: Gom, name: String, avatar: String?, cover: String?,
             val shape = if (page) RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp) else RoundedCornerShape(12.dp)
             Box(Modifier.fillMaxWidth().height(if (page) 220.dp else 120.dp).clip(shape).background(look.colour(look.pair.tint))
                 .opensLarge(cover?.let { LargePicture(it, name, cover = true) }, words.viewCover)) {
-                picture?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                covered?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
             }
         }
-        if (page) Box(Modifier.fillMaxWidth().height(270.dp)) {
-            band()
-            Box(Modifier.align(Alignment.BottomCenter).size(100.dp).clip(CircleShape).background(look.colour(look.pair.surface))
-                .opensLarge(large, words.viewAvatar), contentAlignment = Alignment.Center) {
-                Avatar(name, avatar, gom.pictures, 92.dp)
+        if (page) {
+            Box(Modifier.fillMaxWidth().height(270.dp)) {
+                band()
+                Box(Modifier.align(Alignment.BottomCenter).size(100.dp).clip(CircleShape).background(look.colour(look.pair.surface))
+                    .opensLarge(large, words.viewAvatar), contentAlignment = Alignment.Center) {
+                    Avatar(name, avatar, gom.pictures, 92.dp)
+                }
             }
-        } else {
+            BasicText(name, Modifier.semantics { heading() }, style = style(look.pair.text, 20, FontWeight.Bold, TextAlign.Center))
+            under?.let { BasicText(it, style = style(look.pair.muted, 14, align = TextAlign.Center)) }
+        } else Column(Modifier.fillMaxWidth()) {
             band()
-            Box(Modifier.clip(CircleShape).opensLarge(large, words.viewAvatar)) { Avatar(name, avatar, gom.pictures, 80.dp) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                // The picture reaches up over the cover, ringed in the card's colour (`.pf-who`).
+                Box(Modifier.reaching(if (picture < 80.dp) 24.dp else 28.dp).size(picture).clip(CircleShape)
+                    .background(look.colour(look.pair.surface)).opensLarge(large, words.viewAvatar), contentAlignment = Alignment.Center) {
+                    Avatar(name, avatar, gom.pictures, picture - 8.dp)
+                }
+                Column(Modifier.weight(1f).padding(top = 8.dp)) {
+                    BasicText(name, Modifier.semantics { heading() }, style = style(look.pair.text, 19, FontWeight.Bold))
+                    under?.let { BasicText(it, style = style(look.pair.muted, 14)) }
+                }
+            }
         }
-        BasicText(name, Modifier.semantics { heading() }, style = style(look.pair.text, 20, FontWeight.Bold, TextAlign.Center))
-        under?.let { BasicText(it, style = style(look.pair.muted, 14, align = TextAlign.Center)) }
     }
+}
+
+/** Draws [by] higher, and takes that much less room. */
+private fun Modifier.reaching(by: Dp) = layout { measurable, constraints ->
+    val placed = measurable.measure(constraints)
+    val up = by.roundToPx()
+    layout(placed.width, placed.height - up) { placed.place(0, -up) }
 }

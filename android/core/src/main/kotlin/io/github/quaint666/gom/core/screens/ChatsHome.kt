@@ -458,6 +458,9 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
     var people by rememberSaveable { mutableStateOf(false) }
     // The open conversation's information is over it (GRP-21).
     var info by rememberSaveable { mutableStateOf(false) }
+    // A group's card over it, and the view the information is then opened at (GRP-19).
+    var card by rememberSaveable { mutableStateOf(false) }
+    var infoAt by rememberSaveable { mutableStateOf<String?>(null) }
     // "My stickers" over the conversation: empty for the list, else the pack to edit; null when not there.
     var packs by rememberSaveable { mutableStateOf<String?>(null) }
     // A new group being made: the Gom ID of the friend it was begun from, or empty; null when none is.
@@ -479,6 +482,8 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
         listingRooms = false
         naming = null
         info = false
+        card = false
+        infoAt = null
         packs = null
         making = null
     }
@@ -706,11 +711,11 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
                 } else if (info) {
                     ChatInfo(gom, me, chat, shown, chats.changes, now, ::reload, report = { title ->
                         contacts.report = ReportTarget(title, canBlock = false, conversationId = chat.id)
-                    }, close = { info = false }, person = contacts::openCard,
+                    }, close = { info = false; infoAt = null }, person = contacts::openCard,
                         search = {
                             shown.seeking = true
                             info = false
-                        })
+                        }, start = infoAt)
                 } else places.SaveableStateProvider(chat.id) {
                     val here = ThreadsHere(if (chat.group) threads.of(chat.home) else emptyList(),
                         state.chats?.firstOrNull { it.id == chat.home }?.title.orEmpty(), open = ::show, list = { listing = true },
@@ -746,10 +751,14 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
                             contacts.report = ReportTarget(said.senderName, friend, conversationId = chat.id, messageId = said.id,
                                 sealed = said.envelope?.let { ReportedSealed(said.senderId, said.clientId, it) })
                         }, forwards = Forwards(state.chats.orEmpty(), chats::forward, chats::takesReadable),
-                            typing = { chats.typing(chat.id) }) { body, reply, mentions ->
+                            typing = { chats.typing(chat.id) }, groupCard = { card = true }) { body, reply, mentions ->
                             chats.send(chat.id, body, reply, mentions)
                         }
                 }
+                if (card && chat.group && !info && packs == null) ChatInfo(gom, me, chat, shown, chats.changes, now, ::reload,
+                    report = { title -> contacts.report = ReportTarget(title, canBlock = false, conversationId = chat.id) },
+                    close = { card = false }, person = contacts::openCard, search = {}, card = true,
+                    full = { at -> card = false; infoAt = at; info = true })
                 var under by remember(chat.home) { mutableStateOf(emptyMap<String, String>()) }
                 val held = threads.of(chat.home)
                 LaunchedEffect(listing, held) {
