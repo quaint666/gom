@@ -1,6 +1,8 @@
 package io.github.quaint666.gom.core.screens
 
+import android.content.pm.ActivityInfo
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -25,13 +28,14 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +47,7 @@ import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -73,6 +78,8 @@ internal val ICON_ROOMS = arrayOf("M4 18v-6a8 8 0 0 1 16 0v6", "M4 15h3v6H5a1 1 
 private val MIC = arrayOf("M12 3a3 3 0 0 0 -3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0 -3 -3z", "M5 11a7 7 0 0 0 14 0", "M12 18v3")
 private val MIC_CROSSED = arrayOf(*MIC, "M3 3l18 18")
 private const val SHRINK = "M6 9l6 6 6-6"
+/** A phone being turned (`view/icons.tsx`). */
+private val ICON_TURN = arrayOf("M9 4h6a1 1 0 0 1 1 1v14a1 1 0 0 1 -1 1H9a1 1 0 0 1 -1 -1V5a1 1 0 0 1 1 -1z", "M4 9a8 8 0 0 1 2 -5M6 4H3M6 4v3", "M20 15a8 8 0 0 1 -2 5M18 20h3M18 20v-3")
 
 /** What has been asked of each group's rooms. [load] and the changes block: never on the main thread. */
 class Rooms(private val api: RoomsApi) {
@@ -156,6 +163,13 @@ internal fun WithPhoneBars(gom: Gom, content: @Composable () -> Unit) = WithCall
 private fun WithRoom(gom: Gom, content: @Composable () -> Unit) {
     val here by remember(gom.rooms) { gom.rooms.here }.collectAsState(null)
     val room = here
+    // A phone stays awake while there is a shared screen to look at, also with the room shrunk (THR-28).
+    val view = LocalView.current
+    val watching = room?.sharer != null
+    DisposableEffect(watching) {
+        if (watching) view.keepScreenOn = true
+        onDispose { if (watching) view.keepScreenOn = false }
+    }
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             val bar = room != null && gom.roomShrunk
@@ -216,6 +230,21 @@ private fun RoomScreen(gom: Gom, room: RoomShown, shrink: () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize().background(look.colour(look.pair.surface))
         .clickable(remember { MutableInteractionSource() }, indication = null) {}.semantics { paneTitle = room.name }) {
         val sideways = maxWidth > maxHeight
+        val shared = room.screen?.takeIf { why == null }
+        // The turn button locks the phone the other way; it is let go when their screen is no longer in front (THR-27).
+        val activity = LocalActivity.current
+        var turned by remember { mutableStateOf(false) }
+        DisposableEffect(shared != null) {
+            onDispose {
+                if (turned) activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                turned = false
+            }
+        }
+        fun turn() {
+            turned = true
+            activity?.requestedOrientation =
+                if (sideways) ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        }
         val head: @Composable () -> Unit = {
             Box(Modifier.fillMaxWidth()) {
                 if (why == null) {
@@ -232,7 +261,6 @@ private fun RoomScreen(gom: Gom, room: RoomShown, shrink: () -> Unit) {
             }
         }
         // Someone's screen takes the room the faces had; they go small beside or below it.
-        val shared = room.screen?.takeIf { why == null }
         val faces: @Composable () -> Unit = {
             if (why == null && !room.joining) {
                 val across = if (shared != null) (if (sideways) 1 else 3) else if (sideways) (if (inside <= 4) 4 else 3) else 2
@@ -263,24 +291,45 @@ private fun RoomScreen(gom: Gom, room: RoomShown, shrink: () -> Unit) {
                     look.colour(if (room.muted) look.pair.surface else look.pair.text), gom.rooms::mute, on = room.muted)
             }
         }
-        if (sideways) Row(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp)) {
+        // Their screen on a phone held sideways: the whole of the height, the faces in a column and a panel beside it (THR-27).
+        if (sideways && shared != null) Row(Modifier.fillMaxSize().safeDrawingPadding()) {
+            gom.rooms.Screen(shared, Modifier.weight(1f).fillMaxHeight())
+            Box(Modifier.width(76.dp).fillMaxHeight(), contentAlignment = Alignment.Center) { faces() }
+            Column(Modifier.width(176.dp).fillMaxHeight().background(look.colour(look.pair.bg)).padding(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val said = words.calls.minimise
+                Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = shrink)
+                    .semantics { contentDescription = said }, contentAlignment = Alignment.Center) { Icon(look.colour(look.pair.text), SHRINK) }
+                BasicText(room.name, Modifier.semantics { heading() }, style = style(look.pair.text, 14, FontWeight.SemiBold, TextAlign.Center),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                room.sharer?.let { BasicText(words.rooms.isSharing(it), style = style(look.pair.muted, 12, align = TextAlign.Center), maxLines = 2) }
+                notes()
+                Spacer(Modifier.weight(1f))
+                // Side by side, as the pages' panel: a phone's height does not hold them one under another.
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    RoundKey(words.calls.mute, if (room.muted) MIC_CROSSED else MIC,
+                        look.colour(if (room.muted) look.pair.text else look.pair.surface),
+                        look.colour(if (room.muted) look.pair.surface else look.pair.text), gom.rooms::mute, on = room.muted, small = true)
+                    RoundKey(words.calls.turnUp, ICON_TURN, look.colour(look.pair.surface), look.colour(look.pair.text), ::turn, small = true)
+                }
+                RoundKey(words.rooms.leave, arrayOf(PHONE), look.colour(Colours.hang), look.colour(Colours.onBtn), gom.rooms::leave,
+                    turned = true, small = true)
+            }
+        } else if (sideways) Row(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp)) {
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 head()
-                if (shared != null) gom.rooms.Screen(shared, Modifier.weight(1f).fillMaxWidth())
-                else {
-                    Spacer(Modifier.weight(1f))
-                    faces()
-                    Spacer(Modifier.weight(1f))
-                }
+                Spacer(Modifier.weight(1f))
+                faces()
+                Spacer(Modifier.weight(1f))
                 notes()
             }
-            if (shared != null) Box(Modifier.width(88.dp).align(Alignment.CenterVertically), contentAlignment = Alignment.Center) { faces() }
             Column(Modifier.width(96.dp).align(Alignment.CenterVertically), verticalArrangement = Arrangement.spacedBy(12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) { buttons() }
         } else Column(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             head()
             if (shared != null) {
                 gom.rooms.Screen(shared, Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp))
+                SmallButton(words.calls.turnSide, ::turn)
                 faces()
             } else {
                 Spacer(Modifier.size(24.dp))
@@ -319,12 +368,12 @@ private fun Face(gom: Gom, face: RoomFaceShown, size: Dp) {
 private fun RoundKey(label: String, icon: Array<String>, fill: androidx.compose.ui.graphics.Color, ink: androidx.compose.ui.graphics.Color,
     act: () -> Unit, on: Boolean = false,
     /** The handset laid down, as on the call's end button. */
-    turned: Boolean = false) {
+    turned: Boolean = false, small: Boolean = false) {
     val look = LocalLook.current
     Column(Modifier.widthIn(min = 76.dp).clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button, onClick = act)
         .semantics(mergeDescendants = true) { selected = on }, horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.size(64.dp).clip(CircleShape).background(fill), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(if (small) 48.dp else 64.dp).clip(CircleShape).background(fill), contentAlignment = Alignment.Center) {
             Box(Modifier.rotate(if (turned) 135f else 0f)) { Icon(ink, *icon, size = 28.dp) }
         }
         BasicText(label, style = style(look.pair.text, 13))

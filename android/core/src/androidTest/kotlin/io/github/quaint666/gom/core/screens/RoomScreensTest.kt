@@ -3,7 +3,10 @@ package io.github.quaint666.gom.core.screens
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -11,9 +14,13 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import io.github.quaint666.gom.core.Gom
 import io.github.quaint666.gom.core.calls.PhoneRooms
 import io.github.quaint666.gom.core.calls.RoomFaceShown
@@ -33,6 +40,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -84,7 +93,7 @@ class RoomScreensTest {
     fun stop() = phone.close()
 
     /** From the list into the group, which has one room with Huy in it and an empty one; [role] is this person's. */
-    private fun open(role: String = "member", talking: Boolean = false): Gom {
+    private fun open(role: String = "member", talking: Boolean = false, size: DpSize? = null): Gom {
         server.route("GET /api/conversations/g/rooms", 200, """{"rooms":[""" +
             """{"id":"r1","name":"Kitchen","createdBy":"u2","sharing":null,"people":[{"id":"u2","displayName":"Huy","avatar":null,"muted":false}]},""" +
             """{"id":"r2","name":"Homework","createdBy":"u2","sharing":null,"people":[]}]}""")
@@ -97,7 +106,10 @@ class RoomScreensTest {
         }))
         val gom = phone.gom()
         gom.rooms = rooms
-        screen.setContent { GomScreens(gom, browse = {}, update = {}) }
+        screen.setContent {
+            if (size == null) GomScreens(gom, browse = {}, update = {})
+            else DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(size)) { GomScreens(gom, browse = {}, update = {}) }
+        }
         screen.await("Family")
         screen.onNode(hasText("Family") and hasClickAction()).performClick()
         screen.await("who is cooking")
@@ -187,6 +199,61 @@ class RoomScreensTest {
         screen.await("Leave")
         tap("Leave")
         assertEquals("leave", rooms.asked.last())
+    }
+
+    // Requirement: THR-27
+    @Test
+    fun a_phone_held_sideways_shows_their_screen_at_full_height_with_the_buttons_beside_it() {
+        open(size = DpSize(800.dp, 360.dp))
+        screen.onNodeWithContentDescription("Rooms").performClick()
+        tap("Kitchen")
+        screen.await("You")
+
+        rooms.here.value = rooms.here.value!!.copy(sharer = "Huy", screen = "of Huy")
+
+        screen.await("the screen: of Huy")
+        val whole = screen.onRoot().fetchSemanticsNode().boundsInRoot
+        val theirs = screen.onNodeWithText("the screen: of Huy").fetchSemanticsNode().boundsInRoot
+        assertTrue("$theirs in $whole", theirs.height > whole.height * 0.9f)
+        for (words in listOf("Rotate", "Leave", "Mute")) {
+            val button = screen.onNode(hasText(words) and hasClickAction()).fetchSemanticsNode().boundsInRoot
+            assertTrue("$words is not beside the screen: $button, screen $theirs, all $whole", button.left >= theirs.right)
+        }
+        screen.onNodeWithContentDescription("Minimise").assertExists()
+    }
+
+    // Requirement: THR-27
+    @Test
+    fun a_phone_held_upright_offers_to_turn_their_screen_sideways_only_while_there_is_one() {
+        open()
+        screen.onNodeWithContentDescription("Rooms").performClick()
+        tap("Kitchen")
+        screen.await("You")
+        screen.words("Turn sideways").assertDoesNotExist()
+
+        rooms.here.value = rooms.here.value!!.copy(sharer = "Huy", screen = "of Huy")
+
+        screen.await("Turn sideways")
+    }
+
+    // Requirement: THR-28
+    @Test
+    fun the_phone_stays_awake_while_a_screen_is_shared_and_not_otherwise() {
+        open()
+        screen.onNodeWithContentDescription("Rooms").performClick()
+        tap("Kitchen")
+        screen.await("You")
+        fun awake(): Boolean {
+            screen.waitForIdle()
+            return (screen.onRoot().fetchSemanticsNode().root as ViewRootForTest).view.keepScreenOn
+        }
+        assertFalse(awake())
+
+        rooms.here.value = rooms.here.value!!.copy(sharer = "Huy", screen = "of Huy")
+        assertTrue(awake())
+
+        rooms.here.value = rooms.here.value!!.copy(sharer = null, screen = null)
+        assertFalse(awake())
     }
 
     // Requirement: THR-24
