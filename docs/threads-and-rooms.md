@@ -64,6 +64,7 @@ An encrypted group's threads use the group's keys (`docs/encryption.md`, H 2026-
 4. Screen sharing in rooms.
 
 **Built (2026-12-29):** threads and rooms on the server, in the pages and in the native app; a screen is shared into a room from
-the pages, and the app shows it. Sharing a phone's screen into a room is not built.
+the pages, and the app shows it. The Android app shares its screen into a room too (2026-12-30), not yet tried between real
+devices.
 
 **Not verified:** step 2, and sound between real devices in a room. Mockups exist outside the repository, drawn on Gom's stylesheet.
