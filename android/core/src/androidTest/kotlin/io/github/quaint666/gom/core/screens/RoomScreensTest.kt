@@ -213,11 +213,12 @@ class RoomScreensTest {
 
         screen.await("the screen: of Huy")
         val whole = screen.onRoot().fetchSemanticsNode().boundsInRoot
-        val theirs = screen.onNodeWithText("the screen: of Huy").fetchSemanticsNode().boundsInRoot
+        // Unmerged: the room takes every press, and would answer for all its words.
+        val theirs = screen.onNodeWithText("the screen: of Huy", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         assertTrue("$theirs in $whole", theirs.height > whole.height * 0.9f)
         for (words in listOf("Rotate", "Leave", "Mute")) {
             val button = screen.onNode(hasText(words) and hasClickAction()).fetchSemanticsNode().boundsInRoot
-            assertTrue("$words is not beside the screen: $button, screen $theirs, all $whole", button.left >= theirs.right)
+            assertTrue("$words is not beside the screen", button.left >= theirs.right)
         }
         screen.onNodeWithContentDescription("Minimise").assertExists()
     }

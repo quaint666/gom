@@ -16,18 +16,22 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -292,10 +296,14 @@ private fun RoomScreen(gom: Gom, room: RoomShown, shrink: () -> Unit) {
             }
         }
         // Their screen on a phone held sideways: the whole of the height, the faces in a column and a panel beside it (THR-27).
-        if (sideways && shared != null) Row(Modifier.fillMaxSize().safeDrawingPadding()) {
+        if (sideways && shared != null) Row(Modifier.fillMaxSize()
+            // Their screen has the whole height; only a cutout or bar at the sides takes from it.
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
             gom.rooms.Screen(shared, Modifier.weight(1f).fillMaxHeight())
-            Box(Modifier.width(76.dp).fillMaxHeight(), contentAlignment = Alignment.Center) { faces() }
-            Column(Modifier.width(176.dp).fillMaxHeight().background(look.colour(look.pair.bg)).padding(8.dp),
+            Box(Modifier.width(76.dp).fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical)),
+                contentAlignment = Alignment.Center) { faces() }
+            Column(Modifier.width(176.dp).fillMaxHeight().background(look.colour(look.pair.bg))
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical)).padding(8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val said = words.calls.minimise
                 Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = shrink)
