@@ -12,6 +12,13 @@ interface WordStore {
     /** Kept only where that message is held. */
     fun keepWords(chat: String, signature: String, words: ByteArray)
 
+    /** What is kept of the opened reactions to the message of [chat] with this id. */
+    fun reactions(chat: String, message: String): ByteArray?
+
+    /** Kept only where that message is held. */
+    fun keepReactions(chat: String, message: String, reactions: ByteArray)
+
+    /** Forgets the words and the reactions. */
     fun forgetWords()
 }
 
@@ -41,6 +48,27 @@ internal class Shelf(private val keys: PhoneKeys, private val store: WordStore) 
         val clear = written(opened).toString().encodeToByteArray()
         store.keepWords(chat, sealed.signature, sealWithNonce(key(), bound(chat, sender, clientId, sealed), clear, secureRandom))
     }
+
+    /** The emoji of each reaction to [message] that was opened before, by [SealedReactionKey.of] it; empty where none is kept. */
+    fun loadReactions(chat: String, message: String): Map<String, String> {
+        val kept = store.reactions(chat, message) ?: return emptyMap()
+        val key = keys.note(WORDS_KEY)?.let(::unbase64) ?: return emptyMap()
+        val clear = openWithNonce(key, reactionsOf(chat, message), kept) ?: return emptyMap()
+        return try {
+            val json = JSONObject(clear.decodeToString())
+            json.keys().asSequence().associateWith(json::getString)
+        } catch (_: JSONException) {
+            emptyMap()
+        }
+    }
+
+    @Synchronized
+    fun saveReaction(chat: String, message: String, reaction: String, emoji: String) {
+        val clear = JSONObject(loadReactions(chat, message) + (reaction to emoji)).toString().encodeToByteArray()
+        store.keepReactions(chat, message, sealWithNonce(key(), reactionsOf(chat, message), clear, secureRandom))
+    }
+
+    private fun reactionsOf(chat: String, message: String) = framed("gom/kept-reactions/v1", chat, message)
 
     @Synchronized
     private fun key(): ByteArray = keys.note(WORDS_KEY)?.let(::unbase64)

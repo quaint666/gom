@@ -451,8 +451,9 @@ message's mentions of you or "@all" are lit only where its opened words hold the
 each new connection the app asks whether the server still knows this device: one removed elsewhere wipes its keys, one whose keys
 no longer match keeps them unused. The outbox seals what goes into a one-to-one chat, stickers and pictures too; a group, a
 file or a voice message is refused there, never sent readable. Opening a message takes the key from the phone, the person's backup, a handover or
-by catching up, and the words stay in memory (`screens/OpenedWords.kt`): the phone's copies hold what the server holds, and the
-messages waiting to be sent are sealed under the Keystore key. The keyboard is asked not to learn what is typed there
+by catching up (`screens/OpenedWords.kt`). What was opened, words and reactions, is kept beside the phone's copies, sealed
+(`e2e/Shelf.kt`, MSG-66), so a chat draws whole at the next start before any key is fetched; the copies themselves hold what the
+server holds, and the messages waiting to be sent are sealed under the Keystore key. The keyboard is asked not to learn what is typed there
 (`screens/NoLearning.kt`). Handing earlier keys on uses HPKE from the MLS library (`android/mls/rust/src/handover.rs`), as Android
 has X25519 only from API 33. A one-to-one chat's information shows its safety number, where the other is marked verified
 (`screens/SafetyInfo.kt`). A report of an encrypted message carries that message's key alone. Searching an encrypted chat reads

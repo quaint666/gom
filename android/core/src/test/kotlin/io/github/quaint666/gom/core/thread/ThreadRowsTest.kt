@@ -55,6 +55,16 @@ class ThreadRowsTest {
         assertEquals("Talked in Kitchen for 42 minutes", noticeText(talk(42 * 60), "u1", ZoneOffset.UTC, EnWords))
     }
 
+    // no requirement: the words of the line, as the pages have them; the server writes 0 seconds for off
+    @Test
+    fun disappearing_messages_turned_off_say_so() {
+        val off = ThreadMessage.of(message(1, at = "2026-12-02T09:00:00+00:00") {
+            put("notice", org.json.JSONObject().put("type", "disappearing").put("seconds", 0))
+        })!!
+
+        assertEquals(EnWords.notices.disappearOff("Lan"), noticeText(off, "u1", ZoneOffset.UTC, EnWords))
+    }
+
     // Requirement: MSG-41
     @Test
     fun the_divider_stands_before_the_first_new_message_that_is_not_your_own() {
