@@ -20,6 +20,8 @@ interface RoomLink {
     suspend fun accept(answer: String)
     val waitingForAnswer: Boolean
     val connected: Boolean
+    /** The picture of a screen they may share, to hand to what draws it; null until the connection has a slot for one. */
+    val screen: Any?
     /** Told when [connected] may have changed. */
     var onChange: () -> Unit
     fun servers(list: List<IceServer>)
@@ -77,6 +79,9 @@ data class RoomView(
     /** Until the server has let this phone in. */
     val joining: Boolean = true,
     val problem: RoomProblem? = null,
+    /** Who else is sharing their screen, by name, while the server says they are; and its picture. */
+    val sharer: String? = null,
+    val screen: Any? = null,
 )
 
 /**
@@ -110,6 +115,8 @@ class RoomEngine(
         val members = LinkedHashMap<String, Member>()
         var blocked = setOf<String>()
         var listed = emptyList<RoomPerson>()
+        /** Who is sharing, as the server says. */
+        var sharing: String? = null
         val jobs = mutableListOf<Job>()
     }
 
@@ -120,7 +127,9 @@ class RoomEngine(
 
     private fun show(c: Stay) {
         if (c !== cur) return
-        c.view = c.view.copy(others = c.members.values.map { RoomFace(it.person, it.talking, it.link.connected, it.blocked) })
+        val sharer = c.sharing?.let { c.members[it] }?.takeIf { it.link.screen != null }
+        c.view = c.view.copy(others = c.members.values.map { RoomFace(it.person, it.talking, it.link.connected, it.blocked) },
+            sharer = sharer?.person?.name, screen = sharer?.link?.screen)
         state.value = c.view
     }
 
@@ -196,6 +205,7 @@ class RoomEngine(
             if (person.youBlocked) m.blocked = true
             offer(c, m, again = false)
         }
+        c.sharing = join.sharing
         for (f in c.waiting.toList()) signal(c, f)
         c.waiting.clear()
         c.view = c.view.copy(joining = false)
@@ -255,6 +265,7 @@ class RoomEngine(
         then(c, them) {
             val sdp = them.link.answer(f.sdp)
             if (sdp.isNotEmpty() && mine(c, them)) server.signal(c.view.room, them.person.id, "answer", sdp)
+            show(c)   // the answer is what brings their screen's slot
         }
         show(c)
         if (known == null) changed(c.view.group)
@@ -283,6 +294,7 @@ class RoomEngine(
             val room = rooms.firstOrNull { it.id == c.view.room } ?: return@launch
             if (!live(c)) return@launch
             c.listed = room.people
+            c.sharing = room.sharing
             c.view = c.view.copy(name = room.name)
             for (m in c.members.values.toList()) {
                 val who = room.people.firstOrNull { it.id == m.person.id }

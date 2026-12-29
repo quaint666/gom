@@ -24,6 +24,7 @@ private class FakeLink(val relayOnly: Boolean) : RoomLink {
     override var waitingForAnswer = false
     override var connected = false
     override var onChange: () -> Unit = {}
+    override val screen: Any = Any()
     var loud = false
     override suspend fun offer(restart: Boolean): String { did += if (restart) "offer restart" else "offer"; waitingForAnswer = true; return "v=0 offer" }
     override suspend fun answer(offer: String): String { did += "answer"; return "v=0 answer" }
@@ -51,7 +52,8 @@ private class FakeRooms : RoomServer {
     var joined: Reply<RoomJoin>? = null
     var joinGate: CompletableDeferred<Unit>? = null
     var blockedIds = emptySet<String>()
-    override suspend fun rooms(group: String): Reply<List<AudioRoom>> = Reply.Ok(listOf(AudioRoom(ROOM, "Kitchen", "me", listed)))
+    var sharing: String? = null
+    override suspend fun rooms(group: String): Reply<List<AudioRoom>> = Reply.Ok(listOf(AudioRoom(ROOM, "Kitchen", "me", listed, sharing)))
     override suspend fun join(room: String): Reply<RoomJoin> {
         asked += "join $room"; joinGate?.await()
         return joined ?: Reply.Ok(RoomJoin(people, listOf(IceServer(listOf("stun:s.example"))), 10_800, 30))
@@ -138,6 +140,23 @@ class RoomEngineTest {
         runCurrent()
         assertEquals("close", r.sound.links[1].did.last())
         assertEquals(listOf("Huy"), r.view!!.others.map { it.person.name })
+    }
+
+    // no requirement: proposed (the app showing a shared screen waits for H's approval)
+    @Test
+    fun their_screen_is_shown_while_the_server_says_they_share() = runTest {
+        val r = Rooms(this)
+        r.join()
+        assertNull(r.view!!.screen)
+        r.server.sharing = huy.id
+        r.engine.frame(RoomFrame.Changed(GROUP))
+        runCurrent()
+        assertEquals("Huy", r.view!!.sharer)
+        assertEquals(r.sound.links[0].screen, r.view!!.screen)
+        r.server.sharing = null
+        r.engine.frame(RoomFrame.Changed(GROUP))
+        runCurrent()
+        assertNull(r.view!!.screen)
     }
 
     // Requirement: THR-22

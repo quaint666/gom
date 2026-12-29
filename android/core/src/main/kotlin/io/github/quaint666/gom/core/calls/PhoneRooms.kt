@@ -1,5 +1,7 @@
 package io.github.quaint666.gom.core.calls
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import io.github.quaint666.gom.core.rooms.RoomPerson
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -21,6 +23,9 @@ data class RoomShown(
     val talking: Boolean = false,
     val joining: Boolean = false,
     val problem: String? = null,
+    /** Who else is sharing their screen, by name; and its picture, for [PhoneRooms.Screen]. */
+    val sharer: String? = null,
+    val screen: Any? = null,
 )
 
 /** What the screens need of being in an audio room. The app around them gives it (`NativeRooms` in `native/`), as [PhoneCalls]. */
@@ -38,6 +43,10 @@ interface PhoneRooms {
 
     /** The word of why the room is over has been read. */
     fun close()
+
+    /** Draws a shared screen ([RoomShown.screen]). */
+    @Composable
+    fun Screen(screen: Any, modifier: Modifier)
 }
 
 /** A phone with no rooms: until the app gives its own. */
@@ -48,4 +57,6 @@ object NoRooms : PhoneRooms {
     override fun leave() = Unit
     override fun mute() = Unit
     override fun close() = Unit
+    @Composable
+    override fun Screen(screen: Any, modifier: Modifier) = Unit
 }

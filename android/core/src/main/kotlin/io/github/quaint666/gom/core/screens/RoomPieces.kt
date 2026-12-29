@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
@@ -172,9 +174,10 @@ private fun RoomBar(room: RoomShown, open: () -> Unit, mute: () -> Unit) {
         Row(Modifier.weight(1f).heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = opens, onClick = open).padding(start = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(look.colour(Colours.onBtn), *ICON_ROOMS, size = 20.dp)
-            BasicText("${room.name} · ${words.rooms.people(room.others.size + 1)}", Modifier.weight(1f),
-                style = style(Colours.onBtn, 14, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            BasicText(words.rooms.back, style = style(Colours.onBtn, 14, FontWeight.SemiBold))
+            // Their screen is not to be missed: it takes the place of the name, with the word that a tap shows it.
+            BasicText(room.sharer?.let(words.calls::theyShare) ?: "${room.name} · ${words.rooms.people(room.others.size + 1)}",
+                Modifier.weight(1f), style = style(Colours.onBtn, 14, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(if (room.sharer != null) words.calls.watch else words.rooms.back, style = style(Colours.onBtn, 14, FontWeight.SemiBold))
         }
         val muted = words.calls.mute
         Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Switch, onClick = mute)
@@ -218,18 +221,23 @@ private fun RoomScreen(gom: Gom, room: RoomShown, shrink: () -> Unit) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 48.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     BasicText(room.name, Modifier.semantics { heading() }, style = style(look.pair.text, 22, FontWeight.SemiBold))
                     BasicText(why ?: if (room.joining) words.calls.connecting
-                    else "${room.under} · ${words.rooms.of(inside, most)}", style = style(look.pair.muted, 14, align = TextAlign.Center))
+                    else room.sharer?.let(words.rooms::isSharing) ?: "${room.under} · ${words.rooms.of(inside, most)}",
+                        style = style(look.pair.muted, 14, align = TextAlign.Center))
                 }
             }
         }
+        // Someone's screen takes the room the faces had; they go small beside or below it.
+        val shared = room.screen?.takeIf { why == null }
         val faces: @Composable () -> Unit = {
             if (why == null && !room.joining) {
-                val across = if (sideways) (if (inside <= 4) 4 else 3) else 2
-                val size = if (sideways) (if (inside <= 4) 112.dp else 80.dp) else (if (inside <= 4) 128.dp else 100.dp)
+                val across = if (shared != null) (if (sideways) 1 else 3) else if (sideways) (if (inside <= 4) 4 else 3) else 2
+                val size = if (shared != null) (if (sideways) 40.dp else 60.dp)
+                else if (sideways) (if (inside <= 4) 112.dp else 80.dp) else (if (inside <= 4) 128.dp else 100.dp)
                 val all = room.others + RoomFaceShown(
                     io.github.quaint666.gom.core.rooms.RoomPerson("", words.common.you, null, room.muted), room.talking, connected = true,
                     blocked = false)
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp),
+                Column(if (shared != null && sideways) Modifier.verticalScroll(rememberScrollState()) else Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(if (shared != null) 8.dp else 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     for (row in all.chunked(across)) Row(horizontalArrangement = Arrangement.spacedBy(if (sideways) 24.dp else 32.dp)) {
                         for (face in row) Face(gom, face, size)
@@ -253,18 +261,27 @@ private fun RoomScreen(gom: Gom, room: RoomShown, shrink: () -> Unit) {
         if (sideways) Row(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp)) {
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 head()
-                Spacer(Modifier.weight(1f))
-                faces()
-                Spacer(Modifier.weight(1f))
+                if (shared != null) gom.rooms.Screen(shared, Modifier.weight(1f).fillMaxWidth())
+                else {
+                    Spacer(Modifier.weight(1f))
+                    faces()
+                    Spacer(Modifier.weight(1f))
+                }
                 notes()
             }
+            if (shared != null) Box(Modifier.width(88.dp).align(Alignment.CenterVertically), contentAlignment = Alignment.Center) { faces() }
             Column(Modifier.width(96.dp).align(Alignment.CenterVertically), verticalArrangement = Arrangement.spacedBy(12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) { buttons() }
         } else Column(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             head()
-            Spacer(Modifier.size(24.dp))
-            faces()
-            Spacer(Modifier.weight(1f))
+            if (shared != null) {
+                gom.rooms.Screen(shared, Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp))
+                faces()
+            } else {
+                Spacer(Modifier.size(24.dp))
+                faces()
+                Spacer(Modifier.weight(1f))
+            }
             notes()
             Row(horizontalArrangement = Arrangement.spacedBy(36.dp), verticalAlignment = Alignment.Bottom) { buttons() }
         }

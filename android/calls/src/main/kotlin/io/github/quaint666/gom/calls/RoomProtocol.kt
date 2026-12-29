@@ -14,7 +14,8 @@ object RoomTimes {
     const val TALKING = 0.04
 }
 
-data class RoomJoin(val people: List<RoomPerson>, val iceServers: List<IceServer>, val seconds: Long, val aliveSeconds: Long)
+data class RoomJoin(val people: List<RoomPerson>, val iceServers: List<IceServer>, val seconds: Long, val aliveSeconds: Long,
+    val sharing: String? = null)
 
 /** What the socket says of rooms (`Frames.Rooms`, `RoomSignal`, `RoomOver` on the server). */
 sealed interface RoomFrame {
@@ -49,6 +50,7 @@ object RoomAnswers {
     fun join(json: String): RoomJoin? = try {
         val o = JSONObject(json)
         // The relay's servers are written as a call's are.
-        Servers.parse(json)?.let { RoomJoin(RoomPerson.parseAll(o.getJSONArray("people")), it.iceServers, it.seconds, o.getLong("aliveSeconds")) }
+        Servers.parse(json)?.let { RoomJoin(RoomPerson.parseAll(o.getJSONArray("people")), it.iceServers, it.seconds, o.getLong("aliveSeconds"),
+            if (o.isNull("sharing")) null else o.optString("sharing").ifEmpty { null }) }
     } catch (_: JSONException) { null }
 }

@@ -1,8 +1,11 @@
 package io.github.quaint666.gom.nativeapp
 
 import android.content.Context
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import io.github.quaint666.gom.calls.CallService
 import io.github.quaint666.gom.calls.RoomProblem
+import io.github.quaint666.gom.calls.RoomScreenPicture
 import io.github.quaint666.gom.calls.RoomService
 import io.github.quaint666.gom.calls.RoomView
 import io.github.quaint666.gom.core.calls.PhoneRooms
@@ -43,6 +46,9 @@ class NativeRooms(private val context: Context) : PhoneRooms {
         RoomService.close()
     }
 
+    @Composable
+    override fun Screen(screen: Any, modifier: Modifier) = RoomScreenPicture(screen, modifier)
+
     private fun RoomView.shown() = RoomShown(room, name, under, others.map { RoomFaceShown(it.person, it.talking, it.connected, it.blocked) },
         muted, talking, joining, problem?.let {
             when (it) {
@@ -51,5 +57,5 @@ class NativeRooms(private val context: Context) : PhoneRooms {
                 RoomProblem.Elsewhere -> "elsewhere"
                 is RoomProblem.Refused -> it.error ?: "network"
             }
-        })
+        }, sharer, screen)
 }

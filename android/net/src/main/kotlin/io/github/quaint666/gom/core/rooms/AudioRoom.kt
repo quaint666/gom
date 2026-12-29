@@ -18,14 +18,17 @@ data class RoomPerson(val id: String, val name: String, val avatar: String?, val
 }
 
 /** One of a group's audio rooms, as the server lists it (`Social/RoomEndpoints.cs`). */
-data class AudioRoom(val id: String, val name: String, val createdBy: String, val people: List<RoomPerson>) {
+data class AudioRoom(val id: String, val name: String, val createdBy: String, val people: List<RoomPerson>,
+    /** Who is sharing their screen in it (THR-10). */
+    val sharing: String? = null) {
     companion object {
         /** `GET /api/conversations/{id}/rooms`; null when it is not that. */
         fun parseList(json: String): List<AudioRoom>? = try {
             val rooms = JSONObject(json).getJSONArray("rooms")
             (0 until rooms.length()).map { at ->
                 val o = rooms.getJSONObject(at)
-                AudioRoom(o.getString("id"), o.getString("name"), o.getString("createdBy"), RoomPerson.parseAll(o.getJSONArray("people")))
+                AudioRoom(o.getString("id"), o.getString("name"), o.getString("createdBy"), RoomPerson.parseAll(o.getJSONArray("people")),
+                    if (o.isNull("sharing")) null else o.optString("sharing").ifEmpty { null })
             }
         } catch (_: JSONException) { null }
     }
