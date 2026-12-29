@@ -1,6 +1,7 @@
 package io.github.quaint666.gom
 
-import io.github.quaint666.gom.calls.CallSocket
+import io.github.quaint666.gom.calls.Frame
+import io.github.quaint666.gom.calls.LiveSocket
 import io.github.quaint666.gom.calls.HttpCallServer
 import io.github.quaint666.gom.core.GomHttp
 import io.github.quaint666.gom.core.SessionCookies
@@ -81,7 +82,7 @@ class OwnRequestsTest {
             override fun onClosing(webSocket: WebSocket, code: Int, reason: String) { webSocket.close(1000, null) }
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = closed.countDown()
         }).build())
-        val socket = CallSocket(http, scope, onFrame = {}, onOpen = {})
+        val socket = LiveSocket(http, scope, Frame::parse, onFrame = {}, onOpen = {})
 
         socket.open()
 
@@ -101,7 +102,7 @@ class OwnRequestsTest {
             override fun onClosing(webSocket: WebSocket, code: Int, reason: String) = answered.countDown()
         }).build())
 
-        CallSocket(http, scope, onFrame = {}, onOpen = {}).open()
+        LiveSocket(http, scope, Frame::parse, onFrame = {}, onOpen = {}).open()
 
         assertTrue(answered.await(5, TimeUnit.SECONDS))
         assertNull(http.socket())

@@ -67,4 +67,7 @@
     <string name="ready_sleep_text">The phone may put Gom to sleep to save battery, and then calls won\'t ring. On Gom\'s page, choose Battery, then Unrestricted. On a Samsung phone, also go to Settings › Device care › Battery › Background usage limits, and add Gom to Never sleeping apps.</string>
     <string name="ready_open_settings">Open settings</string>
     <string name="ready_later">Later</string>
+    <string name="channel_rooms">Rooms</string>
+    <string name="room_in">In room %1$s</string>
+    <string name="room_leave">Leave room</string>
 </resources>

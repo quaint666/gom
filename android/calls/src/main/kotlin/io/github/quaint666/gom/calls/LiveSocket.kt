@@ -10,13 +10,15 @@ import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 
 /**
- * The app's own socket, open only during a call (decision 33): the server's call frames for this device (an answer, a mid-call offer,
- * the end). Each time it connects, the call asks the server what it missed meanwhile. Frames reach [onFrame] on [scope]'s thread.
+ * The app's own socket, open only during a call (decision 33) or a stay in an audio room: the server's frames for this device (an
+ * answer, a mid-call offer, the end). Each time it connects, the call asks the server what it missed meanwhile. What [parse] reads
+ * reaches [onFrame] on [scope]'s thread.
  */
-class CallSocket(
+class LiveSocket<T : Any>(
     private val http: GomHttp,
     private val scope: CoroutineScope,
-    private val onFrame: (Frame) -> Unit,
+    private val parse: (String) -> T?,
+    private val onFrame: (T) -> Unit,
     private val onOpen: () -> Unit,
 ) {
     private val client = HttpCallServer.client(http)
@@ -43,7 +45,7 @@ class CallSocket(
         socket = client.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) { scope.launch { if (webSocket === socket) onOpen() } }
             override fun onMessage(webSocket: WebSocket, text: String) {
-                val frame = Frame.parse(text) ?: return
+                val frame = parse(text) ?: return
                 scope.launch { if (webSocket === socket) onFrame(frame) }
             }
             // This app release is too old (PLT-37): trying again would only be refused again.
