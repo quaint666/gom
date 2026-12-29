@@ -291,8 +291,8 @@ private fun TalkLine(text: String, join: () -> Unit) {
         // A small pill to see, in a target a finger can hit.
         Box(Modifier.heightIn(min = 48.dp).widthIn(min = 72.dp).clip(CircleShape).clickable(role = Role.Button, onClick = join),
             contentAlignment = Alignment.Center) {
-            BasicText(words.rooms.join, Modifier.border(1.dp, look.colour(look.pair.link), CircleShape).padding(horizontal = 16.dp, vertical = 4.dp),
-                style = style(look.pair.link, 13, FontWeight.SemiBold))
+            BasicText(words.rooms.join, Modifier.clip(CircleShape).background(look.colour(look.pair.btn)).padding(horizontal = 20.dp, vertical = 6.dp),
+                style = style(Colours.onBtn, 14, FontWeight.SemiBold))
         }
     }
 }
