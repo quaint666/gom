@@ -275,7 +275,7 @@ fun ThreadRowView(row: ThreadRow, context: RowsContext) {
             val join = talk?.title?.let(context.join)
             if (call != null) CallCard(row.message, call, context)
             else if (join != null) TalkLine(noticeText(row.message, context.me, context.zone, words), join)
-            else Pill(noticeText(row.message, context.me, context.zone, words), LocalLook.current.pair.bg, LocalLook.current.pair.muted)
+            else Pill(noticeText(row.message, context.me, context.zone, words), LocalLook.current.pair.surface, LocalLook.current.pair.muted)
         }
         is ThreadRow.Said -> Said(row, context)
     }

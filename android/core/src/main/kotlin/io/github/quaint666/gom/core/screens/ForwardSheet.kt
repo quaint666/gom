@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -52,6 +53,7 @@ import io.github.quaint666.gom.core.say
 import io.github.quaint666.gom.core.thread.FORWARD_MOST
 import io.github.quaint666.gom.core.thread.Passed
 import io.github.quaint666.gom.core.thread.Passing
+import io.github.quaint666.gom.shared.Colours
 import io.github.quaint666.gom.shared.Words
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -79,6 +81,9 @@ internal fun forwardReport(results: List<Pair<String, Passed>>, words: Words, li
     return (listOfNotNull(sent.takeIf { it.isNotEmpty() }?.let { words.chat.forwardedTo(it.joinToString(", ")) },
         queued.takeIf { it.isNotEmpty() }?.let { words.chat.forwardQueued(it.joinToString(", ")) }) + failed).joinToString(" ")
 }
+
+/** How much of the screen's height the choice of chats takes. */
+private const val SHEET_HIGH = 0.9f
 
 /**
  * Where to pass a message on (MSG-49): the conversations, newest first and searchable, hidden ones only once searched or ticked, up
@@ -110,8 +115,11 @@ internal fun ForwardSheet(gom: Gom, what: Passing, chats: List<Conversation>, ow
     val shown = open.filter { !it.hidden && matches(name(it), query) }
     val hidden = open.filter { it.hidden && ((query.isNotEmpty() && matches(name(it), query)) || it.id in picked) }
 
-    Column(Modifier.fillMaxSize().background(look.colour(look.pair.bg)).pointerInput(Unit) { detectTapGestures {} }.safeDrawingPadding()
-        .imePadding().semantics { paneTitle = words.chat.forward }) {
+    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().background(look.colour(Colours.scrim)).pointerInput(busy) { detectTapGestures { if (!busy) close() } })
+    Column(Modifier.align(Alignment.BottomCenter).safeDrawingPadding().imePadding().fillMaxWidth().fillMaxHeight(SHEET_HIGH)
+        .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)).background(look.colour(look.pair.bg))
+        .pointerInput(Unit) { detectTapGestures {} }.semantics { paneTitle = words.chat.forward }) {
         Row(Modifier.fillMaxWidth().background(look.colour(look.pair.surface)).padding(horizontal = 14.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             BasicText(words.chat.forward, Modifier.weight(1f).semantics { heading() }, style = style(look.pair.text, 18, FontWeight.SemiBold))
@@ -176,6 +184,7 @@ internal fun ForwardSheet(gom: Gom, what: Passing, chats: List<Conversation>, ow
             }
             if (busy) Hint(words.chat.forwarding)
         }
+    }
     }
     asking?.let { (names, go) ->
         Sheet(words.chat.forwardReadableQ, { asking = null }) {

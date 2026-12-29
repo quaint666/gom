@@ -5,7 +5,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,10 +15,12 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -221,7 +222,7 @@ fun ChatInfo(gom: Gom, me: Me, chat: Conversation, shown: OpenThread, news: Int,
                 if (dialog == null) ErrorBox(sending.failure?.let { words.sayGroup(it, limits) })
                 when (view) {
                     MEMBERS -> {
-                        Button(words.chat.addPeople) { open(ADD) }
+                        NavGroup { NavRow(NavIcons.members, words.chat.addPeople) { open(ADD) } }
                         if (asked) Hint(words.group.askedApproval)
                         if (!edits) OwnRequests(api, chat.id, news, done, sending.busy) { user -> takeBack(user) }
                         if (members == null) Hint(words.common.loading)
@@ -479,14 +480,25 @@ private fun MemberRow(member: Member, gom: Gom, open: () -> Unit, manage: (() ->
         "deputy" -> words.common.deputy
         else -> null
     }
-    val under = listOfNotNull(tag, member.gomId?.let { "@$it" }).joinToString(" · ")
+    val look = LocalLook.current
+    Column {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp)
+        Modifier.fillMaxWidth().heightIn(min = 60.dp)
             .then(if (member.isMe) Modifier else Modifier.clickable(role = Role.Button, onClick = open)),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         Avatar(member.name, member.avatar, gom.pictures, 40.dp)
-        Box(Modifier.weight(1f)) { Named(if (member.isMe) member.name + words.chat.youSuffix else member.name, under.ifEmpty { null }) }
+        Column(Modifier.weight(1f)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                BasicText(if (member.isMe) member.name + words.chat.youSuffix else member.name, Modifier.weight(1f, fill = false),
+                    style = style(look.pair.text, 16, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                tag?.let {
+                    BasicText(it, Modifier.clip(RoundedCornerShape(8.dp)).background(look.colour(look.pair.tint)).padding(horizontal = 8.dp),
+                        style = style(look.pair.tintText, 12, FontWeight.SemiBold))
+                }
+            }
+            member.gomId?.let { BasicText("@$it", style = style(look.pair.muted, 14)) }
+        }
         if (manage != null) {
             val label = words.group.manage(member.name)
             Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = manage)
@@ -494,6 +506,8 @@ private fun MemberRow(member: Member, gom: Gom, open: () -> Unit, manage: (() ->
                 Icon(LocalLook.current.colour(LocalLook.current.pair.muted), "M5 12h.01M12 12h.01M19 12h.01")
             }
         }
+    }
+    Box(Modifier.fillMaxWidth().height(1.dp).background(look.colour(look.pair.border)))
     }
 }
 

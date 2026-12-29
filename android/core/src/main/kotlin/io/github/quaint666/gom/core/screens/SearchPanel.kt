@@ -135,7 +135,8 @@ fun SearchPanel(http: GomHttp, chat: String, me: String, now: Long, limits: Map<
     LaunchedEffect(Unit) { focus.requestFocus() }
 
     // It takes the touches, so that none reaches the messages under it.
-    Column(Modifier.fillMaxSize().background(look.colour(look.pair.bg)).pointerInput(Unit) {}) {
+    val cover = if (answered == null) Modifier.fillMaxWidth() else Modifier.fillMaxSize().background(look.colour(look.pair.bg))
+    Column(cover.pointerInput(Unit) {}) {
         val shape = RoundedCornerShape(8.dp)
         BasicTextField(
             typed,

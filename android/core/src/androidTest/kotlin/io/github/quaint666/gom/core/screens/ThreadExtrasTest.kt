@@ -6,6 +6,8 @@ import android.content.ClipboardManager
 import android.content.ContentValues
 import android.provider.MediaStore
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -147,6 +149,17 @@ class ThreadExtrasTest {
 
         screen.await("Forwarded to Hoa.")
         assertEquals(listOf("pass me on", "and a note"), server.sent(INTO_D).map { JSONObject(it).getString("body") })
+    }
+
+    // Requirement: UX-36
+    @Test
+    fun forwarding_is_asked_over_the_conversation_not_in_its_place() {
+        open(message(1, "pass me on"))
+
+        forwardFromMenu("pass me on")
+
+        val sheet = screen.onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Forward")).fetchSemanticsNode().boundsInRoot
+        assertTrue("it starts at ${sheet.top}, the top of the screen", sheet.top > 0f)
     }
 
     // Requirement: MSG-49

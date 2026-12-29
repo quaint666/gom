@@ -109,11 +109,7 @@ fun SignInScreen(signIn: (gomId: String, password: String, code: String?) -> Acc
             PasswordField(
                 words.account.password, password, new = false, shown = shown, toggle = { shown = !shown }, onDone = ::submit,
                 hint = if (forgot) words.account.forgotNote else null,
-                aside = {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                        LinkWords(words.account.forgot) { forgot = !forgot }
-                    }
-                },
+                beside = { LinkWords(words.account.forgot) { forgot = !forgot } },
             )
         }
         Button(words.account.signIn, enabled = !busy, act = ::submit)

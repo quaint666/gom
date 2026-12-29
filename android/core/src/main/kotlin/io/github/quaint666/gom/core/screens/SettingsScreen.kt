@@ -260,7 +260,7 @@ private fun SignOutButton(unsent: () -> Int, signOut: () -> Failure?, signedOut:
     ErrorBox(failure?.let { words.say(it) })
     losing?.let { Note(words.common.unsentLost(it)) }
     if (losing != null) Button(words.common.cancel, secondary = true) { losing = null }
-    Button(words.common.signOut, secondary = true, enabled = !busy) {
+    Button(words.common.signOut, secondary = true, enabled = !busy, icon = NavIcons.leave.strokes) {
         val count = unsent()
         if (count > 0 && losing == null) {
             losing = count

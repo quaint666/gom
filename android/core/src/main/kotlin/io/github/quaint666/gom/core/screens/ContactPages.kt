@@ -205,7 +205,7 @@ internal fun PersonHead(gom: Gom, name: String, avatar: String?, cover: String?,
             }
         }
         if (page) {
-            Box(Modifier.fillMaxWidth().height(270.dp)) {
+            Box(Modifier.reaching(PAGE_PADDING).fillMaxWidth().height(270.dp)) {
                 band()
                 Box(Modifier.align(Alignment.BottomCenter).size(100.dp).clip(CircleShape).background(look.colour(look.pair.surface))
                     .opensLarge(large, words.viewAvatar), contentAlignment = Alignment.Center) {
@@ -230,6 +230,9 @@ internal fun PersonHead(gom: Gom, name: String, avatar: String?, cover: String?,
         }
     }
 }
+
+/** What a page keeps round its content (`SettingsPage`). */
+private val PAGE_PADDING = 16.dp
 
 /** Draws [by] higher, and takes that much less room. */
 private fun Modifier.reaching(by: Dp) = layout { measurable, constraints ->
