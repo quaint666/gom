@@ -1,4 +1,4 @@
-# Threads and audio rooms (design, agreed in outline with H on 2026-12-16; threads: the server is built)
+# Threads and audio rooms (design, agreed in outline with H on 2026-12-16; built by 2026-12-29)
 
 **Why:** Gom becomes a place where family, friends and a few small communities hang out. One Gom, not many servers. Discord is something to
 learn from, never to copy. Communities have several conversations at once, and today a group has one.
@@ -63,4 +63,7 @@ An encrypted group's threads use the group's keys (`docs/encryption.md`, H 2026-
 3. Audio rooms in pages, then natively in the Android app (calls there are Kotlin, so rooms are built twice).
 4. Screen sharing in rooms.
 
-**Not verified:** nothing has been built or tried on a device. Mockups exist outside the repository, drawn on Gom's stylesheet.
+**Built (2026-12-29):** threads and rooms on the server, in the pages and in the native app; a screen is shared into a room from
+the pages, and the app shows it. Sharing a phone's screen into a room is not built.
+
+**Not verified:** step 2, and sound between real devices in a room. Mockups exist outside the repository, drawn on Gom's stylesheet.

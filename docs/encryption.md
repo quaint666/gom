@@ -1,6 +1,6 @@
 # End-to-end encryption and QR sign-in: the design
 
-Written 2026-12-05, before any code; section 10 added 2026-12-06 after the prototype. **Built so far, behind the setting: the keys, the recovery screens, linking by QR code (§3, §5, §6), encrypted one-to-one text (§4, §7) and handing earlier keys to a friend who set up later (§7).** On 2026-12-06 H held
+Written 2026-12-05, before any code; section 10 added 2026-12-06 after the prototype. **By 2026-12-29 phases 3 to 7 are built, behind the setting, and none is published (section 9).** An earlier note, kept for the history: **Built so far, behind the setting: the keys, the recovery screens, linking by QR code (§3, §5, §6), encrypted one-to-one text (§4, §7) and handing earlier keys to a friend who set up later (§7).** On 2026-12-06 H held
 phases 3 to 8 for one encryption session and one release after it; 2.0.0 is what was already on `main` (it has no encryption and no QR; H chose that number the same day). The
 QR scan was deferred to that session (section 5). On 2026-12-18 H changed the design: every chat is encrypted, with no switch. On 2026-12-23: threads use their group's keys, the work is merged behind a
 server setting, the Linux app carries its own pages too, and the review is our own. Claims are **[verified]** (seen in real output that day), **[inferred]**
@@ -359,7 +359,7 @@ writes there as before until then.
   device whose group information cannot be read offers no new start in a group; and a device that was away while someone was let in
   and the keys then started again refuses that start, if it could not follow the steps up to it.
 
-**Starting the keys again (2026-12-26; the server and the web page; the app's MLS library judges one, the app does not yet start or take one).** One bad step (junk from a member's device) would otherwise
+**Starting the keys again (2026-12-26; the server and the web page; the app starts and takes one too).** One bad step (junk from a member's device) would otherwise
 stop a chat for good: nobody can follow it, and the server cannot tell. A step with `restart: true` is a new MLS group of the
 restarting device alone: the next number, no commit, no welcome, `devices` that one device; numbers carry on, so earlier messages
 stay readable. In a one-to-one chat either friend may send it. In a group, a current member whom the newest step lists, or whom a
@@ -438,7 +438,7 @@ be read. Anything else is a file as it is
 is asked for; it is then opened whole, held in memory under a `blob:` address whose type comes from its first bytes alone (MP4,
 a sound of the list, else bytes to save: `sniff.ts`), and played or saved from there (`Scripts/chat/sealedmedia.tsx`). It is let
 go as a picture is, also when the person is no longer in the chat; a new page holds nothing.
-**Not built yet:** opening a message for its notification in the Android app.
+The native Android app opens a message for its notification, and offers Reply on it in a one-to-one chat (E2E-53).
 
 ## 8. What changes
 
@@ -457,15 +457,15 @@ go as a picture is, also when the person is no longer in the chat; a new page ho
 
 ## 9. Phases
 
-| # | What | Done when | State, 2026-12-26 |
+| # | What | Done when | State, 2026-12-29 |
 |---|---|---|---|
 | 1 | this document | agreed | done |
 | 2 | throwaway prototype: OpenMLS and ts-mls; QR scanning | **done 2026-12-06**: ts-mls chosen (section 10). Not yet measured on a real phone or in the app's own web view | done |
 | 3 | device keys, backup and the recovery-key screen (**built 2026-12-23**); the new-sign-in notice; then linking by QR code (**built 2026-12-24**; no real camera or phone tried) | a new device gets back its keys by both ways; the server's database holds no usable key | built |
-| 4 | encrypted one-to-one text, safety number, search on the device, notifications | two browsers talk; the database shows no words; a server-added device is refused | built in the browser; the Android app's notification words are not |
-| 5 | files, voice, video, reactions, edits | the untrusted-content rules have tests | built in the browser, for one-to-one chats and groups that have keys; not in the Android app |
-| 6 | groups | adds, removals and removed devices change the key | web: a group gets keys at its first send, with letting in; handover, former members, search and mentions; not built: joining again, the Android app |
-| 7 | the Android app becomes a native app, the Linux app carries its own pages | both apps run without page code from the server | not built; the native app's MLS library and foundations are started (`android/mls/`, `android/core/`) |
+| 4 | encrypted one-to-one text, safety number, search on the device, notifications | two browsers talk; the database shows no words; a server-added device is refused | built, on the web and in the native app |
+| 5 | files, voice, video, reactions, edits | the untrusted-content rules have tests | built, on the web and in the native app |
+| 6 | groups | adds, removals and removed devices change the key | built, on the web and in the native app; not tried with several real devices |
+| 7 | the Android app becomes a native app, the Linux app carries its own pages | both apps run without page code from the server | built, not yet published: the native app takes the released app’s place with that release |
 | 8 | our own review, written as an attacker | its findings answered | not done |
 
 Phases 3 to 8 are one release (H, 2026-12-06), whose number is chosen then (`docs/releases.md`: a minor if nobody must act, a major

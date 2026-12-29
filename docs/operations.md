@@ -19,18 +19,21 @@ The image built from the `Dockerfile` holds the site and the migration bundle (`
 
 ## Switching end-to-end encryption on
 
-`Encryption__Enabled=true`, then a restart. It is off by default, and it is being built (`docs/encryption.md`): today it
-covers the words and stickers of one-to-one chats. Groups and the announcement channel stay readable to the server.
+`Encryption__Enabled=true`, then a restart. It is off by default (`docs/encryption.md`). On, it
+covers one-to-one chats, and groups with their threads: words, stickers, pictures, videos, voice messages, files and reactions.
+The announcement channel and the names of groups, threads and rooms stay readable to the server.
 
 **Before:** deploy a build that has encrypted messages to production, and set `PROD_TAG` and `PROD_APP_DIGEST` to it, so
 the version a rollback puts back can read them. Back up the database and the uploads.
 
 **What changes, at once, for everybody:**
 
-- Every one-to-one chat takes only encrypted messages, one that has no keys yet too. A file, picture, video or voice
-  message is refused there, a forwarded one too, and so is every edit, of an older message as well.
+- Every one-to-one chat takes only what is encrypted, one that has no keys yet too; a group does from its first encrypted
+  message, which makes its keys. Readable words, stickers, files and reactions are refused there, forwarded ones too, and so
+  is every readable edit, of an older message as well.
 - Each person is shown the recovery-key screen on opening Chats and cannot get past it until it is done.
-- A notification of an encrypted message carries no words from the server, and the Android app offers no Reply on it.
+- A notification of an encrypted message carries no words from the server: the client opens them itself. The native Android
+  app offers Reply on it in a one-to-one chat only, and the web-view app not at all.
 - Messages sent before stay as they were, readable by the server.
 
 **It is one-way.** Once an encrypted message is stored, the app does not start with the setting off (the log says "turning
