@@ -15,6 +15,10 @@ import android.os.Build
 import android.os.Bundle
 import android.util.Rational
 import android.view.WindowManager
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.Color
+import io.github.quaint666.gom.shared.Press
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
@@ -110,8 +114,10 @@ class CallActivity : ComponentActivity() {
             val hidden by CallService.lockedTitle.collectAsState()
             val shown = view ?: dialling?.let { CallView(null, "", Peer(it), mine = true, phase = Phase.OUTGOING) }
             val pictures by VideoFeeds.pictures.collectAsState()
-            CallScreen(shown, routes, locked, hidden, act, choosing, pictures, floating) { choosing = it }
-            if (warning && !floating) ShareWarning(onCancel = { warning = false }, onContinue = { warning = false; askForScreen() })
+            CompositionLocalProvider(LocalIndication provides Press(Color.Gray)) {
+                CallScreen(shown, routes, locked, hidden, act, choosing, pictures, floating) { choosing = it }
+                if (warning && !floating) ShareWarning(onCancel = { warning = false }, onContinue = { warning = false; askForScreen() })
+            }
         }
         // The screen closes once the call it showed is over and its ending has been shown.
         lifecycleScope.launch {
