@@ -1,10 +1,10 @@
 #!/bin/sh
-# What only the built APK shows of the native app: that it installs on 64-bit and 32-bit ARM phones with Android 12 or later
+# What only the built APK shows of the app: that it installs on 64-bit and 32-bit ARM phones with Android 12 or later
 # (PLT-50), and that it answers to the names the web-view app's notifications and home-screen icons hold (PLT-55).
-# Run after `./gradlew :native:assembleDebug`.
+# Run after `./gradlew assembleStagingDebug`.
 set -eu
 : "${ANDROID_HOME:?}"
-apk=$(find "$(cd "$(dirname "$0")" && pwd)/build/outputs/apk/debug" -name '*.apk' | head -n 1)
+apk=$(find "$(cd "$(dirname "$0")" && pwd)/build/outputs/apk/staging/debug" -name '*.apk' | head -n 1)
 tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 | sort -V | tail -n 1)
 
 "$tools/aapt2" dump badging "$apk" | grep -Eq "^(minSdkVersion|sdkVersion):'31'" || { echo "the oldest Android served is not 12" >&2; exit 1; }

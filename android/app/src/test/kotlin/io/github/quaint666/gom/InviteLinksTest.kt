@@ -18,14 +18,17 @@ class InviteLinksTest {
         val f = filter!!
         for (part in listOf("android.intent.action.VIEW", "android.intent.category.DEFAULT", "android.intent.category.BROWSABLE")) assertTrue(part, f.contains(part))
         val data = Regex("""<data ([^>]*)/>""").findAll(f).map { it.groupValues[1].trim() }.toList()
-        assertEquals(listOf("""android:scheme="https" android:host="${'$'}{gomHost}" android:pathPrefix="/join/""""), data)
+        // The reset and friend links beside it are ACC-38's.
+        assertEquals(listOf("""android:scheme="https"""", """android:host="${'$'}{gomHost}"""", """android:pathPrefix="/join/"""",
+            """android:pathPrefix="/reset/"""", """android:pathPrefix="/add/""""), data)
     }
 
     // Requirement: PLT-8
     @Test
     fun the_host_comes_from_each_flavours_own_server_setting_and_is_never_a_custom_scheme() {
         val gradle = File("build.gradle.kts").readText()
-        assertTrue(gradle.contains("""manifestPlaceholders["gomHost"] = hostOf(setting(prefix + "baseUrl"))"""))
+        assertTrue(gradle.contains("""val address = setting(prefix + "baseUrl")"""))
+        assertTrue(gradle.contains("""manifestPlaceholders["gomHost"] = hostOf(address)"""))
         assertTrue(gradle.contains("""ifEmpty { "gom.invalid" }"""))
         assertFalse(manifest.contains("""android:scheme="gom""""))
     }

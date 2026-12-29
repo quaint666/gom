@@ -15,6 +15,7 @@ import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.GetCredentialProviderConfigurationException
 import androidx.credentials.exceptions.GetCredentialUnsupportedException
+import androidx.credentials.exceptions.NoCredentialException
 import io.github.quaint666.gom.shared.Words
 import java.text.DateFormat
 import java.util.Date
@@ -62,8 +63,10 @@ internal object PhonePasswords : PasswordManager {
         TakenKey.NoManager
     } catch (_: GetCredentialUnsupportedException) {
         TakenKey.NoManager
+    } catch (_: NoCredentialException) {
+        TakenKey.None
     } catch (_: GetCredentialException) {
-        // NoCredentialException, and whatever else ends without a key.
+        // Whatever else ends without a key.
         TakenKey.None
     }
 }

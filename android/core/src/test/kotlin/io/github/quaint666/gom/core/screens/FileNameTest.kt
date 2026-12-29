@@ -16,9 +16,10 @@ class FileNameTest {
         assertFalse(isAppFile("anh.apk.zip"))
     }
 
-    // Requirement: MED-3
+    // Requirement: MED-3, PLT-33
     @Test
     fun a_name_is_never_a_path_and_never_cut_inside_a_letter() {
+        assertEquals("Báo cáo 2026.pdf", cleanName("Báo cáo 2026.pdf", "file"))
         assertEquals("a.txt", cleanName("../../x\\a.txt", "file"))
         assertEquals("gpj.exe", cleanName("\u202Egpj\u0000.exe", "file"))
         assertEquals("file", cleanName("..", "file"))

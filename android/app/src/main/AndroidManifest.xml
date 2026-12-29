@@ -3,62 +3,44 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- The offline screen goes when the network comes back. -->
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- A voice message and scanning a code in the page; what a call needs besides is in the calls module's manifest. -->
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <uses-permission android:name="android.permission.CAMERA" />
-    <!-- Lint reads this manifest alone: a device without a camera still gets the app from Play. -->
-    <uses-feature android:name="android.hardware.camera" android:required="false" />
-    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+
+    <!-- To say when the phone has no push service (NOT-10). -->
+    <queries>
+        <package android:name="com.google.android.gms" />
+    </queries>
 
     <!-- No backup: a session copied to another phone would sign it in. -->
     <application
-        android:name=".GomApp"
+        android:name=".NativeApp"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Gom">
+        android:theme="@style/Theme.Native">
 
-        <!-- FCM addresses the app by its installation id (firebase-messaging 25.1.0+); it registers only when the person turns
-             notifications on, and nothing else of Firebase runs. -->
+        <!-- The site whose saved logins are this app's too: the password manager offers them here (PLT-59). -->
+        <meta-data android:name="asset_statements" android:resource="@string/asset_statements" />
+
+        <!-- As the released app: FCM addresses the app by its installation id, registers only when notifications are turned on. -->
         <meta-data android:name="firebase_messaging_installation_id_enabled" android:value="true" />
         <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false" />
         <meta-data android:name="firebase_analytics_collection_enabled" android:value="false" />
 
-        <activity
-            android:name=".MainActivity"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation"
-            android:exported="true"
-            android:launchMode="singleTask"
-            android:windowSoftInputMode="adjustResize">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-            <!-- An invite link (https://<this build's server>/join/...) opens here and not in a browser: the server vouches for the app in
-                 /.well-known/assetlinks.json (docs/android.md). The host is this build's server, from its Gradle settings. -->
-            <intent-filter android:autoVerify="true">
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="${gomHost}" android:pathPrefix="/join/" />
-            </intent-filter>
-            <!-- "Share" in another app lists Gom: words, pictures, video, voice and files go to a conversation chosen in the page. -->
-            <intent-filter>
-                <action android:name="android.intent.action.SEND" />
-                <action android:name="android.intent.action.SEND_MULTIPLE" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="*/*" />
-            </intent-filter>
-        </activity>
-
-        <!-- Reply and "Mark as read" on a message notification: only the app's own notifications can send to it. -->
+        <!-- Reply and "Mark as read" on a message notification: only the app's own notifications can send to it. The class
+             has the web-view app's name, so that the buttons of a notification posted before the update still reach it. -->
         <receiver
-            android:name=".NoticeReceiver"
+            android:name="io.github.quaint666.gom.NoticeReceiver"
             android:exported="false" />
+
+        <!-- The update from the web-view app: its sign-in is taken over at once (PLT-54). Only Android sends this. -->
+        <receiver
+            android:name=".UpdatedReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <service
             android:name=".PushService"
@@ -67,5 +49,50 @@
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />
             </intent-filter>
         </service>
+
+        <!-- The screen turning, the window resizing or the dark theme coming on redraws the screens and keeps what is under way
+             (ACC-37). -->
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize">
+            <!-- Invite, reset and friend links of this build's server open the app (PLT-8, ACC-38). The server vouches for the
+                 released app's id (docs/configuration.md); for staging the person, or `adb shell pm set-app-links`, chooses it. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="${gomHost}" />
+                <data android:pathPrefix="/join/" />
+                <data android:pathPrefix="/reset/" />
+                <data android:pathPrefix="/add/" />
+            </intent-filter>
+            <!-- "Share" in another app lists Gom: words, pictures, video, voice and files go to a chat chosen in the app (PLT-10). -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+        </activity>
+
+        <!-- The web-view app's main screen by name (PLT-55): a notification it posted opens this, and the icon a person put on
+             their home screen stays, since a launcher knows an icon by this name. So the launcher entry is here and only here. -->
+        <activity-alias
+            android:name="io.github.quaint666.gom.MainActivity"
+            android:exported="true"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Recent chats in Android's share sheet (PLT-53): Android reads them from the launcher's entry. -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+        </activity-alias>
     </application>
 </manifest>

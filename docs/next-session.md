@@ -16,9 +16,6 @@ pages. Encryption stays off in production until then; the order of the release i
 - Web: sealed files, pictures, video and voice; edits, reactions and forwarding; AVIF, HEIC and TIFF redrawn and other videos copied
   into a clean MP4; group keys, "Cho vào", the weekly key refresh, a group's safety numbers, earlier keys handed on in a group, former members' messages and
   group mentions; joining again and starting stuck keys again.
-- Android, the native app (`android/native/`, under its own id, never published): sign-in and the screens before it, the phone's store,
-  the chat list with live delivery, reading, sending, replying and reacting in unencrypted chats, Settings and account; the Kotlin file
-  formats and the MLS library's group rules. The released web-view app is still the one people have.
 - Linux: the app carries its own pages, with encryption always on.
 - CI: the web in real Safari on macOS and an iPhone simulator; an upgrade and a rollback with encryption on.
 

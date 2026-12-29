@@ -13,14 +13,25 @@ on:
     paths:
       - "android/**"
       - "VERSION"
+      - "tests/contract/**"
+      - "tests/vectors/**"
+      - "src/Gom.Web/kotlin/**"
+      - "src/Gom.Web/package-lock.json"
+      - "src/Gom.Web/Styles/00-tokens.css"
+      - "src/Gom.Web/Scripts/theme.ts"
+      - "src/Gom.Web/Scripts/keys/recovery.ts"
+      - "src/Gom.Web/Scripts/emoji.ts"
+      - "src/Gom.Web/Scripts/emoji-data.ts"
+      - "src/Gom.Web/Scripts/stickers.ts"
+      - "src/Gom.Web/Scripts/strings/**"
+      - "src/Gom.Web/wwwroot/patterns/**"
+      - "src/Gom.Web/wwwroot/stickers/**"
       - ".github/workflows/android.yml"
-      # The app's tests read these, to keep its timings and limits the same as the pages' (ProtocolTest.kt).
+      # The app's tests read these, to keep timings and limits the same as the pages' (ProtocolTest.kt, CallColorsTest, RulesTest).
       - "src/Gom.Web/Scripts/api.ts"
       - "src/Gom.Web/Scripts/main.ts"
       - "src/Gom.Web/Scripts/calls/**"
       - "src/Gom.Web/Scripts/zoom.tsx"
-      # And these: the offline screen's steps, the call colours and the session cookie's name (OfflineRulesTest, CallColorsTest, RulesTest).
-      - "src/Gom.Web/wwwroot/offline.js"
       - "src/Gom.Web/Styles/**"
       - "src/Gom.Web/Auth/SessionCookie.cs"
   push:
@@ -28,14 +39,25 @@ on:
     paths:
       - "android/**"
       - "VERSION"
+      - "tests/contract/**"
+      - "tests/vectors/**"
+      - "src/Gom.Web/kotlin/**"
+      - "src/Gom.Web/package-lock.json"
+      - "src/Gom.Web/Styles/00-tokens.css"
+      - "src/Gom.Web/Scripts/theme.ts"
+      - "src/Gom.Web/Scripts/keys/recovery.ts"
+      - "src/Gom.Web/Scripts/emoji.ts"
+      - "src/Gom.Web/Scripts/emoji-data.ts"
+      - "src/Gom.Web/Scripts/stickers.ts"
+      - "src/Gom.Web/Scripts/strings/**"
+      - "src/Gom.Web/wwwroot/patterns/**"
+      - "src/Gom.Web/wwwroot/stickers/**"
       - ".github/workflows/android.yml"
-      # The app's tests read these, to keep its timings and limits the same as the pages' (ProtocolTest.kt).
+      # The app's tests read these, to keep timings and limits the same as the pages' (ProtocolTest.kt, CallColorsTest, RulesTest).
       - "src/Gom.Web/Scripts/api.ts"
       - "src/Gom.Web/Scripts/main.ts"
       - "src/Gom.Web/Scripts/calls/**"
       - "src/Gom.Web/Scripts/zoom.tsx"
-      # And these: the offline screen's steps, the call colours and the session cookie's name (OfflineRulesTest, CallColorsTest, RulesTest).
-      - "src/Gom.Web/wwwroot/offline.js"
       - "src/Gom.Web/Styles/**"
       - "src/Gom.Web/Auth/SessionCookie.cs"
 
@@ -50,15 +72,32 @@ jobs:
         working-directory: android
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: echo "NODE_VERSION=$(../.github/pin.sh node)" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: src/Gom.Web/package-lock.json
+      - run: npm ci --ignore-scripts
+        working-directory: src/Gom.Web
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      # The MLS library :core is built on: the Rust that rust-toolchain.toml names, and the NDK that libs.versions.toml names.
+      - run: rustup toolchain install
+        working-directory: android/mls/rust
+      - name: The NDK that libs.versions.toml names
+        run: |
+          ndk=$(sed -n 's/^ndk = "\(.*\)"$/\1/p' gradle/libs.versions.toml)
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$ndk" > /dev/null
       - name: Lint, unit tests and debug builds
         run: >
           ./gradlew --no-daemon lintProdDebug lintStagingDebug testProdDebugUnitTest :calls:testDebugUnitTest assembleProdDebug assembleStagingDebug
           -Pgom.prod.baseUrl=https://gom.example -Pgom.staging.baseUrl=https://gom-staging.example
+      - name: The APK has what the update and its phones need
+        run: sh app/check-apk.sh
       # R8 runs only in a release build. The key is made here, signs nothing anyone installs, and goes with the runner.
       - name: Release build (R8)
         run: |
