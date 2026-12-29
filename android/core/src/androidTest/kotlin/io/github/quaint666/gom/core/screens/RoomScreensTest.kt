@@ -178,7 +178,7 @@ class RoomScreensTest {
         assertEquals("leave", rooms.asked.last())
     }
 
-    // no requirement: proposed (the app showing a shared screen waits for H's approval)
+    // Requirement: THR-24
     @Test
     fun a_shared_screen_is_shown_under_the_sharers_name_and_the_bar_offers_watching_it() {
         open()

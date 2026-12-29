@@ -282,8 +282,7 @@ describe('sharing a screen in a room', () => {
   const sent = (p: FakePeer) => p.video[0]!.sent.at(-1);
   const most = (p: FakePeer) => p.video[0]!.parameters.encodings[0]!.maxBitrate;
 
-  // no requirement: proposed (the screen-sharing line waits for H's approval)
-  it('it goes to everyone inside, the upload shared out between them', async () => {
+  it('THR-24: it goes to everyone inside, the upload shared out between them', async () => {
     const t = setup({ people: [inside(huy), inside(linh)] });
     t.list([listed([huy, linh])]);
     await t.join();
@@ -304,8 +303,7 @@ describe('sharing a screen in a room', () => {
     expect(t.host.querySelector('[role="alert"]')).not.toBeNull();
   });
 
-  // no requirement: proposed (the screen-sharing line waits for H's approval)
-  it('whoever comes in while you share gets it too', async () => {
+  it('THR-24: whoever comes in while you share gets it too', async () => {
     const t = setup({ people: [] });
     t.list([listed([])]);
     await t.join();
@@ -316,8 +314,7 @@ describe('sharing a screen in a room', () => {
     expect(sent(t.peers[0]!)).toBe(t.shown);
   });
 
-  // no requirement: proposed (the screen-sharing line waits for H's approval)
-  it('stopping takes it back and gives the turn up', async () => {
+  it('THR-24: stopping takes it back and gives the turn up', async () => {
     const t = setup({ computerSound: true });
     await t.join();
     await share(t);
@@ -329,8 +326,7 @@ describe('sharing a screen in a room', () => {
     expect(t.api.roomScreen).toHaveBeenLastCalledWith(KITCHEN.id, false);
   });
 
-  // no requirement: proposed (the screen-sharing line waits for H's approval)
-  it('someone else’s screen is shown, under their name, while the server says they share', async () => {
+  it('THR-24: someone else’s screen is shown, under their name, while the server says they share', async () => {
     const t = setup();
     await t.join();
     expect(t.host.querySelector('video.screen')).toBeNull();
@@ -346,8 +342,7 @@ describe('sharing a screen in a room', () => {
     expect(t.host.querySelector('video.screen')).toBeNull();
   });
 
-  // no requirement: proposed (the screen-sharing line waits for H's approval)
-  it('a phone only watches', async () => {
+  it('THR-24: a phone only watches', async () => {
     const t = setup({ phone: true });
     await t.join();
     expect(t.host.querySelector('[data-room="share"]')).toBeNull();

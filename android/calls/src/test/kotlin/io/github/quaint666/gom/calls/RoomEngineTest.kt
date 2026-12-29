@@ -142,7 +142,7 @@ class RoomEngineTest {
         assertEquals(listOf("Huy"), r.view!!.others.map { it.person.name })
     }
 
-    // no requirement: proposed (the app showing a shared screen waits for H's approval)
+    // Requirement: THR-24
     @Test
     fun their_screen_is_shown_while_the_server_says_they_share() = runTest {
         val r = Rooms(this)
