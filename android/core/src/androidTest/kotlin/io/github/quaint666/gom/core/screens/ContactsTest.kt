@@ -273,6 +273,22 @@ class ContactsTest {
         assertTrue(message.right <= unfriend.left)
     }
 
+    // Requirement: UX-35, CON-4
+    @Test
+    fun a_friends_menu_has_what_the_pages_has_in_its_order() {
+        open(FRIEND)
+        choose("Contacts")
+
+        press("Options for Hoa")
+
+        screen.await("Unfriend")
+        val tops = listOf("Message", "Make a group with Hoa", "Unfriend", "Block").map {
+            screen.onNode(hasText(it) and hasClickAction()).fetchSemanticsNode().boundsInRoot.top
+        }
+        assertEquals(tops.sorted(), tops)
+        screen.words("Call").assertDoesNotExist()
+    }
+
     // Requirement: FRD-15
     @Test
     fun someone_blocked_is_named_and_can_be_unblocked() {

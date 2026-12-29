@@ -1,5 +1,7 @@
 package io.github.quaint666.gom.core.screens
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -11,8 +13,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.semantics.SemanticsActions
+import io.github.quaint666.gom.core.calls.NoCalls
+import io.github.quaint666.gom.core.calls.PhoneCalls
 import io.github.quaint666.gom.core.chats.chat
 import io.github.quaint666.gom.core.chats.last
 import io.github.quaint666.gom.core.chats.list
@@ -87,6 +89,30 @@ class ChatMenuTest {
         // The shade, as TalkBack presses it: the menu itself spells out no "Close".
         screen.onNodeWithContentDescription("Close").performSemanticsAction(SemanticsActions.OnClick)
         screen.words("Pin conversation").assertDoesNotExist()
+    }
+
+    // Requirement: UX-35
+    @Test
+    fun a_friends_chat_menu_starts_with_call_and_the_group_as_the_pages_does() {
+        val friend = chat("a", "Lan") {
+            put("peer", JSONObject().put("id", "u7").put("displayName", "Lan").put("gomId", "lan_le"))
+            last(said("see you"))
+        }
+        server.route("GET /api/conversations", 200, list(friend))
+        val gom = phone.gom()
+        gom.calls = object : PhoneCalls by NoCalls {
+            override val available = true
+        }
+        screen.setContent { GomScreens(gom, browse = {}, update = {}) }
+        screen.await("Lan")
+
+        hold("Lan")
+
+        screen.await("Pin conversation")
+        val tops = listOf("Call", "Make a group with Lan", "Pin conversation", "Mark as unread", "Colour and background", "Block").map {
+            screen.onNode(hasText(it) and hasClickAction()).fetchSemanticsNode().boundsInRoot.top
+        }
+        assertEquals(tops.sorted(), tops)
     }
 
     // Requirement: MSG-47

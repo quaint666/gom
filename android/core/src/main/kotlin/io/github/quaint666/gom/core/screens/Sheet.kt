@@ -159,7 +159,7 @@ internal fun Choice(label: String, act: () -> Unit) = Choice(label, null, null, 
 @Composable
 internal fun Choice(label: String, icon: Array<out String>? = null, danger: Tone? = null, act: () -> Unit) {
     val look = LocalLook.current
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = act)
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = act)
         .padding(horizontal = 8.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
         // The picture is only for the eye: the words beside it say what the row does.
         icon?.let { Icon(look.colour(danger ?: look.pair.link), *it) }

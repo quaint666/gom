@@ -31,7 +31,9 @@ internal fun muteLengths(): List<Pair<MuteFor, String>> {
  * the pinned chats in their order. A press outside it or Back closes it.
  */
 @Composable
-fun RowMenu(chat: Conversation, pins: List<String>, now: Long, zone: ZoneId, act: (Act) -> Unit, newGroup: (String) -> Unit, close: () -> Unit) {
+fun RowMenu(chat: Conversation, pins: List<String>, now: Long, zone: ZoneId, act: (Act) -> Unit, newGroup: (String) -> Unit, close: () -> Unit,
+    /** Calls the friend of this chat; null where it cannot be called (CAL-39). */
+    call: (() -> Unit)? = null) {
     val words = LocalWords.current
     var shows by remember { mutableStateOf(Shows.CHOICES) }
     if (shows == Shows.LOOK) {
@@ -41,7 +43,7 @@ fun RowMenu(chat: Conversation, pins: List<String>, now: Long, zone: ZoneId, act
     Sheet(words.chat.optionsFor(chat.title ?: words.chat.announcements), close) {
         when (shows) {
             Shows.LOOK -> Unit
-            Shows.CHOICES -> Choices(chat, pins, act, newGroup) { shows = it }
+            Shows.CHOICES -> Choices(chat, pins, call, act, newGroup) { shows = it }
             Shows.MUTE -> {
                 LookTitle(words.common.mute, close)
                 for ((length, label) in muteLengths()) Choice(label) { act(Act { it.mute(chat.id, length.until(now, zone)) }) }
@@ -67,10 +69,15 @@ fun RowMenu(chat: Conversation, pins: List<String>, now: Long, zone: ZoneId, act
 }
 
 @Composable
-private fun ColumnScope.Choices(chat: Conversation, pins: List<String>, act: (Act) -> Unit, newGroup: (String) -> Unit,
+private fun ColumnScope.Choices(chat: Conversation, pins: List<String>, call: (() -> Unit)?, act: (Act) -> Unit, newGroup: (String) -> Unit,
     ask: (Shows) -> Unit) {
     val words = LocalWords.current
     val said = words.chat
+    // In the groups the page's menu has, a line between each (`listmenu.tsx`).
+    val friend = chat.peerGomId.takeIf { chat.kind == "direct" && chat.peerId != null }
+    call?.let { Choice(words.calls.callShort, ActionIcons.call, act = it) }
+    if (friend != null) Choice(said.groupWith(chat.title), ICON_USERS) { newGroup(friend) }
+    if (call != null || friend != null) Divider()
     if (!chat.announcements) {
         if (chat.pinned) Choice(said.unpinChat, ICON_PIN) { act(Act { it.pin(chat.id, false) }) }
         else Choice(said.pinChat, ICON_PIN) { act(Act { it.pin(chat.id, true) }) }
@@ -83,8 +90,6 @@ private fun ColumnScope.Choices(chat: Conversation, pins: List<String>, act: (Ac
     else Choice(said.markUnread, ICON_UNREAD) { act(Act { it.markUnread(chat.id) }) }
     if (chat.muted) Choice(words.common.unmute, ICON_BELL) { act(Act { it.unmute(chat.id) }) }
     else Choice(words.common.mute, ICON_BELL_OFF) { ask(Shows.MUTE) }
-    val friend = chat.peerGomId
-    if (chat.kind == "direct" && chat.peerId != null && friend != null) Choice(said.groupWith(chat.title), ICON_USERS) { newGroup(friend) }
     // The announcements are the same for everyone: not hidden, cleared or left.
     if (!chat.announcements) {
         Divider()

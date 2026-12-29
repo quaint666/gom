@@ -303,13 +303,10 @@ private fun Menus(gom: Gom, contacts: ContactsHolder, open: OpenMenu, chats: Lis
             val friend = contacts.lists?.friends?.firstOrNull { it.gomId == open.gomId } ?: return
             Sheet(words.friends.optionsFor(friend.name), close) {
                 Choice(words.chat.message, ActionIcons.message, act = chosen { around.message(friend.gomId) })
-                around.call?.let { call -> Choice(words.calls.callShort, ActionIcons.call, act = chosen { call(friend.gomId) }) }
                 around.newGroup?.let { make -> Choice(words.chat.groupWith(friend.name), NavIcons.groupWith.strokes, act = chosen { make(friend.gomId) }) }
-                Divider()
-                Choice(words.common.unfriend, NavIcons.unfriend.strokes, Colours.errText, chosen { contacts.sure = Sure(friend, block = false) })
+                Choice(words.common.unfriend, NavIcons.unfriend.strokes, act = chosen { contacts.sure = Sure(friend, block = false) })
                 Choice(words.common.block, NavIcons.block.strokes, Colours.errText, chosen { contacts.sure = Sure(friend, block = true) })
-                Divider()
-                }
+            }
         }
         is OpenMenu.Group -> {
             val group = chats.firstOrNull { it.id == open.id } ?: return
@@ -323,9 +320,8 @@ private fun Menus(gom: Gom, contacts: ContactsHolder, open: OpenMenu, chats: Lis
                         if (muted) actions.unmute(group.id) else actions.mute(group.id, MuteFor.ALWAYS.until(0, ZoneId.systemDefault()))
                     }
                 })
-                Divider()
                 Choice(words.common.leaveGroup, NavIcons.leave.strokes, Colours.errText, chosen { leave(group.id) })
-                }
+            }
         }
     }
 }
