@@ -2,7 +2,7 @@ import com.android.build.api.variant.HostTestBuilder
 import javax.inject.Inject
 
 // What the app will share with the pages, as Kotlin written by the build from their own sources (src/Gom.Web/kotlin): the colours,
-// the fixed lists and the words. Needs Node and `npm ci` in src/Gom.Web. The app does not use it yet, so building the app needs neither.
+// the fixed lists and the words; and the press of a button (Press.kt). Needs Node and `npm ci` in src/Gom.Web.
 plugins {
     alias(libs.plugins.android.library)
 }
@@ -31,6 +31,12 @@ kotlin {
     compilerOptions {
         allWarningsAsErrors = true
     }
+}
+
+dependencies {
+    // Press.kt, which the app's screens and the call's share. No composables, so no Compose compiler here.
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.foundation)
 }
 
 /** The generator: `main`, what the module compiles, or `test`, what its unit tests run. It reads the pages' sources itself, so Gradle

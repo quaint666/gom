@@ -62,7 +62,7 @@ fun MessageMenu(message: ThreadMessage, me: String, reactions: List<String>, may
     val said = words.chat
     var asks by remember { mutableStateOf(Asks.CHOICES) }
     val mine = message.senderId == me
-    Sheet(said.messageOptions, close) {
+    Sheet(said.messageOptions, close, rises = false) {
         when (asks) {
             Asks.CHOICES -> {
                 val yours = message.reactions.firstOrNull { reaction -> reaction.users.any { it.first == me } }?.emoji

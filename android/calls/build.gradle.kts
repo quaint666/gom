@@ -45,6 +45,7 @@ dependencies {
     api(project(":net"))
     // The missed-call notification, the status bar icon, and where "the chat" opens.
     api(project(":notices"))
+    implementation(project(":shared"))
     // Android's call system, the service that keeps a call going.
     api(libs.androidx.core.telecom)
     api(libs.androidx.lifecycle.service)
