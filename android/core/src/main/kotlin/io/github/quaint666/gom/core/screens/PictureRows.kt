@@ -8,7 +8,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Arrangement
@@ -19,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -49,10 +49,10 @@ import io.github.quaint666.gom.shared.Colours
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** The most a picture by itself may take, as the pages have it (`.pics.n1`). */
-private val ALONE_WIDE = 320.dp
+/** The most a picture by itself may take, and each of several. */
+private val ALONE_WIDE = 280.dp
 private val ALONE_TALL = 360.dp
-private val TILE = 110.dp
+private val TILE = 140.dp
 private val GAP = 4.dp
 /** How many of a message's pictures are shown; the rest are behind the last one. */
 private const val SHOWN = 4
@@ -85,14 +85,16 @@ internal fun PictureGrid(shown: List<Attached>, pictures: AttachmentPictures, vi
             (one.width.toFloat() / one.height).coerceIn(0.5f, 2f)
         } else 1f
         val wide = minOf(ALONE_WIDE, ALONE_TALL * shape)
-        Tile(one, 1, 1, pictures, view, hold, Modifier.widthIn(max = wide).fillMaxWidth().aspectRatio(shape))
+        Tile(one, 1, 1, pictures, view, hold, Modifier.width(wide).aspectRatio(shape))
         return
     }
     Column(verticalArrangement = Arrangement.spacedBy(GAP)) {
         // Four, the fourth saying how many more there are; the viewer reaches them all (MED-43).
         shown.take(SHOWN).withIndex().chunked(2).forEach { line ->
             Row(horizontalArrangement = Arrangement.spacedBy(GAP)) {
-                for ((index, picture) in line) Tile(picture, index + 1, shown.size, pictures, view, hold, Modifier.size(TILE),
+                // On a narrow phone the two share what there is, and stay square.
+                for ((index, picture) in line) Tile(picture, index + 1, shown.size, pictures, view, hold,
+                    Modifier.weight(1f, fill = false).width(TILE).aspectRatio(1f),
                     more = if (index == SHOWN - 1) shown.size - SHOWN else 0)
             }
         }
