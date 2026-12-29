@@ -990,7 +990,7 @@ delivery and push are best-effort and never fail a send. Cost: a device can be b
 ### 7.6 Server-side sessions
 Chosen: the cookie holds a random token and the database keeps only its hash (decision of 2026-11-24). Why: sign-out per
 device, revocation, a person seeing and ending their own other sessions, and a re-check on the WebSocket upgrade and every
-five minutes after. Costs: a database lookup on every authenticated request (which also slides the expiry, at most once a day).
+five minutes after. Costs: a database lookup on every authenticated request (which also slides the expiry, at most once an hour).
 
 ### 7.7 Our own users table, not ASP.NET Core Identity
 Chosen: a `users` table and `PasswordHasher<T>` with PBKDF2-HMAC-SHA512 at 600,000 rounds (OWASP asks 220,000 for SHA-512;

@@ -80,14 +80,13 @@ public class SessionTests(AppFixture app) : IClassFixture<AppFixture>
             using var used = await Call(HttpMethod.Get, "/api/me", cookie);
             Assert.Equal(HttpStatusCode.OK, used.StatusCode);
             Assert.NotNull(AppFixture.SetCookieHeader(used));   // a fresh expiry for the browser
-            // 30 days, and the day the written-down use may be behind.
-            Assert.Equal(app.Clock.Now.AddDays(31), (await app.SessionsOf(user.Id)).Single().ExpiresAt);
+            Assert.Equal(app.Clock.Now.AddDays(30), (await app.SessionsOf(user.Id)).Single().ExpiresAt);
         }
     }
 
     [Fact]
     [Trait("Requirement", "ACC-8")]
-    public async Task A_device_used_every_30_days_stays_signed_in_even_when_its_last_use_was_not_written_down()
+    public async Task A_device_that_comes_back_within_30_days_of_its_last_use_stays_signed_in()
     {
         var user = await app.AddUser();
         var cookie = await app.SignIn(user.GomId);
@@ -132,7 +131,7 @@ public class SessionTests(AppFixture app) : IClassFixture<AppFixture>
         var cookie = await app.SignIn(user.GomId);
         var first = (await app.SessionsOf(user.Id)).Single().LastSeenAt;
 
-        app.Clock.Advance(TimeSpan.FromHours(3));
+        app.Clock.Advance(TimeSpan.FromMinutes(59));
         using var again = await Call(HttpMethod.Get, "/api/me", cookie);
 
         Assert.Equal(HttpStatusCode.OK, again.StatusCode);

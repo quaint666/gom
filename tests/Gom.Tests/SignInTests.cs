@@ -46,7 +46,7 @@ public class SignInTests(AppFixture app) : IClassFixture<AppFixture>
         var session = Assert.Single(sessions);
         Assert.Equal(Tokens.Hash(cookie), session.TokenHash);
         Assert.Equal("Chrome on Android", session.DeviceLabel);
-        Assert.Equal(app.Clock.Now.AddDays(31), session.ExpiresAt);
+        Assert.Equal(app.Clock.Now.AddDays(30), session.ExpiresAt);
     }
 
     [Fact]
