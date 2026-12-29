@@ -290,6 +290,7 @@ describe('service worker: notifications', () => {
     }
   });
 
+  // no requirement: which page the owner's notification of a contact message opens has no line yet
   it('a tap on a contact message’s notification opens the contact messages, not the requests to join', async () => {
     const open = worker([]);
     await open.fire('push', { data: { json: () => ({ c: '', title: 'Gom', body: 'Có thư liên hệ mới', open: 'contact' }) } });
