@@ -1,3 +1,4 @@
+using Gom.Web.Data;
 using System.Net;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -259,6 +260,30 @@ public class StickerPackTests(AppFixture app) : IClassFixture<AppFixture>
         using (var r = await app.Call(Delete, $"/api/sticker-packs/{pack}", cookie: ca)) Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
         using (var after = await app.Call(Get, $"/api/stickers/{s1}/pack", cookie: cb)) Assert.Equal(HttpStatusCode.NotFound, after.StatusCode);
         using (var save = await app.Call(Put, $"/api/sticker-packs/{pack}/saved?sticker={s1}", cookie: cb)) Assert.Equal(HttpStatusCode.NotFound, save.StatusCode);
+    }
+
+    [Theory]
+    [Trait("Requirement", "SEC-14")]
+    [InlineData("saved")]
+    [InlineData("hidden")]
+    public async Task Two_taps_at_once_on_a_pack_are_one(string what)
+    {
+        var (_, ca) = await app.Member();
+        var (b, cb) = await app.Member();
+        var pack = await NewPack(ca);
+        var (sticker, _) = await Added(ca, pack, TestImages.Png(50, 50));
+        await using (var db = app.Db.NewContext()) await db.StickerPacks.Where(p => p.Id == pack).ExecuteUpdateAsync(s => s.SetProperty(p => p.Standard, true), TestContext.Current.CancellationToken);
+
+        // The first tap has written its row and not committed yet; the second arrives.
+        using var second = await app.Meanwhile(async db =>
+        {
+            if (what == "saved") db.StickerPackSaved.Add(new StickerPackSaved { PackId = pack, UserId = b.Id, SavedAt = app.Clock.Now });
+            else db.StickerPackHidden.Add(new StickerPackHidden { PackId = pack, UserId = b.Id });
+            await db.SaveChangesAsync();
+        }, () => what == "saved" ? app.Call(Put, $"/api/sticker-packs/{pack}/saved?sticker={sticker}", cookie: cb)
+                                 : app.Call(Put, $"/api/sticker-packs/{pack}/hidden", cookie: cb));
+
+        Assert.Equal(HttpStatusCode.NoContent, second.StatusCode);
     }
 
     [Fact]

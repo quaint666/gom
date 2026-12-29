@@ -22,7 +22,7 @@ A profile or group picture is cut to the square the person chose and kept as a 2
 
 ## Sessions and proxies
 
-A session lasts `Auth__SessionDays` (30) after its last use; `Auth__SessionMaxDays` (0, no limit) also ends it that long after sign-in. Ended sessions and used links are deleted `Auth__KeepEndedDays` (30) after they are over. Behind proxies, set `ForwardedHeaders__Hops` to their number (`docs/operations.md`): without it everyone shares the proxy's address for the sign-in limits.
+A session lasts at least `Auth__SessionDays` (30) after its last use, and up to a day more (use is written at most daily); `Auth__SessionMaxDays` (0, no limit) also ends it that long after sign-in. Ended sessions and used links are deleted `Auth__KeepEndedDays` (30) after they are over. Behind proxies, set `ForwardedHeaders__Hops` to their number (`docs/operations.md`): without it everyone shares the proxy's address for the sign-in limits.
 
 ## Sound files, voice messages, disappearing messages and sticker packs
 

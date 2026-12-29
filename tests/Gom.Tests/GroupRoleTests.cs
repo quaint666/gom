@@ -32,6 +32,39 @@ public class GroupRoleTests(AppFixture app) : IClassFixture<AppFixture>
 
     private static async Task<string?> ErrorOf(HttpResponseMessage r) => (await AppFixture.Json(r)).GetProperty("error").GetString();
 
+    private async Task Lock(params User[] people)
+    {
+        await using var db = app.Db.NewContext();
+        var ids = people.Select(p => p.Id).ToList();
+        await db.Users.Where(u => ids.Contains(u.Id)).ExecuteUpdateAsync(s => s.SetProperty(u => u.DisabledAt, app.Clock.Now), TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    [Trait("Requirement", "GRP-20")]
+    public async Task A_leader_cannot_hand_over_to_a_locked_member_while_another_can_take_it()
+    {
+        var t = await NewTeam();
+        await Lock(t.B);
+
+        using var r = await HandOver(t, t.CA, t.B);
+
+        Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+        Assert.Equal(GroupRole.Leader, (await Roles(t))[t.A.Id]);
+    }
+
+    [Fact]
+    [Trait("Requirement", "GRP-20")]
+    public async Task A_leader_may_hand_over_to_a_locked_member_when_no_other_can_take_it()
+    {
+        var t = await NewTeam();
+        await Lock(t.B, t.C, t.D);
+
+        using var r = await HandOver(t, t.CA, t.B);
+
+        Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
+        Assert.Equal(GroupRole.Leader, (await Roles(t))[t.B.Id]);
+    }
+
     private async Task<Dictionary<Guid, GroupRole>> Roles(Team t)
     {
         await using var db = app.Db.NewContext();

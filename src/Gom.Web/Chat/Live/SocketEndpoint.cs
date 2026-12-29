@@ -222,7 +222,8 @@ public static class SocketEndpoint
             if (!root.TryGetProperty("after", out var a) || a.ValueKind != JsonValueKind.Number || !a.TryGetInt64(out after) || after < 0)
                 return (null, Frames.Error("bad_request", conversation));
         }
-        catch (JsonException) { return (null, Frames.Error("bad_request")); }
+        // A string holding half a surrogate pair parses, and is only refused when read.
+        catch (Exception e) when (e is JsonException or InvalidOperationException) { return (null, Frames.Error("bad_request")); }
         return (new Asked(conversation, after), null);
     }
 
