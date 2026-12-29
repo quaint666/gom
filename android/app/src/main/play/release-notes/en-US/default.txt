@@ -1,1 +1,1 @@
-Reading on another device now clears the notification here, and your phone stays quiet while you read elsewhere. A taken-back message or a new mention stays until you open the chat. One unreachable device no longer delays others' notifications and calls.
+Chats and groups are now end-to-end encrypted: save your recovery key. New: threads and audio rooms in groups, with screen sharing to watch. The app has been rebuilt and keeps you signed in. Safer sign-in, message reports, and many fixes.
