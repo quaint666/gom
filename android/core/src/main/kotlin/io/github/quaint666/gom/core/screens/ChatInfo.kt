@@ -203,7 +203,7 @@ fun ChatInfo(gom: Gom, me: Me, chat: Conversation, shown: OpenThread, news: Int,
                 SAFETY -> words.safety.title
                 else -> words.chat.infoTitle
             }
-            BackPage(title, ::back) {
+            BackPage(title, ::back, onSurface = true) {
                 if (dialog == null) ErrorBox(sending.failure?.let { words.sayGroup(it, limits) })
                 when (view) {
                     MEMBERS -> {

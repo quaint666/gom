@@ -56,10 +56,11 @@ internal fun Words.sayGroup(failure: Failure, limits: Map<String, Any> = emptyMa
 
 /** A screen over the list or a conversation: its [title], the way [back], and [content], which scrolls. */
 @Composable
-internal fun BackPage(title: String, back: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun BackPage(title: String, back: () -> Unit, onSurface: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val look = LocalLook.current
     val backWords = LocalWords.current.common.back
-    Column(Modifier.fillMaxSize()) {
+    // [onSurface]: the whole page on the surface colour, as the pages' information is (`.info-sheet`).
+    Column(Modifier.fillMaxSize().then(if (onSurface) Modifier.background(look.colour(look.pair.surface)) else Modifier)) {
         Row(
             Modifier.topBar().padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,

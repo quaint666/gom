@@ -276,6 +276,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - UX-25 [on: web] Opening a conversation's information MUST put away the list of rooms or threads that stands in its place, and opening such a list MUST put away the information. (H 2026-12-29)
 - UX-26 [on: web, android] A picture made of a name MUST take its initials from letters, digits or emoji, not from a bracket, dash or other mark before them; a name of marks alone keeps them. (H 2026-12-29)
 - UX-27 [no test: a media query, checked in a browser by eye] The sideways layout of a call or room MUST be used only on a touch screen, never in a computer window that is merely short. (H 2026-12-29)
+- UX-31 [no test: a colour, compared with the page by eye] A conversation's information MUST stand on the same colour in the Android app as on a phone-width page. (H 2026-12-29)
 
 ## NOT — Notifications
 
