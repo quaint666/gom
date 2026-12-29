@@ -1,0 +1,779 @@
+{
+  "join": {
+    "id": "c262a60c-bf89-4504-8372-511641e2a6a2",
+    "gomId": "m_32378f4903",
+    "displayName": "Minh",
+    "isOwner": false,
+    "group": null
+  },
+  "signIn": {
+    "id": "c262a60c-bf89-4504-8372-511641e2a6a2",
+    "gomId": "m_32378f4903",
+    "displayName": "Minh",
+    "isOwner": false,
+    "backupCode": null
+  },
+  "frame.ready": {
+    "t": "ready",
+    "v": "8e9357ee10"
+  },
+  "frame.event": {
+    "t": "event",
+    "c": "35026683-9cea-4331-ba35-5a3ae385ac7d",
+    "event": {
+      "seq": 1,
+      "kind": "created",
+      "message": {
+        "id": "01a2c16a-bc0b-773c-bc8f-49d77e9a7c19",
+        "seq": 1,
+        "conversationId": "35026683-9cea-4331-ba35-5a3ae385ac7d",
+        "clientId": "711edc6e-7a2a-40f9-a36b-591c8fd8f206",
+        "sender": {
+          "id": "ca3c679c-8b2f-48fb-b0fa-73ed6e3d574d",
+          "displayName": "u_b30b42ff3e"
+        },
+        "body": "Chào Minh",
+        "createdAt": "2026-12-01T09:00:01+00:00",
+        "deleted": false,
+        "reply": null,
+        "reactions": null,
+        "editedAt": null,
+        "attachments": null,
+        "notice": null,
+        "sticker": null,
+        "expiresAt": null,
+        "mentions": null,
+        "mentionsAll": false,
+        "removed": false,
+        "sealed": null,
+        "sealedReactions": null
+      }
+    }
+  },
+  "push.message": {
+    "t": "message",
+    "c": "35026683-9cea-4331-ba35-5a3ae385ac7d",
+    "m": "01a2c16a-bc0b-773c-bc8f-49d77e9a7c19"
+  },
+  "frame.delivered": {
+    "t": "delivered",
+    "c": "35026683-9cea-4331-ba35-5a3ae385ac7d",
+    "u": "c262a60c-bf89-4504-8372-511641e2a6a2",
+    "seq": 1
+  },
+  "frame.read": {
+    "t": "read",
+    "c": "35026683-9cea-4331-ba35-5a3ae385ac7d",
+    "u": "c262a60c-bf89-4504-8372-511641e2a6a2",
+    "seq": 1
+  },
+  "frame.typing": {
+    "t": "typing",
+    "c": "35026683-9cea-4331-ba35-5a3ae385ac7d",
+    "u": "c262a60c-bf89-4504-8372-511641e2a6a2",
+    "n": "Minh"
+  },
+  "send": {
+    "id": "01a2c16a-be34-7a47-900c-a9c59d0e0a41",
+    "seq": 2,
+    "conversationId": "35026683-9cea-4331-ba35-5a3ae385ac7d",
+    "clientId": "9b18c6ca-0c51-4151-a20a-886714cfe8f1",
+    "sender": {
+      "id": "c262a60c-bf89-4504-8372-511641e2a6a2",
+      "displayName": "Minh"
+    },
+    "body": "Chào Lan",
+    "createdAt": "2026-12-01T09:00:01+00:00",
+    "deleted": false,
+    "reply": {
+      "id": "01a2c16a-bc0b-773c-bc8f-49d77e9a7c19",
+      "sender": {
+        "id": "ca3c679c-8b2f-48fb-b0fa-73ed6e3d574d",
+        "displayName": "u_b30b42ff3e"
+      },
+      "snippet": "Chào Minh",
+      "sticker": null,
+      "attachment": null,
+      "clientId": "711edc6e-7a2a-40f9-a36b-591c8fd8f206",
+      "sealed": null
+    },
+    "reactions": null,
+    "editedAt": null,
+    "attachments": null,
+    "notice": null,
+    "sticker": null,
+    "expiresAt": null,
+    "mentions": null,
+    "mentionsAll": false,
+    "removed": false,
+    "sealed": null,
+    "sealedReactions": null
+  },
+  "frame.events": {
+    "t": "events",
+    "c": "35026683-9cea-4331-ba35-5a3ae385ac7d",
+    "events": [
+      {
+        "seq": 1,
+        "kind": "created",
+        "message": {
+          "id": "01a2c16a-bc0b-773c-bc8f-49d77e9a7c19",
+          "seq": 1,
+          "conversationId": "35026683-9cea-4331-ba35-5a3ae385ac7d",
+          "clientId": "711edc6e-7a2a-40f9-a36b-591c8fd8f206",
+          "sender": {
+            "id": "ca3c679c-8b2f-48fb-b0fa-73ed6e3d574d",
+            "displayName": "u_b30b42ff3e"
+          },
+          "body": "Chào Minh",
+          "createdAt": "2026-12-01T09:00:01+00:00",
+          "deleted": false,
+          "reply": null,
+          "reactions": [
+            {
+              "emoji": "\uD83D\uDC4D",
+              "users": [
+                {
+                  "id": "ca3c679c-8b2f-48fb-b0fa-73ed6e3d574d",
+                  "displayName": "u_b30b42ff3e"
+                }
+              ]
+            }
+          ],
+          "editedAt": null,
+          "attachments": null,
+          "notice": null,
+          "sticker": null,
+          "expiresAt": null,
+          "mentions": null,
+          "mentionsAll": false,
+          "removed": false,
+          "sealed": null,
+          "sealedReactions": null
+        }
+      },
+      {
+        "seq": 2,
+        "kind": "created",
+        "message": {
+          "id": "01a2c16a-be34-7a47-900c-a9c59d0e0a41",
+          "seq": 2,
+          "conversationId": "35026683-9cea-4331-ba35-5a3ae385ac7d",
+          "clientId": "9b18c6ca-0c51-4151-a20a-886714cfe8f1",
+          "sender": {
+            "id": "c262a60c-bf89-4504-8372-511641e2a6a2",
+            "displayName": "Minh"
+          },
+          "body": "Chào Lan",
+          "createdAt": "2026-12-01T09:00:01+00:00",
+          "deleted": false,
+          "reply": {
+            "id": "01a2c16a-bc0b-773c-bc8f-49d77e9a7c19",
+            "sender": {
+              "id": "ca3c679c-8b2f-48fb-b0fa-73ed6e3d574d",
+              "displayName": "u_b30b42ff3e"
+            },
+            "snippet": "Chào Minh",
+            "sticker": null,
+            "attachment": null,
+            "clientId": "711edc6e-7a2a-40f9-a36b-591c8fd8f206",
+            "sealed": null
+          },
+          "reactions": null,
+          "editedAt": null,
+          "attachments": null,
+          "notice": null,
+          "sticker": null,
+          "expiresAt": null,
+          "mentions": null,
+          "mentionsAll": false,
+          "removed": false,
+          "sealed": null,
+          "sealedReactions": null
+        }
+      },
+      {
+        "seq": 3,
+        "kind": "updated",
+        "message": {
+          "id": "01a2c16a-bc0b-773c-bc8f-49d77e9a7c19",
+          "seq": 1,
+          "conversationId": "35026683-9cea-4331-ba35-5a3ae385ac7d",
+          "clientId": "711edc6e-7a2a-40f9-a36b-591c8fd8f206",
+          "sender": {
+            "id": "ca3c679c-8b2f-48fb-b0fa-73ed6e3d574d",
+            "displayName": "u_b30b42ff3e"
+          },
+          "body": "Chào Minh",
+          "createdAt": "2026-12-01T09:00:01+00:00",
+          "deleted": false,
+          "reply": null,
+          "reactions": [
+            {
+              "emoji": "\uD83D\uDC4D",
+              "users": [
+                {
+                  "id": "ca3c679c-8b2f-48fb-b0fa-73ed6e3d574d",
+                  "displayName": "u_b30b42ff3e"
+                }
+              ]
+            }
+          ],
+          "editedAt": null,
+          "attachments": null,
+          "notice": null,
+          "sticker": null,
+          "expiresAt": null,
+          "mentions": null,
+          "mentionsAll": false,
+          "removed": false,
+          "sealed": null,
+          "sealedReactions": null
+        }
+      }
+    ],
+    "hasMore": false
+  },
+  "client": {
+    "release": "4.0.0",
+    "minApp": "0.0.0",
+    "minLinux": "0.0.0",
+    "source": "https://github.com/quaint666/gom",
+    "operator": "",
+    "proxy": "",
+    "backupDays": "",
+    "appPackage": "",
+    "limits": {
+      "encryption": false,
+      "keyRefreshDays": 7,
+      "devicesPerPerson": 5,
+      "messageChars": 4000,
+      "attachments": 50,
+      "imageBytes": 200000,
+      "fileBytes": 300000,
+      "animatedBytes": 8388608,
+      "imagePixels": 1000000,
+      "animatedFrames": 1000,
+      "animatedPixels": 150000000,
+      "imageEdge": 1600,
+      "thumbEdge": 400,
+      "imageQuality": 80,
+      "thumbQuality": 70,
+      "avatarAnimatedBytes": 5000,
+      "videoBytes": 47185920,
+      "posterBytes": 1048576,
+      "uploadDailyBytes": 524288000,
+      "pins": 3,
+      "roomPeople": 6,
+      "nameChars": 60,
+      "passwordMin": 15,
+      "passwordMinTwoStep": 10,
+      "passwordMax": 128,
+      "gomIdMin": 3,
+      "gomIdMax": 20,
+      "searchChars": 100,
+      "searchResults": 30,
+      "quoteChars": 100,
+      "listPreviewChars": 200,
+      "noteChars": 200,
+      "aboutChars": 200,
+      "aboutLines": 5,
+      "coverWidth": 1600,
+      "coverHeight": 600,
+      "inviteDays": 30,
+      "inviteUses": 100,
+      "inviteDefaultDays": 7,
+      "inviteDefaultUses": 10,
+      "pageVersion": 6,
+      "termsVersion": "2026-12-24",
+      "minApp": "0.0.0",
+      "reportNoteChars": 500,
+      "reportBefore": 5,
+      "reportKeepDays": 180,
+      "contactChars": 2000,
+      "contactReplyChars": 200,
+      "contactKeepDays": 180,
+      "pendingHours": 24,
+      "sessionDays": 30,
+      "keepEndedDays": 30,
+      "deviceDays": 400,
+      "signInCountDays": 365,
+      "signInTries": 30,
+      "disappearChoices": [
+        900,
+        1800,
+        3600,
+        10800,
+        21600,
+        43200,
+        86400,
+        604800
+      ],
+      "stickerPackChars": 40,
+      "stickerPacksPerPerson": 10,
+      "stickersPerPack": 100,
+      "stickerBytes": 5242880
+    },
+    "reactions": [
+      "\uD83D\uDC4D",
+      "❤️",
+      "\uD83D\uDE06",
+      "\uD83D\uDE2E",
+      "\uD83D\uDE22",
+      "\uD83D\uDE21"
+    ],
+    "terms": {
+      "version": "2026-12-24",
+      "vi": {
+        "gateTitle": "Trước khi dùng tiếp",
+        "gateLead": "Hãy đọc và đồng ý điều khoản. Bạn chỉ được hỏi một lần.",
+        "agree": "Tôi đã đọc và đồng ý Điều khoản sử dụng. Tôi từ đủ 16 tuổi, hoặc được cha mẹ đồng ý.",
+        "transfer": "Tôi đồng ý để dữ liệu của tôi được lưu và xử lý ngoài Việt Nam, bởi những dịch vụ Gom dùng (xem chính sách quyền riêng tư).",
+        "read": "Đọc Điều khoản sử dụng",
+        "accept": "Đồng ý và tiếp tục",
+        "deleteInstead": "Không đồng ý? Cách xóa tài khoản"
+      },
+      "en": {
+        "gateTitle": "Before you go on",
+        "gateLead": "Please read and accept the terms. You are asked once.",
+        "agree": "I have read and agree to the Terms of use. I am 16 or over, or a parent has approved.",
+        "transfer": "I agree that my data is stored and processed outside Vietnam, by the services Gom uses (see the privacy policy).",
+        "read": "Read the Terms of use",
+        "accept": "Agree and continue",
+        "deleteInstead": "Do not agree? How to delete your account"
+      }
+    }
+  },
+  "me": {
+    "id": "c262a60c-bf89-4504-8372-511641e2a6a2",
+    "gomId": "m_32378f4903",
+    "displayName": "Minh",
+    "isOwner": false,
+    "readReceipts": true,
+    "appCalls": true,
+    "avatar": null,
+    "cover": null,
+    "about": null,
+    "language": "vi",
+    "palette": "ngoc",
+    "pattern": "plain",
+    "twoStep": false,
+    "termsNeeded": false,
+    "signInClosed": false,
+    "standing": "member"
+  },
+  "conversations": [
+    {
+      "id": "5b9223ea-eaa3-4d09-9456-26f7c20cf9e1",
+      "kind": "announce",
+      "title": null,
+      "peer": null,
+      "memberCount": 3,
+      "lastSeq": 0,
+      "lastReadSeq": 0,
+      "deliveredSeq": 0,
+      "unread": 0,
+      "threadUnread": 0,
+      "threads": [],
+      "mentioned": false,
+      "firstMentionSeq": null,
+      "firstMentionId": null,
+      "muted": false,
+      "mutedUntil": null,
+      "joinApproval": false,
+      "role": null,
+      "avatar": null,
+      "palette": null,
+      "pattern": null,
+      "myPalette": null,
+      "myPattern": null,
+      "wordsHidden": false,
+      "disappearSeconds": null,
+      "pinned": false,
+      "markedUnread": false,
+      "hidden": false,
+      "lastMessage": null
+    },
+    {
+      "id": "35026683-9cea-4331-ba35-5a3ae385ac7d",
+      "kind": "direct",
+      "title": "u_b30b42ff3e",
+      "peer": {
+        "id": "ca3c679c-8b2f-48fb-b0fa-73ed6e3d574d",
+        "gomId": "u_b30b42ff3e",
+        "displayName": "u_b30b42ff3e",
+        "avatar": null,
+        "deleted": false
+      },
+      "memberCount": 2,
+      "lastSeq": 3,
+      "lastReadSeq": 2,
+      "deliveredSeq": 1,
+      "unread": 0,
+      "threadUnread": 0,
+      "threads": [],
+      "mentioned": false,
+      "firstMentionSeq": null,
+      "firstMentionId": null,
+      "muted": false,
+      "mutedUntil": null,
+      "joinApproval": false,
+      "role": null,
+      "avatar": null,
+      "palette": null,
+      "pattern": null,
+      "myPalette": null,
+      "myPattern": null,
+      "wordsHidden": false,
+      "disappearSeconds": null,
+      "pinned": false,
+      "markedUnread": false,
+      "hidden": false,
+      "lastMessage": {
+        "seq": 2,
+        "body": "Chào Lan",
+        "createdAt": "2026-12-01T09:00:01+00:00",
+        "deleted": false,
+        "removed": false,
+        "attachment": null,
+        "sticker": null,
+        "sender": {
+          "id": "c262a60c-bf89-4504-8372-511641e2a6a2",
+          "displayName": "Minh"
+        },
+        "call": null,
+        "clientId": "9b18c6ca-0c51-4151-a20a-886714cfe8f1",
+        "sealed": null
+      }
+    }
+  ],
+  "messages": {
+    "messages": [
+      {
+        "id": "01a2c16a-be34-7a47-900c-a9c59d0e0a41",
+        "seq": 2,
+        "conversationId": "35026683-9cea-4331-ba35-5a3ae385ac7d",
+        "clientId": "9b18c6ca-0c51-4151-a20a-886714cfe8f1",
+        "sender": {
+          "id": "c262a60c-bf89-4504-8372-511641e2a6a2",
+          "displayName": "Minh"
+        },
+        "body": "Chào Lan",
+        "createdAt": "2026-12-01T09:00:01+00:00",
+        "deleted": false,
+        "reply": {
+          "id": "01a2c16a-bc0b-773c-bc8f-49d77e9a7c19",
+          "sender": {
+            "id": "ca3c679c-8b2f-48fb-b0fa-73ed6e3d574d",
+            "displayName": "u_b30b42ff3e"
+          },
+          "snippet": "Chào Minh",
+          "sticker": null,
+          "attachment": null,
+          "clientId": "711edc6e-7a2a-40f9-a36b-591c8fd8f206",
+          "sealed": null
+        },
+        "reactions": null,
+        "editedAt": null,
+        "attachments": null,
+        "notice": null,
+        "sticker": null,
+        "expiresAt": null,
+        "mentions": null,
+        "mentionsAll": false,
+        "removed": false,
+        "sealed": null,
+        "sealedReactions": null
+      },
+      {
+        "id": "01a2c16a-bc0b-773c-bc8f-49d77e9a7c19",
+        "seq": 1,
+        "conversationId": "35026683-9cea-4331-ba35-5a3ae385ac7d",
+        "clientId": "711edc6e-7a2a-40f9-a36b-591c8fd8f206",
+        "sender": {
+          "id": "ca3c679c-8b2f-48fb-b0fa-73ed6e3d574d",
+          "displayName": "u_b30b42ff3e"
+        },
+        "body": "Chào Minh",
+        "createdAt": "2026-12-01T09:00:01+00:00",
+        "deleted": false,
+        "reply": null,
+        "reactions": [
+          {
+            "emoji": "\uD83D\uDC4D",
+            "users": [
+              {
+                "id": "ca3c679c-8b2f-48fb-b0fa-73ed6e3d574d",
+                "displayName": "u_b30b42ff3e"
+              }
+            ]
+          }
+        ],
+        "editedAt": null,
+        "attachments": null,
+        "notice": null,
+        "sticker": null,
+        "expiresAt": null,
+        "mentions": null,
+        "mentionsAll": false,
+        "removed": false,
+        "sealed": null,
+        "sealedReactions": null
+      }
+    ],
+    "hasMore": false,
+    "lastSeq": 3
+  },
+  "friends": {
+    "friends": [
+      {
+        "id": "0d59b429-3348-425a-8fb2-ee320cee7a4b",
+        "gomId": "the_owner",
+        "displayName": "the_owner",
+        "avatar": null
+      },
+      {
+        "id": "ca3c679c-8b2f-48fb-b0fa-73ed6e3d574d",
+        "gomId": "u_b30b42ff3e",
+        "displayName": "u_b30b42ff3e",
+        "avatar": null
+      }
+    ],
+    "incoming": [
+      {
+        "id": "144abb5d-2411-440a-8bb0-21f15f1f367a",
+        "gomId": "u_2e53d465a0",
+        "displayName": "u_2e53d465a0",
+        "avatar": null,
+        "createdAt": "2026-12-01T09:00:01+00:00"
+      }
+    ],
+    "outgoing": [
+      {
+        "gomId": "u_3bfe57af4b",
+        "displayName": "u_3bfe57af4b",
+        "createdAt": "2026-12-01T09:00:01+00:00"
+      }
+    ]
+  },
+  "sessions": [
+    {
+      "id": "86c52815-b7a6-4429-8bb4-eca82d511723",
+      "deviceLabel": "Unknown device",
+      "createdAt": "2026-12-01T09:00:02+00:00",
+      "lastSeenAt": "2026-12-01T09:00:02+00:00",
+      "current": false
+    },
+    {
+      "id": "3bc08b11-4ab7-4285-9742-6b3233e90238",
+      "deviceLabel": "Unknown device",
+      "createdAt": "2026-12-01T09:00:01+00:00",
+      "lastSeenAt": "2026-12-01T09:00:01+00:00",
+      "current": false
+    },
+    {
+      "id": "f90d3990-ab1a-405b-8bbc-b78a201579d4",
+      "deviceLabel": "Unknown device",
+      "createdAt": "2026-12-01T09:00:01+00:00",
+      "lastSeenAt": "2026-12-01T09:00:01+00:00",
+      "current": true
+    }
+  ],
+  "notices": [
+    {
+      "id": "f63394d2-8dcd-46f5-87a2-b7d9a6e83596",
+      "kind": "sign_in",
+      "device": "Unknown device",
+      "at": "2026-12-01T09:00:02+00:00"
+    }
+  ],
+  "pushState": {
+    "key": "BA5-jnKOhSL9l6V8G8zU-2BmVXbP1V4s3VoAhXriS1HIh6myyu1pwo9uWz6dyGEqDLPw90heAErnXmoOzqvEhG4",
+    "subscribed": true,
+    "level": "name"
+  },
+  "pushNotice": {
+    "title": "u_b30b42ff3e",
+    "body": "Tin nhắn mới",
+    "url": "/c/35026683-9cea-4331-ba35-5a3ae385ac7d",
+    "tag": "35026683-9cea-4331-ba35-5a3ae385ac7d",
+    "sender": "u_b30b42ff3e",
+    "text": "Tin nhắn mới",
+    "seq": 1,
+    "at": null,
+    "expiresIn": null,
+    "noReply": false,
+    "quiet": false
+  },
+  "frame.callIncoming": {
+    "t": "call",
+    "id": "01a2c16a-c4fe-7c22-ba90-a2fb04891fc9",
+    "c": "35026683-9cea-4331-ba35-5a3ae385ac7d",
+    "kind": "incoming",
+    "from": {
+      "id": "ca3c679c-8b2f-48fb-b0fa-73ed6e3d574d",
+      "displayName": "u_b30b42ff3e"
+    },
+    "video": false
+  },
+  "push.call": {
+    "t": "call",
+    "id": "01a2c16a-c4fe-7c22-ba90-a2fb04891fc9"
+  },
+  "callNotice": {
+    "title": "u_b30b42ff3e",
+    "body": "Cuộc gọi đến",
+    "url": "/c/35026683-9cea-4331-ba35-5a3ae385ac7d",
+    "tag": "35026683-9cea-4331-ba35-5a3ae385ac7d",
+    "sender": null,
+    "text": null,
+    "seq": null,
+    "at": null,
+    "expiresIn": null,
+    "noReply": false,
+    "quiet": false
+  },
+  "relay": {
+    "iceServers": [
+      {
+        "urls": [
+          "stun:stun.cloudflare.com:3478"
+        ]
+      },
+      {
+        "urls": [
+          "turn:turn.cloudflare.com:3478?transport=udp",
+          "turns:turn.cloudflare.com:443?transport=tcp"
+        ],
+        "username": "login-3",
+        "credential": "secret-login-3"
+      }
+    ],
+    "relay": true,
+    "seconds": 10800,
+    "video": false,
+    "screen": false
+  },
+  "call": {
+    "id": "01a2c16a-c4fe-7c22-ba90-a2fb04891fc9",
+    "conversationId": "35026683-9cea-4331-ba35-5a3ae385ac7d",
+    "state": "ringing",
+    "outcome": null,
+    "callerId": "ca3c679c-8b2f-48fb-b0fa-73ed6e3d574d",
+    "calleeId": "c262a60c-bf89-4504-8372-511641e2a6a2",
+    "caller": {
+      "id": "ca3c679c-8b2f-48fb-b0fa-73ed6e3d574d",
+      "displayName": "u_b30b42ff3e",
+      "avatar": null
+    },
+    "createdAt": "2026-12-01T09:00:02+00:00",
+    "answeredAt": null,
+    "endedAt": null,
+    "v": 1,
+    "video": false,
+    "peerCamera": false,
+    "peerScreen": false,
+    "offer": "v=0\r\no=- 3 4 IN IP4 0.0.0.0\r\ns=-\r\nt=0 0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n",
+    "answer": null,
+    "sdp": null,
+    "ringSeconds": 45,
+    "aliveSeconds": 30
+  },
+  "accept": {
+    "id": "01a2c16a-c4fe-7c22-ba90-a2fb04891fc9",
+    "conversationId": "35026683-9cea-4331-ba35-5a3ae385ac7d",
+    "state": "active",
+    "outcome": null,
+    "callerId": "ca3c679c-8b2f-48fb-b0fa-73ed6e3d574d",
+    "calleeId": "c262a60c-bf89-4504-8372-511641e2a6a2",
+    "caller": {
+      "id": "ca3c679c-8b2f-48fb-b0fa-73ed6e3d574d",
+      "displayName": "u_b30b42ff3e",
+      "avatar": null
+    },
+    "createdAt": "2026-12-01T09:00:02+00:00",
+    "answeredAt": "2026-12-01T09:00:02+00:00",
+    "endedAt": null,
+    "v": 1,
+    "video": false,
+    "peerCamera": false,
+    "peerScreen": false,
+    "offer": "v=0\r\no=- 3 4 IN IP4 0.0.0.0\r\ns=-\r\nt=0 0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n",
+    "answer": null,
+    "sdp": null,
+    "ringSeconds": 45,
+    "aliveSeconds": 30
+  },
+  "frame.callAccepted": {
+    "t": "call",
+    "id": "01a2c16a-c4fe-7c22-ba90-a2fb04891fc9",
+    "c": "35026683-9cea-4331-ba35-5a3ae385ac7d",
+    "kind": "accepted",
+    "sdp": "v=0\r\no=- 3 4 IN IP4 0.0.0.0\r\ns=-\r\nt=0 0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n"
+  },
+  "sdp": {
+    "rev": 1
+  },
+  "frame.callSdp": {
+    "t": "call",
+    "id": "01a2c16a-c4fe-7c22-ba90-a2fb04891fc9",
+    "c": "35026683-9cea-4331-ba35-5a3ae385ac7d",
+    "kind": "sdp",
+    "type": "offer",
+    "sdp": "v=0\r\no=- 5 6 IN IP4 0.0.0.0\r\ns=-\r\nt=0 0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n",
+    "rev": 1
+  },
+  "frame.callEnded": {
+    "t": "call",
+    "id": "01a2c16a-c4fe-7c22-ba90-a2fb04891fc9",
+    "c": "35026683-9cea-4331-ba35-5a3ae385ac7d",
+    "kind": "ended",
+    "outcome": "completed"
+  },
+  "relayBeforeCalling": {
+    "iceServers": [
+      {
+        "urls": [
+          "stun:stun.cloudflare.com:3478"
+        ]
+      },
+      {
+        "urls": [
+          "turn:turn.cloudflare.com:3478?transport=udp",
+          "turns:turn.cloudflare.com:443?transport=tcp"
+        ],
+        "username": "login-4",
+        "credential": "secret-login-4"
+      }
+    ],
+    "relay": true,
+    "seconds": 10800,
+    "video": true,
+    "screen": true
+  },
+  "startCall": {
+    "id": "01a2c16a-c7ae-7160-a68b-d5376c5188b2",
+    "conversationId": "35026683-9cea-4331-ba35-5a3ae385ac7d",
+    "state": "ringing",
+    "outcome": null,
+    "callerId": "c262a60c-bf89-4504-8372-511641e2a6a2",
+    "calleeId": "ca3c679c-8b2f-48fb-b0fa-73ed6e3d574d",
+    "caller": {
+      "id": "c262a60c-bf89-4504-8372-511641e2a6a2",
+      "displayName": "Minh",
+      "avatar": null
+    },
+    "createdAt": "2026-12-01T09:00:02+00:00",
+    "answeredAt": null,
+    "endedAt": null,
+    "v": 1,
+    "video": false,
+    "peerCamera": false,
+    "peerScreen": false,
+    "offer": null,
+    "answer": null,
+    "sdp": null,
+    "ringSeconds": 45,
+    "aliveSeconds": 30
+  }
+}

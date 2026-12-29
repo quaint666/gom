@@ -96,6 +96,19 @@ encryption switched on it checks what is listed here instead of expecting that b
 
 ## What's new
 
+### 4.0.0 (29 December 2026)
+
+End-to-end encryption, switched on in production with this release (`docs/operations.md`): one-to-one chats, and groups from
+their first encrypted message, with files, edits and reactions; a recovery key and linking a device by QR code. Groups have
+threads and audio rooms of up to 6, with one shared screen from a computer. The Android app is native and replaces the web-view
+app, under the same id, keeping the sign-in. The Linux app carries its own pages. Also: new sign-in notices, signing out other
+devices, a two-step backup code, holds on wrong passwords, reports to the owner, terms of use, and location removed from videos.
+Major, as the app and operations have something to act on. Encryption cannot be turned off once on. Open pages are made to
+reload (`Pages.PageVersion` 6). Version code 40000.
+
+Checked by the owner on staging with a phone: calls, a shared screen, a room, a thread's notification, and the upgrade from the
+web-view app with a test key; that found and fixed #817 and #818.
+
 ### 3.7.0 (19 December 2026)
 
 Notifications follow what you have read. Reading on one device closes the chat's notification on the person's Android phones by a silent "read" push (#596), and in a

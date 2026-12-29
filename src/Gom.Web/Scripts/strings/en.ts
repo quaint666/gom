@@ -1212,6 +1212,16 @@ export const en: Strings = {
     version: (version: string): string => `Version ${version}`,
     latest: (version: string): string => `Latest: v${version}`,
     releases: [
+      { version: '4.0.0', items: [
+        'New messages in one-to-one chats and groups are now end-to-end encrypted. The announcement channel and the names of groups, threads and rooms are not.',
+        'You get a recovery key: save it. A new device needs it, or a QR code scanned from a device that already has your keys.',
+        'Groups have threads, to talk about one thing beside the main chat.',
+        'Groups have audio rooms for up to 6 people. From a computer you can share your screen; phones can watch.',
+        'The Android app has been rebuilt. It is updated in place, and you stay signed in.',
+        'You are told about new sign-ins, can sign out all your other devices at once, and get a backup code for two-step sign-in.',
+        'You can report a message to the owner. A group\u2019s leader can remove other people\u2019s messages.',
+        'A sticker or moving profile picture can be up to 5 MB, and Gom now says when a file is too large.',
+      ] },
       { version: '3.7.0', items: [
         'Read a message on one device and its notification on your phone goes away. In a browser it goes when you next open Gom.',
         'While you are reading on one device, your phone stays quiet. With Gom open somewhere, a notification may come a few seconds later.',

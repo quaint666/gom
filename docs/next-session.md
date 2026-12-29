@@ -1,7 +1,7 @@
 # Next session: where things stand and what comes next
 
-Last checked 2026-12-29 (the release being made; older parts of this file 2026-12-24). `VERSION` says 3.7.0, the newest published on GitHub.
-A large release, 4.0.0, is built and being made ready, not yet published (section 0).
+Last checked 2026-12-29 (the release being made; older parts of this file 2026-12-24). `VERSION` says 4.0.0; the newest published on GitHub is 3.7.0, until
+4.0.0 is published (section 0).
 What each release brought is in `docs/releases.md`, and the reasons are in `docs/decisions.md`. This file is only the present: where things stand, what is next, what is limited and what nobody
 has seen yet. Claims are marked **[verified]** (seen in the code or real output), **[stated]** (someone said so; who is given), or **[inferred]** (reasoned, not tried).
 
@@ -11,13 +11,16 @@ It holds encrypted chats, files and groups; threads and audio rooms; a native An
 pages. All of it is on `main`, and staging follows `main`. Encryption stays off in production until the release; the order is in
 `docs/operations.md`. The test audit and the security check come after it, in a later release (H, 2026-12-29).
 
-**Left, in order:** `VERSION`, what's new and the release
-notes in one pull request; testing together on H's phone; production with encryption off, a check, backups, encryption on; then
+**Left, in order:** testing together on H's phone; production with encryption off, a check, backups, encryption on; then
 the GitHub release and Google Play.
 
-**Not seen** **[verified on test machines only, where at all]**: rooms with sound between real devices or over the relay, rooms
-with the screen off or a headset, a shared screen on a real phone, a real screen picker with the computer's sound, the upgrade
-from the web-view app to the final build, a group with keys used by several real devices, iPhone.
+**Seen on H's phone, on staging** **[stated by H, 2026-12-29]**: voice and video calls; a shared screen in a call and in a room;
+a room with sound, with the screen off and in another app; a thread's notification; the upgrade from the web-view app (test key).
+Two faults found there and fixed: no video or shared screen to the phone (#817), and joining a room ended the app (#818).
+
+**Not seen** **[verified on test machines only, where at all]**: a room over the relay or with a headset, a real screen picker with
+the computer's sound, the upgrade as Play signs it, a group with keys used by several people's devices, iPhone. CI starts no
+service of the Android app on a device.
 
 **Watch:** the Safari job has failed from a slow or missing macOS runner, not from the code, and passed on a rerun.
 
