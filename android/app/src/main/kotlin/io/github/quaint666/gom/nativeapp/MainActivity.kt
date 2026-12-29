@@ -2,17 +2,29 @@ package io.github.quaint666.gom.nativeapp
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.lifecycle.lifecycleScope
 import io.github.quaint666.gom.Registration
 import io.github.quaint666.gom.calls.Readiness
+import io.github.quaint666.gom.calls.RoomScreenPicture
+import io.github.quaint666.gom.calls.RoomService
+import io.github.quaint666.gom.calls.roomFloatParams
+import io.github.quaint666.gom.calls.roomFloats
 import io.github.quaint666.gom.core.DoorLink
 import io.github.quaint666.gom.core.Gom
 import io.github.quaint666.gom.core.notify.tappedPath
@@ -22,6 +34,8 @@ import io.github.quaint666.gom.core.share.SHORTCUT_CHAT
 import io.github.quaint666.gom.isShare
 import io.github.quaint666.gom.sentBy
 import kotlin.concurrent.thread
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
 
 private val splashThemes = mapOf(
     "ngoc" to R.style.Theme_Native_ngoc, "la" to R.style.Theme_Native_la, "troi" to R.style.Theme_Native_troi,
@@ -34,6 +48,9 @@ class MainActivity : ComponentActivity() {
 
     /** The path the tapped notification names, until the screens have opened it. */
     private var tapped by mutableStateOf<String?>(null)
+
+    /** The window is the small floating one: only the screen being watched is drawn in it (THR-29). */
+    private var floating by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // The window before the first screen is drawn is in the chosen colour too (SET-17).
@@ -49,13 +66,33 @@ class MainActivity : ComponentActivity() {
         link = if (savedInstanceState == null) intent.dataString?.takeIf { named == null && !isShare(intent) }
             else savedInstanceState.getString(LINK)
         if (savedInstanceState == null) take(gom, intent)
+        lifecycleScope.launch {
+            var could = false
+            combine(RoomService.view, snapshotFlow { gom.roomShrunk }) { room, shrunk -> room to roomFloats(room, shrunk) }
+                .collect { (room, floats) ->
+                    setPictureInPictureParams(roomFloatParams(this@MainActivity, room, floats))
+                    // Their screen went while floating: there is nothing to show, so the window goes too.
+                    if (could && !floats && isInPictureInPictureMode) moveTaskToBack(false)
+                    could = floats
+                }
+        }
         setContent {
             GomScreens(
                 gom, browse = ::browse, update = { start(playStore(packageName)) },
                 link = link?.let { DoorLink.of(gom.origin, it) }, linkDone = { link = null },
                 tapped = tapped, tappedDone = { tapped = null },
             )
+            // Over the screens, which stay as they are under it.
+            if (floating) {
+                val room by RoomService.view.collectAsState()
+                room?.screen?.let { RoomScreenPicture(it, Modifier.fillMaxSize().background(Color.Black)) }
+            }
         }
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        floating = isInPictureInPictureMode
     }
 
     override fun onResume() {

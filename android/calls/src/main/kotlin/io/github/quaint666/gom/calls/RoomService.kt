@@ -234,6 +234,13 @@ class RoomService : LifecycleService() {
 
         fun stopShare(context: Context) = command(context, STOP_SHARE)
 
+        /** Mute, or Leave, for the floating window ([roomFloatParams]). */
+        fun button(context: Context, mute: Boolean): PendingIntent {
+            val action = if (mute) MUTE else LEAVE
+            return PendingIntent.getService(context, action.hashCode(), Intent(context, RoomService::class.java).setAction(action),
+                PendingIntent.FLAG_IMMUTABLE)
+        }
+
         /** The word of why the room is over has been read. */
         fun close() { if (shown.value?.problem != null) shown.value = null }
 
