@@ -171,7 +171,7 @@ class SendingTest {
         screen.await("the last one")
         screen.onNode(hasText("Lan") and hasClickAction()).performClick()
 
-        screen.await("This chat is encrypted: that cannot be sent here yet.")
+        screen.await("Enter your recovery key to send from this device.")
         field().assertDoesNotExist()
     }
 }
