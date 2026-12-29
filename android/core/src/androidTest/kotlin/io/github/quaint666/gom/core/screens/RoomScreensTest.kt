@@ -1,5 +1,8 @@
 package io.github.quaint666.gom.core.screens
 
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -48,6 +51,8 @@ private class FakePhoneRooms : PhoneRooms {
     override fun leave() { asked += "leave"; here.value = null }
     override fun mute() { asked += "mute"; here.value = here.value?.let { it.copy(muted = !it.muted) } }
     override fun close() { here.value = null }
+    @Composable
+    override fun Screen(screen: Any, modifier: Modifier) = BasicText("the screen: $screen", modifier)
 }
 
 /** A group's audio rooms on the phone's screens, against a server on the phone. */
@@ -171,6 +176,22 @@ class RoomScreensTest {
         screen.await("Leave")
         tap("Leave")
         assertEquals("leave", rooms.asked.last())
+    }
+
+    // Requirement: THR-24
+    @Test
+    fun a_shared_screen_is_shown_under_the_sharers_name_and_the_bar_offers_watching_it() {
+        open()
+        screen.onNodeWithContentDescription("Rooms").performClick()
+        tap("Kitchen")
+        screen.await("You")
+
+        rooms.here.value = rooms.here.value!!.copy(sharer = "Huy", screen = "of Huy")
+
+        screen.await("Huy is sharing their screen")
+        screen.await("the screen: of Huy")
+        screen.onNodeWithContentDescription("Minimise").performClick()
+        screen.await("Watch")
     }
 
     // Requirement: THR-23

@@ -1178,8 +1178,8 @@ moving picture's own lower limit is the sender's to keep.
   ringing call. There is no failover.
 - **Delivery guarantees for notifications.** They are best effort and are never retried (7.15). Messages themselves are
   guaranteed by the database and the cursor.
-- **Calls beyond two people, or iPhone calls with the app closed.** One-to-one voice and video, with screen sharing. Watching a room's shared screen in the Android
-  app is designed and not built (`threads-and-rooms.md`).
+- **Calls beyond two people, or iPhone calls with the app closed.** One-to-one voice and video, with screen sharing. Sharing a phone's screen into a
+  room is designed and not built (`threads-and-rooms.md`).
 - **Notifications on a phone without Google Play services** (7.14).
 - **Secrets at rest beyond the basics.** The two-step key is sealed (AES-256-GCM, `TwoStepKeys.cs`); of the backup code only a
   SHA-256 is kept (`BackupCode.cs`). The keys and how to replace each are in `configuration.md`.

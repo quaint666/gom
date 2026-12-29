@@ -10,14 +10,18 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import org.webrtc.AudioTrack
 import org.webrtc.DataChannel
+import org.webrtc.DefaultVideoDecoderFactory
 import org.webrtc.IceCandidate
 import org.webrtc.MediaConstraints
 import org.webrtc.MediaStream
+import org.webrtc.MediaStreamTrack
 import org.webrtc.PeerConnection
 import org.webrtc.PeerConnectionFactory
 import org.webrtc.RtpReceiver
+import org.webrtc.RtpTransceiver
 import org.webrtc.SdpObserver
 import org.webrtc.SessionDescription
+import org.webrtc.VideoTrack
 import org.webrtc.audio.JavaAudioDeviceModule
 
 /**
@@ -40,7 +44,10 @@ class RoomRtc(context: Context) : RoomMedia {
             .setAudioAttributes(voice)
             .setSamplesReadyCallback { level.take(it.data) }
             .createAudioDeviceModule()
-        val factory = PeerConnectionFactory.builder().setAudioDeviceModule(adm).createPeerConnectionFactory()
+        // Video is only taken, never sent: a screen someone else shares.
+        val factory = PeerConnectionFactory.builder().setAudioDeviceModule(adm)
+            .setVideoDecoderFactory(DefaultVideoDecoderFactory(VideoFeeds.egl.eglBaseContext))
+            .createPeerConnectionFactory()
         val source = factory.createAudioSource(MediaConstraints())
         val track = factory.createAudioTrack("mic", source)
         return object : RoomSound {
@@ -82,15 +89,26 @@ private class RtcLink private constructor(private val config: PeerConnection.RTC
 
     override val waitingForAnswer: Boolean get() = !closed && pc.signalingState() == PeerConnection.SignalingState.HAVE_LOCAL_OFFER
 
+    @Volatile override var screen: Any? = null
+        private set
+
     override suspend fun offer(restart: Boolean): String {
         if (closed) return ""
+        // The offer carries a slot for their screen, so that sharing later needs no new offer.
+        if (screen == null) screen = pc.addTransceiver(MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO,
+            RtpTransceiver.RtpTransceiverInit(RtpTransceiver.RtpTransceiverDirection.RECV_ONLY))?.receiver?.track() as? VideoTrack
         if (restart) pc.restartIce()
         return local(create { pc.createOffer(it, MediaConstraints()) })
     }
 
     override suspend fun answer(offer: String): String {
-        if (closed || CallProtocol.videos(offer) == null) return ""   // sound, and at most a screen's slot, which the app leaves unused
+        if (closed || CallProtocol.videos(offer) == null) return ""   // sound, and at most a screen's slot
         if (!set { pc.setRemoteDescription(it, SessionDescription(SessionDescription.Type.OFFER, offer)) } || closed) return ""
+        // Taken once: WebRTC's list, asked for again, disposes the handles it gave before.
+        if (screen == null) pc.transceivers.firstOrNull { it.mediaType == MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO }?.let {
+            it.direction = RtpTransceiver.RtpTransceiverDirection.RECV_ONLY
+            screen = it.receiver.track() as? VideoTrack
+        }
         return local(create { pc.createAnswer(it, MediaConstraints()) })
     }
 

@@ -677,6 +677,7 @@ These are decided but not built; no test is expected until they are, and the che
 - THR-21 [on: web, android] A group's header MUST have a button that lists its rooms with who is in each. Choosing one MUST join it with the microphone on and no ringing. Any member MUST be offered making a room, and its maker, the leader or a deputy renaming or deleting it while it is empty. (H 2026-12-29)
 - THR-22 [on: web, android] A room's screen MUST show everyone inside, who is talking and who is muted, and offer leaving and muting. Minimised, it MUST be a bar with the room's name and a mute button, and the whole bar MUST open the room. (H 2026-12-29)
 - THR-23 [on: web, android] The line that says someone started talking MUST offer joining while the room has people in it. (H 2026-12-29)
+- THR-24 [on: web, android] In a room, a computer MUST be able to share its screen, one person at a time, and everyone inside MUST see it as large as their window allows, with the faces small beside or below it. Phones watch only. (H 2026-12-29)
 
 ## Still to cross-check
 
