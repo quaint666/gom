@@ -16,4 +16,6 @@ public sealed class CallOptions
     public int RoomPeople { get; set; } = 6;
     /// <summary>How long a person alone in a room stays in it (THR-8).</summary>
     public int RoomAloneSeconds { get; set; } = 600;
+    /// <summary>After a room's notification, how long until that room sends another (THR-20).</summary>
+    public int RoomToldSeconds { get; set; } = 600;
 }

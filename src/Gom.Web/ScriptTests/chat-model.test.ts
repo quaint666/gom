@@ -146,7 +146,7 @@ describe('avatarTone', () => {
 
 describe('notices in a thread', () => {
   const sender = (id: string, displayName: string) => ({ id, displayName });
-  const notice = (n: number, who: string, type: 'added' | 'removed' | 'left' | 'renamed' | 'restyled' | 'pictured', target?: { id: string; displayName: string }, title?: string): ChatMessage =>
+  const notice = (n: number, who: string, type: 'added' | 'removed' | 'left' | 'renamed' | 'restyled' | 'pictured' | 'talk', target?: { id: string; displayName: string }, title?: string): ChatMessage =>
     ({ ...msg(n, who, at(10, 12, n)), body: '', sender: sender(who === 'me' ? 'me' : `u-${who}`, who), notice: { type, target: target ?? null, title: title ?? null } });
 
   it('GRP-10: puts a notice between messages, breaks the run, and is never the first of a new-message divider', () => {
@@ -160,6 +160,13 @@ describe('notices in a thread', () => {
     const items = buildThread([notice(1, 'lan', 'left'), msg(2, 'lan', at(10, 2))], 'me', 0, 1, NOW);
     const order = items.map((i) => i.kind);
     expect(order.indexOf('notice')).toBeLessThan(order.indexOf('new'));
+  });
+
+  it('THR-20: says who began talking where, and once it is over how long', () => {
+    const talk = (seconds: number | null): ChatMessage => ({ ...notice(1, 'lan', 'talk', undefined, 'Bếp'), notice: { type: 'talk', title: 'Bếp', seconds } });
+    expect(noticeText(talk(null), 'me')).toBe('lan bắt đầu nói chuyện trong Bếp');
+    expect(noticeText(talk(42 * 60), 'me')).toBe('Đã nói chuyện trong Bếp 42 phút');
+    expect(noticeText(talk(20), 'me')).toBe('Đã nói chuyện trong Bếp 1 phút');
   });
 
   it('GRP-10: says what happened, from the reader\'s side', () => {

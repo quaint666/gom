@@ -158,7 +158,9 @@ self.addEventListener('push', (event) => {
       ? await opened({ conversation, seq: note.s, message, chars: sealed.chars, sticker: String(sealed.sticker),
         ...(typeof sealed.plain === 'string' ? { plain: sealed.plain } : {}),
         ...(typeof sealed.lead === 'string' && (sealed.named === 'you' || sealed.named === 'all') ? { lead: sealed.lead, named: sealed.named } : {}) }) : null;
-    await self.registration.showNotification(title, { body: words || body, tag, renotify: !looking, silent: looking, icon: ICON, data });
+    // A quiet one (talk began in a room) makes no sound.
+    const quiet = looking || note.quiet === true;
+    await self.registration.showNotification(title, { body: words || body, tag, renotify: !quiet, silent: quiet, icon: ICON, data });
     if (looking) for (const n of await self.registration.getNotifications({ tag })) n.close();
     await delivered;
   }));

@@ -109,7 +109,7 @@ public static class PushEndpoints
     /// time of day, as a phone's clock may be wrong.
     /// </remarks>
     /// <param name="NoReply">The chat is encrypted: the app cannot encrypt a reply, so its notification offers none.</param>
-    public sealed record NoticeDto(string Title, string Body, string Url, string Tag, string? Sender = null, string? Text = null, long? Seq = null, DateTimeOffset? At = null, long? ExpiresIn = null, bool NoReply = false);
+    public sealed record NoticeDto(string Title, string Body, string Url, string Tag, string? Sender = null, string? Text = null, long? Seq = null, DateTimeOffset? At = null, long? ExpiresIn = null, bool NoReply = false, bool Quiet = false);
 
     /// <summary>
     /// The words of a notification for the Android app (docs/voice-calls.md, decision 43): FCM brings it only ids, and it asks here, with
@@ -172,6 +172,20 @@ public static class PushEndpoints
         if (c is not { } chat || m is not { } id) return Error("invalid_notice");
         var access = await Access.Of(db, chat, me, ct);
         if (access is null) return Results.NotFound();
+        // The line for talk that began in a room is the one notice a device is woken for (THR-20).
+        var talk = await (
+            from msg in db.Messages.AsNoTracking()
+            where msg.Id == id && msg.ConversationId == chat && msg.Seq > access.SeesAfter && msg.Notice == NoticeKind.Talk
+            join u in db.Users on msg.SenderId equals u.Id
+            join conversation in db.Conversations on msg.ConversationId equals conversation.Id
+            select new { msg.Body, msg.Seq, u.DisplayName, conversation.Title }).SingleOrDefaultAsync(ct);
+        if (talk is not null)
+        {
+            var named = level != PushLevel.Nothing;
+            return Results.Ok(new NoticeDto(named ? talk.Title ?? "Gom" : "Gom", named ? say.TalkingIn(talk.DisplayName, talk.Body[(talk.Body.IndexOf('\n') + 1)..]) : say.NewMessage,
+                $"/c/{chat}", chat.ToString(), Seq: talk.Seq, NoReply: true, Quiet: true));
+        }
+
         var found = await (
             from msg in db.Messages.AsNoTracking()
             where msg.Id == id && msg.ConversationId == chat && msg.Seq > access.SeesAfter && msg.Notice == null

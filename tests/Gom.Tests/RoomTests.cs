@@ -311,6 +311,85 @@ public class RoomTests(CallFixture app) : IClassFixture<CallFixture>
         Assert.Empty(await Inside(group, room, p[2]));
     }
 
+    /// <summary>The talk lines in the group's chat, oldest first: who, which room, and how long (null while it goes on).</summary>
+    private async Task<(Guid Who, string Room, int? Seconds, Guid Id)[]> Lines(Guid group, Person reader) =>
+        (await Is(app.Call(Get, $"/api/conversations/{group}/messages", cookie: reader.Cookie), HttpStatusCode.OK)).GetProperty("messages").EnumerateArray()
+            .Where(m => m.TryGetProperty("notice", out var n) && n.ValueKind == JsonValueKind.Object && n.GetProperty("type").GetString() == "talk")
+            .Select(m => (m.GetProperty("sender").GetProperty("id").GetGuid(), m.GetProperty("notice").GetProperty("title").GetString()!,
+                m.GetProperty("notice").TryGetProperty("seconds", out var s) && s.ValueKind == JsonValueKind.Number ? s.GetInt32() : (int?)null, m.GetProperty("id").GetGuid()))
+            .OrderBy(m => m.Item4).ToArray();
+
+    [Fact]
+    [Trait("Requirement", "THR-20")]
+    public async Task The_chat_gets_one_line_for_a_talk_which_says_how_long_once_the_room_empties()
+    {
+        var (group, p) = await Group();
+        var room = await Room(group, p[0], "Bếp");
+        using var page = await app.Page(p[2].Cookie);
+
+        await Join(room, p[1]);
+        await Join(room, p[0]);
+
+        var line = Assert.Single(await Lines(group, p[2]));
+        Assert.Equal((p[1].User.Id, "Bếp", (int?)null), (line.Who, line.Room, line.Seconds));
+        await Pass(TimeSpan.FromMinutes(42), room, p[0], p[1]);
+        await Is(app.Call(Post, $"/api/rooms/{room}/leave", cookie: p[1].Cookie), HttpStatusCode.NoContent);
+        Assert.Null(Assert.Single(await Lines(group, p[2])).Seconds);
+
+        await Is(app.Call(Post, $"/api/rooms/{room}/leave", cookie: p[0].Cookie), HttpStatusCode.NoContent);
+
+        var after = Assert.Single(await Lines(group, p[2]));
+        Assert.Equal((line.Id, (int?)(42 * 60)), (after.Id, after.Seconds));
+        // A page that is open hears of the change to the line it has.
+        JsonElement frame;
+        do frame = await Frame(page, "event"); while (frame.GetProperty("event").GetProperty("kind").GetString() != "updated");
+        Assert.Equal(line.Id, frame.GetProperty("event").GetProperty("message").GetProperty("id").GetGuid());
+    }
+
+    [Fact]
+    [Trait("Requirement", "THR-20")]
+    public async Task A_talk_ended_by_the_sweep_has_its_line_finished_and_the_next_one_gets_a_new_line()
+    {
+        var (group, p) = await Group();
+        var room = await Room(group, p[0]);
+        await Join(room, p[0]);
+        await Pass(TimeSpan.FromMinutes(3), room);   // gone silent
+
+        Assert.NotNull(Assert.Single(await Lines(group, p[1])).Seconds);
+        await Join(room, p[0]);
+        Assert.Equal(2, (await Lines(group, p[1])).Length);
+    }
+
+    [Fact]
+    [Trait("Requirement", "THR-20")]
+    public async Task Members_are_notified_once_quietly_not_where_muted_and_not_again_within_ten_minutes()
+    {
+        var (group, p) = await Group();
+        var room = await Room(group, p[0], "Bếp");
+        var (starter, hears, muted) = (await app.App(p[0].Cookie), await app.App(p[1].Cookie), await app.App(p[2].Cookie));
+        await Is(app.Call(Put, $"/api/conversations/{group}/mute", new { muted = true }, p[2].Cookie), HttpStatusCode.NoContent);
+
+        await Join(room, p[0]);
+
+        var sent = await app.Fcm.Next(hears);
+        Assert.Equal(("message", group.ToString()), (sent.Data["t"], sent.Data["c"]));
+        var words = await Is(app.Call(Get, $"/api/push/notice?c={group}&m={sent.Data["m"]}", cookie: p[1].Cookie), HttpStatusCode.OK);
+        Assert.Equal(("Nhà", $"{p[0].User.DisplayName} đang nói chuyện trong Bếp", true), (words.GetProperty("title").GetString(), words.GetProperty("body").GetString(), words.GetProperty("quiet").GetBoolean()));
+
+        async Task Again(TimeSpan after)
+        {
+            await Is(app.Call(Post, $"/api/rooms/{room}/leave", cookie: p[0].Cookie), HttpStatusCode.NoContent);
+            app.Clock.Advance(after);
+            await Join(room, p[0]);
+        }
+        await Again(TimeSpan.FromMinutes(9));
+        await Again(TimeSpan.FromMinutes(2));
+        await app.Fcm.Next(hears, already: 1);
+        Assert.Equal(2, app.Fcm.To(hears).Count);   // the talk begun after nine minutes sent nothing
+        Assert.Empty(app.Fcm.To(muted));
+        Assert.Empty(app.Fcm.To(starter));
+    }
+
     [Fact]
     [Trait("Requirement", "THR-10")]
     public async Task One_person_at_a_time_shares_a_screen_and_it_stops_when_they_leave()

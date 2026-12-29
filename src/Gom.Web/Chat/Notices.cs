@@ -27,15 +27,24 @@ public static class Notices
 {
     private static string Name(NoticeKind kind) => kind switch
     {
-        NoticeKind.Added => "added", NoticeKind.Removed => "removed", NoticeKind.Left => "left", NoticeKind.FilesTrimmed => "filesTrimmed", NoticeKind.MessagesTrimmed => "messagesTrimmed", NoticeKind.Restyled => "restyled", NoticeKind.Call => "call", NoticeKind.Disappearing => "disappearing", NoticeKind.Pictured => "pictured", _ => "renamed",
+        NoticeKind.Added => "added", NoticeKind.Removed => "removed", NoticeKind.Left => "left", NoticeKind.FilesTrimmed => "filesTrimmed", NoticeKind.MessagesTrimmed => "messagesTrimmed", NoticeKind.Restyled => "restyled", NoticeKind.Call => "call", NoticeKind.Disappearing => "disappearing", NoticeKind.Pictured => "pictured", NoticeKind.Talk => "talk", _ => "renamed",
     };
 
-    private static NoticeDto Dto(NoticeKind kind, PersonDto? target, string body, CallNoticeDto? call = null) => new(Name(kind), target,
+    /// <summary>A talk's line as stored: how long it lasted in seconds (empty while it goes on), a new line, the room's name.</summary>
+    internal static string Talk(string room, int? seconds = null) => $"{seconds}\n{room}";
+
+    private static NoticeDto Dto(NoticeKind kind, PersonDto? target, string body, CallNoticeDto? call = null) => kind == NoticeKind.Talk ? TalkDto(body) : new(Name(kind), target,
         kind == NoticeKind.Renamed ? body : null,
         kind is NoticeKind.FilesTrimmed or NoticeKind.MessagesTrimmed ? DateTimeOffset.Parse(body, System.Globalization.CultureInfo.InvariantCulture) : null,
         call,
         // For disappearing messages, how long they now last (0: turned off).
         kind == NoticeKind.Disappearing ? int.Parse(body, System.Globalization.CultureInfo.InvariantCulture) : null);
+
+    private static NoticeDto TalkDto(string body)
+    {
+        var parts = body.Split('\n', 2);
+        return new("talk", null, parts[1], Seconds: parts[0] == "" ? null : int.Parse(parts[0], System.Globalization.CultureInfo.InvariantCulture));
+    }
 
     /// <summary>The calls behind these call lines, by line.</summary>
     internal static async Task<Dictionary<Guid, CallNoticeDto>> CallsOf(GomDbContext db, IReadOnlyCollection<Guid> lines, CancellationToken ct)
@@ -67,14 +76,17 @@ public static class Notices
     }
 
     /// <summary>Tells the members who are in the conversation now. After the commit.</summary>
-    public static async Task Publish(GomDbContext db, LiveDelivery live, Message notice, CancellationToken ct)
+    public static Task Publish(GomDbContext db, LiveDelivery live, Message notice, CancellationToken ct) => Publish(db, live, notice, notice.Seq, "created", ct);
+
+    /// <summary>The same for a notice that has changed: <paramref name="eventSeq"/> is the number of the event that says so.</summary>
+    internal static async Task Publish(GomDbContext db, LiveDelivery live, Message notice, long eventSeq, string kind, CancellationToken ct)
     {
         var people = await db.Users.AsNoTracking().Where(u => u.Id == notice.SenderId || u.Id == notice.NoticeTargetId).Select(u => new PersonDto(u.Id, u.DisplayName)).ToListAsync(ct);
         var actor = people.Single(p => p.Id == notice.SenderId);
         var target = notice.NoticeTargetId is { } t ? people.Single(p => p.Id == t) : null;
         var call = notice.Notice == NoticeKind.Call ? (await CallsOf(db, [notice.Id], ct)).GetValueOrDefault(notice.Id) : null;
         var dto = MessageDto.From(notice, actor, null, null, new MessageExtras(null, Dto(notice.Notice!.Value, target, notice.Body, call)));
-        await live.PublishAsync(db, notice.Seq, "created", dto);
+        await live.PublishAsync(db, eventSeq, kind, dto);
     }
 
     /// <summary>The notices among these messages, with the person each is about named.</summary>

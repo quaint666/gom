@@ -120,7 +120,7 @@ public static class RoomEndpoints
     /// whom the newcomer offers to, and the relay to do it through.
     /// </summary>
     private static async Task<IResult> Join(Guid id, HttpContext http, GomDbContext db, TimeProvider clock, CallRelay relay, LiveDelivery live, TurnLogins turn,
-        TurnLimiter limiter, IOptions<CallOptions> options, CancellationToken ct)
+        TurnLimiter limiter, Push.PushQueue push, IOptions<CallOptions> options, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
         var session = GomClaims.Session(http.User);
@@ -135,6 +135,9 @@ public static class RoomEndpoints
 
         var now = clock.GetUtcNow();
         Rooms.Left? before;
+        Message? line = null;
+        var notify = false;
+        var roomName = "";
         await using (var tx = await db.Database.BeginTransactionAsync(ct))
         {
             await Conversations.Lock(db, room.GroupId, ct);   // how many are in, and who is a member, hold still
@@ -145,11 +148,30 @@ public static class RoomEndpoints
             before = await Rooms.Take(db, me, ct);
             db.RoomParties.Add(new RoomParty { UserId = me, RoomId = id, SessionId = session, JoinedAt = now, SeenAt = now });
             await db.SaveChangesAsync(ct);
+            // The first one in starts the talk: a line in the chat and, unless this room was told of a short while ago, a notification.
+            var talk = await db.Rooms.Where(r => r.Id == id).Select(r => new { r.Name, r.TalkLineId, r.ToldAt }).SingleAsync(ct);
+            if (talk.TalkLineId is null)
+            {
+                line = await Notices.Write(db, room.GroupId, me, NoticeKind.Talk, null, Notices.Talk(talk.Name), now, ct);
+                notify = talk.ToldAt is null || talk.ToldAt <= now.AddSeconds(-o.RoomToldSeconds);
+                roomName = talk.Name;
+                var told = notify ? now : talk.ToldAt;
+                await db.Rooms.Where(r => r.Id == id).ExecuteUpdateAsync(s => s.SetProperty(r => r.TalkLineId, line.Id).SetProperty(r => r.ToldAt, told), ct);
+            }
             await tx.CommitAsync(ct);
         }
         // The device it moved from is told and stops; the same device joining again is not.
-        if (before is not null && before.Session != session) await Rooms.Tell(db, relay, live, before, ct, "elsewhere");
-        else if (before is not null) { relay.Forget(me); await Rooms.Changed(db, relay, before.Group, ct); }
+        if (before is not null && before.Session != session) await Rooms.Tell(db, relay, live, before, now, ct, "elsewhere");
+        else if (before is not null) { relay.Forget(me); await Rooms.EndTalks(db, live, now, ct, before.Room); await Rooms.Changed(db, relay, before.Group, ct); }
+        if (line is not null)
+        {
+            await Notices.Publish(db, live, line, ct);
+            if (notify)
+            {
+                var starter = await db.Users.Where(u => u.Id == me).Select(u => u.DisplayName).SingleAsync(ct);
+                push.Enqueue(new Push.PushJob(room.GroupId, line.Seq, me, starter, 0, 0, MessageId: line.Id, TalkRoom: roomName));
+            }
+        }
 
         var people = await (
             from p in db.RoomParties
@@ -176,11 +198,11 @@ public static class RoomEndpoints
 
     private static IResult NotIn() => Error(StatusCodes.Status403Forbidden, "not_in_room");
 
-    private static async Task<IResult> Leave(Guid id, HttpContext http, GomDbContext db, CallRelay relay, LiveDelivery live, CancellationToken ct)
+    private static async Task<IResult> Leave(Guid id, HttpContext http, GomDbContext db, CallRelay relay, LiveDelivery live, TimeProvider clock, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
         if (await Party(db, id, me, GomClaims.Session(http.User), ct) is not null)
-            await Rooms.Tell(db, relay, live, await Rooms.Take(db, me, ct), ct);
+            await Rooms.Tell(db, relay, live, await Rooms.Take(db, me, ct), clock.GetUtcNow(), ct);
         return Results.NoContent();
     }
 

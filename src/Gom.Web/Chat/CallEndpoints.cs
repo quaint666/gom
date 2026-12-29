@@ -144,7 +144,7 @@ public static partial class CallEndpoints
         // The person called is in an audio room: busy, as in another call (THR-9).
         if (await db.RoomParties.AnyAsync(p => p.UserId == peer, ct)) return await Busy();
         // Calling takes the caller out of their own room.
-        await Social.Rooms.Tell(db, relay, live, await Social.Rooms.Take(db, me, ct), ct);
+        await Social.Rooms.Tell(db, relay, live, await Social.Rooms.Take(db, me, ct), now, ct);
 
         async Task<IResult> Busy()
         {
@@ -268,7 +268,7 @@ public static partial class CallEndpoints
             var state = await db.Calls.Where(k => k.Id == id).Select(k => k.State).SingleAsync(ct);
             return Error(StatusCodes.Status409Conflict, state == CallState.Active ? "call_answered" : "call_ended");
         }
-        await Social.Rooms.Tell(db, relay, live, await Social.Rooms.Take(db, me, ct), ct);   // answering takes them out of their room
+        await Social.Rooms.Tell(db, relay, live, await Social.Rooms.Take(db, me, ct), now, ct);   // answering takes them out of their room
         relay.Answer(id, sdp);
         relay.Claim(id, me, session);
         relay.Send(call.CallerId, Frames.CallAccepted(id, call.ConversationId, sdp), onlySession: call.CallerSessionId);

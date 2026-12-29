@@ -46,6 +46,7 @@ public sealed class ServerText
     public required Func<string, string> RecoveryKeyChanged { get; init; }
     /// <summary>A call nobody answered (or that found them busy): the caller's name is the title, at the levels that name people.</summary>
     public required string MissedCall { get; init; }
+    public required Func<string, string, string> TalkingIn { get; init; }
     /// <summary>A call ringing on the Android app: the caller's name is the title, at the levels that name people.</summary>
     public required string IncomingCall { get; init; }
     public required string MissedVideoCall { get; init; }
@@ -87,6 +88,7 @@ public sealed class ServerText
         KeysReplaced = device => $"Khóa mã hóa đã được tạo lại từ đầu: {device}",
         RecoveryKeyChanged = device => $"Khóa khôi phục đã được đổi: {device}",
         MissedCall = "Cuộc gọi nhỡ",
+        TalkingIn = (who, room) => $"{who} đang nói chuyện trong {room}",
         IncomingCall = "Cuộc gọi đến",
         MissedVideoCall = "Cuộc gọi video nhỡ",
         IncomingVideoCall = "Cuộc gọi video đến",
@@ -125,6 +127,7 @@ public sealed class ServerText
         KeysReplaced = device => $"Your encryption keys were started over: {device}",
         RecoveryKeyChanged = device => $"Your recovery key was changed: {device}",
         MissedCall = "Missed call",
+        TalkingIn = (who, room) => $"{who} is talking in {room}",
         IncomingCall = "Incoming call",
         MissedVideoCall = "Missed video call",
         IncomingVideoCall = "Incoming video call",

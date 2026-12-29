@@ -673,6 +673,7 @@ These are decided but not built; no test is expected until they are, and the che
 - THR-17 [on: web, android] A message of a group's main chat MUST offer "reply in a thread", and the list of threads a new thread; both ask for its name, and the new thread opens. (H 2026-12-28)
 - THR-18 [on: web, android] A thread MUST show its name and its group's, and going back MUST return to the group. Its starter, the leader and a deputy MUST be offered closing and reopening it; a closed one MUST say so in place of the message field. (H 2026-12-28)
 - THR-19 [on: server] Joining a room while in a one-to-one call MUST be refused, and starting or answering a call MUST take the person out of their room. (H 2026-12-28)
+- THR-20 [on: server, web, android] When the first person goes into a room, the group's main chat MUST get a line saying who started talking in which room; once the room empties the line MUST say how long they talked. Members MUST get one quiet notification, none where the group is muted, and no second one for that room within 10 minutes. (H 2026-12-29)
 
 ## Still to cross-check
 

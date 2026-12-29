@@ -289,7 +289,7 @@ object Notices {
             .setCategory(if (channel == MESSAGES) NotificationCompat.CATEGORY_MESSAGE else NotificationCompat.CATEGORY_SOCIAL)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setAutoCancel(true)
-            .setSilent(silent)
+            .setSilent(silent || notice.quiet)
             .setContentIntent(tap)
         if (channel == MESSAGES && notice.seq != null && Push.isId(notice.tag)) actions(context, notice.tag, notice.seq, reply = !notice.noReply && host.mayReply(notice.tag)).forEach { builder.addAction(it) }
         builder.addExtras(android.os.Bundle().apply {

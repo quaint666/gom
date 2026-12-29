@@ -220,6 +220,8 @@ What each part is for, and the file that shows it:
   person (`room_parties`, keyed by the person, so nobody is in two), as a call's holder is. The devices connect to each other: the one
   joining offers to each already there, and the server only passes offers and answers on, stripping all but the relay's addresses
   between a blocked pair. The call sweep takes out whoever went silent, has been alone too long or may no longer be there.
+  A talk is one notice line in the group's chat, written when the first person goes in and changed once, to say how long, when the
+  room empties (`Rooms.EndTalks`); the first is also a quiet push.
 - **Messages** (`Chat/MessageEndpoints.cs` sends, `MessageReading.cs` reads, `MessageActions.cs` changes). The send path is in section 5.1. History is paged by sequence number, not time.
   Search ignores capitals and accents through a trigram index on the messages (made by the `Initial` migration).
 - **Live delivery** (`Chat/Live/`). `SocketEndpoint` accepts the upgrade; `ConnectionRegistry` holds at most five sockets per

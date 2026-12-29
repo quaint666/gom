@@ -15,13 +15,15 @@ import org.json.JSONObject
  */
 data class Notice(val title: String, val body: String, val url: String, val tag: String, val sender: String? = null, val text: String? = null, val seq: Long? = null, val expiresIn: Long? = null,
     /** The chat is encrypted: the app cannot encrypt a reply, so the notification offers none. */
-    val noReply: Boolean = false) {
+    val noReply: Boolean = false,
+    /** It makes no sound: talk began in a room (THR-20). */
+    val quiet: Boolean = false) {
     companion object {
         fun parse(json: String): Notice? = try {
             val o = JSONObject(json)
             fun text(key: String): String? = if (o.isNull(key)) null else o.getString(key).takeIf { it.isNotEmpty() }
             Notice(o.getString("title"), o.getString("body"), o.getString("url"), o.getString("tag"), text("sender"), text("text"), if (o.isNull("seq")) null else o.getLong("seq"),
-                if (o.isNull("expiresIn")) null else o.getLong("expiresIn"), o.optBoolean("noReply"))
+                if (o.isNull("expiresIn")) null else o.getLong("expiresIn"), o.optBoolean("noReply"), o.optBoolean("quiet"))
                 .takeIf { it.title.isNotEmpty() && it.body.isNotEmpty() && it.url.startsWith("/") && it.tag.isNotEmpty() }
         } catch (_: JSONException) { null }
     }

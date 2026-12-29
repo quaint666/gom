@@ -153,7 +153,7 @@ public static class GroupEndpoints
         await Keys.ChatKeyEndpoints.Renew(db, id, ct);
         var notice = await Notices.Write(db, id, me, NoticeKind.Left, null, "", clock.GetUtcNow(), ct);
         await tx.CommitAsync(ct);
-        await Rooms.Tell(db, relay, live, inRoom, ct);
+        await Rooms.Tell(db, relay, live, inRoom, clock.GetUtcNow(), ct);
         live.ConversationsChanged(everyone);
         await Notices.Publish(db, live, notice, ct);
         return Results.NoContent();
@@ -187,7 +187,7 @@ public static class GroupEndpoints
         if (ban == true) await db.Database.ExecuteSqlAsync($"INSERT INTO group_bans (conversation_id, user_id, banned_by, created_at) VALUES ({id}, {userId}, {me}, {clock.GetUtcNow()}) ON CONFLICT DO NOTHING", ct);
         var notice = await Notices.Write(db, id, me, NoticeKind.Removed, userId, "", clock.GetUtcNow(), ct);
         await tx.CommitAsync(ct);
-        await Rooms.Tell(db, relay, live, inRoom, ct);
+        await Rooms.Tell(db, relay, live, inRoom, clock.GetUtcNow(), ct);
         live.ConversationsChanged(everyone);
         await Notices.Publish(db, live, notice, ct);
         return Results.NoContent();
