@@ -18,7 +18,7 @@
 .call-bar .cb-open + .ib { margin-inline-end: 8px; }
 .call-bar .ib[aria-pressed="true"] { background: var(--on-btn); color: var(--btn); }
 /* A phone held sideways: the buttons stand in a column on the right; one row of faces up to four, two rows of three above. */
-@media (orientation: landscape) and (max-height: 500px) {
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
   .room-box { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto 1fr auto; }
   .room-box > * { grid-column: 1; }
   .room-box .call-ctl { grid-column: 2; grid-row: 1 / -1; flex-direction: column; align-items: center; justify-content: center; inline-size: auto; gap: 12px; }
@@ -27,7 +27,7 @@
   .room-face .av.xl { inline-size: 112px; block-size: 112px; font-size: 38px; }
   .room-faces[data-n="5"] .av.xl, .room-faces[data-n="6"] .av.xl { inline-size: 80px; block-size: 80px; font-size: 28px; }
 }
-@media (min-width: 900px) and (min-height: 501px) {
+@media (min-width: 900px) and (min-height: 501px), (min-width: 900px) and (pointer: fine) {
   .call-box.room-box { inline-size: 460px; }
   .room-faces[data-n="5"], .room-faces[data-n="6"] { grid-template-columns: repeat(3, 1fr); }
 }
@@ -37,14 +37,14 @@
 .room-box.with-screen .room-faces { grid-template-columns: repeat(3, 1fr); gap: 8px 24px; margin-block-start: 12px; }
 .room-box.with-screen .room-face .av.xl { inline-size: 60px; block-size: 60px; font-size: 22px; }
 .room-box.with-screen .call-grow { display: none; }
-@media (orientation: landscape) and (max-height: 500px) {
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
   .room-box.with-screen { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-rows: auto 1fr auto; }
   .room-box.with-screen .call-stage { grid-row: 2; margin-block-start: 0; block-size: 100%; }
   .room-box.with-screen .room-faces { grid-column: 2; grid-row: 1 / -1; grid-template-columns: 1fr; gap: 4px; align-content: center; margin: 0 8px; font-size: 13px; }
   .room-box.with-screen .room-face .av.xl { inline-size: 40px; block-size: 40px; font-size: 15px; }
   .room-box.with-screen .call-ctl { grid-column: 3; }
 }
-@media (min-width: 900px) and (min-height: 501px) {
+@media (min-width: 900px) and (min-height: 501px), (min-width: 900px) and (pointer: fine) {
   .call-box.room-box.with-screen { inline-size: min(1500px, 96vw); block-size: 96vh; }
   .room-box.with-screen .room-faces { grid-auto-flow: column; grid-template-columns: none; justify-content: center; }
 }

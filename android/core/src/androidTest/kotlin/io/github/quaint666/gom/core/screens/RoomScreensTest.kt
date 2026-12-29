@@ -126,6 +126,17 @@ class RoomScreensTest {
         screen.await("Family · 2 of 6")
     }
 
+    // Requirement: THR-25
+    @Test
+    fun the_rooms_button_lists_no_threads() {
+        open()
+        screen.onNodeWithContentDescription("Rooms").performClick()
+        screen.await("Homework")
+
+        assertEquals(0, screen.onAllNodes(hasText("Main chat")).fetchSemanticsNodes().size)
+        assertEquals(0, screen.onAllNodes(hasText("New thread")).fetchSemanticsNodes().size)
+    }
+
     // Requirement: THR-21
     @Test
     fun a_member_makes_a_room_and_changes_none_of_someone_elses() {

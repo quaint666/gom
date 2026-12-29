@@ -50,6 +50,31 @@ describe('a group’s audio rooms in the chat', () => {
     expect(p.one('[data-join-room="r-2"] small')?.textContent).toBe('Trống');
   });
 
+  it('THR-25: the rooms button lists no threads, and the threads button no rooms', async () => {
+    const p = start();
+    await flush();
+    await p.tap('[data-rooms]');
+    expect(p.one('[data-join-room="r-1"]')).not.toBeNull();
+    expect(p.one('[data-new-thread]')).toBeNull();
+    expect(p.one('[data-main-chat]')).toBeNull();
+    await p.tap('[data-threads]');
+    expect(p.one('[data-new-thread]')).not.toBeNull();
+    expect(p.one('[data-main-chat]')).not.toBeNull();
+    expect(p.one('[data-join-room]')).toBeNull();
+    expect(p.one('[data-new-room]')).toBeNull();
+  });
+
+  it('UX-25: the information button puts the rooms away and shows the information', async () => {
+    const p = start();
+    await flush();
+    await p.tap('[data-rooms]');
+    await p.tap('[data-info]');
+    expect(p.one('[data-room-list]')).toBeNull();
+    expect(p.one('[data-info]')!.getAttribute('aria-pressed')).toBe('true');
+    await p.tap('[data-rooms]');
+    expect(p.one('[data-info]')!.getAttribute('aria-pressed')).toBe('false');
+  });
+
   it('THR-21: choosing a room joins it, under the group’s name, and puts the list away', async () => {
     const p = start();
     await flush();

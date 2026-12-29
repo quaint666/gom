@@ -177,7 +177,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   const page: Page = { root, api, deps, held, update: () => update(), flush: () => draw(), fail: (failure) => handleFailure(failure) };
   deps.files?.listen(() => update());
   const topics = createThreads(page, { chats: () => state.chats ?? [], openId: () => state.openId, open: (id) => open(id),
-    above: (group) => roomRows.section(group),
+    rooms: (group) => roomRows.section(group),
     preview: (c, last) => last.deleted ? recalledText(last.sender.id === state.me?.id, last.sender.displayName, last.removed === true) : lastLine(c, last) });
   const roomRows = createRoomRows(page, deps.rooms, { chat: (id) => chatOf(id), me: () => state.me, panel: topics });
   const picker = createPicker(page, { openId: () => state.openId, setDraft: (id, text) => composer.setDraft(id, text), sendSticker: (id, code) => void composer.sendSticker(id, code), manage: () => go('/settings/mystickers'), edit: (pack) => go(`/settings/mystickers?pack=${encodeURIComponent(pack)}`) });
@@ -545,6 +545,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   /** A phone: opens the information page as a step in the history, so the back gesture closes it. */
   function openInfoPage(): void {
     if (state.openId === null) return;
+    topics.close();
     state.infoPage = true;
     deps.nav.push(`/c/${state.openId}#info`);
     void loadPeople(state.openId); void details.load(state.openId, 'image'); void details.load(state.openId, 'file');
@@ -552,7 +553,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
 
   /** Brings the information into view: beside the thread on a wide screen the panel opens (and stays), below that the page does. */
   function showInfo(): void {
-    if (typeof matchMedia !== 'function' || matchMedia('(min-width: 1200px)').matches) { if (!state.infoOpen) setInfo(true); return; }
+    if (typeof matchMedia !== 'function' || matchMedia('(min-width: 1200px)').matches) { topics.close(); if (!state.infoOpen) setInfo(true); return; }
     openInfoPage();
   }
 
@@ -567,6 +568,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   }
 
   function toggleInfo(): void {
+    // The list of rooms or threads stands where the information does: the press puts it away and shows the information.
+    if (topics.open()) { topics.close(); setInfo(true); return; }
     setInfo(!state.infoOpen);
   }
 
@@ -644,16 +647,16 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
             aria-label={c.thread.closed ? say.threads.reopen : say.threads.close} title={c.thread.closed ? say.threads.reopen : say.threads.close}
             onClick={() => void topics.setClosed(c, !c.thread!.closed)}>{c.thread.closed ? icons.unlock() : icons.lock()}</button> : null}
           {c?.kind === 'group' && !c.thread && deps.rooms !== undefined ? <button class="ib" type="button" data-rooms="" aria-label={say.rooms.title} title={say.rooms.title}
-            aria-expanded={topics.open() ? 'true' : 'false'} onClick={() => { if (!topics.open()) { void topics.load(c.id); void deps.rooms!.load(c.id); } topics.toggle(); }}>{icons.headphones()}</button> : null}
+            aria-expanded={topics.showing() === 'rooms' ? 'true' : 'false'} onClick={() => { if (topics.showing() !== 'rooms') void deps.rooms!.load(c.id); topics.toggle('rooms'); }}>{icons.headphones()}</button> : null}
           {c?.kind === 'group' ? <button class="ib threads-btn" type="button" data-threads="" aria-label={say.threads.title} title={say.threads.title}
-            aria-expanded={topics.open() ? 'true' : 'false'} onClick={() => { if (!topics.open()) { void topics.load(home(c.id)); void deps.rooms?.load(home(c.id)); } topics.toggle(); }}>
+            aria-expanded={topics.showing() === 'threads' ? 'true' : 'false'} onClick={() => { if (topics.showing() !== 'threads') void topics.load(home(c.id)); topics.toggle('threads'); }}>
             {icons.threads()}{topics.unread(home(c.id)) > 0 ? <span class="badge">{Math.min(99, topics.unread(home(c.id)))}</span> : null}</button> : null}
           {c === undefined ? null : (
             <>
               <button class="ib wide" type="button" data-search="" aria-label={say.chat.searchIn} aria-expanded={search.isOpen() ? 'true' : 'false'} onClick={() => search.toggle()}>{icons.search()}</button>
               {c.thread ? null : <><button class="ib wide" type="button" data-mute="" aria-pressed={isMuted(c) ? 'true' : 'false'}
                 aria-label={isMuted(c) ? say.chat.unmuteAgain : say.common.mute} onClick={() => choices.bell(c)}>{isMuted(c) ? icons.bellOff() : icons.bell()}</button>
-              <button class="ib info-btn" type="button" data-info="" aria-label={say.chat.info} title={say.chat.info} aria-pressed={state.infoOpen ? 'true' : 'false'} onClick={toggleInfo}>{icons.info()}</button>
+              <button class="ib info-btn" type="button" data-info="" aria-label={say.chat.info} title={say.chat.info} aria-pressed={state.infoOpen && !topics.open() ? 'true' : 'false'} onClick={toggleInfo}>{icons.info()}</button>
               <button class="ib info-page-btn" type="button" data-info-page-open="" aria-label={say.chat.info} title={say.chat.info} onClick={openInfoPage}>{icons.info()}</button></>}
             </>)}
         </header>

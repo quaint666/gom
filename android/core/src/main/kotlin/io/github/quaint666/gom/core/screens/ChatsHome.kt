@@ -469,12 +469,14 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
     val places = rememberSaveableStateHolder()
     // The threads list over the conversation, and the name of a new one: empty, or from the message it starts from.
     var listing by rememberSaveable { mutableStateOf(false) }
+    var listingRooms by rememberSaveable { mutableStateOf(false) }
     var naming by rememberSaveable { mutableStateOf<String?>(null) }
     /** Another conversation, or none: nothing of the one before stays over it. */
     fun show(id: String?) {
         if (id != open) open?.let(places::removeState)
         open = id
         listing = false
+        listingRooms = false
         naming = null
         info = false
         packs = null
@@ -625,6 +627,7 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
             gom.rooms.join(group, under, room.id, room.name)
         }
         listing = false
+        listingRooms = false
         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) go()
         else {
             wanted[0] = go
@@ -712,7 +715,7 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
                     val here = ThreadsHere(if (chat.group) threads.of(chat.home) else emptyList(),
                         state.chats?.firstOrNull { it.id == chat.home }?.title.orEmpty(), open = ::show, list = { listing = true },
                         start = { naming = it },
-                        rooms = { listing = true }.takeIf { gom.rooms.available },
+                        rooms = { listingRooms = true }.takeIf { gom.rooms.available },
                         // Two rooms of one name: the list says which.
                         join = { title ->
                             rooms.of(chat.home)?.singleOrNull { it.name == title && it.people.isNotEmpty() }
@@ -755,13 +758,13 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
                     if (listing) under = withContext(Dispatchers.IO) { threadUnder(group, held, me.id, words, gom.e2e, chars, unopened) }
                 }
                 if (listing && chat.group) ThreadsSheet(threads.of(chat.home), threads.asked(chat.home), here = chat.id, group = chat.home,
-                    open = ::show, new = { listing = false; naming = "" }, close = { listing = false }, under = under,
-                    rooms = if (!gom.rooms.available) null else { {
-                        RoomRows(gom, rooms.of(chat.home), here = inRoom?.takeIf { it.problem == null }?.room,
-                            mayChange = { it.people.isEmpty() && (it.createdBy == me.id || chat.role == "leader" || chat.role == "deputy") },
-                            join = { joinRoom(chat.home, it) }, change = { listing = false; changingRoom = it; namingRoom = true },
-                            new = { listing = false; changingRoom = null; namingRoom = true })
-                    } })
+                    open = ::show, new = { listing = false; naming = "" }, close = { listing = false }, under = under)
+                if (listingRooms && chat.group && gom.rooms.available) Sheet(words.rooms.title, { listingRooms = false }) {
+                    RoomRows(gom, rooms.of(chat.home), here = inRoom?.takeIf { it.problem == null }?.room,
+                        mayChange = { it.people.isEmpty() && (it.createdBy == me.id || chat.role == "leader" || chat.role == "deputy") },
+                        join = { joinRoom(chat.home, it) }, change = { listingRooms = false; changingRoom = it; namingRoom = true },
+                        new = { listingRooms = false; changingRoom = null; namingRoom = true })
+                }
                 if (namingRoom && chat.group) {
                     val limits = gom.client.kept()?.limits.orEmpty()
                     val changing = changingRoom
@@ -773,7 +776,7 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
                             roomBusy = false
                             if (failure == null) {
                                 namingRoom = false
-                                listing = true
+                                listingRooms = true
                             } else roomFailure = words.say(failure, limits)
                         }
                     }

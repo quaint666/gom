@@ -13,12 +13,14 @@ export interface ThreadsContext {
   open(id: string): void;
   /** A last message as the chat list words it. */
   preview(c: Conversation, last: NonNullable<GroupThread['lastMessage']>): string;
-  /** The group's audio rooms, above its threads in the list. */
-  above?(group: string): VNode | null;
+  /** The group's audio rooms: their own list, in the same place as the threads'. */
+  rooms?(group: string): VNode | null;
 }
 
-/** What is open over or beside the conversation: the list, or the name of a new thread (`root`: the message it starts from). */
-type Panel = { kind: 'list'; closed: boolean } | { kind: 'name'; group: string; root?: string; name: string; busy: boolean } | { kind: 'other'; view: () => VNode };
+type Of = 'threads' | 'rooms';
+
+/** What is open over or beside the conversation: the list of threads or of rooms, or the name of a new thread (`root`: the message it starts from). */
+type Panel = { kind: 'list'; of: Of; closed: boolean } | { kind: 'name'; group: string; root?: string; name: string; busy: boolean } | { kind: 'other'; view: () => VNode };
 
 export function createThreads(page: Page, ctx: ThreadsContext) {
   const { api } = page;
@@ -116,16 +118,21 @@ export function createThreads(page: Page, ctx: ThreadsContext) {
     return (
       <>
         <button class="mi" type="button" data-main-chat="" onClick={() => openThread(group)}>{icons.users()}<span>{say.threads.mainChat}</span></button>
-        {ctx.above?.(group) ?? null}
         <h3 class="threads-head">{say.threads.title}</h3>
         {open.map(row)}
         {all.length === 0 ? <p class="hint">{say.threads.none}</p> : null}
         <button class="mi" type="button" data-new-thread="" onClick={() => ask(group)}>{icons.plus()}<span>{say.threads.new}</span></button>
         {shut.length === 0 ? null : <button class="mi" type="button" data-closed-threads="" aria-expanded={showClosed ? 'true' : 'false'}
-          onClick={() => show({ kind: 'list', closed: !showClosed })}>{icons.lock()}<span>{say.threads.closed(shut.length)}</span></button>}
+          onClick={() => show({ kind: 'list', of: 'threads', closed: !showClosed })}>{icons.lock()}<span>{say.threads.closed(shut.length)}</span></button>}
         {showClosed ? shut.map(row) : null}
       </>
     );
+  }
+
+  /** Which of the two is open, a name being typed counting as its list. */
+  function showing(): Of | null {
+    const panel = state.value.panel;
+    return panel === null ? null : panel.kind === 'list' ? panel.of : panel.kind === 'name' ? 'threads' : 'rooms';
   }
 
   /** `group`: the one whose conversation or thread is open. */
@@ -136,7 +143,9 @@ export function createThreads(page: Page, ctx: ThreadsContext) {
       <>
         <div key="shade" class="scrim threads-shade" onPointerDown={pressOnShade} onClick={close} />
         {panel.kind === 'list'
-          ? <aside key="list" class="threads-panel" data-thread-list="" aria-label={say.threads.title} onKeyDown={(e) => { if (e.key === 'Escape') close(); }}>{list(group, panel.closed)}</aside>
+          ? panel.of === 'rooms'
+            ? <aside key="rooms" class="threads-panel" data-room-list="" aria-label={say.rooms.title} onKeyDown={(e) => { if (e.key === 'Escape') close(); }}>{ctx.rooms?.(group) ?? null}</aside>
+            : <aside key="list" class="threads-panel" data-thread-list="" aria-label={say.threads.title} onKeyDown={(e) => { if (e.key === 'Escape') close(); }}>{list(group, panel.closed)}</aside>
           : panel.kind === 'other'
           ? <div key="other" class="threads-panel" onKeyDown={(e) => { if (e.key === 'Escape') close(); }}>{panel.view()}</div>
           : <form key="name" class="threads-panel" onSubmit={(e) => { e.preventDefault(); void start(); }} onKeyDown={(e) => { if (e.key === 'Escape') close(); }}>
@@ -153,10 +162,12 @@ export function createThreads(page: Page, ctx: ThreadsContext) {
 
   return {
     groupOf, conversation, load, unread, read, line, lines, view, close, ask, setClosed,
-    toggle: () => { if (state.value.panel === null) show({ kind: 'list', closed: false }); else close(); },
+    /** A header button: its own list, put away when that is what shows. */
+    toggle: (of: Of) => { if (showing() === of) close(); else show({ kind: 'list', of, closed: false }); },
+    showing,
     open: (): boolean => state.value.panel !== null,
-    /** Something else to fill in, in the list's place (a room's name); `list` brings the list back. */
+    /** Something else to fill in, in the rooms' place (a room's name); `list` brings the rooms back. */
     show: (view: () => VNode) => show({ kind: 'other', view }),
-    list: () => show({ kind: 'list', closed: false }),
+    list: () => show({ kind: 'list', of: 'rooms', closed: false }),
   };
 }
