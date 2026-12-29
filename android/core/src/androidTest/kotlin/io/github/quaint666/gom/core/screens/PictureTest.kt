@@ -2,7 +2,9 @@ package io.github.quaint666.gom.core.screens
 
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -13,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.unit.dp
 import io.github.quaint666.gom.core.Gom
 import io.github.quaint666.gom.core.chats.chat
 import io.github.quaint666.gom.core.chats.last
@@ -96,6 +99,17 @@ class PictureTest {
         val place = screen.onNode(hasContentDescription("View picture 1 of 1")).fetchSemanticsNode().boundsInRoot
 
         assertEquals(2f, place.width / place.height, 0.05f)
+    }
+
+    // no requirement: the look; a picture sent with no words is not squeezed to the width of its time
+    @Test
+    fun a_picture_with_no_words_is_as_wide_as_its_shape_allows() {
+        val tall = picture("p1").put("width", 500).put("height", 1000)
+        open(history(message(1, "") { put("attachments", JSONArray(listOf(tall))) }))
+        awaitThere("View picture 1 of 1")
+
+        // No taller than 360, and half as wide as tall.
+        screen.onNode(hasContentDescription("View picture 1 of 1")).assertWidthIsEqualTo(180.dp).assertHeightIsEqualTo(360.dp)
     }
 
     // Requirement: MED-19, MED-38

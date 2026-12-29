@@ -51,7 +51,7 @@ fun Sheet(title: String, close: () -> Unit, content: @Composable ColumnScope.() 
             .clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = words.common.close, onClick = close)
             .semantics { contentDescription = words.common.close })
         Column(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().comesIn(true, 200, from = 24.dp).clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
                 .background(look.colour(look.pair.surface)).clickable(remember { MutableInteractionSource() }, indication = null) {}
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
                 .verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp).semantics { paneTitle = title },

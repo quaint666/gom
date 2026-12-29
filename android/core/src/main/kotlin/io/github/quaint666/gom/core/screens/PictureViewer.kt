@@ -161,10 +161,9 @@ internal fun PictureViewer(shown: List<Viewed>, at: String, moved: (String) -> U
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
             ViewerButton(words.chat.previousPicture, EARLIER, enabled = index > 0) { scope.launch { pager.animateScrollToPage(index - 1) } }
-            if (!video) {
-                ViewerButton(words.chat.zoomOut, OUT_ICON, enabled = zoom.zoomed, act = zoom::further)
-                ViewerButton(words.chat.zoomIn, IN_ICON, enabled = !zoom.full, act = zoom::closer)
-            }
+            // A video has them too, greyed, so that the arrows stay where they are.
+            ViewerButton(words.chat.zoomOut, OUT_ICON, enabled = !video && zoom.zoomed, act = zoom::further)
+            ViewerButton(words.chat.zoomIn, IN_ICON, enabled = !video && !zoom.full, act = zoom::closer)
             ViewerButton(words.chat.nextPicture, LATER, enabled = index < shown.lastIndex) { scope.launch { pager.animateScrollToPage(index + 1) } }
         }
         val zone = ZoneId.systemDefault()

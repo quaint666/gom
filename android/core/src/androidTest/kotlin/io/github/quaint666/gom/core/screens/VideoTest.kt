@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.core.app.ActivityOptionsCompat
 import org.junit.Assert.assertEquals
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -100,6 +101,17 @@ class VideoTest {
 
         screen.waitUntil(10_000) { asked.isNotEmpty() }
         assertEquals(ActivityResultContracts.PickVisualMedia.ImageAndVideo, (asked.single() as PickVisualMediaRequest).mediaType)
+    }
+
+    // no requirement: the look; a video keeps the picture's four buttons, so the arrows stay put
+    @Test
+    fun a_video_shows_the_zoom_buttons_and_neither_can_be_pressed() {
+        open()
+        press(TILE)
+        screen.waitUntil(10_000) { there("Close") }
+
+        screen.onNode(hasContentDescription("Zoom out")).assertIsNotEnabled()
+        screen.onNode(hasContentDescription("Zoom in")).assertIsNotEnabled()
     }
 
     // Requirement: MED-37
