@@ -1,6 +1,8 @@
 package io.github.quaint666.gom.core.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -62,6 +64,9 @@ import io.github.quaint666.gom.core.chats.RoomsApi
 import io.github.quaint666.gom.core.rooms.AudioRoom
 import io.github.quaint666.gom.core.say
 import io.github.quaint666.gom.shared.Colours
+
+private const val RING_MS = 150
+private const val BAR_MS = 200
 
 /** Headphones, as the pages' (`view/icons.tsx`): a group's audio rooms. */
 internal val ICON_ROOMS = arrayOf("M4 18v-6a8 8 0 0 1 16 0v6", "M4 15h3v6H5a1 1 0 0 1 -1 -1zM20 15h-3v6h2a1 1 0 0 0 1 -1z")
@@ -169,7 +174,7 @@ private fun RoomBar(room: RoomShown, open: () -> Unit, mute: () -> Unit) {
     val words = LocalWords.current
     val look = LocalLook.current
     val opens = words.rooms.backTo(room.name)
-    Row(Modifier.fillMaxWidth().background(look.colour(look.pair.btn)).statusBarsPadding().heightIn(min = 48.dp),
+    Row(Modifier.fillMaxWidth().comesIn(true, BAR_MS, from = (-48).dp).background(look.colour(look.pair.btn)).statusBarsPadding().heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f).heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = opens, onClick = open).padding(start = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -296,7 +301,9 @@ private fun Face(gom: Gom, face: RoomFaceShown, size: Dp) {
     Column(Modifier.width(size + 8.dp).semantics(mergeDescendants = true) { stateDescription = said },
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.size(size + 8.dp), contentAlignment = Alignment.Center) {
-            if (face.talking) Box(Modifier.fillMaxSize().border(4.dp, look.colour(look.pair.btn), CircleShape))
+            // It fades in and out as they start and stop, as the pages' does (UX-30).
+            val ring by animateFloatAsState(if (face.talking) 1f else 0f, tween(RING_MS), label = "talking")
+            if (ring > 0f) Box(Modifier.fillMaxSize().alpha(ring).border(4.dp, look.colour(look.pair.btn), CircleShape))
             Box(Modifier.alpha(if (face.connected) 1f else 0.5f)) { Avatar(face.person.name, face.person.avatar, gom.pictures, size) }
             if (face.person.muted) Box(Modifier.align(Alignment.TopEnd).clip(CircleShape).background(look.colour(look.pair.surface))
                 .border(1.dp, look.colour(look.pair.border), CircleShape).padding(5.dp)) {

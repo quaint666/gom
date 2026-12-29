@@ -31,6 +31,12 @@
   .typing .dots i:nth-child(2) { animation-delay: .15s; }
   .typing .dots i:nth-child(3) { animation-delay: .3s; }
   .scrim { animation: fade .15s var(--ease); }
+  /* A room (UX-30): the ring round whoever talks fades in and out, the bar of a minimised room or call slides in from the top, and
+     the sheet of rooms or threads rises on a phone, as a menu does. */
+  .room-face .av { transition: outline-color var(--dur) var(--ease); }
+  @keyframes bar-in { from { transform: translateY(-100%); } }
+  .call-bar { animation: bar-in .2s var(--ease); }
+  @media (max-width: 899.98px) { .threads-panel { animation: sheet .2s var(--ease); } }
   .menu { animation: sheet .2s var(--ease); }
   .tick { transition: color var(--dur) var(--ease), opacity var(--dur) var(--ease); }
   @media (hover: hover) and (pointer: fine) and (min-width: 600px) { .menu { animation: pop .12s var(--ease); transform-origin: top left; } }

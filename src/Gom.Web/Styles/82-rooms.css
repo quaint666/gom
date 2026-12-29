@@ -10,7 +10,8 @@
 .room-face { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 14px; }
 .room-face .av.xl { inline-size: 128px; block-size: 128px; font-size: 44px; }
 .room-faces[data-n="5"] .av.xl, .room-faces[data-n="6"] .av.xl { inline-size: 100px; block-size: 100px; font-size: 34px; }
-.room-face[data-talking] .av { outline: 4px solid var(--btn); outline-offset: 3px; }
+.room-face .av { outline: 4px solid transparent; outline-offset: 3px; }
+.room-face[data-talking] .av { outline-color: var(--btn); }
 .room-face[data-waiting] .av { opacity: .5; }
 .room-who { max-inline-size: 128px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .room-muted { position: absolute; inset-block-start: 0; inset-inline-end: 0; display: grid; padding: 5px; border: 1px solid var(--border); border-radius: 50%; background: var(--surface); }
