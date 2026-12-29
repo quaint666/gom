@@ -20,7 +20,14 @@ import androidx.lifecycle.lifecycleScope
 import io.github.quaint666.gom.notices.R as NoticesR
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
+
+/**
+ * Each change of the stay, but not the "in no room" held before the first join: that is read as the service is being created, and
+ * stopping there leaves Android's start unanswered, which ends the app.
+ */
+internal suspend fun StateFlow<RoomView?>.followStay(changed: (RoomView?) -> Unit) = drop(1).collect(changed)
 
 /**
  * Where a stay in an audio room lives: a foreground service of the `microphone` type, so it goes on with the screen off and the app
@@ -42,7 +49,7 @@ class RoomService : LifecycleService() {
         socket = LiveSocket(CallService.http(), lifecycleScope, RoomFrame::parse, engine::frame, engine::resync)
         audio = getSystemService(AudioManager::class.java)
         awake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "gom:room")
-        lifecycleScope.launch { engine.view.collect(::changed) }
+        lifecycleScope.launch { engine.view.followStay(::changed) }
         running = this
     }
 
