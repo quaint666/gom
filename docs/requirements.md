@@ -275,7 +275,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - UX-24 [on: android] The app MUST tick once as a hold opens a menu, and where letting go of a swipe would reply or of a pull would reload. (H 2026-12-28)
 - UX-25 [on: web] Opening a conversation's information MUST put away the list of rooms or threads that stands in its place, and opening such a list MUST put away the information. (H 2026-12-29)
 - UX-26 [on: web, android] A picture made of a name MUST take its initials from letters, digits or emoji, not from a bracket, dash or other mark before them; a name of marks alone keeps them. (H 2026-12-29)
-- UX-27 [on: web] The sideways layout of a call or room MUST be used only on a touch screen, never in a computer window that is merely short. [no test: a media query; checked by eye] (H 2026-12-29)
+- UX-27 [no test: a media query, checked in a browser by eye] The sideways layout of a call or room MUST be used only on a touch screen, never in a computer window that is merely short. (H 2026-12-29)
 
 ## NOT — Notifications
 
