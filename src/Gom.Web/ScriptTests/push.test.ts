@@ -359,6 +359,14 @@ describe('page: a notification was tapped', () => {
     expect(p.answer).toHaveBeenCalledWith(true);
   });
 
+  // no requirement: which page the owner's notification of a contact message opens has no line yet
+  it('shows the contact messages in the open window, without loading it again', () => {
+    const p = page(true);
+    p.send({ open: '/settings/contact' });
+    expect(p.show).toHaveBeenCalledWith('/settings/contact');
+    expect(p.answer).toHaveBeenCalledWith(true);
+  });
+
   it('NOT-9: says when it cannot, and takes no other address', () => {
     const p = page(false);
     p.send({ open: '/friends' });
