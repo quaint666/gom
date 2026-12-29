@@ -1,6 +1,7 @@
 package io.github.quaint666.gom.core
 
 import android.content.Intent
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import io.github.quaint666.gom.shared.Press
 import io.github.quaint666.gom.core.screens.Button
 import io.github.quaint666.gom.core.screens.Icon
 import io.github.quaint666.gom.core.screens.LocalLook
@@ -74,7 +76,7 @@ fun UpdateScreen(words: Words, palette: String?, signOut: () -> SignOut.Result, 
     var busy by remember { mutableStateOf(false) }
     var failure by remember { mutableStateOf<String?>(null) }
 
-    CompositionLocalProvider(LocalLook provides look) {
+    CompositionLocalProvider(LocalLook provides look, LocalIndication provides Press(look.colour(pair.text))) {
         Box(Modifier.fillMaxSize().background(look.colour(pair.bg)), contentAlignment = Alignment.Center) {
             Column(
                 Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).widthIn(max = 420.dp).padding(24.dp),

@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.WindowInsets
 import android.app.Activity
@@ -16,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+import io.github.quaint666.gom.shared.Press
 import io.github.quaint666.gom.shared.Colours
 import io.github.quaint666.gom.shared.Lists
 import io.github.quaint666.gom.shared.PairColours
@@ -70,6 +72,7 @@ fun GomLook(language: String?, palette: String?, shade: Shade = Shade(), content
         }
         CompositionLocalProvider(
             LocalLook provides look, LocalWords provides wordsFor(language, phone), LocalLanguage provides languageFor(language, phone),
+            LocalIndication provides Press(look.colour(look.pair.text)),
             content = content,
         )
     }

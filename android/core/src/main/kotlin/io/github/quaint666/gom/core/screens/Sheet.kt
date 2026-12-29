@@ -39,19 +39,26 @@ import io.github.quaint666.gom.shared.Tone
 
 // A menu as the phone shows one (`.menu`), and what stands in it: the chat list's and a message's.
 
-/** A sheet at the foot, over a shade, named [title] for TalkBack. A press outside it or Back closes it. */
+/** As the pages' `.scrim` and `.menu` (50-motion.css). */
+private const val SHADE_MS = 150
+private const val RISE_MS = 200
+
+/**
+ * A sheet at the foot, over a shade, named [title] for TalkBack. A press outside it or Back closes it. It rises a little as
+ * the shade fades in, unless [rises] is false: the menu of a held message is there at once (UX-29).
+ */
 @Composable
-fun Sheet(title: String, close: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun Sheet(title: String, close: () -> Unit, rises: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     val words = LocalWords.current
     val look = LocalLook.current
     BackHandler { close() }
     Box(Modifier.fillMaxSize()) {
         // The shade: a press on it closes, and TalkBack finds it by its name.
-        Box(Modifier.fillMaxSize().background(look.colour(Colours.scrim))
+        Box(Modifier.fillMaxSize().comesIn(rises, SHADE_MS).background(look.colour(Colours.scrim))
             .clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = words.common.close, onClick = close)
             .semantics { contentDescription = words.common.close })
         Column(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().comesIn(rises, RISE_MS, from = 24.dp).clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
                 .background(look.colour(look.pair.surface)).clickable(remember { MutableInteractionSource() }, indication = null) {}
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
                 .verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp).semantics { paneTitle = title },
