@@ -224,6 +224,8 @@ What each part is for, and the file that shows it:
   room empties (`Rooms.EndTalks`); the first is also a quiet push.
   On the web `rooms/room.tsx` holds the connections, one a person, and draws the room and its bar; `chat/rooms.tsx` is the rooms'
   part of a group's list and the line's Join. It works where calls are the page's own.
+  A shared screen (`rooms/share.ts`) is one capture put on each connection's video slot, which every offer carries, so sharing
+  needs no new offer; the upload is split between those watching.
   In the Android app `calls/RoomEngine.kt` is the same steps, `RoomRtc.kt` the connections and `RoomService.kt` the foreground
   service that keeps a room going with the screen off; `core/screens/RoomPieces.kt` draws the list's part, the screen and the bar.
 - **Messages** (`Chat/MessageEndpoints.cs` sends, `MessageReading.cs` reads, `MessageActions.cs` changes). The send path is in section 5.1. History is paged by sequence number, not time.
@@ -1177,8 +1179,8 @@ moving picture's own lower limit is the sender's to keep.
   ringing call. There is no failover.
 - **Delivery guarantees for notifications.** They are best effort and are never retried (7.15). Messages themselves are
   guaranteed by the database and the cursor.
-- **Calls beyond two people, or iPhone calls with the app closed.** One-to-one voice and video, with screen sharing. A shared screen in an audio room is
-  designed and not built (`threads-and-rooms.md`).
+- **Calls beyond two people, or iPhone calls with the app closed.** One-to-one voice and video, with screen sharing. Watching a room's shared screen in the Android
+  app is designed and not built (`threads-and-rooms.md`).
 - **Notifications on a phone without Google Play services** (7.14).
 - **Secrets at rest beyond the basics.** The two-step key is sealed (AES-256-GCM, `TwoStepKeys.cs`); of the backup code only a
   SHA-256 is kept (`BackupCode.cs`). The keys and how to replace each are in `configuration.md`.

@@ -285,6 +285,7 @@ export interface Api {
   roomRelay(room: string): Promise<Result<{ iceServers: RTCIceServer[]; relay: boolean; seconds: number }>>;
   roomSignal(room: string, to: string, type: 'offer' | 'answer', sdp: string): Promise<Result<void>>;
   roomMuted(room: string, on: boolean): Promise<Result<void>>;
+  roomScreen(room: string, on: boolean): Promise<Result<void>>;
   me(): Promise<Result<User>>;
   /** With two-step sign-in on, the first try answers `code_required`; the same again with the code signs in. */
   /** `code` may be the backup code; then `backupCode` is the one that replaces it, to be shown. */
@@ -824,6 +825,7 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     roomRelay: (room) => call('POST', `/api/rooms/${enc(room)}/relay`),
     roomSignal: (room, to, type, sdp) => call('POST', `/api/rooms/${enc(room)}/signal`, { to, type, sdp }),
     roomMuted: (room, on) => call('POST', `/api/rooms/${enc(room)}/muted`, { on }),
+    roomScreen: (room, on) => call('POST', `/api/rooms/${enc(room)}/screen`, { on }),
     history: (conversation, before, to, limit) => {
       const query = new URLSearchParams({ ...(before === undefined ? {} : { before: String(before) }), ...(before === undefined || to === undefined ? {} : { to }),
         ...(limit === undefined ? {} : { limit: String(limit) }) }).toString();

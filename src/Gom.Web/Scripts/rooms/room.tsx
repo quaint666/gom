@@ -1,12 +1,18 @@
 import { render, type VNode } from 'preact';
 import type { Api, AudioRoom, RoomPerson } from '../api.js';
-import { GATHER_MS, RENEW_BEFORE_S, type PeerLike } from '../calls/call.js';
+import { GATHER_MS, NOTE_MS, RENEW_BEFORE_S, type PeerLike } from '../calls/call.js';
+import type { Mix } from '../calls/mix.js';
+import type { AudioSender } from '../calls/screen.js';
+import { createScreenView } from '../calls/screenview.js';
+import { shapePictures } from '../calls/shape.js';
+import type { VideoSlot } from '../calls/video.js';
 import type { RoomFrame } from '../chat/live.js';
 import { limits } from '../limits.js';
 import { say } from '../say.js';
 import { errorText } from '../text.js';
 import * as icons from '../view/icons.js';
 import { Avatar } from '../view/ui.js';
+import { createRoomShare } from './share.js';
 import type { Meter } from './talking.js';
 
 /**
@@ -15,7 +21,7 @@ import type { Meter } from './talking.js';
  * carries every address (no trickle ICE), as a call's do.
  */
 
-export type RoomApi = Pick<Api, 'rooms' | 'blocks' | 'joinRoom' | 'leaveRoom' | 'roomAlive' | 'roomRelay' | 'roomSignal' | 'roomMuted'>;
+export type RoomApi = Pick<Api, 'rooms' | 'blocks' | 'joinRoom' | 'leaveRoom' | 'roomAlive' | 'roomRelay' | 'roomSignal' | 'roomMuted' | 'roomScreen'>;
 
 export interface RoomDeps {
   api: RoomApi;
@@ -26,6 +32,12 @@ export interface RoomDeps {
   /** One person's sound: played while there is a stream. */
   player(): { play(stream: MediaStream | null): void };
   meter(stream: MediaStream): Meter;
+  /** The browser's picker for sharing a screen; absent where the browser has none. */
+  display?(options: DisplayMediaStreamOptions): Promise<MediaStream>;
+  restrictsOwnAudio(): boolean;
+  mix(mic: MediaStreamTrack, computer: MediaStreamTrack): Mix;
+  /** A stream of this one track, for a video element. */
+  picture(track: MediaStreamTrack): MediaStream;
   /** A one-to-one call is on: a room is not joined meanwhile (THR-19). */
   inCall(): boolean;
   guardLeaving(on: boolean): void;
@@ -66,6 +78,11 @@ interface Peer {
   avatar: string | null | undefined;
   muted: boolean;
   pc: PeerLike;
+  /** What sends the voice, and the slot a shared screen goes out on and theirs comes in on. */
+  sound: AudioSender;
+  video: VideoSlot | null;
+  /** Their screen's stream, shown only while the server says they are sharing. */
+  screen: MediaStream | null;
   player: ReturnType<RoomDeps['player']>;
   meter: Meter | null;
   talking: boolean;
@@ -100,6 +117,12 @@ interface In {
   peers: Map<string, Peer>;
   blocked: Set<string>;
   timers: number[];
+  /** Who is sharing their screen, as the server says. */
+  sharing: string | null;
+  share: ReturnType<typeof createRoomShare>;
+  note: number | null;
+  /** What the share button just pressed could not do. */
+  told: string | null;
 }
 
 const fingerprint = (sdp: string): string | null => /^a=fingerprint:(.+)$/m.exec(sdp)?.[1]?.trim() ?? null;
@@ -112,8 +135,43 @@ export function createRooms(deps: RoomDeps): Rooms {
 
   const live = (c: In | null): c is In => c !== null && c === cur && c.problem === null;
 
+  /** A picture arrived or changed size: shaped again where it is drawn. */
+  const reshape = () => shapePictures(deps.host);
+  const screenView = createScreenView(deps.host, reshape);
+
   function draw(): void {
     render(cur === null ? null : cur.minimised ? bar(cur) : screen(cur), deps.host);
+    screenView.settle();
+    shapePictures(deps.host);
+  }
+
+  /** A note about what did not work goes by itself, as a call's does. */
+  function noteFades(c: In): void {
+    if (c.note !== null) deps.timer.clear(c.note);
+    c.note = deps.timer.set(() => { c.note = null; if (c !== cur) return; c.share.forget(); c.told = null; draw(); }, NOTE_MS);
+  }
+
+  function newShare(of: () => In): ReturnType<typeof createRoomShare> {
+    let had = false;
+    return createRoomShare({
+      display: (options) => deps.display!(options),
+      restrictsOwnAudio: () => deps.restrictsOwnAudio(),
+      mix: (mic, computer) => deps.mix(mic, computer),
+      tell: async (on) => {
+        const told = await deps.api.roomScreen(of().room, on);
+        return told.ok ? null : told.error;
+      },
+      mic: () => of().stream!.getAudioTracks()[0]!,
+      targets: () => [...of().peers.values()],
+      changed: () => {
+        const c = of();
+        if (c !== cur) return;
+        const trouble = c.share.nothingShared || c.share.problem !== null;
+        if (trouble && !had) noteFades(c);
+        had = trouble;
+        draw();
+      },
+    });
   }
 
   function every(c: In, fn: () => void, ms: number): void {
@@ -131,6 +189,9 @@ export function createRooms(deps: RoomDeps): Rooms {
   }
 
   function release(c: In): void {
+    if (c.note !== null) deps.timer.clear(c.note);
+    c.note = null;
+    c.share.release();
     for (const t of c.timers) deps.timer.clear(t);
     c.timers = [];
     for (const p of c.peers.values()) drop(p);
@@ -171,14 +232,18 @@ export function createRooms(deps: RoomDeps): Rooms {
 
   function peer(c: In, id: string, who: RoomPerson | undefined, relayOnly: boolean, offers: boolean): Peer {
     const pc = deps.peer({ iceServers: c.ice!, iceTransportPolicy: relayOnly ? 'relay' : 'all' });
+    let sound: AudioSender | null = null;
+    for (const track of c.stream!.getAudioTracks()) sound = pc.addTrack(track, c.stream!);
+    // The offer carries the screen's slot, so that sharing later needs no new offer.
+    const video = offers ? pc.addTransceiver('video', { direction: 'sendrecv' }) : null;
     const p: Peer = {
-      id, name: who?.displayName ?? '', avatar: who?.avatar, muted: who?.muted ?? false, pc, player: deps.player(), meter: null, talking: false,
+      sound: sound!, video, screen: video === null ? null : deps.picture(video.receiver.track), id, name: who?.displayName ?? '', avatar: who?.avatar, muted: who?.muted ?? false, pc, player: deps.player(), meter: null, talking: false,
       mine: offers, relayOnly, mark: null, retry: null, queue: Promise.resolve(), born: asked,
     };
     c.peers.set(id, p);
-    for (const track of c.stream!.getAudioTracks()) pc.addTrack(track, c.stream!);
     pc.ontrack = (e) => {
       const stream = e.streams[0];
+      // The screen's slot has no stream of its own: it must not take the sound's place.
       if (!mine(c, p) || stream === undefined) return;
       p.player.play(stream);
       p.meter?.close();
@@ -236,6 +301,15 @@ export function createRooms(deps: RoomDeps): Rooms {
     then(them, async () => {
       if (!mine(c, them)) return;
       await them.pc.setRemoteDescription({ type: 'offer', sdp: f.sdp });
+      if (them.video === null) {
+        const slot = them.pc.getTransceivers().find((t) => t.receiver.track.kind === 'video');
+        if (slot !== undefined) {
+          slot.direction = 'sendrecv';
+          them.video = slot;
+          them.screen = deps.picture(slot.receiver.track);
+          c.share.refresh();
+        }
+      }
       await them.pc.setLocalDescription(await them.pc.createAnswer());
       const sdp = await gathered(them.pc, true);
       if (mine(c, them)) await deps.api.roomSignal(c.room, them.id, 'answer', sdp);
@@ -250,11 +324,14 @@ export function createRooms(deps: RoomDeps): Rooms {
     const room = lists.get(group)?.find((r) => r.id === c.room);
     if (room === undefined) return;
     c.name = room.name;
+    c.sharing = room.sharing;
+    let went = false;
     for (const p of c.peers.values()) {
       const who = room.people.find((x) => x.id === p.id);
       if (who !== undefined) { p.name = who.displayName; p.avatar = who.avatar; p.muted = who.muted; }
-      else if (p.born < at) { drop(p); c.peers.delete(p.id); }
+      else if (p.born < at) { drop(p); c.peers.delete(p.id); went = true; }
     }
+    if (went) c.share.refresh();
     draw();
   }
 
@@ -302,7 +379,8 @@ export function createRooms(deps: RoomDeps): Rooms {
     if (cur !== null) leave(cur);   // said here, so a second room that will not have us does not leave us listed in the first
     const c: In = {
       room: room.id, group, name: room.name, under, me, muted: false, minimised: false, problem: null, stream: null, meter: null,
-      talking: false, ice: null, waiting: [], peers: new Map(), blocked: new Set(), timers: [],
+      talking: false, ice: null, waiting: [], peers: new Map(), blocked: new Set(), timers: [], sharing: null, note: null, told: null,
+      share: newShare(() => c),
     };
     cur = c;
     if (deps.inCall()) { end(c, say.errors.inCall); return; }
@@ -328,6 +406,7 @@ export function createRooms(deps: RoomDeps): Rooms {
       if (who.youBlocked) c.blocked.add(who.id);
       offer(c, peer(c, who.id, who, who.relayOnly, true));
     }
+    c.sharing = joined.data.sharing;
     for (const f of c.waiting.splice(0)) if (f.kind === 'signal') signal(c, f);
     keep(c, joined.data.aliveSeconds);
     renewLater(c, joined.data.seconds);
@@ -366,26 +445,66 @@ export function createRooms(deps: RoomDeps): Rooms {
     </div>
   );
 
+  /** Whoever else is sharing, while the server says so. */
+  const sharer = (c: In): Peer | null => (c.sharing === null ? null : c.peers.get(c.sharing) ?? null);
+
+  /** A computer shares; a phone only watches (THR-24). */
+  function shareButton(c: In): VNode {
+    if (deps.display === undefined || deps.phone() || c.ice === null) return <span key="blank" class="rb blank" aria-hidden="true" />;
+    const on = c.share.sharing;
+    const taken = !on && sharer(c) !== null;
+    return (
+      <button key="share" class="rb share" type="button" data-room="share" aria-pressed={on ? 'true' : 'false'} aria-disabled={taken ? 'true' : undefined}
+        onClick={() => {
+          if (taken) { tellNote(c, say.calls.screenTaken(sharer(c)!.name)); return; }
+          c.told = null;
+          if (on) c.share.stop();
+          else c.share.start();
+        }}>
+        <span class="rb-i">{on ? icons.screenStop() : icons.screenShare()}</span><span>{on ? say.calls.stopShare : say.calls.share}</span></button>
+    );
+  }
+
+  /** A line that goes by itself: what the button just pressed could not do. */
+  function tellNote(c: In, words: string): void {
+    c.told = words;
+    noteFades(c);
+    draw();
+  }
+
+  /** The one line about sharing that needs saying, if any. */
+  function shareNote(c: In): string | null {
+    if (c.told !== null) return c.told;
+    if (c.share.problem !== null) return c.share.problem === 'screen_taken' && sharer(c) !== null ? say.calls.screenTaken(sharer(c)!.name)
+      : errorText({ ok: false, status: 0, error: c.share.problem });
+    return c.share.nothingShared ? say.calls.nothingShared : c.share.soundLost ? say.calls.soundLost : null;
+  }
+
   function screen(c: In): VNode {
+    const theirs = c.problem === null ? sharer(c) : null;
+    const trouble = c.problem === null ? shareNote(c) : null;
+    const sharingLine = theirs !== null ? say.rooms.isSharing(theirs.name) : c.share.sharing ? say.rooms.youShare : null;
     const inside = c.peers.size + 1;
     const blocked = [...c.peers.values()].filter((p) => c.blocked.has(p.id)).map((p) => p.name).join(', ');
     return (
       <div class="call-screen" role="dialog" aria-modal="true" aria-label={c.name}>
-        <div class="call-box room-box">
+        <div class={theirs !== null ? 'call-box room-box with-screen' : 'call-box room-box'}>
           {c.problem === null ? <button class="call-min" type="button" data-room="minimise" aria-label={say.calls.minimise} onClick={() => minimise(c, true)}>{icons.chevronDown()}</button> : null}
           <div key="who" class="call-who"><h2>{c.name}</h2>
             <p class={c.problem === null ? 'call-state' : 'call-state problem'} role={c.problem === null ? 'status' : 'alert'}>
-              {c.problem ?? (c.ice === null ? say.calls.connecting : `${c.under} · ${say.rooms.of(inside, limits().roomPeople)}`)}</p></div>
+              {c.problem ?? (c.ice === null ? say.calls.connecting : sharingLine ?? `${c.under} · ${say.rooms.of(inside, limits().roomPeople)}`)}</p></div>
+          {theirs?.screen == null ? null : screenView.picture(theirs.screen)}
           {c.problem !== null || c.ice === null ? null : <div key="faces" class="room-faces" data-n={inside}>
             {[...c.peers.values()].map((p) => face(p.id, p.name, p.avatar, p.talking, p.muted, p.pc.connectionState !== 'connected'))}
             {face('me', c.me.name, c.me.avatar, c.talking, c.muted, false, say.common.you)}</div>}
           <div key="grow" class="call-grow" />
-          {blocked !== '' && c.problem === null ? <p class="call-note" role="alert">{say.rooms.blockedHere(blocked)}</p>
+          {trouble !== null ? <p class="call-note" role="alert">{trouble}</p>
+            : blocked !== '' && c.problem === null ? <p class="call-note" role="alert">{say.rooms.blockedHere(blocked)}</p>
             : c.problem === null && deps.phone() ? <p class="call-note">{say.rooms.keepOpen}</p> : null}
           {c.problem !== null
             ? <div key="ended" class="call-ctl">{button('close', icons.close(), say.calls.close, () => end(c, null), { first: true })}</div>
             : <div key="controls" class="call-ctl">
-                <span key="blank" class="rb blank" aria-hidden="true" />
+                {shareButton(c)}
                 {button('hang', icons.call(), say.rooms.leave, () => leave(c), { first: true })}
                 {button('mute', c.muted ? icons.micOff() : icons.mic(), say.calls.mute, () => toggleMute(c), { pressed: c.muted })}</div>}
         </div>
@@ -397,8 +516,11 @@ export function createRooms(deps: RoomDeps): Rooms {
   function bar(c: In): VNode {
     return (
       <div class="call-bar" data-room-bar="">
-        <button class="cb-open" type="button" data-room="open" aria-label={say.rooms.backTo(c.name)} onClick={() => minimise(c, false)}>
-          {icons.headphones()}<b>{c.name}</b><span>· {say.rooms.people(c.peers.size + 1)}</span><span class="cb-see">{say.rooms.back}</span></button>
+        <button class="cb-open" type="button" data-room="open" aria-label={sharer(c) !== null ? `${say.calls.theyShare(sharer(c)!.name)}. ${say.calls.watch}` : say.rooms.backTo(c.name)} onClick={() => minimise(c, false)}>
+          {sharer(c) !== null ? <>{icons.screenShare()}<b>{say.calls.theyShare(sharer(c)!.name)}</b><span class="cb-see">{say.calls.watch}</span></>
+            : <>{icons.headphones()}<b>{c.name}</b><span>· {say.rooms.people(c.peers.size + 1)}</span>
+              {c.share.sharing ? <span class="cb-cam" role="img" aria-label={say.calls.screenOn} title={say.calls.screenOn}>{icons.screenShare()}</span> : null}
+              <span class="cb-see">{say.rooms.back}</span></>}</button>
         <button class="ib" type="button" data-room="mute" aria-label={say.calls.mute} title={say.calls.mute} aria-pressed={c.muted ? 'true' : 'false'}
           onClick={() => toggleMute(c)}>{c.muted ? icons.micOff() : icons.mic()}</button>
       </div>
@@ -437,6 +559,7 @@ export function createRooms(deps: RoomDeps): Rooms {
       const c = cur;
       if (!live(c) || c.ice === null) return;
       void deps.api.roomAlive(c.room).then((r) => { if (!r.ok && r.error === 'not_in_room' && live(c)) end(c, errorText(r)); });
+      c.share.claimAgain();
     },
     busy: () => live(cur),
     leaving() { if (live(cur) && cur.ice !== null) void deps.api.leaveRoom(cur.room, true); },
