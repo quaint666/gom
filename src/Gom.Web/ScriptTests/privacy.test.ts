@@ -53,7 +53,7 @@ describe('the privacy policy', () => {
 
   it('OPS-7: dates itself in the page language', () => {
     mount('');
-    expect(root.querySelector('[data-policy-date]')?.textContent).toBe('Cập nhật ngày 26 tháng 12, 2026');
+    expect(root.querySelector('[data-policy-date]')?.textContent).toBe('Cập nhật ngày 29 tháng 12, 2026');
   });
 
   // no requirement: these words are the owner's to approve, with the policy
