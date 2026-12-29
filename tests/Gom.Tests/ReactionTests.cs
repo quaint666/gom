@@ -284,6 +284,68 @@ public class ReactionTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.False(await db.Reactions.AnyAsync(x => x.MessageId == m, cancellationToken: TestContext.Current.CancellationToken));
     }
 
+    private async Task<Guid> Answer(Team t, string cookie, Guid to)
+    {
+        using var r = await app.Call(Post, $"/api/conversations/{t.Chat}/messages", new { clientId = Guid.NewGuid(), body = "trả lời", replyTo = to }, cookie);
+        return (await AppFixture.Json(r)).GetProperty("id").GetGuid();
+    }
+
+    private Task<HttpResponseMessage> Forget(Team t, string cookie, Guid m) => app.Call(Put, $"/api/conversations/{t.Chat}/messages/{m}/hidden", cookie: cookie);
+
+    /// <summary>The quoted words in the next live event a device gets, null when the quote comes empty.</summary>
+    private static async Task<string?> LiveQuote(WebSocket ws)
+    {
+        var reply = (await NextOfType(ws, "event")).GetProperty("event").GetProperty("message").GetProperty("reply");
+        return reply.TryGetProperty("snippet", out var words) ? words.GetString() : null;
+    }
+
+    [Fact]
+    [Trait("Requirement", "MSG-15")]
+    public async Task One_who_deleted_the_quoted_message_for_themself_takes_its_words_from_nobody_else()
+    {
+        var t = await NewTeam();
+        var first = await Say(t, t.CA, "chữ gốc");
+        var answer = await Answer(t, t.CA, first);
+        (await Forget(t, t.CB, first)).Dispose();
+        using var a = await Connect(t.CA);
+
+        (await React(t, t.CB, answer, "👍")).Dispose();
+
+        Assert.Equal("chữ gốc", await LiveQuote(a));
+    }
+
+    [Fact]
+    [Trait("Requirement", "MSG-15")]
+    public async Task A_live_event_does_not_bring_back_the_words_of_a_quoted_message_somebody_deleted_for_themself()
+    {
+        var t = await NewTeam();
+        var first = await Say(t, t.CA, "chữ gốc");
+        var answer = await Answer(t, t.CA, first);
+        (await Forget(t, t.CB, first)).Dispose();
+        using var b = await Connect(t.CB);
+
+        (await React(t, t.CA, answer, "👍")).Dispose();
+
+        Assert.Null(await LiveQuote(b));
+    }
+
+    [Fact]
+    [Trait("Requirement", "MSG-12")]
+    public async Task One_who_joined_after_the_quoted_message_takes_its_words_from_nobody_else()
+    {
+        var t = await NewTeam();
+        var first = await Say(t, t.CA, "chữ gốc");
+        using (var added = await app.Call(Post, $"/api/conversations/{t.Chat}/members", new { gomId = t.E.GomId }, t.CA)) Assert.True(added.IsSuccessStatusCode);
+        var answer = await Answer(t, t.CA, first);
+        using var b = await Connect(t.CB);
+        using var late = await Connect(t.CE);
+
+        (await React(t, t.CE, answer, "👍")).Dispose();
+
+        Assert.Equal("chữ gốc", await LiveQuote(b));
+        Assert.Null(await LiveQuote(late));
+    }
+
     private async Task<WebSocket> Connect(string cookie)
     {
         var client = app.Factory.Server.CreateWebSocketClient();
