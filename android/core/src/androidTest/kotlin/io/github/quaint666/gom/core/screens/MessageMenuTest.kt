@@ -45,28 +45,35 @@ class MessageMenuTest {
         phone.cookies.put("__Host-gom", "s1")
         server.route("GET /api/client", 200, FACTS)
         server.route("GET /api/me", 200, ME)
-        server.route("GET /api/conversations", 200, list(chat("c", "Lan") { put("lastSeq", 2).put("lastReadSeq", 2).last(said("the last one")) }))
-        server.route("GET /api/conversations/c/messages", 200,
-            history(message(1, "their words"), message(2, "my words", from = "u1", name = "Minh Tâm")))
         server.connects()
     }
 
     @After
     fun stop() = phone.close()
 
-    private fun open() {
+    /** Into the chat: their words and mine, then [more] lines of theirs, all read. */
+    private fun open(more: Int = 0) {
+        // Set here and once: the server on the phone serves a second answer for a request only after the first.
+        val last = 2L + more
+        server.route("GET /api/conversations", 200, list(chat("c", "Lan") { put("lastSeq", last).put("lastReadSeq", last).last(said("the last one")) }))
+        val lines = (3L..last).map { message(it, "line $it") }.toTypedArray()
+        server.route("GET /api/conversations/c/messages", 200,
+            history(message(1, "their words"), message(2, "my words", from = "u1", name = "Minh Tâm"), *lines))
         val gom = phone.gom()
         screen.setContent { GomScreens(gom, browse = {}, update = {}) }
         screen.await("the last one")
         screen.onNode(hasText("Lan") and hasClickAction()).performClick()
-        screen.await("their words")
+        if (more == 0) screen.await("their words")
+        else screen.waitUntil(10_000) { screen.onAllNodes(described("line $last")).fetchSemanticsNodes().isNotEmpty() }
         screen.waitUntil(10_000) { screen.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
     }
 
     /** The message itself, which TalkBack reads as one. */
-    private fun of(words: String) = screen.onNode(SemanticsMatcher("message $words") { node ->
+    private fun of(words: String) = screen.onNode(described(words))
+
+    private fun described(words: String) = SemanticsMatcher("message $words") { node ->
         node.config.getOrElseNullable(SemanticsProperties.ContentDescription) { null }?.any { words in it } == true
-    })
+    }
 
     private fun menu(words: String) = of(words).performSemanticsAction(SemanticsActions.OnLongClick)
 
@@ -75,6 +82,20 @@ class MessageMenuTest {
     private fun send() = screen.onNode(hasContentDescription("Send") and hasClickAction()).performClick()
 
     private fun requested(request: String) = screen.waitUntil(10_000) { server.sent(request).isNotEmpty() }
+
+    // no requirement: the look; a note floats over the chat, as the pages' does, and moves nothing
+    @Test
+    fun a_short_note_takes_no_room_from_the_chat() {
+        // A screenful: a short chat hangs from the top, where a row of the note's own would move nothing.
+        open(more = 28)
+        val before = of("line 30").fetchSemanticsNode().boundsInRoot
+
+        menu("line 29")
+        screen.tap("Copy")
+        screen.await("Message copied.")
+
+        assertEquals(before, of("line 30").fetchSemanticsNode().boundsInRoot)
+    }
 
     // Requirement: MSG-12
     @Test

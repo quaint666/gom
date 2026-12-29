@@ -101,7 +101,7 @@ interface ThreadStore : ChatStore {
 class LocalCopies(context: Context, name: String = "chats.db",
     /** Seals what waits to be sent: the words of an encrypted chat are not written to the disk as they are (MSG-66). */
     private val seal: Seal? = null, private val now: () -> Long = System::currentTimeMillis) :
-    SQLiteOpenHelper(context, context.noBackupFilesDir.resolve(name).path, null, 4), PhoneStore, WordStore {
+    SQLiteOpenHelper(context, context.noBackupFilesDir.resolve(name).path, null, 5), PhoneStore, WordStore {
 
     override fun onConfigure(db: SQLiteDatabase) {
         // No second file that keeps old pages.
@@ -118,12 +118,25 @@ class LocalCopies(context: Context, name: String = "chats.db",
         createHome(db)
         createOutbox(db)
         createWords(db)
+        createReactions(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) createHome(db)
         if (oldVersion < 3) createOutbox(db)
         if (oldVersion < 4) createWords(db)
+        if (oldVersion < 5) createReactions(db)
+    }
+
+    /** `felt`: the opened reactions to a message, sealed as its words are (MSG-66). */
+    private fun createReactions(db: SQLiteDatabase) = db.execSQL("ALTER TABLE messages ADD COLUMN felt BLOB")
+
+    override fun reactions(chat: String, message: String): ByteArray? =
+        readableDatabase.rawQuery("SELECT felt FROM messages WHERE chat = ? AND id = ?", arrayOf(chat, message))
+            .use { if (it.moveToFirst() && !it.isNull(0)) it.getBlob(0) else null }
+
+    override fun keepReactions(chat: String, message: String, reactions: ByteArray) = write { db ->
+        db.update("messages", ContentValues().apply { put("felt", reactions) }, "chat = ? AND id = ?", arrayOf(chat, message))
     }
 
     /** `tag`: the signature of a sealed message's envelope; `words`: what it says, once opened, sealed (MSG-66). */
@@ -142,7 +155,7 @@ class LocalCopies(context: Context, name: String = "chats.db",
     }
 
     override fun forgetWords() = write { db ->
-        db.execSQL("UPDATE messages SET words = NULL")
+        db.execSQL("UPDATE messages SET words = NULL, felt = NULL")
     }
 
     private fun createOutbox(db: SQLiteDatabase) = db.execSQL("CREATE TABLE outbox (client TEXT PRIMARY KEY, chat TEXT NOT NULL, json TEXT NOT NULL)")
@@ -272,9 +285,12 @@ class LocalCopies(context: Context, name: String = "chats.db",
         val tag = if (gone) null else message.optJSONObject("sealed")?.text("signature")
         // The same envelope fetched again keeps what was opened from it; a changed or deleted message takes it away.
         val opened = tag?.let { words(chat, it) }
+        // Reactions belong to the message whatever its words become; they go with it.
+        val felt = if (gone) null else reactions(chat, id)
         db.insertWithOnConflict("messages", null, ContentValues().apply {
             put("tag", tag)
             put("words", opened)
+            put("felt", felt)
             put("chat", chat)
             put("id", id)
             put("seq", seq)

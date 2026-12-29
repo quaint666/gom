@@ -425,8 +425,9 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
                         asks.quote(it)
                     }
                 }
+                // It floats over the chat, as the pages' does: a row of its own would push the messages up (and cut the wallpaper).
+                note?.let { Toast(it, Modifier.align(Alignment.BottomCenter)) }
             }
-            note?.let { Toast(it) }
             if (chat.group && secret) {
                 GroupKeysBar(group, limits, letIn = { scope.launch(Dispatchers.IO) { catchUp(listOf(it)) } }, approve = { person, number ->
                     scope.launch(Dispatchers.IO) {
@@ -626,9 +627,9 @@ private fun StuckKeys(restart: () -> Unit) {
 
 /** What just happened, above the message field, for a moment (MSG-57). */
 @Composable
-private fun Toast(text: String) {
+private fun Toast(text: String, modifier: Modifier) {
     val look = LocalLook.current
-    Box(Modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) {
+    Box(modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
         BasicText(text, Modifier.clip(RoundedCornerShape(16.dp)).background(look.colour(look.pair.tint)).padding(horizontal = 14.dp, vertical = 8.dp)
             .semantics { liveRegion = LiveRegionMode.Polite }, style = style(look.pair.tintText, 14))
     }

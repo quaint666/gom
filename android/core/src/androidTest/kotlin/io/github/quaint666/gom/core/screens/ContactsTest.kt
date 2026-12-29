@@ -95,6 +95,20 @@ class ContactsTest {
         screen.words("Blocked 0").assertDoesNotExist()
     }
 
+    // no requirement: the look; groups are headed and spaced as friends are
+    @Test
+    fun groups_stand_under_their_letters_as_friends_do() {
+        server.forget("GET /api/conversations")
+        server.route("GET /api/conversations", 200, list(chat("g", "Family", "group") { put("memberCount", 3) }))
+        open(NONE)
+        choose("Contacts")
+
+        choose("Groups")
+
+        screen.await("Family")
+        screen.await("F")
+    }
+
     // Requirement: CON-9
     @Test
     fun an_empty_chat_list_offers_to_add_friends() {
