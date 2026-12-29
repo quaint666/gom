@@ -16,7 +16,7 @@ const listed = (people: (typeof huy)[]): AudioRoom => ({ ...KITCHEN, createdBy: 
 const offerFrom = (from: string, sdp = 'v=0 their offer\na=fingerprint:one', relayOnly = false) =>
   ({ kind: 'signal' as const, room: KITCHEN.id, from, type: 'offer' as const, sdp, relayOnly });
 
-function setup(over: { people?: RoomJoin['people']; inCall?: boolean; api?: Partial<{ [K in keyof RoomApi]: ReturnType<typeof vi.fn> }>; mic?: () => Promise<MediaStream>; phone?: boolean } = {}) {
+function setup(over: { people?: RoomJoin['people']; inCall?: boolean; api?: Partial<{ [K in keyof RoomApi]: ReturnType<typeof vi.fn> }>; mic?: () => Promise<MediaStream>; phone?: boolean; computerSound?: boolean } = {}) {
   const host = document.createElement('div');
   document.body.replaceChildren(host);
   const peers: FakePeer[] = [];
@@ -38,9 +38,16 @@ function setup(over: { people?: RoomJoin['people']; inCall?: boolean; api?: Part
     roomRelay: vi.fn(async () => ok({ iceServers: [], relay: false, seconds: 10_800 })),
     roomSignal: vi.fn(async () => ok(undefined)),
     roomMuted: vi.fn(async () => ok(undefined)),
+    roomScreen: vi.fn(async () => ok(undefined)),
     ...over.api,
   };
   const guard = vi.fn<(on: boolean) => void>();
+  const shown = fakeTrack(), heard = fakeTrack(), both = fakeTrack();
+  const display = vi.fn(async () => {
+    const audio = over.computerSound === true ? [heard] : [];
+    return { getTracks: () => [shown, ...audio], getVideoTracks: () => [shown], getAudioTracks: () => audio } as unknown as MediaStream;
+  });
+  const mix = vi.fn(() => ({ track: both as unknown as MediaStreamTrack, close: vi.fn() }));
   const deps: RoomDeps = {
     api: api as unknown as RoomApi, host,
     peer: (config) => { const p = new FakePeer(config); peers.push(p); return p as unknown as PeerLike; },
@@ -49,6 +56,10 @@ function setup(over: { people?: RoomJoin['people']; inCall?: boolean; api?: Part
     meter: (of) => ({ loud: () => loud.has(of), close: () => undefined }),
     inCall: () => inCall,
     guardLeaving: guard,
+    display,
+    restrictsOwnAudio: () => false,
+    mix,
+    picture: (t) => ({ of: t }) as unknown as MediaStream,
     phone: () => over.phone ?? false,
     timer: { set: (fn, ms) => { const id = next++; timers.set(id, { at: clock + ms, fn }); return id; }, clear: (id) => { timers.delete(id); } },
   };
@@ -70,7 +81,7 @@ function setup(over: { people?: RoomJoin['people']; inCall?: boolean; api?: Part
   const text = () => host.textContent?.replace(/\s+/g, ' ').trim() ?? '';
   const press = async (what: string) => { host.querySelector<HTMLButtonElement>(`[data-room="${what}"]`)!.click(); await flush(); };
   const join = async () => { await rooms.join(GROUP, 'Family', KITCHEN); await pass(GATHER_MS); };
-  return { rooms, api, host, peers, track, stream, sounds, loud, guard, text, press, join, pass, list: (to: AudioRoom[]) => { list = to; }, call: (on: boolean) => { inCall = on; } };
+  return { rooms, api, host, peers, shown, both, display, mix, track, stream, sounds, loud, guard, text, press, join, pass, list: (to: AudioRoom[]) => { list = to; }, call: (on: boolean) => { inCall = on; } };
 }
 
 beforeEach(() => { document.body.dataset['lang'] = 'vi'; });
@@ -263,5 +274,91 @@ describe('being in an audio room', () => {
     await going;
     expect(t.api.leaveRoom).toHaveBeenCalledWith(KITCHEN.id);
     expect(t.peers).toHaveLength(0);
+  });
+});
+
+describe('sharing a screen in a room', () => {
+  const share = async (t: ReturnType<typeof setup>) => { await t.press('share'); await t.pass(0); };
+  const sent = (p: FakePeer) => p.video[0]!.sent.at(-1);
+  const most = (p: FakePeer) => p.video[0]!.parameters.encodings[0]!.maxBitrate;
+
+  // no requirement: proposed (the screen-sharing line waits for H's approval)
+  it('it goes to everyone inside, the upload shared out between them', async () => {
+    const t = setup({ people: [inside(huy), inside(linh)] });
+    t.list([listed([huy, linh])]);
+    await t.join();
+    await share(t);
+    expect(t.api.roomScreen).toHaveBeenCalledWith(KITCHEN.id, true);
+    expect(t.peers.map(sent)).toEqual([t.shown, t.shown]);
+    expect(t.peers.map(most)).toEqual([1_250_000, 1_250_000]);
+    expect(t.shown.contentHint).toBe('detail');
+    expect(t.text()).toContain('Bạn đang chia sẻ màn hình');
+  });
+
+  it('THR-10: nothing goes out when it is someone else’s turn', async () => {
+    const t = setup({ api: { roomScreen: vi.fn(async (_r: string, on: boolean) => (on ? fail('screen_taken', 409) : ok(undefined))) } });
+    await t.join();
+    await share(t);
+    expect(sent(t.peers[0]!)).toBeUndefined();
+    expect(t.shown.stopped).toBe(true);
+    expect(t.host.querySelector('[role="alert"]')).not.toBeNull();
+  });
+
+  // no requirement: proposed (the screen-sharing line waits for H's approval)
+  it('whoever comes in while you share gets it too', async () => {
+    const t = setup({ people: [] });
+    t.list([listed([])]);
+    await t.join();
+    await share(t);
+    t.list([listed([huy])]);
+    t.rooms.frame(offerFrom('u-huy', 'v=0 their offer video\na=fingerprint:one'));
+    await t.pass(GATHER_MS);
+    expect(sent(t.peers[0]!)).toBe(t.shown);
+  });
+
+  // no requirement: proposed (the screen-sharing line waits for H's approval)
+  it('stopping takes it back and gives the turn up', async () => {
+    const t = setup({ computerSound: true });
+    await t.join();
+    await share(t);
+    expect(t.peers[0]!.sound.sent.at(-1)).toBe(t.both);
+    await share(t);
+    expect(sent(t.peers[0]!)).toBeNull();
+    expect(t.peers[0]!.sound.sent.at(-1)).toBe(t.track);
+    expect(t.shown.stopped).toBe(true);
+    expect(t.api.roomScreen).toHaveBeenLastCalledWith(KITCHEN.id, false);
+  });
+
+  // no requirement: proposed (the screen-sharing line waits for H's approval)
+  it('someone else’s screen is shown, under their name, while the server says they share', async () => {
+    const t = setup();
+    await t.join();
+    expect(t.host.querySelector('video.screen')).toBeNull();
+    t.list([{ ...listed([huy]), sharing: 'u-huy' }]);
+    t.rooms.changed(GROUP);
+    await flush();
+    expect(t.host.querySelector('video.screen')).not.toBeNull();
+    expect(t.text()).toContain('Huy đang chia sẻ màn hình');
+    expect(t.host.querySelector('[data-room="share"]')!.getAttribute('aria-disabled')).toBe('true');
+    t.list([listed([huy])]);
+    t.rooms.changed(GROUP);
+    await flush();
+    expect(t.host.querySelector('video.screen')).toBeNull();
+  });
+
+  // no requirement: proposed (the screen-sharing line waits for H's approval)
+  it('a phone only watches', async () => {
+    const t = setup({ phone: true });
+    await t.join();
+    expect(t.host.querySelector('[data-room="share"]')).toBeNull();
+  });
+
+  // no requirement: leaving lets the capture go at once
+  it('leaving stops the capture', async () => {
+    const t = setup();
+    await t.join();
+    await share(t);
+    await t.press('hang');
+    expect(t.shown.stopped).toBe(true);
   });
 });

@@ -89,13 +89,13 @@ private class RtcLink private constructor(private val config: PeerConnection.RTC
     }
 
     override suspend fun answer(offer: String): String {
-        if (closed || CallProtocol.videos(offer) != 0) return ""   // a room's description is sound alone
+        if (closed || CallProtocol.videos(offer) == null) return ""   // sound, and at most a screen's slot, which the app leaves unused
         if (!set { pc.setRemoteDescription(it, SessionDescription(SessionDescription.Type.OFFER, offer)) } || closed) return ""
         return local(create { pc.createAnswer(it, MediaConstraints()) })
     }
 
     override suspend fun accept(answer: String) {
-        if (closed || CallProtocol.videos(answer) != 0) return
+        if (closed || CallProtocol.videos(answer) == null) return
         set { pc.setRemoteDescription(it, SessionDescription(SessionDescription.Type.ANSWER, answer)) }
     }
 

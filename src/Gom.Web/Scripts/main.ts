@@ -263,6 +263,10 @@ const rooms: Rooms | undefined = webCalls === undefined ? undefined : (() => {
       } };
     },
     meter,
+    ...(navigator.mediaDevices.getDisplayMedia === undefined ? {} : { display: ((show) => (desktop === undefined ? show : desktop.display(show, navigator.mediaDevices)))((options: DisplayMediaStreamOptions) => navigator.mediaDevices.getDisplayMedia(options)) }),
+    restrictsOwnAudio: () => (navigator.mediaDevices.getSupportedConstraints() as { restrictOwnAudio?: boolean }).restrictOwnAudio === true,
+    mix: mixSound,
+    picture: (track) => new MediaStream([track]),
     inCall: () => webCalls.busy(),
     guardLeaving: (on) => { if (on) addEventListener('beforeunload', askBeforeLeaving); else removeEventListener('beforeunload', askBeforeLeaving); },
     phone: () => matchMedia('(pointer: coarse)').matches,
