@@ -120,6 +120,15 @@ class OpenedWords(private val e2e: E2e?, private val me: String, private val cha
             e2e?.stored(me, chat, locked.sender, locked.clientId, locked.envelope)?.let { locked to it }
         }
         if (found.isNotEmpty()) looked = looked + found
+        // And the reactions to them, so that they are not put in under messages already drawn.
+        val kept = messages.orEmpty().filterNot { it.deleted }.flatMap { message ->
+            message.sealedReactions.mapNotNull { by ->
+                if ((message.id to by) in felt) return@mapNotNull null
+                e2e?.storedReaction(me, chat, message.id, by.userId, by.keyNumber, by.device, by.sealed, by.signature)
+                    ?.let { (message.id to by) to it }
+            }
+        }
+        if (kept.isNotEmpty()) felt = felt + kept
     }
 
     /** [cannot] is what a quote says when its message does not open; [chars], how much of one it carries. */

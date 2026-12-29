@@ -43,7 +43,6 @@ import io.github.quaint666.gom.core.chats.ChatActions
 import io.github.quaint666.gom.core.chats.Conversation
 import io.github.quaint666.gom.core.chats.MuteFor
 import io.github.quaint666.gom.core.chats.Person
-import io.github.quaint666.gom.core.chats.fold
 import io.github.quaint666.gom.core.chats.listTime
 import io.github.quaint666.gom.core.chats.matches
 import io.github.quaint666.gom.core.contacts.listing
@@ -199,9 +198,11 @@ private fun Lists(gom: Gom, contacts: ContactsHolder, chats: List<Conversation>,
                         shown.recent.forEach { row(it, "r:${it.id}") }
                         item(key = "h:all") { SectionHeading(said.allCount(groups.size)) }
                     }
-                    // Groups have no letter headings (`friends/list.tsx`).
-                    shown.letters.flatMap { it.second }.sortedBy { fold(it.title.orEmpty()) }
-                        .forEach { row(it, "g:${it.id}") }
+                    // Headed by letter as friends are, so that both tabs look and space alike (H 2026-12-29; the pages list groups without).
+                    for ((letter, rows) in shown.letters) {
+                        item(key = "l:$letter") { SectionHeading(letter) }
+                        rows.forEach { row(it, "g:${it.id}") }
+                    }
                 }
             }
         }

@@ -154,6 +154,24 @@ class LocalCopiesTest {
         assertFalse(kept("s-m4"))
     }
 
+    // Requirement: MSG-66
+    @Test
+    fun opened_reactions_stay_with_their_message_through_changes_and_go_with_it() {
+        val felt = byteArrayOf(4, 5)
+        copies.apply("c", listOf(event(1, "created", "m1", more = sealed("s-m1")), event(2, "created", "m2", more = sealed("s-m2"))))
+        copies.keepReactions("c", "m1", felt)
+        copies.keepReactions("c", "m2", felt)
+
+        // A new reaction or an edit writes the message again.
+        copies.apply("c", listOf(event(3, "updated", "m1", more = sealed("s-edited"))))
+        assertTrue(copies.reactions("c", "m1") != null)
+
+        copies.apply("c", listOf(event(4, "deleted", "m1", more = sealed("s-edited"))))
+        assertTrue(copies.reactions("c", "m1") == null)
+        copies.forgetWords()
+        assertTrue(copies.reactions("c", "m2") == null)
+    }
+
     // Requirement: MED-45
     @Test
     fun what_is_still_carried_is_told_when_a_message_goes() {

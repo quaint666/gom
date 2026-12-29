@@ -1,5 +1,7 @@
 package io.github.quaint666.gom.core.e2e
 
+import io.github.quaint666.gom.core.thread.SealedBy
+import io.github.quaint666.gom.core.screens.OpenedWords
 import io.github.quaint666.gom.core.Answer
 import io.github.quaint666.gom.core.Kept
 import io.github.quaint666.gom.core.thread.Changes
@@ -201,7 +203,15 @@ class E2eTest {
         override fun keepWords(chat: String, signature: String, words: ByteArray) {
             held[chat to signature] = words
         }
-        override fun forgetWords() = held.clear()
+        val felt = HashMap<Pair<String, String>, ByteArray>()
+        override fun reactions(chat: String, message: String) = felt[chat to message]
+        override fun keepReactions(chat: String, message: String, reactions: ByteArray) {
+            felt[chat to message] = reactions
+        }
+        override fun forgetWords() {
+            held.clear()
+            felt.clear()
+        }
     }
 
     // Requirement: MSG-66
@@ -269,6 +279,26 @@ class E2eTest {
         assertEquals("like", open("m1", listOf("like")))
         assertNull(open("m2", listOf("like")))
         assertNull(open("m1", listOf("love")))
+    }
+
+    // Requirement: MSG-66
+    @Test
+    fun a_reaction_opened_once_is_drawn_with_its_message_after_a_restart_with_no_server() {
+        keys.wiped = shelf::forgetWords
+        assertNull(changes(phone()).react("m1", "like"))
+        val sent = JSONObject(asked.single().substringAfter("reaction "))
+        val by = SealedBy("me", "Me", sent.getLong("keyNumber"), "d-me", sent.getString("sealed"), sent.getString("signature"))
+        fun message() = ThreadMessage("m1", 1, "k1", "me", "Me", "dinner", 0, sealedReactions = listOf(by))
+        OpenedWords(E2e(keys, ::server, crypto, words = shelf), "me", "c", reactions = { listOf("like") }).open(listOf(message()), false)
+        assertTrue("like" !in shelf.felt.values.single().decodeToString())
+
+        val offline = OpenedWords(E2e(keys, { _, _, _ -> Answer(0, "") }, crypto, words = shelf), "me", "c", reactions = { listOf("like") })
+        offline.restore(listOf(message()))
+
+        // Before anything is opened: there as the chat is first drawn.
+        assertEquals(listOf("like"), offline.draw(listOf(message()), "cannot", 100)!!.single().reactions.map { it.emoji })
+        keys.wipe()
+        assertTrue(shelf.felt.isEmpty())
     }
 
     // Requirement: E2E-45

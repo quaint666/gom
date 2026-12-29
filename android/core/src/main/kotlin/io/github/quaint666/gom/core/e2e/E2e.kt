@@ -139,9 +139,28 @@ class E2e(private val keys: PhoneKeys, private val send: (method: String, path: 
     } as? Sealing.Refused)?.code
 
     fun openReaction(userId: String, chat: String, messageId: String, reactor: String, keyNumber: Long, device: String,
-        sealed: String, signature: String, allowed: List<String>): String? = attempt(null) {
-        session(userId)?.openReaction(chat, messageId, reactor, keyNumber, device, sealed, signature, allowed)
+        sealed: String, signature: String, allowed: List<String>): String? {
+        val which = reactionKey(reactor, keyNumber, device, sealed, signature)
+        storedReaction(userId, chat, messageId, which)?.takeIf { it in allowed }?.let { return it }
+        return attempt(null) {
+            session(userId)?.openReaction(chat, messageId, reactor, keyNumber, device, sealed, signature, allowed)
+                ?.also { shelf?.saveReaction(chat, messageId, which, it) }
+        }
     }
+
+    /** A reaction opened before and kept on the phone, with no request to the server (MSG-66). Reads the disk. */
+    fun storedReaction(userId: String, chat: String, messageId: String, reactor: String, keyNumber: Long, device: String,
+        sealed: String, signature: String): String? =
+        storedReaction(userId, chat, messageId, reactionKey(reactor, keyNumber, device, sealed, signature))
+
+    private fun storedReaction(userId: String, chat: String, messageId: String, which: String): String? = attempt(null) {
+        if (!holds(userId)) return@attempt null
+        shelf?.loadReactions(chat, messageId)?.get(which)
+    }
+
+    /** Everything a reaction is, so that a changed one is opened anew. */
+    private fun reactionKey(reactor: String, keyNumber: Long, device: String, sealed: String, signature: String) =
+        listOf(reactor, keyNumber.toString(), device, sealed, signature).joinToString("\n")
 
     private fun sealing(userId: String, work: (Session) -> Sealing): Sealing = attempt<Sealing>(Sealing.Refused("chat_blocked")) {
         val ready = session(userId) ?: return@attempt Sealing.Refused(if (holds(userId)) "network" else "chat_encrypted")

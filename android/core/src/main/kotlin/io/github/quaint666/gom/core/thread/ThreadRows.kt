@@ -110,7 +110,7 @@ fun noticeText(message: ThreadMessage, me: String, zone: ZoneId, words: Words): 
         "restyled" -> said.restyled(who)
         "pictured" -> said.pictured(who)
         "talk" -> notice.seconds?.let { said.talked(notice.title.orEmpty(), maxOf(1, it / 60)) } ?: said.talking(who, notice.title.orEmpty())
-        "disappearing" -> notice.seconds?.let { said.disappearOn(who, words.chat.lasts(it)) } ?: said.disappearOff(who)
+        "disappearing" -> notice.seconds?.takeIf { it > 0 }?.let { said.disappearOn(who, words.chat.lasts(it)) } ?: said.disappearOff(who)
         "filesTrimmed" -> said.filesTrimmed(trimmed)
         "messagesTrimmed" -> said.messagesTrimmed(trimmed)
         "call" -> notice.call?.let { callPreview(CallLine(it.callerId, it.outcome, it.video, it.seconds), me, words) }.orEmpty()
