@@ -13,6 +13,7 @@ import { errorText } from '../text.js';
 import * as icons from '../view/icons.js';
 import { Avatar } from '../view/ui.js';
 import { createRoomShare } from './share.js';
+import type { Turner } from '../calls/turn.js';
 import type { Meter } from './talking.js';
 
 /**
@@ -42,6 +43,12 @@ export interface RoomDeps {
   inCall(): boolean;
   guardLeaving(on: boolean): void;
   phone(): boolean;
+  /** Turns the phone (`calls/turn.ts`); absent where the browser cannot. */
+  turn?: Turner;
+  /** Keeps the screen on while true (`calls/awake.ts`); absent where the browser cannot. */
+  awake?(on: boolean): void;
+  /** A phone held sideways. */
+  sideways(): boolean;
   timer: { set(fn: () => void, ms: number): number; clear(id: number): void };
 }
 
@@ -63,6 +70,8 @@ export interface Rooms {
   busy(): boolean;
   /** The page is closing. */
   leaving(): void;
+  /** The phone was turned: drawn again for the way it is held now. */
+  turned(): void;
   /** Called when a group's rooms were heard again. */
   subscribe(fn: () => void): void;
 }
@@ -139,8 +148,18 @@ export function createRooms(deps: RoomDeps): Rooms {
   const reshape = () => shapePictures(deps.host);
   const screenView = createScreenView(deps.host, reshape);
 
+  /** The turn button was pressed and the phone has not been let go since. */
+  let turnedByUs = false;
+
   function draw(): void {
     render(cur === null ? null : cur.minimised ? bar(cur) : screen(cur), deps.host);
+    // A turn lasts only while their screen is in front of you: gone, minimised or out of the room, the phone is let go.
+    if (turnedByUs && (cur === null || cur.minimised || !live(cur) || sharer(cur)?.screen == null)) {
+      turnedByUs = false;
+      deps.turn!.unlock();
+    }
+    // A phone stays awake while there is a shared screen to look at (THR-28).
+    deps.awake?.(deps.phone() && live(cur) && sharer(cur) !== null);
     screenView.settle();
     shapePictures(deps.host);
   }
@@ -480,9 +499,49 @@ export function createRooms(deps: RoomDeps): Rooms {
     return c.share.nothingShared ? say.calls.nothingShared : c.share.soundLost ? say.calls.soundLost : null;
   }
 
+  /** Every face in the room, yours last. */
+  const faces = (c: In): VNode[] => [
+    ...[...c.peers.values()].map((p) => face(p.id, p.name, p.avatar, p.talking, p.muted, p.pc.connectionState !== 'connected')),
+    face('me', c.me.name, c.me.avatar, c.talking, c.muted, false, say.common.you),
+  ];
+
+  /** To the other way of how the phone is held now. */
+  function turn(): void {
+    turnedByUs = true;
+    void deps.turn!.lock(deps.sideways() ? 'portrait' : 'landscape');
+  }
+
+  /** Their screen on a phone held sideways: the whole of the height, the faces in a column and the buttons beside it (THR-27). */
+  function sideways(c: In, shared: MediaStream, name: string, trouble: string | null): VNode {
+    return (
+      <div class="call-screen" role="dialog" aria-modal="true" aria-label={c.name}>
+        <div key="side" class="call-box side room-side">
+          {screenView.picture(shared)}
+          {trouble === null ? null : <div class="side-note"><p class="call-note" role="alert">{trouble}</p></div>}
+          <div class="side-faces">{faces(c)}</div>
+          <aside class="side-panel">
+            <div class="side-head">
+              <button class="side-min" type="button" data-room="minimise" aria-label={say.calls.minimise} onClick={() => minimise(c, true)}>{icons.chevronDown()}</button>
+              <div><h2>{c.name}</h2><p class="side-state" role="status">{say.rooms.isSharing(name)}</p></div>
+            </div>
+            <div class="call-grow" />
+            <div class="side-keys">
+              <button class="side-key" type="button" data-room="mute" aria-pressed={c.muted ? 'true' : 'false'} onClick={() => toggleMute(c)}>
+                <span class="side-key-i">{c.muted ? icons.micOff() : icons.mic()}</span><span>{say.calls.mute}</span></button>
+              {deps.turn === undefined ? null : <button class="side-key" type="button" data-room="turn" onClick={turn}>
+                <span class="side-key-i">{icons.turn()}</span><span>{say.calls.turnUp}</span></button>}
+            </div>
+            <button class="side-end" type="button" data-room="hang" data-room-first="" onClick={() => leave(c)}>{icons.call()}<span>{say.rooms.leave}</span></button>
+          </aside>
+        </div>
+      </div>
+    );
+  }
+
   function screen(c: In): VNode {
     const theirs = c.problem === null ? sharer(c) : null;
     const trouble = c.problem === null ? shareNote(c) : null;
+    if (theirs?.screen != null && deps.sideways()) return sideways(c, theirs.screen, theirs.name, trouble);
     const sharingLine = theirs !== null ? say.rooms.isSharing(theirs.name) : c.share.sharing ? say.rooms.youShare : null;
     const inside = c.peers.size + 1;
     const blocked = [...c.peers.values()].filter((p) => c.blocked.has(p.id)).map((p) => p.name).join(', ');
@@ -494,9 +553,10 @@ export function createRooms(deps: RoomDeps): Rooms {
             <p class={c.problem === null ? 'call-state' : 'call-state problem'} role={c.problem === null ? 'status' : 'alert'}>
               {c.problem ?? (c.ice === null ? say.calls.connecting : sharingLine ?? `${c.under} · ${say.rooms.of(inside, limits().roomPeople)}`)}</p></div>
           {theirs?.screen == null ? null : screenView.picture(theirs.screen)}
+          {theirs?.screen == null || !deps.phone() || deps.turn === undefined ? null : <div key="turn" class="call-turn-row">
+            <button class="call-turn" type="button" data-room="turn" onClick={turn}>{icons.turn()}<span>{say.calls.turnSide}</span></button></div>}
           {c.problem !== null || c.ice === null ? null : <div key="faces" class="room-faces" data-n={inside}>
-            {[...c.peers.values()].map((p) => face(p.id, p.name, p.avatar, p.talking, p.muted, p.pc.connectionState !== 'connected'))}
-            {face('me', c.me.name, c.me.avatar, c.talking, c.muted, false, say.common.you)}</div>}
+            {faces(c)}</div>}
           <div key="grow" class="call-grow" />
           {trouble !== null ? <p class="call-note" role="alert">{trouble}</p>
             : blocked !== '' && c.problem === null ? <p class="call-note" role="alert">{say.rooms.blockedHere(blocked)}</p>
@@ -564,5 +624,6 @@ export function createRooms(deps: RoomDeps): Rooms {
     busy: () => live(cur),
     leaving() { if (live(cur) && cur.ice !== null) void deps.api.leaveRoom(cur.room, true); },
     subscribe(fn) { listeners.push(fn); },
+    turned: () => draw(),
   };
 }

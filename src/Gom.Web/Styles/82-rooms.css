@@ -38,14 +38,15 @@
 .room-box.with-screen .room-faces { grid-template-columns: repeat(3, 1fr); gap: 8px 24px; margin-block-start: 12px; }
 .room-box.with-screen .room-face .av.xl { inline-size: 60px; block-size: 60px; font-size: 22px; }
 .room-box.with-screen .call-grow { display: none; }
-@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
-  .room-box.with-screen { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-rows: auto 1fr auto; }
-  .room-box.with-screen .call-stage { grid-row: 2; margin-block-start: 0; block-size: 100%; }
-  .room-box.with-screen .room-faces { grid-column: 2; grid-row: 1 / -1; grid-template-columns: 1fr; gap: 4px; align-content: center; margin: 0 8px; font-size: 13px; }
-  .room-box.with-screen .room-face .av.xl { inline-size: 40px; block-size: 40px; font-size: 15px; }
-  .room-box.with-screen .call-ctl { grid-column: 3; }
-}
 @media (min-width: 900px) and (min-height: 501px), (min-width: 900px) and (pointer: fine) {
   .call-box.room-box.with-screen { inline-size: min(1500px, 96vw); block-size: 96vh; }
   .room-box.with-screen .room-faces { grid-auto-flow: column; grid-template-columns: none; justify-content: center; }
 }
+/* A phone held sideways with a shared screen (THR-27): the call's side panel (85-calls-side.css), with a narrow column of faces
+   between it and the screen. */
+.side.room-side { --faces: 72px; }
+.side.room-side .call-stage { inset-inline-end: calc(var(--side) + var(--faces)); }
+.side.room-side .side-note { inset-inline-end: calc(var(--side) + var(--faces) + 8px); }
+.side-faces { position: absolute; inset-block: 0; inset-inline-end: var(--side); inline-size: var(--faces); display: flex; flex-direction: column; justify-content: safe center; align-items: center; gap: 6px; padding-block: 6px; overflow-y: auto; font-size: 13px; }
+.side-faces .room-face { min-inline-size: 0; max-inline-size: 100%; flex: none; }
+.side-faces .av.xl { inline-size: 40px; block-size: 40px; font-size: 15px; }

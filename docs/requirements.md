@@ -687,6 +687,8 @@ These are decided but not built; no test is expected until they are, and the che
 - THR-23 [on: web, android] The line that says someone started talking MUST offer joining while the room has people in it. (H 2026-12-29)
 - THR-24 [on: web, android] In a room, a computer MUST be able to share its screen, one person at a time, and everyone inside MUST see it as large as their window allows, with the faces small beside or below it. Phones watch only. (H 2026-12-29)
 - THR-25 [on: web, android] A group's rooms button MUST list only its rooms, and its threads button only its main chat and its threads. (H 2026-12-29)
+- THR-27 [on: web, android] A phone held sideways MUST show a room's shared screen at full height, with the faces in a narrow column and a panel on the right to mute, turn upright, minimise and leave. The screen MUST zoom from whole to four times. A turn button MUST be offered only where the direction can be locked, and the turn let go when the shared screen goes. (H 2026-12-29)
+- THR-28 [on: web, android] A phone MUST stay awake in a room while a screen is shared, where the app or browser can hold it; with none shared it MAY sleep. (H 2026-12-29)
 
 ## Still to cross-check
 

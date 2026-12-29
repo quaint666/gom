@@ -18,7 +18,7 @@ function start(o: { role?: 'leader' | 'member'; line?: ChatMessage } = {}) {
     of: (g) => held.get(g),
     load: vi.fn(async (g: string) => { held.set(g, structuredClone(list)); for (const f of listeners) f(); }),
     changed: (g) => { void rooms.load(g); },
-    join: vi.fn(async () => undefined), here: () => null, frame: vi.fn(), resync: vi.fn(), busy: () => false, leaving: vi.fn(),
+    join: vi.fn(async () => undefined), here: () => null, frame: vi.fn(), resync: vi.fn(), busy: () => false, turned: () => undefined, leaving: vi.fn(),
     subscribe: (f) => { listeners.push(f); },
   };
   const api = {
