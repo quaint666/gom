@@ -1,5 +1,12 @@
 package io.github.quaint666.gom.core.screens
 
+import io.github.quaint666.gom.core.rooms.AudioRoom
+import io.github.quaint666.gom.core.chats.RoomsApi
+import androidx.compose.runtime.collectAsState
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import android.content.pm.PackageManager
+import android.Manifest
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -182,6 +189,10 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
         return open(chat)
     }
 
+    /** How often the server has said that a group's audio rooms changed. */
+    var roomNews by mutableIntStateOf(0)
+        private set
+
     /** How often a thread may have changed: something came for a chat that is not a row of the list. */
     var threadNews by mutableIntStateOf(0)
         private set
@@ -321,6 +332,7 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
         list.frame(text)
         thread?.frame(text)
         val frame = try { JSONObject(text) } catch (_: JSONException) { null }
+        if (frame?.opt("t") == "rooms") roomNews++
         if (frame?.opt("t") == "event" && list.state.chats?.none { it.id == frame.opt("c") } == true) threadNews++
         heard(text)
     }
@@ -592,6 +604,33 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
     LaunchedEffect(groupId, chats.threadNews, chats.changes) {
         if (groupId != null) withContext(Dispatchers.IO) { threads.load(groupId) }
     }
+    val rooms = remember(me.id) { Rooms(RoomsApi { method, path, json -> gom.http.send(method, path, json) }) }
+    LaunchedEffect(groupId, chats.roomNews, chats.changes) {
+        if (groupId != null && gom.rooms.available) withContext(Dispatchers.IO) { rooms.load(groupId) }
+    }
+    val inRoom by remember(gom.rooms) { gom.rooms.here }.collectAsState(null)
+    // The room being named: one of the group's to change, or null for a new one; [namingRoom] says the sheet is up.
+    var namingRoom by remember { mutableStateOf(false) }
+    var changingRoom by remember { mutableStateOf<AudioRoom?>(null) }
+    var roomBusy by remember { mutableStateOf(false) }
+    var roomFailure by remember { mutableStateOf<String?>(null) }
+    // Joining asks for the microphone first; refused, the room's screen says so.
+    val context = LocalContext.current
+    val wanted = remember { arrayOfNulls<() -> Unit>(1) }
+    val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { wanted[0]?.invoke(); wanted[0] = null }
+    fun joinRoom(group: String, room: AudioRoom) {
+        val under = state.chats?.firstOrNull { it.id == group }?.title.orEmpty()
+        val go = {
+            gom.roomShrunk = false
+            gom.rooms.join(group, under, room.id, room.name)
+        }
+        listing = false
+        if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) go()
+        else {
+            wanted[0] = go
+            askMic.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
     // A thread is drawn once its name and how far it was read are known, or known not to be had.
     val chat = found?.takeIf { it.thread == null || threads.asked(it.home) }
     val look = LocalLook.current
@@ -673,6 +712,12 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
                     val here = ThreadsHere(if (chat.group) threads.of(chat.home) else emptyList(),
                         state.chats?.firstOrNull { it.id == chat.home }?.title.orEmpty(), open = ::show, list = { listing = true },
                         start = { naming = it },
+                        rooms = { listing = true }.takeIf { gom.rooms.available },
+                        // Two rooms of one name: the list says which.
+                        join = { title ->
+                            rooms.of(chat.home)?.singleOrNull { it.name == title && it.people.isNotEmpty() }
+                                ?.let { room -> { joinRoom(chat.home, room) } }
+                        },
                         close = chat.thread?.takeIf { it.startedBy == me.id || chat.role == "leader" || chat.role == "deputy" }?.let {
                             { closed: Boolean ->
                                 scope.launch(Dispatchers.IO) {
@@ -710,7 +755,33 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
                     if (listing) under = withContext(Dispatchers.IO) { threadUnder(group, held, me.id, words, gom.e2e, chars, unopened) }
                 }
                 if (listing && chat.group) ThreadsSheet(threads.of(chat.home), threads.asked(chat.home), here = chat.id, group = chat.home,
-                    open = ::show, new = { listing = false; naming = "" }, close = { listing = false }, under = under)
+                    open = ::show, new = { listing = false; naming = "" }, close = { listing = false }, under = under,
+                    rooms = if (!gom.rooms.available) null else { {
+                        RoomRows(gom, rooms.of(chat.home), here = inRoom?.takeIf { it.problem == null }?.room,
+                            mayChange = { it.people.isEmpty() && (it.createdBy == me.id || chat.role == "leader" || chat.role == "deputy") },
+                            join = { joinRoom(chat.home, it) }, change = { listing = false; changingRoom = it; namingRoom = true },
+                            new = { listing = false; changingRoom = null; namingRoom = true })
+                    } })
+                if (namingRoom && chat.group) {
+                    val limits = gom.client.kept()?.limits.orEmpty()
+                    val changing = changingRoom
+                    fun done(act: () -> Failure?) {
+                        roomBusy = true
+                        roomFailure = null
+                        scope.launch {
+                            val failure = withContext(Dispatchers.IO) { act().also { if (it == null) rooms.load(chat.home) } }
+                            roomBusy = false
+                            if (failure == null) {
+                                namingRoom = false
+                                listing = true
+                            } else roomFailure = words.say(failure, limits)
+                        }
+                    }
+                    RoomNameSheet(changing, limits.number("nameChars"), roomBusy, roomFailure,
+                        save = { name -> done { if (changing == null) rooms.make(chat.home, name) else rooms.rename(changing.id, name) } },
+                        delete = { if (changing != null) done { rooms.delete(changing.id) } },
+                        close = { namingRoom = false; roomFailure = null })
+                }
                 naming?.takeIf { chat.group }?.let { root ->
                     val limits = gom.client.kept()?.limits.orEmpty()
                     NewThreadSheet(limits.number("nameChars"), namingBusy, namingFailure, start = { name ->

@@ -14,6 +14,7 @@ class NativeApp : Application(), GomHolder {
         Gom.on(this, BuildConfig.BASE_URL, BuildConfig.VERSION_NAME).also {
             it.notices = notices
             it.calls = NativeCalls(this)
+            it.rooms = NativeRooms(this)
         }
     }
 

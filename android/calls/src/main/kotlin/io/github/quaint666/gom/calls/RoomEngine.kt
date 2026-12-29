@@ -1,5 +1,7 @@
 package io.github.quaint666.gom.calls
 
+import io.github.quaint666.gom.core.rooms.AudioRoom
+import io.github.quaint666.gom.core.rooms.RoomPerson
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay

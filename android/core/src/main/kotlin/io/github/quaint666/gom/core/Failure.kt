@@ -25,6 +25,9 @@ data class Failure(val code: String, val retryAfter: Int? = null) {
  */
 fun Words.say(failure: Failure, limits: Map<String, Any> = emptyMap()): String = when (failure.code) {
     "network" -> errors.network
+    "room_full" -> errors.roomFull
+    "room_not_empty" -> errors.roomNotEmpty
+    "not_in_room" -> errors.notInRoom
     "server" -> errors.server
     "recovery_key" -> keys.notPassword
     "invalid_credentials" -> errors.invalidCredentials

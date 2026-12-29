@@ -404,7 +404,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
                         pack = { panel.close(); pack = it },
                         callBack = { video: Boolean -> gom.calls.call(chat, video) }.takeIf { gom.calls.offers(chat) },
                         threads = { id -> if (chat.thread == null) threads.all.filter { it.rootMessageId == id } else emptyList() },
-                        openThread = threads.open)
+                        openThread = threads.open, join = threads.join)
                     val pending = open.pending
                     val rows = remember(messages, pending, words, now / 60_000, group.lines, state.hasOlder) {
                         threadRows(messages, pending, if (chat.announcements) "" else me.id, lastRead, unread, now, context.zone, words,
@@ -691,6 +691,7 @@ private fun Header(chat: Conversation, gom: Gom, back: () -> Unit, info: () -> U
             val shut = chat.thread?.closed == true
             HeaderButton(if (shut) words.threads.reopen else words.threads.close, if (shut) ICON_UNLOCK else ICON_LOCK) { close(!shut) }
         }
+        if (chat.group && chat.thread == null) threads.rooms?.let { HeaderButton(words.rooms.title, ICON_ROOMS, act = it) }
         if (chat.group && chat.thread == null || chat.thread != null) {
             val unread = threads.all.sumOf { it.unread }
             Box {
@@ -715,7 +716,11 @@ private fun HeaderButton(label: String, icon: Array<out String>, act: () -> Unit
 
 /** A group's screen's threads, or a thread's: [close] is there for who may close it or open it again (THR-6). */
 class ThreadsHere(val all: List<GroupThread> = emptyList(), val groupName: String = "", val open: (String) -> Unit = {},
-    val list: () -> Unit = {}, val start: (rootMessage: String) -> Unit = {}, val close: ((closed: Boolean) -> Unit)? = null)
+    val list: () -> Unit = {}, val start: (rootMessage: String) -> Unit = {}, val close: ((closed: Boolean) -> Unit)? = null,
+    /** The list, from the headphones button; null where this phone has no rooms. */
+    val rooms: (() -> Unit)? = null,
+    /** The way into the room of this name while someone is in it (THR-23). */
+    val join: (room: String) -> (() -> Unit)? = { null })
 
 /** How long a message gone to stays outlined (`chat/search.tsx`). */
 private const val FOUND_MS = 2500L

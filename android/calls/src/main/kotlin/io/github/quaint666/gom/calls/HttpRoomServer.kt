@@ -1,6 +1,7 @@
 package io.github.quaint666.gom.calls
 
 import io.github.quaint666.gom.core.GomHttp
+import io.github.quaint666.gom.core.rooms.AudioRoom
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -15,7 +16,7 @@ import org.json.JSONObject
 class HttpRoomServer(private val http: GomHttp) : RoomServer {
     private val client = HttpCallServer.client(http)
 
-    override suspend fun rooms(group: String) = send({ http.request("/api/conversations/$group/rooms").get().build() }, RoomAnswers::rooms)
+    override suspend fun rooms(group: String) = send({ http.request("/api/conversations/$group/rooms").get().build() }, AudioRoom::parseList)
     override suspend fun join(room: String) = post("/api/rooms/$room/join", null, RoomAnswers::join)
     override suspend fun leave(room: String): Reply<Unit> = post("/api/rooms/$room/leave", null) { }
     override suspend fun alive(room: String): Reply<Unit> = post("/api/rooms/$room/alive", null) { }

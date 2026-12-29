@@ -114,7 +114,9 @@ class RowsContext(val me: String, val group: Boolean, val zone: ZoneId, val pict
     /** The line under your newest message once it is read (MSG-37). */
     val seen: SeenMark? = null,
     /** The threads started from a message of this group, and the way into one (THR-2). */
-    val threads: (String) -> List<GroupThread> = { emptyList() }, val openThread: (String) -> Unit = {})
+    val threads: (String) -> List<GroupThread> = { emptyList() }, val openThread: (String) -> Unit = {},
+    /** The way into the room of this name, while someone is in it (THR-23). */
+    val join: (String) -> (() -> Unit)? = { null })
 
 /** What a message on screen can ask of the conversation; [answerable] where messages can be answered here. */
 class MessageAsks(val answerable: Boolean, val menu: (ThreadMessage) -> Unit, val reply: (ThreadMessage) -> Unit,
@@ -269,10 +271,29 @@ fun ThreadRowView(row: ThreadRow, context: RowsContext) {
         is ThreadRow.Line -> Pill(row.text, LocalLook.current.pair.bg, LocalLook.current.pair.muted)
         is ThreadRow.Notice -> {
             val call = row.message.notice?.call
+            val talk = row.message.notice?.takeIf { it.type == "talk" && it.seconds == null }
+            val join = talk?.title?.let(context.join)
             if (call != null) CallCard(row.message, call, context)
+            else if (join != null) TalkLine(noticeText(row.message, context.me, context.zone, words), join)
             else Pill(noticeText(row.message, context.me, context.zone, words), LocalLook.current.pair.bg, LocalLook.current.pair.muted)
         }
         is ThreadRow.Said -> Said(row, context)
+    }
+}
+
+/** "Someone started talking", with the way in beside it. */
+@Composable
+private fun TalkLine(text: String, join: () -> Unit) {
+    val look = LocalLook.current
+    val words = LocalWords.current
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        BasicText(text, style = style(look.pair.muted, 13))
+        // A small pill to see, in a target a finger can hit.
+        Box(Modifier.heightIn(min = 48.dp).widthIn(min = 72.dp).clip(CircleShape).clickable(role = Role.Button, onClick = join),
+            contentAlignment = Alignment.Center) {
+            BasicText(words.rooms.join, Modifier.border(1.dp, look.colour(look.pair.link), CircleShape).padding(horizontal = 16.dp, vertical = 4.dp),
+                style = style(look.pair.link, 13, FontWeight.SemiBold))
+        }
     }
 }
 

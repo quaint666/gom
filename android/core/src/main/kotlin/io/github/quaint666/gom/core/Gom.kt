@@ -1,11 +1,16 @@
 package io.github.quaint666.gom.core
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import android.content.Context
 import android.os.Build
 import android.os.SystemClock
 import io.github.quaint666.gom.Shares
 import io.github.quaint666.gom.core.calls.NoCalls
+import io.github.quaint666.gom.core.calls.NoRooms
 import io.github.quaint666.gom.core.calls.PhoneCalls
+import io.github.quaint666.gom.core.calls.PhoneRooms
 import io.github.quaint666.gom.core.chats.Conversation
 import io.github.quaint666.gom.core.chats.find
 import io.github.quaint666.gom.core.e2e.E2e
@@ -82,6 +87,10 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
     var notices: PhoneNotices = NoNotices
     /** The phone's calls, likewise. */
     var calls: PhoneCalls = NoCalls
+    /** The phone's audio rooms, likewise. */
+    var rooms: PhoneRooms = NoRooms
+    /** The room's screen is put away and its bar shows. */
+    var roomShrunk by mutableStateOf(false)
     /** What the web-view app left on the phone, where there was one. */
     var upgrade: CarryOver? = null
 
@@ -130,6 +139,7 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
             recents.forget()
             notices.wipe()
             calls.end()
+            rooms.leave()
             e2e?.forget()
             keys?.wipe()
             keyScreens.clear()
