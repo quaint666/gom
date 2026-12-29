@@ -93,7 +93,9 @@ class PushSetting(private val phone: PhoneNotices, private val timers: Timers, p
 
     /** Tells the server this phone's address and level. Null when it took them. Blocks. */
     fun save(id: String, level: String): Failure? {
-        val answer = ask("PUT", PATH, JSONObject().put("token", id).put("level", level).toString())
+        // video and screen: without them the server offers this phone voice only, and no shared screen (CAL-11).
+        val body = JSONObject().put("token", id).put("level", level).put("video", true).put("screen", true)
+        val answer = ask("PUT", PATH, body.toString())
         if (!answer.ok) return Failure.of(answer)
         phone.level(level)
         return null
