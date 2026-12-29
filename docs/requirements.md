@@ -369,7 +369,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - MED-49  [on: android] The page MUST show what each conversation's kept files take, and MUST let the person remove one conversation's files. (H 2026-12-27)
 - MED-50  [on: android] The page MUST show what else Gom takes (the app itself and its data), which cannot be removed. (H 2026-12-27)
 - MED-51  [on: android] Removing from this page MUST NOT remove any message or anything on the server, and what was removed MUST be fetched again when next looked at. Anything not yet sent, or saved to the phone, MUST NOT be touched. (H 2026-12-27)
-- MED-52  [on: server, web, android] A picture or sticker refused for its size MUST be said next to where it was chosen, naming that place's limit.
+- MED-52  [on: web, android] A picture or sticker refused for its size MUST be said next to where it was chosen, naming that place's limit. (H 2026-12-29)
 
 ## SET — Settings and look
 
