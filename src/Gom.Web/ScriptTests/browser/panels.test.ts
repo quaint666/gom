@@ -13,10 +13,13 @@ beforeEach(async () => {
 });
 afterAll(() => page.viewport(393, 700));
 
-const rooms: Rooms = {
+// Not typed where it is written, so that a method the rooms gain later does not stop this from compiling.
+const held = {
+  turned: vi.fn(),
   of: () => [], load: vi.fn(async () => undefined), changed: vi.fn(), join: vi.fn(async () => undefined), here: () => null,
   frame: vi.fn(), resync: vi.fn(), busy: () => false, leaving: vi.fn(), subscribe: vi.fn(),
 };
+const rooms: Rooms = held;
 
 describe('the lists beside a group’s conversation', () => {
   it.each([['threads', '[data-threads]', 'Chủ đề'], ['rooms', '[data-rooms]', 'Phòng nói chuyện']])(
