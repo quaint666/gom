@@ -239,7 +239,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     safety,
     myId: () => state.me?.id, members: (id) => peopleIn(id), isMuted: (c) => isMuted(c), bell: (c) => choices.bell(c), look: (c) => choices.look(c),
     search: () => search.start(), reveal: (m) => void search.reveal(m), view: (id, attachment) => viewer.open(id, attachment, null), appFile: (a) => choices.askAppFile(a),
-    picturesChanged: (id) => viewer.changed(id), pane: (c) => infoPane.view(c), closeInfoPage: () => closeInfoPage(), back: () => backFromInfoPage(), note: (words) => { state.notice = words; },
+    picturesChanged: (id) => viewer.changed(id), pane: (c, headed) => infoPane.view(c, headed), part: (c) => infoPane.part(c), closeInfoPage: () => closeInfoPage(), back: () => backFromInfoPage(), note: (words) => { state.notice = words; },
   });
   const receipts = createReceipts(page, { held: (id) => threads.get(id), thread: (id) => threadOf(id) });
   const viewer = createViewer(page, {

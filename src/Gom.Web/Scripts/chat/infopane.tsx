@@ -482,8 +482,9 @@ export function createInfoPane(ctx: InfoPaneContext) {
 
   // ---- the pane
 
+  const leaveSub = () => { sub$.value = null; menuFor$.value = null; };
   const subHead = (label: string) => (
-    <div class="gsub"><button class="ib" type="button" data-group-sub-back="" aria-label={say.common.back} onClick={() => { sub$.value = null; menuFor$.value = null; }}>{icons.back()}</button><b>{label}</b></div>
+    <div class="gsub"><button class="ib" type="button" data-group-sub-back="" aria-label={say.common.back} onClick={leaveSub}>{icons.back()}</button><b>{label}</b></div>
   );
   const SUB_TITLES = { members: say.chat.membersHeading, media: say.chat.mediaRow, manage: say.chat.manageGroup, disappear: say.chat.disappear, safety: say.safety.title };
   const subView = (c: Conversation, part: Sub) => part === 'members' ? membersView(c) : part === 'media' ? ctx.media(c) : part === 'manage' ? manageView(c) : part === 'safety' ? ctx.safety(c) : ctx.disappear(c);
@@ -511,12 +512,17 @@ export function createInfoPane(ctx: InfoPaneContext) {
     openMedia(c: Conversation): void { prepare(c); sub$.value = 'media'; },
     /** Opens the group's card (the header's picture or name). */
     openCard(c: Conversation): void { prepare(c); cardOpen$.value = true; },
-    /** What goes inside the information panel for this group. */
-    view(c: Conversation): ComponentChildren {
+    /** The part open instead of the rows, its name and the way back, for the one header of a phone's page (UX-37). */
+    part(c: Conversation): { title: string; back(): void } | null {
+      prepare(c);
+      return sub$.value === null ? null : { title: SUB_TITLES[sub$.value], back: leaveSub };
+    },
+    /** What goes inside the information panel for this group; `headed`: an open part starts with its own name and way back. */
+    view(c: Conversation, headed: boolean): ComponentChildren {
       prepare(c);
       return (
         <>
-          <div key={sub$.value ?? 'rest'} class="info-view">{sub$.value === null ? (c.kind === 'group' ? rest(c) : plainRest(c)) : <>{subHead(SUB_TITLES[sub$.value])}{subView(c, sub$.value)}</>}</div>
+          <div key={sub$.value ?? 'rest'} class="info-view">{sub$.value === null ? (c.kind === 'group' ? rest(c) : plainRest(c)) : <>{headed ? subHead(SUB_TITLES[sub$.value]) : null}{subView(c, sub$.value)}</>}</div>
           {dialog$.value === null && error$.value !== null ? <ErrorBox failure={error$.value} /> : null}
         </>
       );
