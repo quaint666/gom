@@ -49,7 +49,7 @@ the owner approves. Then fix in small batches, one branch and pull request each,
    confirm a test fails; a break no test catches is a finding.
 9. **Security scanning and dependencies.** Open CodeQL alerts, vulnerable NuGet or npm packages, workflow actions
    pinned by commit.
-10. **Repository.** README setup works from a clean clone; migrations apply on an empty database and on the previous
+10. **Repository.** the setup in `docs/development.md` works from a clean clone; migrations apply on an empty database and on the previous
     schema; decisions in `docs/decisions.md` match what is built.
 11. **Pictures and files.** A picture is decoded, made upright, scaled and re-encoded so no metadata survives; anything
     else is only ever a download with a safe type; size, pixel and per-person limits; who may fetch what (the uploader

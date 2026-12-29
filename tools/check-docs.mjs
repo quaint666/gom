@@ -25,7 +25,6 @@ const retired = ['lit-html'];
 
 /** Named in current documents and rightly not tracked. */
 const notTracked = new Map([
-  ['desktop/release/', 'where the desktop packages are built'],
   ['rpm/x86_64/', 'a folder of the published package repository'],
   ['tools/review/', 'where a review writes its files; ignored by git'],
 ]);
