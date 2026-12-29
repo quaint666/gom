@@ -130,7 +130,7 @@ export function createSearch(page: Page, chat: SearchContext) {
     close(): void { searching$.value = null; },
     /** Opens the field (keeping what is already asked) and puts the cursor in it. */
     start,
-    view: () => searching$.value === null ? null : searching$.value === null ? null : searchPanel(searching$.value),
+    view: () => searching$.value === null ? null : searchPanel(searching$.value),
     reveal,
     /** The message just gone to, marked for a moment. */
     marks: (message: string): boolean => found$.value === message,

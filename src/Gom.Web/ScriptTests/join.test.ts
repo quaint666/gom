@@ -36,6 +36,7 @@ describe('join page', () => {
     expect(root.querySelector<HTMLInputElement>('input[name="gomId"]')!.autocomplete).toBe('username');
     expect(root.querySelector<HTMLInputElement>('input[name="password"]')!.autocomplete).toBe('new-password');
     expect(root.querySelector<HTMLInputElement>('input[name="displayName"]')!.required).toBe(false);
+    expect(root.querySelector<HTMLInputElement>('input[name="displayName"]')!.maxLength).toBe(60);
     expect(root.querySelector('button[type="submit"]')!.textContent).toContain('Tạo tài khoản');
   });
 
