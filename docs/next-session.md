@@ -11,7 +11,7 @@ It holds encrypted chats, files and groups; threads and audio rooms; a native An
 pages. All of it is on `main`, and staging follows `main`. Encryption stays off in production until the release; the order is in
 `docs/operations.md`. The test audit and the security check come after it, in a later release (H, 2026-12-29).
 
-**Left, in order:** the native app takes the released app's id, version code and signing; `VERSION`, what's new and the release
+**Left, in order:** `VERSION`, what's new and the release
 notes in one pull request; testing together on H's phone; production with encryption off, a check, backups, encryption on; then
 the GitHub release and Google Play.
 

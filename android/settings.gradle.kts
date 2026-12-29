@@ -28,7 +28,5 @@ include(":notices")
 include(":calls")
 // What another app shares into Gom: both apps are built on it (it needs no Node).
 include(":shares")
-// The native app's core (sealed sign-in, carry-over, update screen). The app does not use it yet.
+// What the app is: its screens, requests, encryption and what the phone keeps.
 include(":core")
-// The native app as far as it is built, under its own id: never published.
-include(":native")

@@ -51,7 +51,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) take(gom, intent)
         setContent {
             GomScreens(
-                gom, browse = ::browse, update = { start(playStore(packageName.removeSuffix(".next"))) },
+                gom, browse = ::browse, update = { start(playStore(packageName)) },
                 link = link?.let { DoorLink.of(gom.origin, it) }, linkDone = { link = null },
                 tapped = tapped, tappedDone = { tapped = null },
             )

@@ -3,6 +3,7 @@ import java.net.URI
 
 plugins {
     alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.play.publisher)
 }
 
@@ -30,8 +31,10 @@ fun hostOf(address: String): String = runCatching { URI(address).host }.getOrNul
 /** A Java string literal for BuildConfig. */
 fun literal(value: String): String = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
+// The app around :core's screens. Like :core it needs Node and `npm ci` in src/Gom.Web, Rust and the NDK (docs/android.md).
 android {
-    namespace = "io.github.quaint666.gom"
+    // The code's package. What Play and the phone know the app by is applicationId below.
+    namespace = "io.github.quaint666.gom.nativeapp"
     // targetSdk, not this, decides how the app behaves.
     compileSdk { version = release(libs.versions.compileSdk.get().toInt()) { minorApiLevel = libs.versions.compileSdkMinor.get().toInt() } }
 
@@ -45,6 +48,7 @@ android {
     }
 
     buildFeatures {
+        compose = true
         buildConfig = true
         resValues = true
     }
@@ -64,9 +68,10 @@ android {
     }
     productFlavors.configureEach {
         val prefix = "gom.$name."
-        buildConfigField("String", "BASE_URL", literal(setting(prefix + "baseUrl")))
-        manifestPlaceholders["gomHost"] = hostOf(setting(prefix + "baseUrl"))
-        buildConfigField("String", "ALSO_ALLOW", literal(setting(prefix + "alsoAllow")))
+        val address = setting(prefix + "baseUrl")
+        buildConfigField("String", "BASE_URL", literal(address.ifEmpty { "https://gom.invalid" }))
+        manifestPlaceholders["gomHost"] = hostOf(address)
+        resValue("string", "asset_statements", "[{\\\"include\\\": \\\"${address.trimEnd('/')}/.well-known/assetlinks.json\\\"}]")
         buildConfigField("String", "FIREBASE_PROJECT_ID", literal(setting(prefix + "firebase.projectId")))
         buildConfigField("String", "FIREBASE_APP_ID", literal(setting(prefix + "firebase.appId")))
         buildConfigField("String", "FIREBASE_API_KEY", literal(setting(prefix + "firebase.apiKey")))
@@ -84,16 +89,17 @@ android {
         }
     }
 
+    // Libraries bring native code for more kinds of processor than are needed: both builds keep the phones' two ARM ones
+    // (PLT-50) and x86_64, for Chromebooks and the emulator.
     buildTypes {
-        // WebRTC brings its native code for four kinds of processor; a debug build keeps the phones' (arm64) and the emulator's
-        // (x86_64), so it stays small. A release keeps all four, and Play gives each phone only its own.
         debug {
-            ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
         }
         // A release goes to Google Play, signed with the upload key (checkUploadKey below). R8 shrinks, optimises and renames it, as
         // Play asks of apps from February 2027; what native code finds by name is kept (proguard-rules.pro).
         release {
             signingConfig = signingConfigs.getByName("upload")
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
             isMinifyEnabled = true
             isShrinkResources = true   // lint asks for the two together
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -154,28 +160,31 @@ val checkUploadKey = tasks.register("checkUploadKey") {
 tasks.matching { Regex("""pre\w+ReleaseBuild""").matches(it.name) }.configureEach { dependsOn(checkUploadKey) }
 
 dependencies {
-    implementation(libs.androidx.activity)
-    implementation(libs.androidx.core)
-    implementation(libs.androidx.webkit)
-    // How the app asks Gom: the same headers and cookie rules as the native app.
-    implementation(project(":net"))
-    // The notifications, the same as the native app's.
+    implementation(project(":core"))
     implementation(project(":notices"))
-    // Calls (docs/voice-calls.md), the same as the native app's. The other two are for the app's own screens and requests.
+    // Calls and rooms (docs/voice-calls.md).
     implementation(project(":calls"))
-    implementation(libs.kotlinx.coroutines.android)
-    implementation(libs.okhttp)
-    // What another app shares into Gom, the same as the native app's.
-    implementation(project(":shares"))
+    // The colour of the notification's icon.
+    implementation(project(":shared"))
+    implementation(libs.androidx.core)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
-    // The app has no fragments, but Firebase brings androidx.fragment 1.1.0, which Play reports as outdated: ask for a current one.
+    // Firebase brings an old androidx.fragment, which lint refuses beside the screens' permission question.
     constraints { implementation(libs.androidx.fragment) }
+    implementation(libs.androidx.activity)
+    implementation(libs.androidx.activity.compose)
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.foundation)
+    implementation(libs.compose.ui)
 
+    // The tests of what the app is built on: notifications, sharing, the requests (app/src/test).
+    testImplementation(project(":net"))
+    testImplementation(project(":shares"))
     testImplementation(libs.junit)
     // Android's own org.json is only a stub in local unit tests.
     testImplementation(libs.json)
     // A server on this machine, over https.
+    testImplementation(libs.okhttp)
     testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.okhttp.tls)
 }

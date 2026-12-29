@@ -1,6 +1,7 @@
 package io.github.quaint666.gom
 
 import org.junit.Assert.assertEquals
+import io.github.quaint666.gom.nativeapp.BuildConfig
 import org.junit.Test
 
 class VersionTest {

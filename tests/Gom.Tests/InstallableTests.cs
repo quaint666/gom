@@ -36,7 +36,7 @@ public class InstallableTests(WebApplicationFactory<Program> factory) : IClassFi
         var svg = System.Text.RegularExpressions.Regex.Match(Read("src", "Gom.Web", "wwwroot", "icon.svg"), "<path[^>]* d=\"([^\"]+)\"").Groups[1].Value;
         Assert.NotEmpty(svg);
         Assert.Contains($"LOGO_PATH = '{svg}'", Read("src", "Gom.Web", "Scripts", "view", "icons.tsx"));
-        foreach (var (module, drawable) in new[] { ("app", "ic_launcher_foreground.xml"), ("native", "ic_launcher_foreground.xml"), ("notices", "ic_notification.xml") })
+        foreach (var (module, drawable) in new[] { ("app", "ic_launcher_foreground.xml"), ("notices", "ic_notification.xml") })
             Assert.Contains($"android:pathData=\"{svg}\"", Read("android", module, "src", "main", "res", "drawable", drawable));
     }
 

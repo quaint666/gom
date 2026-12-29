@@ -49,6 +49,8 @@ class ThreadExtrasTest {
         override val available = true
         override val service = true
         @Volatile var address: String? = null
+        /** The chat the screens last said the person is looking at. */
+        @Volatile var looking: String? = null
         override fun allowed() = true
         override fun canAsk() = false
         override fun asked() = Unit
@@ -61,7 +63,7 @@ class ThreadExtrasTest {
         }
         override fun unregister() = Unit
         override fun level(level: String) = Unit
-        override fun viewing(chat: String?) = Unit
+        override fun viewing(chat: String?) { looking = chat }
         override fun connected(list: String) = Unit
         override fun wipe() = Unit
     }
@@ -116,6 +118,20 @@ class ThreadExtrasTest {
 
     private fun tick(name: String) {
         screen.onNode(hasText(name) and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+    }
+
+    // Requirement: PLT-9, NOT-9
+    @Test
+    fun the_chat_on_screen_is_said_for_its_messages_not_to_be_announced_and_leaving_it_takes_that_back() {
+        val notices = Notices()
+        server.route("GET /api/conversations/c/messages", 200, history(message(1, "hello")))
+        start { it.notices = notices }
+
+        screen.onNode(hasText("Lan") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+        screen.waitUntil(10_000) { notices.looking == "c" }
+
+        press("Back")
+        screen.waitUntil(10_000) { notices.looking == null }
     }
 
     // Requirement: MSG-16, MSG-49
