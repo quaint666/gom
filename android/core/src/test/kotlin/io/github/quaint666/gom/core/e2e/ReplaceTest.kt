@@ -73,6 +73,7 @@ class ReplaceTest {
             path == "/api/keys" || path.startsWith("/api/keys?") -> JSONObject().put("accountKey", accountKey).put("device", "known")
             path == "/api/conversations" -> JSONArray().put(JSONObject().put("id", "c").put("kind", "direct"))
             path.startsWith("/api/conversations/c/messages") -> JSONObject().put("messages", JSONArray(messages)).put("hasMore", false)
+            path.startsWith("/api/keys/chats/left-group") -> return Answer(404, "")
             path.startsWith("/api/keys/chats/") -> JSONObject().put("number", newest).put("people", JSONArray().put(lan)
                 .put(JSONObject().put("id", "me").put("accountKey", accountKey)))
             path.startsWith("/api/keys/content") -> list(backup)
@@ -165,6 +166,19 @@ class ReplaceTest {
 
         val named = sent.single().getJSONArray("unreadable")
         assertEquals(9, named.getJSONObject(0).getInt("number"))
+        assertEquals(1, named.length())
+    }
+
+    // Requirement: E2E-67
+    @Test
+    fun a_key_handed_in_a_group_since_left_is_named_as_unreadable_and_the_replacement_goes_through() {
+        // The handover stays on record after they leave; the group's keys are then not theirs to read.
+        handed.add(handedKey(1, contentKey(1)).put("conversation", "left-group"))
+
+        assertTrue(replace() is Replaced.Done)
+
+        val named = sent.single().getJSONArray("unreadable")
+        assertEquals("left-group", named.getJSONObject(0).getString("conversation"))
         assertEquals(1, named.length())
     }
 
