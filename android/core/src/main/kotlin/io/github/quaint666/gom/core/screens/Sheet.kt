@@ -1,6 +1,8 @@
 package io.github.quaint666.gom.core.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -24,10 +26,24 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.paneTitle
@@ -42,30 +58,76 @@ import io.github.quaint666.gom.shared.Tone
 /** As the pages' `.scrim` and `.menu` (50-motion.css). */
 private const val SHADE_MS = 150
 private const val RISE_MS = 200
+private const val FALL_MS = 180
+
+/** Where the sheets opened below are drawn, when that is not where they were opened from. */
+private val LocalSheets = staticCompositionLocalOf<SnapshotStateList<State<@Composable () -> Unit>>?> { null }
+
+/** Puts the sheet it stands in away as a press on the shade does, sliding it out first; null outside a sheet. */
+internal val LocalDismiss = staticCompositionLocalOf<(() -> Unit)?> { null }
+
+/** A sheet opened anywhere in [content] is drawn over all of it, the tabs at the foot included (UX-32). */
+@Composable
+internal fun SheetsOver(content: @Composable () -> Unit) {
+    val sheets = remember { mutableStateListOf<State<@Composable () -> Unit>>() }
+    Box(Modifier.fillMaxSize()) {
+        CompositionLocalProvider(LocalSheets provides sheets, content = content)
+        for (sheet in sheets) key(sheet) { sheet.value() }
+    }
+}
 
 /**
  * A sheet at the foot, over a shade, named [title] for TalkBack. A press outside it or Back closes it. It rises a little as
- * the shade fades in, unless [rises] is false: the menu of a held message is there at once (UX-29).
+ * the shade fades in, and slides down as it is put away (UX-29).
  */
 @Composable
-fun Sheet(title: String, close: () -> Unit, rises: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
+fun Sheet(title: String, close: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val sheets = LocalSheets.current
+    if (sheets == null) {
+        Drawn(title, close, content)
+        return
+    }
+    val drawn = rememberUpdatedState<@Composable () -> Unit> { Drawn(title, close, content) }
+    DisposableEffect(sheets) {
+        sheets.add(drawn)
+        onDispose { sheets.remove(drawn) }
+    }
+}
+
+@Composable
+private fun Drawn(title: String, close: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val words = LocalWords.current
     val look = LocalLook.current
-    BackHandler { close() }
+    var leaving by remember { mutableStateOf(false) }
+    // How far it has gone out: 0 in place, 1 gone.
+    val away = remember { Animatable(0f) }
+    val closed by rememberUpdatedState(close)
+    val dismiss = remember { { leaving = true } }
+    LaunchedEffect(leaving) {
+        if (!leaving) return@LaunchedEffect
+        away.animateTo(1f, tween(FALL_MS))
+        closed()
+        // Still here two frames on, so whoever opened it keeps it: it comes back rather than lie unseen over the screen.
+        repeat(2) { withFrameNanos {} }
+        away.snapTo(0f)
+        leaving = false
+    }
+    BackHandler { dismiss() }
     Box(Modifier.fillMaxSize()) {
         // The shade: a press on it closes, and TalkBack finds it by its name.
-        Box(Modifier.fillMaxSize().comesIn(rises, SHADE_MS).background(look.colour(Colours.scrim))
-            .clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = words.common.close, onClick = close)
+        Box(Modifier.fillMaxSize().comesIn(true, SHADE_MS).graphicsLayer { alpha = 1f - away.value }.background(look.colour(Colours.scrim))
+            .clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = words.common.close, onClick = dismiss)
             .semantics { contentDescription = words.common.close })
         Column(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().comesIn(rises, RISE_MS, from = 24.dp).clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().comesIn(true, RISE_MS, from = 24.dp)
+                .graphicsLayer { translationY = away.value * size.height }.clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
                 .background(look.colour(look.pair.surface)).clickable(remember { MutableInteractionSource() }, indication = null) {}
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
                 .verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp).semantics { paneTitle = title },
         ) {
             Box(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp).size(width = 32.dp, height = 4.dp).clip(RoundedCornerShape(2.dp))
                 .background(look.colour(look.pair.border)))
-            content()
+            CompositionLocalProvider(LocalDismiss provides dismiss) { content() }
         }
     }
 }

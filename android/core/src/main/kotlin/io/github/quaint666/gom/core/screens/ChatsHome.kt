@@ -813,35 +813,37 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
                     }
                 }
             }
-        } else Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-            // The chat list draws its own; this is for the other two places.
-            if (offline && (settings || people)) Offline(words.chat.offline, chats::reconnect)
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                if (settings) {
-                    BackHandler { settings = false; settingsAt = null; notMe = false }
-                    key(settingsAt) {
-                        SettingsScreen(gom, me, chats.outbox::count, signOut, signedOut, start = if (notMe) ACCOUNT else settingsAt, notMe = notMe, data = settingsData)
-                    }
-                } else if (people) {
-                    BackHandler { people = false }
-                    ContactsScreen(gom, contacts, state.chats, around)
-                } else {
-                    Column {
-                        AccountNotices(notices) { notMe = true; settings = true }
-                        PushOffer(gom)
-                        val chars = gom.client.kept()?.limits?.number("listPreviewChars") ?: 0
-                        ListTab(tab, gom, me, list, state.copy(offline = offline, chats = state.chats?.map { it.reading(lines[it.id], chars, it.lastMessage?.envelope in tried) }),
-                            now, chats::reconnect,
-                            addFriend = { contactsAt(ContactsPages.ADD) },
-                            unsent = { id -> writings[id]?.takeIf { it.editing == null }?.draft?.text?.toString().orEmpty() }) { open = it }
+        } else SheetsOver {
+            Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+                // The chat list draws its own; this is for the other two places.
+                if (offline && (settings || people)) Offline(words.chat.offline, chats::reconnect)
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    if (settings) {
+                        BackHandler { settings = false; settingsAt = null; notMe = false }
+                        key(settingsAt) {
+                            SettingsScreen(gom, me, chats.outbox::count, signOut, signedOut, start = if (notMe) ACCOUNT else settingsAt, notMe = notMe, data = settingsData)
+                        }
+                    } else if (people) {
+                        BackHandler { people = false }
+                        ContactsScreen(gom, contacts, state.chats, around)
+                    } else {
+                        Column {
+                            AccountNotices(notices) { notMe = true; settings = true }
+                            PushOffer(gom)
+                            val chars = gom.client.kept()?.limits?.number("listPreviewChars") ?: 0
+                            ListTab(tab, gom, me, list, state.copy(offline = offline, chats = state.chats?.map { it.reading(lines[it.id], chars, it.lastMessage?.envelope in tried) }),
+                                now, chats::reconnect,
+                                addFriend = { contactsAt(ContactsPages.ADD) },
+                                unsent = { id -> writings[id]?.takeIf { it.editing == null }?.draft?.text?.toString().orEmpty() }) { open = it }
+                        }
                     }
                 }
-            }
-            if (!(settings && settingsData.reading))             Tabs(if (settings) Place.SETTINGS else if (people) Place.CONTACTS else Place.CHATS, contacts.lists?.incoming?.size ?: 0) {
-                settings = it == Place.SETTINGS
-                settingsAt = null
-                people = it == Place.CONTACTS
-                notMe = false
+                if (!(settings && settingsData.reading))             Tabs(if (settings) Place.SETTINGS else if (people) Place.CONTACTS else Place.CHATS, contacts.lists?.incoming?.size ?: 0) {
+                    settings = it == Place.SETTINGS
+                    settingsAt = null
+                    people = it == Place.CONTACTS
+                    notMe = false
+                }
             }
         }
         if (!sharing && found == null && !settings && !people && making == null) ListMenu(tab, gom, list, state, now) { making = it }

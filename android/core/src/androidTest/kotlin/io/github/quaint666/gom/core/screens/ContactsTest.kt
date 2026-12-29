@@ -82,6 +82,40 @@ class ContactsTest {
 
     private fun wait(request: String, times: Int = 1) = screen.waitUntil(10_000) { server.sent(request).size >= times }
 
+    // Requirement: UX-32
+    @Test
+    fun a_menu_opened_over_contacts_covers_the_tabs_too() {
+        open(NONE)
+        choose("Contacts")
+        screen.await("No friends yet. Send a request above.")
+        val tabs = screen.onNode(hasText("Contacts") and hasClickAction()).fetchSemanticsNode().boundsInRoot.top
+
+        press("Add")
+
+        screen.waitForIdle()
+        val sheet = screen.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle)).fetchSemanticsNode().boundsInRoot
+        assertTrue("the sheet ends at ${sheet.bottom}, above the tabs at $tabs", sheet.bottom > tabs)
+    }
+
+    // Requirement: UX-29
+    @Test
+    fun a_menu_put_away_slides_down_before_it_is_gone() {
+        open(NONE)
+        choose("Contacts")
+        press("Add")
+        screen.waitForIdle()
+        val sheet = screen.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle))
+        val rest = sheet.fetchSemanticsNode().boundsInRoot.top
+        screen.mainClock.autoAdvance = false
+
+        press("Close")
+        screen.mainClock.advanceTimeBy(100)
+
+        assertTrue("it has not moved down", sheet.fetchSemanticsNode().boundsInRoot.top > rest)
+        screen.mainClock.advanceTimeBy(300)
+        sheet.assertDoesNotExist()
+    }
+
     // Requirement: CON-8, CON-9
     @Test
     fun contacts_is_the_second_of_three_places_and_says_when_there_are_no_friends() {

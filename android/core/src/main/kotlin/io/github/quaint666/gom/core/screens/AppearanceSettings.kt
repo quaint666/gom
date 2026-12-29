@@ -185,9 +185,11 @@ private fun LookRow(palette: String, pattern: String, open: () -> Unit) {
 internal fun LookTitle(title: String, close: () -> Unit) {
     val words = LocalWords.current
     val look = LocalLook.current
+    // In a sheet the ✕ puts it away as the shade does, sliding out.
+    val out = LocalDismiss.current ?: close
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         BasicText(title, Modifier.weight(1f).semantics { heading() }, style = style(look.pair.text, 18, FontWeight.Bold))
-        Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = close)
+        Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = out)
             .semantics { contentDescription = words.common.close }, contentAlignment = Alignment.Center) {
             Icon(look.colour(look.pair.text), "M6 6l12 12M18 6L6 18", size = 20.dp)
         }
