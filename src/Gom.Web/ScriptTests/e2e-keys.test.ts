@@ -82,6 +82,18 @@ describe('a chat’s keys', () => {
     expect(a.held.states.get('chat-1')).toBe(before);
   });
 
+  it('E2E-89: a server that tells of a newer key and gives no step to it is refused, and not asked for ever', async () => {
+    const { server, a } = await pair();
+    const read = server.read.bind(server);
+    let asked = 0;
+    server.read = async (chat, after) => {
+      if (++asked > 50) throw new Error('asked without end');
+      const now = await read(chat, after);
+      return { ...now, number: now.number + 1, steps: [] };
+    };
+    expect((await a.sync()).state).toBe('refused');
+  });
+
   it('E2E-2: two people’s devices agree on the same key, which the server is never sent', async () => {
     const { server, a, b } = await pair();
     const [one, other] = [await ready(a), await ready(b)];

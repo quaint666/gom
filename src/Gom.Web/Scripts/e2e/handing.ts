@@ -81,7 +81,10 @@ export function createHanding(deps: {
       if (row.number !== number) continue;
       const signer = await deps.signer(chat, row.from, row.device);
       if (signer === null) continue;
-      const key = await openKey(identity.accountSecret, { chat, to: userId, number }, fromBase64(row.sealed), fromBase64(row.signature), signer);
+      let key: Bytes | null;
+      // One that cannot even be read is passed over like one that does not open: the next may be good.
+      try { key = await openKey(identity.accountSecret, { chat, to: userId, number }, fromBase64(row.sealed), fromBase64(row.signature), signer); }
+      catch { continue; }
       if (key === null || !await fits(key)) continue;
       await store.keep(chat, number, key);
       return key;

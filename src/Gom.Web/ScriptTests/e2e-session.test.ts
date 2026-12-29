@@ -165,6 +165,13 @@ describe('a device’s encrypted chats', () => {
     expect(JSON.stringify(server.handed)).not.toContain('trước');
   });
 
+  it('E2E-86: a handed key that is not even readable does not stand in the way of another member’s good one', async () => {
+    const { server, a, b, early } = await bobComesLate();
+    await a.sync(CHAT);
+    server.handed.unshift({ ...server.handed[0]!, sealed: '***' });
+    expect(await b.open(CHAT, by('alice', 'm1'), early)).toEqual({ text: 'trước' });
+  });
+
   it('E2E-56: a device of the other’s that joined since hands them over too, and says to whom', async () => {
     const { server, alice, b, early } = await bobComesLate();
     const newer = session(server, alice);
