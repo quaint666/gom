@@ -351,7 +351,7 @@ offer a group without a list; a device joins nothing at a key number it has pass
 a throwaway key joins it and nothing of that is kept, as OpenMLS shows the tree only to one inside. A device joining by itself
 takes out at most its own person's place, in a one-to-one chat too. Keys taken in place of ones the device held and could not
 follow, joined again or started again (E2E-89), are judged by the list it last held and the new start the server tells of
-(`Before`), as the web's `inPlaceOf` does; the app does not do either yet. `tests/vectors/group-keys.json` is the web's and the
+(`Before`), as the web's `inPlaceOf` does. `tests/vectors/group-keys.json` is the web's and the
 library's.
 
 **How the app asks Gom** (`android/net/`). `GomHttp` is the client: the server's own `Origin`, the app's release
@@ -422,7 +422,7 @@ API (`e2e/KeyServer.kt`), the store and the MLS library are passed in; on the ph
 (`e2e/PhoneMls.kt`, so building `core/` needs Rust and the NDK) and the store is `e2e/PhoneKeys.kt`: the person's and this
 device's keys, group states, content keys and pins, one file each, sealed with its name under an Android Keystore key, where no
 backup reaches (E2E-113); signing out wipes them. `e2e/DeviceKeys.kt` takes the person's keys onto the phone (its own certified
-device key, joined on the server) and keeps a key package published (E2E-71); no screen gives the phone keys yet.
+device key, joined on the server) and keeps a key package published (E2E-71). The phone gets the keys by the recovery key, typed or from a password manager, or by a linking code.
 
 **A group's keys in the app** (`e2e/GroupSync.kt`, the web's `group.ts`; `screens/GroupKeysBar.kt`). The signed member list is
 read through the library, which judges every step, welcome and group by it, also a changed key that waits. A device follows,
@@ -436,8 +436,8 @@ message's mentions of you or "@all" are lit only where its opened words hold the
 
 **Sending and reading** (`e2e/E2e.kt`, `e2e/Session.kt`, the web's `session.ts`, `handing.ts` and `pins.ts`). At each start and
 each new connection the app asks whether the server still knows this device: one removed elsewhere wipes its keys, one whose keys
-no longer match keeps them unused. The outbox seals what goes into a one-to-one chat, stickers and pictures too; a group, a
-file or a voice message is refused there, never sent readable. Opening a message takes the key from the phone, the person's backup, a handover or
+no longer match keeps them unused. What goes into a one-to-one chat or a group with keys is sealed, stickers,
+files and voice messages too (below), never sent readable. Opening a message takes the key from the phone, the person's backup, a handover or
 by catching up (`screens/OpenedWords.kt`). What was opened, words and reactions, is kept beside the phone's copies, sealed
 (`e2e/Shelf.kt`, MSG-66), so a chat draws whole at the next start before any key is fetched; the copies themselves hold what the
 server holds, and the messages waiting to be sent are sealed under the Keystore key. The keyboard is asked not to learn what is typed there
@@ -524,7 +524,7 @@ person's card, a request's card and the report sheet are sheets over whatever sc
 them, by the events of each chat, with the number of the last one taken; an encrypted message stays encrypted, and there is no way
 to put its words here. A message taken back, removed or run out keeps only who and when, and its words also leave the quotes of it;
 deleted content is overwritten in the file and no write-ahead log keeps old pages. Sign-out and a session the person ended remove
-everything; another person signing in does too. No screen reads the copies yet.
+everything; another person signing in does too.
 
 **The chat list** (`core/chats/`, `screens/ChatListScreen.kt`). `ChatList` holds the rows of `GET /api/conversations` as the server wrote them: first the ones `LocalCopies` kept, then the server's, so the list is on screen with no connection (the screen says there is none). The kept rows carry no words for a chat whose words are hidden or whose messages disappear. A lazy list draws only the rows in view; a chat that moves up does not take along a person reading further down. A row's menu (held finger or right click) offers only what the app can do; each choice is a request, after which the list is read again. The search looks through chat names and friends on the phone, never messages. People's pictures are held in memory only. A conversation's header opens its information (`screens/ChatInfo.kt`, what it asks in `core/groups/`): for a group the members, roles, requests and leaving, each a request after which the list and the members are read again; the socket's `conversations` frame reads them again for what others did, and a chat that leaves the list closes with whatever is over it. A new group (`NewGroupScreen.kt`) is begun from a friend's chat. A tap on a member opens their card; "⋯" holds what a leader or deputy may do. A plain member sees what they asked to add (`GET …/requests?mine=true`, their own only) and can take it back.
 
@@ -767,7 +767,7 @@ and in the app `PushService.kt` and `Notices.kt`.
   and the service worker reads the message and the chat's people with the session and opens it with the content key and pinned keys
   already in IndexedDB (`Scripts/e2e/notice.ts`, built as `notice.js`; the checks are the page's, `Scripts/e2e/opening.ts`). It carries
   no MLS and writes nothing, so what needs catching up says "Tin nhắn mới", as does no answer in 5 s. Pushes of one conversation are
-  shown in turn, so a recall is not overtaken by the words. The Android app does not open messages yet.
+  shown in turn, so a recall is not overtaken by the words. The native app opens them itself (`notify/SealedNotice.kt`); the web-view app does not.
 - The Linux app gets no push. Its page announces what it hears on its socket; for the owner's news (a request to join, a
   contact message) the server sends the owner's pages a frame with nothing in it, and the page asks (`chat/ownernews.ts`).
 - A disappearing message's notification is taken down by the Android app when its time runs out (NOT-20): the words it

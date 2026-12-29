@@ -25,7 +25,7 @@ public static class StickerPacks
     public const int PerPack = 100;
     /// <summary>Packs one person may have made (not counting any they saved).</summary>
     public const int PerPerson = 10;
-    public const long MaxBytes = 1024 * 1024;
+    public const long MaxBytes = 5 * 1024 * 1024;
     /// <summary>Sharp at 120 CSS pixels (a sticker in a message) on a screen of two pixels to one.</summary>
     public const int Edge = 240;
     private const int Quality = 85;
@@ -279,13 +279,13 @@ public static class StickerPacks
         }
         if (await AttachmentEndpoints.OverDaily(db, me, 1, o, clock, ct)) return Error(StatusCodes.Status429TooManyRequests, "daily_upload_limit");
 
-        if (http.Request.ContentLength > MaxBytes) return Error(StatusCodes.Status413PayloadTooLarge, "too_large");
+        if (http.Request.ContentLength > MaxBytes) return Error(StatusCodes.Status413PayloadTooLarge, "sticker_too_large");
         http.Features.Get<IHttpMaxRequestBodySizeFeature>()?.MaxRequestBodySize = MaxBytes;
         var wait = TimeSpan.FromSeconds(o.ImageWaitSeconds);
         using var bodyHold = await memory.Bodies.EnterAsync(Math.Min(http.Request.ContentLength ?? MaxBytes, memory.Bodies.Total), wait);
         if (bodyHold is null) return Error(StatusCodes.Status503ServiceUnavailable, "busy");
         var received = await AttachmentFiles.ReadLimited(http.Request.Body, MaxBytes, ct);
-        if (received is null) return Error(StatusCodes.Status413PayloadTooLarge, "too_large");
+        if (received is null) return Error(StatusCodes.Status413PayloadTooLarge, "sticker_too_large");
         if (received.Length == 0) return Error(StatusCodes.Status400BadRequest, "empty_upload");
 
         byte[] bytes;

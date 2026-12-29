@@ -256,7 +256,11 @@ public class AvatarTests(AppFixture app) : IClassFixture<AppFixture>
         var (_, ca) = await app.Member();
         using (var text = await app.CallBytes(Put, "/api/me/avatar", "xin chào"u8.ToArray(), ca)) Assert.Equal(HttpStatusCode.UnprocessableEntity, text.StatusCode);
         using (var empty = await app.CallBytes(Put, "/api/me/avatar", [], ca)) Assert.Equal(HttpStatusCode.BadRequest, empty.StatusCode);
-        using (var big = await app.CallBytes(Put, "/api/me/avatar", new byte[300_000], ca)) Assert.Equal(HttpStatusCode.RequestEntityTooLarge, big.StatusCode);
+        using (var big = await app.CallBytes(Put, "/api/me/avatar", new byte[300_000], ca))
+        {
+            Assert.Equal(HttpStatusCode.RequestEntityTooLarge, big.StatusCode);
+            Assert.Contains("picture_too_large", await big.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        }
         using var me = await app.Call(Get, "/api/me", cookie: ca);
         Assert.Equal(JsonValueKind.Null, (await AppFixture.Json(me)).GetProperty("avatar").ValueKind);
     }

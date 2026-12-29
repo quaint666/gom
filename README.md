@@ -6,7 +6,7 @@ Status: in use by the family, in production and on a staging host; the Android a
 
 ## What it does
 
-One-to-one and group chats with message history kept on the server, so a new phone or computer has everything; pictures, videos, files, voice messages and stickers; replies, reactions, mentions, read and delivered marks; voice and video calls with screen sharing; notifications on every device; an owner who invites people or approves requests; and Vietnamese or English, each person's choice. The decisions behind it are in `docs/decisions.md`.
+One-to-one and group chats with message history kept on the server, so a new phone or computer has everything; pictures, videos, files, voice messages and stickers; replies, reactions, mentions, read and delivered marks; threads and audio rooms in groups; voice and video calls with screen sharing; end-to-end encryption, where the operator switches it on; notifications on every device; an owner who invites people or approves requests; and Vietnamese or English, each person's choice. The decisions behind it are in `docs/decisions.md`.
 
 ## Install
 

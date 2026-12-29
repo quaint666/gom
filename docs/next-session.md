@@ -1,54 +1,23 @@
 # Next session: where things stand and what comes next
 
-Last checked 2026-12-26 (the release being built; older parts of this file 2026-12-24). `VERSION` says 3.7.0, the newest published on GitHub.
-A large release is being built, not yet published (section 0). Designed and not built: threads and audio rooms (`docs/threads-and-rooms.md`).
+Last checked 2026-12-29 (the release being made; older parts of this file 2026-12-24). `VERSION` says 3.7.0, the newest published on GitHub.
+A large release, 4.0.0, is built and being made ready, not yet published (section 0).
 What each release brought is in `docs/releases.md`, and the reasons are in `docs/decisions.md`. This file is only the present: where things stand, what is next, what is limited and what nobody
 has seen yet. Claims are marked **[verified]** (seen in the code or real output), **[stated]** (someone said so; who is given), or **[inferred]** (reasoned, not tried).
 
-## 0. The release being built
+## 0. The release being made, 4.0.0 (H, 2026-12-29)
 
-One release holds three things (H, 2026-12-26): encrypted files and groups, a native Android app, and a Linux app that carries its own
-pages. Encryption stays off in production until then; the order of the release is in `docs/operations.md`.
+It holds encrypted chats, files and groups; threads and audio rooms; a native Android app; and a Linux app that carries its own
+pages. All of it is on `main`, and staging follows `main`. Encryption stays off in production until the release; the order is in
+`docs/operations.md`. The test audit and the security check come after it, in a later release (H, 2026-12-29).
 
-**On `main`** **[verified: the pull requests are merged; CI ran on each]**:
+**Left, in order:** `VERSION`, what's new and the release
+notes in one pull request; testing together on H's phone; production with encryption off, a check, backups, encryption on; then
+the GitHub release and Google Play.
 
-- Server: sealed uploads, edits and reactions, group keys, handover, restart.
-- Web: sealed files, pictures, video and voice; edits, reactions and forwarding; AVIF, HEIC and TIFF redrawn and other videos copied
-  into a clean MP4; group keys, "Cho vào", the weekly key refresh, a group's safety numbers, earlier keys handed on in a group, former members' messages and
-  group mentions; joining again and starting stuck keys again.
-- Linux: the app carries its own pages, with encryption always on.
-- CI: the web in real Safari on macOS and an iPhone simulator; an upgrade and a rollback with encryption on.
-
-**Night of 2026-12-27, on the `native-look` branch, not merged** **[verified on the build VM's emulator, not on a phone]**:
-
-- Settings, Profile, conversation info and the friend's page drawn as the web draws them; a video call button in a chat's header.
-- The public pages drawn by the app. They need the server's `GET /api/pages/{language}` (pull request #788); until that is on a
-  server the app shows the web pages there, so the native ones **have not been seen on a phone or against a real server**.
-- "Files on this phone"; the opening screen in the chosen colour; one request for each thing on opening.
-- Screens compared side by side with the live web pages and matched; the media page opens encrypted pictures and files.
-  **Not compared:** sign-in screens, the conversation row menu, the Groups tab, friend requests, calls, the public pages.
-
-**2026-12-28, on the `share-sealed` branch** **[verified on the build VM's emulator, not on a phone]**: sharing from another app
-into encrypted chats, and all of the owner's parts as screens of the app. The owner's screens have been run against a fake server
-only; what they delete on staging is really deleted.
-
-**Left to build:**
-
-- Android: in groups the app makes the first keys, starts stuck ones again, shows the lines of the keys and members' safety numbers
-  and seals mentions **[inferred: written, not compiled or run]**. It does not seal a group's files, voice, edits or reactions,
-  and a reply from a group's notification is not sealed; its notification of a sealed message does not say you were mentioned.
-- Native app: encrypted chats, contacts, groups, media, stickers, QR and recovery-key screens, notifications with Reply, calls, sharing
-  into the app, the owner's two screens, the upgrade from the web-view app. The requirement lines for these are approved (H, 2026-12-26)
-  and join `docs/requirements.md` as each screen is built.
-- Then: the privacy text checked again, an upgrade test with sealed files, a benchmark of the old app against the native one, one
-  consistency check, and a security check that attacks the server from outside and with an account (tell H first: H clears the messages
-  and leaves some as targets).
-
-**Seen on test machines, 2026-12-26** **[verified: virtual machines]**: the Linux app upgraded from 3.7.0 keeps its sign-in, and encrypted
-messages, pictures, a video, notifications, a voice call and screen share worked; the native app's sign-in and chat list worked, and it
-came back from the background with no blank frame. **Not seen:** anything on a real phone or iPhone, Android notification Reply and
-incoming calls (they need Firebase), the Linux app's crash report when it is stopped by the system (open), a group with keys used by
-several real devices.
+**Not seen** **[verified on test machines only, where at all]**: rooms with sound between real devices or over the relay, rooms
+with the screen off or a headset, a shared screen on a real phone, a real screen picker with the computer's sound, the upgrade
+from the web-view app to the final build, a group with keys used by several real devices, iPhone.
 
 **Watch:** the Safari job has failed from a slow or missing macOS runner, not from the code, and passed on a rerun.
 
@@ -140,7 +109,7 @@ shortcut per chat, `BubbleMetadata` on the message notification (`Notices.kt` al
    something); which phones were told of a chat is kept in memory, so after a restart they clear when Gom is opened; not tried on a device: a mention added by an
    edit, the app's recovery after FCM drops messages, the 5-second wait; not seen: the window-focus rule in Firefox and Safari, and the closed-at-once notification
    in Safari on an iPhone. Contacts and Settings are still built when the page is idle and fetch then (about 20 requests on opening); H has not said to change it.
-3. **Encryption, the native app and the Linux app's own pages:** being built, section 0. Calls tied to chat keys are not in this release
+3. **Encryption, the native app and the Linux app's own pages:** built, section 0. Calls tied to chat keys are not in this release
    (H, 2026-12-26). Unmeasured: a real phone's camera, the app's web view, Firefox 125 and Safari 17.5.
 4. **Going public on Play** is on hold (H, 2026-12-01). If it resumes: 12 testers for 14 days on the closed track (`docs/testers.md`),
    then the production application.
@@ -237,9 +206,9 @@ small harmless limits, and the trim notice's reload.
   at a time, and a restart carries on where it stopped (`docs/decisions.md`). The group is gone for everyone at once; its
   storage is freed over the next minutes **[inferred]**.
 
-- A moving profile or group picture is kept as sent: at most 1 MB, not cut; what a camera or an editor put beside its frames
+- A moving profile or group picture is kept as sent: at most 5 MB, not cut; what a camera or an editor put beside its frames
   (where, when, with what) is taken out. A cover cannot move. A picture set on 1.8.1 or earlier has only the 256 px square until set again.
-- A moving profile or group picture moves in every circle it is shown in, with no pause button: up to 1 MB to fetch each,
+- A moving profile or group picture moves in every circle it is shown in, with no pause button: up to 5 MB to fetch each,
   and more work for a phone when a list shows several (not measured). Where less motion is asked for, its first frame
   stands in its place, which for some GIFs is nearly blank **[stated: H's own GIF]**.
 - "Giới thiệu" is 200 characters in 5 lines. The pages' fields count a joined emoji as several characters, so fewer of
