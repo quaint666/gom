@@ -140,7 +140,7 @@ class KeyReplacement(private val keys: PhoneKeys, private val crypto: E2eCrypto,
             val name = "$chat:$number"
             if (found.getValue(name).key == null) {
                 val from = row.getString("from")
-                val sender = read.getOrPut(chat) { people(chat).people }.firstOrNull { it.id == from }
+                val sender = read.getOrPut(chat) { peopleIfStillIn(chat) }.firstOrNull { it.id == from }
                 val signer = sender?.let { signerOf(it, row.getString("device"), keys.pin(from), null, crypto.verify) }
                 val sealed = unbase64(row.getString("sealed"))
                 val signature = unbase64(row.getString("signature"))
@@ -229,7 +229,13 @@ class KeyReplacement(private val keys: PhoneKeys, private val crypto: E2eCrypto,
         .filter { it.opt("kind") == "direct" }.map { it.getString("id") }
 
     private fun people(chat: String): ServerChat =
-        HttpKeyServer(send).parse(get("/api/keys/chats/${safe(chat)}?after=$NO_STEPS")) ?: throw Stopped(Failure("server"))
+        HttpKeyServer(send).parse(get(peopleOf(chat))) ?: throw Stopped(Failure("server"))
+
+    /** None of a group since left: what was handed there stays on record, but its people are no longer this person's to ask about. */
+    private fun peopleIfStillIn(chat: String): List<ChatPerson> =
+        if (send("GET", peopleOf(chat), null).status == 404) emptyList() else people(chat).people
+
+    private fun peopleOf(chat: String) = "/api/keys/chats/${safe(chat)}?after=$NO_STEPS"
 
     /** Every row of a list the server gives a page at a time. */
     private fun every(path: String, take: (JSONObject) -> Unit) {

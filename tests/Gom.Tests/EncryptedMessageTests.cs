@@ -1,3 +1,5 @@
+using System.Text;
+using System.Security.Cryptography;
 using System.Net;
 using System.Text.Json;
 using Gom.Web.Data;
@@ -221,6 +223,36 @@ public class EncryptedMessageTests(EncryptionAppFixture app) : IClassFixture<Enc
     private static readonly Guid VectorChat = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid VectorSender = Guid.Parse("22222222-2222-2222-2222-222222222222");
     private static readonly Guid VectorClient = Guid.Parse("33333333-3333-3333-3333-333333333333");
+
+    /// <summary>What a sender with a client of their own can seal, and the page opens and shows (Scripts/e2e/envelope.ts `read`).</summary>
+    public static TheoryData<string, string> ShownByThePage => new()
+    {
+        { "{\"v\":1,\"text\":\"xin chào \\ud800\"}", "xin chào \uFFFD" },
+        { "{\"v\":1,\"text\":\"xin chào \\udc00!\"}", "xin chào \uFFFD!" },
+        { "{\"v\":1,\"text\":\"\\ud83d\\ude00 \\\\ud800\"}", "\U0001F600 \\ud800" },
+        { "\uFEFF{\"v\":1,\"text\":\"xin chào\"}", "xin chào" },
+        { "{\"v\":1,\"text\":\"xin chào\",\"x\":" + new string('[', 100) + new string(']', 100) + "}", "xin chào" },
+    };
+
+    [Theory]
+    [MemberData(nameof(ShownByThePage))]
+    [Trait("Requirement", "E2E-52")]
+    public void A_message_the_page_can_show_is_read_when_reported(string plain, string words)
+    {
+        var message = new Message { ConversationId = VectorChat, SenderId = VectorSender, ClientId = VectorClient, KeyNumber = 1 };
+        var key = Convert.FromBase64String(Key);
+        var bytes = Encoding.UTF8.GetBytes(plain);
+        var (nonce, cipher, tag) = (new byte[12], new byte[bytes.Length], new byte[16]);
+        var bound = new[] { VectorChat.ToString(), VectorSender.ToString(), VectorClient.ToString(), "", "1", "0" }.SelectMany(part =>
+        {
+            var utf8 = Encoding.UTF8.GetBytes(part);
+            return BitConverter.GetBytes(System.Net.IPAddress.HostToNetworkOrder(utf8.Length)).Concat(utf8);
+        }).ToArray();
+        using (var aes = new AesGcm(key, 16)) aes.Encrypt(nonce, bytes, cipher, tag, bound);
+        message.Ciphertext = [.. nonce, .. cipher, .. tag];
+
+        Assert.Equal(new Opened(words, false), ReportedMessage.Open(message, key));
+    }
 
     // no requirement: the page's format and the server's reading of a reported message agree
     [Fact]

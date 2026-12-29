@@ -222,6 +222,20 @@ describe('replacing the keys for a lost or stolen device', () => {
     expect(await read(await page.another(), his)).toEqual({ text: 'before you came' });
   });
 
+  it('E2E-67: a key handed in a group the person has since left is named as unreadable, and the replacement goes through', async () => {
+    const { server, alice, a } = await two();
+    const page = await browserOf(server, alice, a);
+    const { chatKeys, allHandovers } = page.api;
+    // The handover stays on record after they leave; the group's keys are then not theirs to read.
+    page.api.allHandovers = async (after) => {
+      if (after !== undefined) return allHandovers(after);
+      return ok({ keys: [{ conversation: 'left-group', from: 'bob', device: 'd', number: 1, sealed: toBase64(new Uint8Array(80)), signature: toBase64(new Uint8Array(64)) }], more: false });
+    };
+    page.api.chatKeys = async (chat, after) => (chat === 'left-group' ? no('unknown', 404) : chatKeys(chat, after));
+    expect(await page.replace()).toEqual(ok(undefined));
+    expect(page.sent[0]!.unreadable).toEqual([{ conversation: 'left-group', number: 1 }]);
+  });
+
   it('E2E-67: a key that cannot be opened is named as such, and the replacement goes through', async () => {
     const { server, alice, a } = await two();
     await say(a, 'alice', 'x');
