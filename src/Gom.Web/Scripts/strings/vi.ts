@@ -1231,7 +1231,7 @@ export const vi = {
         'Tin nhắn mới trong trò chuyện riêng và nhóm giờ được mã hóa đầu cuối. Kênh thông báo và tên nhóm, chủ đề, phòng thì không.',
         'Bạn có một khóa khôi phục: hãy lưu lại. Thiết bị mới cần khóa này, hoặc quét mã QR từ một thiết bị đã có khóa.',
         'Nhóm có chủ đề, để bàn riêng một chuyện bên cạnh cuộc trò chuyện chính.',
-        'Nhóm có phòng thoại tối đa 6 người. Trên máy tính bạn có thể chia sẻ màn hình; điện thoại xem được.',
+        'Nhóm có phòng nói chuyện tối đa 6 người. Trên máy tính bạn có thể chia sẻ màn hình; điện thoại xem được.',
         'Ứng dụng Android được làm lại. Cứ cập nhật như thường, bạn vẫn đang đăng nhập.',
         'Bạn được báo khi có đăng nhập mới, đăng xuất được mọi thiết bị khác một lần, và có mã dự phòng cho xác minh hai bước.',
         'Bạn có thể báo cáo tin nhắn cho chủ Gom. Trưởng nhóm gỡ được tin của người khác.',
