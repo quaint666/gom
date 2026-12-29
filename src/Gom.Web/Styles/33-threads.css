@@ -18,6 +18,7 @@
 .threads-panel .thread-row > span, .threads-panel .thread-row small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .threads-panel .thread-row small { color: var(--muted); font-size: 13px; }
 .threads-head { margin: 0; padding: 12px 12px 0; border-block-start: 1px solid var(--border); color: var(--muted); font-size: 13px; text-transform: uppercase; }
+.threads-panel .threads-head:first-child { padding-block-start: 0; border-block-start: 0; }
 .threads-panel .mi .badge { margin-inline-start: auto; }
 .threads-panel .mi.on { background: var(--hover); }
 @media (min-width: 900px) {

@@ -20,7 +20,10 @@ const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
 /** One or two letters for an avatar: the first letter of the first and the last word. */
 export function initials(name: string): string {
-  const words = name.trim().split(/\s+/).filter((w) => w !== '');
+  const all = name.trim().split(/\s+/).filter((w) => w !== '');
+  // A bracket or a dash is not an initial: "Claude (test)" is CT. A name of marks alone keeps them.
+  const bare = all.map((w) => w.replace(/^\p{P}+/u, '')).filter((w) => w !== '');
+  const words = bare.length === 0 ? all : bare;
   if (words.length === 0) return '?';
   const first = (w: string): string => [...graphemes.segment(w)][0]?.segment.toLocaleUpperCase('vi') ?? '';
   return words.length === 1 ? first(words[0]!) : first(words[0]!) + first(words[words.length - 1]!);

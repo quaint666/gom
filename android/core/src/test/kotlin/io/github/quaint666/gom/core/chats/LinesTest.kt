@@ -57,6 +57,11 @@ class LinesTest {
     // Requirement: MSG-53
     @Test
     fun initials_and_their_colour_are_the_pages() {
+        // Requirement: UX-26
+        assertEquals("CT", initials("Claude (test)"))
+        assertEquals("L", initials("- Lan -"))
+        assertEquals("T", initials("(test)"))
+        assertEquals("!", initials("!!"))
         assertEquals("MT", initials("Minh Tâm"))
         assertEquals("L", initials("lan"))
         assertEquals("ĐA", initials("  đức lê anh "))

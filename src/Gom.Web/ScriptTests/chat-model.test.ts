@@ -11,6 +11,10 @@ const msg = (seq: number, from: string, when: string, body = `m${seq}`): ChatMes
 });
 
 describe('initials', () => {
+  it('UX-26: a bracket or a dash is not an initial, and a name of marks alone keeps them', () => {
+    expect([initials('Claude (test)'), initials('- Lan -'), initials('(test)'), initials('!!')]).toEqual(['CT', 'L', 'T', '!']);
+  });
+
   it.each([
     ['Minh Tâm', 'MT'], ['Mẹ', 'M'], ['lan_anh', 'L'], ['  Nguyễn  Văn  An ', 'NA'], ['', '?'], ['👨‍👩‍👧 Nhà', '👨‍👩‍👧N'], ['đỗ quyên', 'ĐQ'],
   ])('MSG-55: %s is %s', (name, expected) => { expect(initials(name)).toBe(expected); });

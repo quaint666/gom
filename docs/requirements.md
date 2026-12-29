@@ -273,6 +273,9 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - UX-22  [on: android] While the phone reads what it already has, a screen MUST NOT show a loading page, a failure, part of a chat, or a box to write in, that is gone or changed a moment later. (H 2026-12-27)
 - UX-23  [on: web] Choosing Chats, Contacts or Settings MUST NOT fade, on a phone or a computer: the place chosen is there at once. (H 2026-12-28)
 - UX-24 [on: android] The app MUST tick once as a hold opens a menu, and where letting go of a swipe would reply or of a pull would reload. (H 2026-12-28)
+- UX-25 [on: web] Opening a conversation's information MUST put away the list of rooms or threads that stands in its place, and opening such a list MUST put away the information. (H 2026-12-29)
+- UX-26 [on: web, android] A picture made of a name MUST take its initials from letters, digits or emoji, not from a bracket, dash or other mark before them; a name of marks alone keeps them. (H 2026-12-29)
+- UX-27 [no test: a media query, checked in a browser by eye] The sideways layout of a call or room MUST be used only on a touch screen, never in a computer window that is merely short. (H 2026-12-29)
 
 ## NOT — Notifications
 
@@ -679,6 +682,7 @@ These are decided but not built; no test is expected until they are, and the che
 - THR-22 [on: web, android] A room's screen MUST show everyone inside, who is talking and who is muted, and offer leaving and muting. Minimised, it MUST be a bar with the room's name and a mute button, and the whole bar MUST open the room. (H 2026-12-29)
 - THR-23 [on: web, android] The line that says someone started talking MUST offer joining while the room has people in it. (H 2026-12-29)
 - THR-24 [on: web, android] In a room, a computer MUST be able to share its screen, one person at a time, and everyone inside MUST see it as large as their window allows, with the faces small beside or below it. Phones watch only. (H 2026-12-29)
+- THR-25 [on: web, android] A group's rooms button MUST list only its rooms, and its threads button only its main chat and its threads. (H 2026-12-29)
 
 ## Still to cross-check
 

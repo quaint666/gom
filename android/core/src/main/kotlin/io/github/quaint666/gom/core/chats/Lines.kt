@@ -18,7 +18,9 @@ private fun first(word: String): String {
 
 /** One or two letters for a picture that is not there: the first of the first and of the last word. */
 fun initials(name: String): String {
-    val words = name.trim().split(Regex("""\s+""")).filter(String::isNotEmpty)
+    val all = name.trim().split(Regex("""\s+""")).filter(String::isNotEmpty)
+    // A bracket or a dash is not an initial: "Claude (test)" is CT. A name of marks alone keeps them.
+    val words = all.map { it.replace(Regex("""^\p{P}+"""), "") }.filter(String::isNotEmpty).ifEmpty { all }
     return when (words.size) {
         0 -> "?"
         1 -> first(words[0])

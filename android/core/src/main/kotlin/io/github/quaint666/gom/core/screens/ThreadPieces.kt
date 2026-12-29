@@ -113,18 +113,12 @@ private fun ThreadChoice(label: String, icon: Array<String>, unread: Int = 0, ch
 internal fun ThreadsSheet(all: List<GroupThread>, asked: Boolean, here: String, group: String, open: (String) -> Unit, new: () -> Unit,
     close: () -> Unit,
     /** What stands under each thread's name, by its id. */
-    under: Map<String, String> = emptyMap(),
-    /** The group's audio rooms' part of the list, above the threads. */
-    rooms: (@Composable () -> Unit)? = null) {
+    under: Map<String, String> = emptyMap()) {
     val words = LocalWords.current
     var shut by rememberSaveable { mutableStateOf(false) }
     Sheet(words.threads.title, close) {
         ThreadChoice(words.threads.mainChat, ICON_USERS, chosen = here == group) { open(group) }
         Divider()
-        rooms?.let {
-            it()
-            Divider()
-        }
         BasicText(words.threads.title.uppercase(), Modifier.padding(horizontal = 8.dp, vertical = 4.dp).semantics { heading() },
             style = style(LocalLook.current.pair.muted, 13, FontWeight.SemiBold))
         val (closed, live) = all.partition { it.closed }
