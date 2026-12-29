@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -194,7 +195,8 @@ fun ChatInfo(gom: Gom, me: Me, chat: Conversation, shown: OpenThread, news: Int,
         var note by remember { mutableStateOf<String?>(null) }
         // Asked for before the page: what it asks before saving stands in a sheet, drawn over the page.
         val files = rememberFiles(gom.player, gom.attachments) { note = it }
-        Box(Modifier.zIndex(-1f).safeDrawingPadding()) {
+        // The page stands on the surface colour, down behind the navigation bar, as the pages' information does (`.info-sheet`).
+        Box(Modifier.zIndex(-1f).statusBarsPadding().background(LocalLook.current.colour(LocalLook.current.pair.surface)).safeDrawingPadding()) {
             val title = when (view) {
                 MEMBERS -> words.chat.membersHeading
                 MANAGE -> words.chat.manageGroup
@@ -203,7 +205,7 @@ fun ChatInfo(gom: Gom, me: Me, chat: Conversation, shown: OpenThread, news: Int,
                 SAFETY -> words.safety.title
                 else -> words.chat.infoTitle
             }
-            BackPage(title, ::back, onSurface = true) {
+            BackPage(title, ::back) {
                 if (dialog == null) ErrorBox(sending.failure?.let { words.sayGroup(it, limits) })
                 when (view) {
                     MEMBERS -> {
