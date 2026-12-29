@@ -112,7 +112,10 @@ async function gather({ api }: ReplaceDeps, userId: string, old: Identity, curre
     await take(row.conversation, row.number, async () => null);
     const name = `${row.conversation}:${row.number}`;
     if (found.get(name)!.key !== null) continue;
-    const sender = got(await api.chatKeys(row.conversation, NO_STEPS)).people.find((p) => p.id === row.from);
+    const asked = await api.chatKeys(row.conversation, NO_STEPS);
+    // A group since left: what was handed there stays on record, but its people are no longer this person's to ask about.
+    if (!asked.ok && asked.status === 404) continue;
+    const sender = got(asked).people.find((p) => p.id === row.from);
     const signer = sender === undefined ? null : signerOf(sender, row.device, await pins.pin(row.from), null);
     const key = signer === null ? null
       : await openKey(old.accountSecret, { chat: row.conversation, to: userId, number: row.number }, fromBase64(row.sealed), fromBase64(row.signature), signer.key);
