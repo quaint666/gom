@@ -295,13 +295,13 @@ private fun Menus(gom: Gom, contacts: ContactsHolder, open: OpenMenu, chats: Lis
         act()
     }
     when (open) {
-        OpenMenu.Plus -> Sheet(words.friends.plus, close) {
+        OpenMenu.Plus -> Sheet(words.friends.plus, close, menu = true) {
             Choice(words.friends.addFriend, NavIcons.groupWith.strokes, act = chosen { contacts.open(ContactsPages.ADD) })
             around.newGroup?.let { make -> Choice(words.friends.newGroup, NavIcons.members.strokes, act = chosen { make(null) }) }
         }
         is OpenMenu.Friend -> {
             val friend = contacts.lists?.friends?.firstOrNull { it.gomId == open.gomId } ?: return
-            Sheet(words.friends.optionsFor(friend.name), close) {
+            Sheet(words.friends.optionsFor(friend.name), close, menu = true) {
                 Choice(words.chat.message, ActionIcons.message, act = chosen { around.message(friend.gomId) })
                 around.newGroup?.let { make -> Choice(words.chat.groupWith(friend.name), NavIcons.groupWith.strokes, act = chosen { make(friend.gomId) }) }
                 Choice(words.common.unfriend, NavIcons.unfriend.strokes, act = chosen { contacts.sure = Sure(friend, block = false) })
@@ -310,7 +310,7 @@ private fun Menus(gom: Gom, contacts: ContactsHolder, open: OpenMenu, chats: Lis
         }
         is OpenMenu.Group -> {
             val group = chats.firstOrNull { it.id == open.id } ?: return
-            Sheet(words.friends.optionsFor(group.title.orEmpty()), close) {
+            Sheet(words.friends.optionsFor(group.title.orEmpty()), close, menu = true) {
                 Choice(words.chat.message, ActionIcons.message, act = chosen { around.open(group.id) })
                 around.groupInfo?.let { info -> Choice(words.chat.groupInfo, NavIcons.members.strokes, act = chosen { info(group.id) }) }
                 val muted = group.isMuted(System.currentTimeMillis())

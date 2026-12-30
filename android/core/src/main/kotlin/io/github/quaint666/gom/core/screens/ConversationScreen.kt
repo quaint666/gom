@@ -525,7 +525,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
             }
         })
     }
-    if (adding) Sheet(words.chat.attach, { adding = false }) {
+    if (adding) Sheet(words.chat.attach, { adding = false }, menu = true) {
         Choice(words.chat.picturesAndVideos, ICON_IMAGE) { adding = false; pickPictures() }
         Choice(words.chat.attach, ICON_ATTACH) { adding = false; pickFiles() }
     }

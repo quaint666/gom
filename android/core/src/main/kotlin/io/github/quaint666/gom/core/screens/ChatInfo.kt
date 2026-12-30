@@ -351,7 +351,7 @@ fun ChatInfo(gom: Gom, me: Me, chat: Conversation, shown: OpenThread, news: Int,
             which == LOOK && !chat.announcements -> LookSheet(chat, error, sending.busy, { open(null) }) { own, palette, pattern ->
                 change({ answered(actions.look(chat.id, own, palette, pattern)) }, closed)
             }
-            which == MUTE -> Sheet(words.common.mute, { open(null) }) {
+            which == MUTE -> Sheet(words.common.mute, { open(null) }, menu = true) {
                 LookTitle(words.common.mute) { open(null) }
                 ErrorBox(error)
                 for ((length, label) in muteLengths()) {
@@ -386,7 +386,7 @@ fun ChatInfo(gom: Gom, me: Me, chat: Conversation, shown: OpenThread, news: Int,
                     words.common.cancel, sending.busy, { open(null) }) { change({ answered(actions.block(chat.peerId.orEmpty())) }, closed) }
             }
             member == null -> {}
-            which == MEMBER -> Sheet(member.name, { open(null) }) {
+            which == MEMBER -> Sheet(member.name, { open(null) }, menu = true) {
                 ErrorBox(error)
                 Named(member.name, member.gomId?.let { "@$it" })
                 if (!member.friend) {

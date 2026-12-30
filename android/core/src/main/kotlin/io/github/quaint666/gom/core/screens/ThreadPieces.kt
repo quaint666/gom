@@ -116,7 +116,7 @@ internal fun ThreadsSheet(all: List<GroupThread>, asked: Boolean, here: String, 
     under: Map<String, String> = emptyMap()) {
     val words = LocalWords.current
     var shut by rememberSaveable { mutableStateOf(false) }
-    Sheet(words.threads.title, close) {
+    Sheet(words.threads.title, close, menu = true) {
         ThreadChoice(words.threads.mainChat, ICON_USERS, chosen = here == group) { open(group) }
         Divider()
         BasicText(words.threads.title.uppercase(), Modifier.padding(horizontal = 8.dp, vertical = 4.dp).semantics { heading() },

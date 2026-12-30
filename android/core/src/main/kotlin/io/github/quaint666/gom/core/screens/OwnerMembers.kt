@@ -65,7 +65,7 @@ internal fun MembersPart(api: ManageApi, origin: String, limits: Map<String, Any
     val member = members.value?.firstOrNull { it.gomId == at } ?: return
     val close = { ask(null, null) }
     when (asking) {
-        MENU -> Sheet(member.displayName, close) {
+        MENU -> Sheet(member.displayName, close, menu = true) {
             Choice(words.owner.makeReset) { ask(member.gomId, RESET) }
             if (member.disabled) Choice(words.owner.enable) {
                 close()

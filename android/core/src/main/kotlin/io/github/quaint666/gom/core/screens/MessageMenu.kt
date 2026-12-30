@@ -64,7 +64,7 @@ fun MessageMenu(message: ThreadMessage, me: String, reactions: List<String>, may
     val said = words.chat
     var asks by remember { mutableStateOf(Asks.CHOICES) }
     val mine = message.senderId == me
-    Sheet(said.messageOptions, close) {
+    Sheet(said.messageOptions, close, menu = true) {
         when (asks) {
             Asks.CHOICES -> {
                 val yours = message.reactions.firstOrNull { reaction -> reaction.users.any { it.first == me } }?.emoji
@@ -120,7 +120,7 @@ private fun Emojis(reactions: List<String>, yours: String?, choose: (String) -> 
 fun Reactors(message: ThreadMessage, me: String, pictures: Pictures, avatarOf: (String) -> String?, remove: () -> Unit,
     close: () -> Unit) {
     val words = LocalWords.current
-    Sheet(words.chat.react, close) {
+    Sheet(words.chat.react, close, menu = true) {
         for (reaction in message.reactions) {
             BasicText("${reaction.emoji} ${reaction.users.size}", Modifier.padding(8.dp).semantics { heading() },
                 style = style(LocalLook.current.pair.text, 18))
