@@ -1,4 +1,5 @@
 import type { User } from '../api.js';
+import { showsNothing } from '../blank.js';
 import { limits } from '../limits.js';
 import { say } from '../say.js';
 import { rememberSticker } from '../stickers.js';
@@ -154,7 +155,7 @@ export function createComposer(page: Page, chat: ComposerContext) {
   async function saveEdit(id: string): Promise<void> {
     const t = chat.thread(id);
     const body = t.draft.trim();
-    if (t.editing === null || body === '') return;
+    if (t.editing === null || showsNothing(body)) return;
     const target = t.editing.id;
     const mentioned = mentions.ids(id, body);
     const result = mentioned.length > 0 ? await api.edit(id, target, body, mentioned) : await api.edit(id, target, body);
@@ -180,7 +181,7 @@ export function createComposer(page: Page, chat: ComposerContext) {
     const t = chat.thread(id);
     if (t.editing !== null) { await saveEdit(id); return; }
     if (chat.blocked(id)) return;   // what was typed stays in the field (E2E-59)
-    const body = t.draft.trim();
+    const body = showsNothing(t.draft) ? '' : t.draft.trim();
     const ready = t.tray.filter((i) => i.state === 'done' && i.attachment !== undefined).map((i) => i.attachment!);
     if ((body === '' && ready.length === 0) || chat.me() === null) return;
     if (t.tray.some((i) => i.state !== 'done')) return;   // still going up, or failed: remove or retry it first

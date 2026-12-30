@@ -71,6 +71,20 @@ class OutboxTest {
         assertEquals(0, store.held.size)
     }
 
+    // Requirement: MSG-70
+    @Test
+    fun words_that_show_nothing_are_neither_kept_nor_sent() {
+        for (words in listOf("\u200B", "\u2800", "\u3164 \uFEFF", "\u00A0\uFE0F")) {
+            outbox.post("c", words)
+            assertEquals(Posted.SENT, outbox.postOnce("c", words))
+        }
+        assertEquals(emptyList<String>(), posted)
+        assertEquals(0, store.held.size)
+
+        outbox.post("c", "a\u200B")
+        assertEquals(listOf("a\u200B"), taken)
+    }
+
     // Requirement: MSG-7
     @Test
     fun a_waiting_message_is_tried_again_after_longer_and_longer_waits() {

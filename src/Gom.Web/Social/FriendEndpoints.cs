@@ -38,7 +38,7 @@ public static class FriendEndpoints
         return db.Users.Usable().Where(u => u.GomId == id).Select(u => (Guid?)u.Id).SingleOrDefaultAsync(ct);
     }
 
-    private static async Task<IResult> List(HttpContext http, GomDbContext db, CancellationToken ct)
+    private static async Task<IResult> List(HttpContext http, GomDbContext db, FriendNotices notices, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
         var rows = await (
@@ -54,7 +54,7 @@ public static class FriendEndpoints
         {
             friends = rows.Where(r => r.Status == FriendStatus.Accepted).Select(r => new { id = r.OtherId, gomId = r.GomId, displayName = r.DisplayName, avatar = r.AvatarId }),
             incoming = rows.Where(r => r.Status == FriendStatus.Pending && r.RequestedBy != me)
-                .Select(r => new { id = r.OtherId, gomId = r.GomId, displayName = r.DisplayName, avatar = r.AvatarId, createdAt = r.CreatedAt }),
+                .Select(r => new { id = r.OtherId, gomId = r.GomId, displayName = r.DisplayName, avatar = r.AvatarId, createdAt = r.CreatedAt, quiet = notices.Quiet(r.OtherId, me) }),
             outgoing = rows.Where(r => r.Status == FriendStatus.Pending && r.RequestedBy == me)
                 // No picture: whoever was asked has not chosen to be known yet, and the picture would not be served (PeopleEndpoints.MayKnow).
                 .Select(r => new { gomId = r.GomId, displayName = r.DisplayName, createdAt = r.CreatedAt }),
@@ -96,6 +96,7 @@ public static class FriendEndpoints
                 // They asked first, so this answers their request: they are told as if they had been accepted.
                 if (became > 0)
                 {
+                    notices.Answered(other, me);
                     await ConversationEndpoints.DirectBetween(db, clock, me, low, high, ct);   // new friends are in each other's list at once
                     if (!await BlockedBy(db, other, me, ct)) notices.Accepted(me, myName, other);
                 }
@@ -134,6 +135,7 @@ public static class FriendEndpoints
                 && !db.Blocks.Any(b => (b.BlockerId == me && b.BlockedId == other) || (b.BlockerId == other && b.BlockedId == me)))
             .ExecuteUpdateAsync(s => s.SetProperty(f => f.Status, FriendStatus.Accepted).SetProperty(f => f.AcceptedAt, (DateTimeOffset?)now), ct);
         if (accepted == 0) return Results.NotFound();
+        notices.Answered(other.Value, me);
         await ConversationEndpoints.DirectBetween(db, clock, me, low, high, ct);   // new friends are in each other's list at once
         notices.Accepted(me, http.User.FindFirst(GomClaims.DisplayName)!.Value, other.Value);
         return Results.NoContent();
@@ -146,8 +148,10 @@ public static class FriendEndpoints
         var other = await FindMember(db, gomId, ct);
         if (other is null) return Results.NotFound();
         var (low, high) = Friendship.Order(me, other.Value);
+        var declined = await db.Friendships.AnyAsync(f => f.UserLow == low && f.UserHigh == high && f.Status == FriendStatus.Pending && f.RequestedBy == other, ct);
         var removed = await db.Friendships.Where(f => f.UserLow == low && f.UserHigh == high && f.Status == FriendStatus.Pending).ExecuteDeleteAsync(ct);
         if (removed == 0) return Results.NotFound();
+        if (declined) notices.Answered(other.Value, me);
         notices.Changed(other.Value);   // a declined request goes quietly: only their lists change, with no push
         notices.Changed(me);   // your other devices
         return Results.NoContent();

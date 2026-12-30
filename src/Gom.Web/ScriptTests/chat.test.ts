@@ -189,6 +189,17 @@ describe('chat: friend requests', () => {
     expect(root.querySelector('[data-friend-notice]')).toBeNull();
   });
 
+  it('FRD-18: counts a request asked again within the hour, and says nothing about it', async () => {
+    const friends = vi.fn().mockResolvedValueOnce(ok({ friends: [], incoming: [], outgoing: [] }))
+      .mockResolvedValue(ok({ friends: [], incoming: [{ ...asker, quiet: true }], outgoing: [] }));
+    const { handlers } = start({ api: { friends } });
+    await flush();
+    handlers().friends!();
+    await flush();
+    expect(text(root.querySelector('[data-requests]')!)).toBe('1');
+    expect(root.querySelector('[data-friend-notice]')).toBeNull();
+  });
+
   it('FRD-2: announces a new friend, with a way to write to them, and clears the number', async () => {
     const friends = vi.fn(lists([asker]));
     const { handlers, api } = start({ api: { friends, openDirect: vi.fn(async () => ok({ id: C2 })) }, chats: [chat(C2, 'Lan')] });
@@ -845,6 +856,18 @@ describe('chat: writing', () => {
     compose('   \n ');
     submitForm();
     await flush();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('MSG-70: does not send words that show nothing', async () => {
+    const send = vi.fn();
+    open({ send });
+    await flush();
+    for (const words of ['\u200B', '\u2800', '\u3164 \uFEFF', '\uFE0F']) {
+      compose(words);
+      submitForm();
+      await flush();
+    }
     expect(send).not.toHaveBeenCalled();
   });
 
@@ -4202,6 +4225,19 @@ describe('chat: editing a message', () => {
     root.querySelector<HTMLButtonElement>('button[data-edit]')!.click();
     await flush();
     type('   ');
+    submit();
+    await flush();
+    expect(h.api.edit).not.toHaveBeenCalled();
+    expect(root.querySelector('[data-editbar]')).not.toBeNull();
+  });
+
+  it('MSG-70: does not send a change to words that show nothing', async () => {
+    const h = open();
+    await flush();
+    await menuOf('id2');
+    root.querySelector<HTMLButtonElement>('button[data-edit]')!.click();
+    await flush();
+    type('\u200B\u2800');
     submit();
     await flush();
     expect(h.api.edit).not.toHaveBeenCalled();

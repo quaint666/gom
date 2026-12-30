@@ -100,6 +100,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - FRD-14  [on: web, android] A person MUST be able to block someone they share a conversation with who is not their friend (the announcement channel does not count), naming them by their account's id, never needing their Gom ID. Someone they share nothing with MUST NOT be blockable that way. (H 2026-12-24)
 - FRD-15  [on: web, android] The list of people blocked MUST show their names and MUST NOT give a Gom ID; each MUST be unblockable from it. (H 2026-12-24)
 - FRD-16  A person MUST get no notification from someone they blocked, a mention included. That person's messages in a shared group MUST stay visible, and the question before blocking MUST say both. (H 2026-12-24)
+- FRD-18  [on: server, web, android] A friend request withdrawn and made again MUST NOT notify the person again within an hour. (H 2026-12-30)
 
 ## GRP — Groups
 
@@ -196,6 +197,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - MSG-65  [on: android] Messages kept on the phone MUST be shown at once on opening a conversation, then brought up to date; a message taken back, removed or run out, or a conversation the person is no longer in, MUST leave the phone's copy when the app learns of it, and sign-out MUST remove every copy. (H 2026-12-26)
 - MSG-66  [on: android] A copy of an encrypted message MUST be kept as the server holds it. Its opened words and reactions MAY be kept beside it, only encrypted under a key held by Android Keystore, out of backup and never logged. They MUST be deleted with the message: when it is taken back, removed, deleted for the person, run out or trimmed, when the person leaves the conversation, when the keys are wiped and at sign-out. (H 2026-12-26, 2026-12-27, 2026-12-29)
 - MSG-64  [on: android] Pulling the list down MUST fetch it again (PLT-24's circle), in place: what is shown stays until the new list replaces it, and nothing typed is lost. (H 2026-12-26) The circle MUST turn for at least half a second, and only a pull that starts with the list at its top MUST count. (H 2026-12-27)
+- MSG-70  [on: server, web, android] A message of only invisible characters MUST be refused as empty. (H 2026-12-30)
 
 ## DLV — Live delivery
 

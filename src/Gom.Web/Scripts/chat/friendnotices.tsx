@@ -39,9 +39,9 @@ export function createFriendNotices(page: Page, chat: FriendNoticesContext) {
     const was = waiting$.value, wasFriends = friendIds$.value;
     waiting$.value = new Map(result.data.incoming.map((p) => [p.gomId, p.displayName]));
     friendIds$.value = new Set(result.data.friends.map((p) => p.gomId));
-    if (was !== null) for (const p of result.data.incoming) if (!was.has(p.gomId)) chat.asked?.(p.displayName);
+    if (was !== null) for (const p of result.data.incoming) if (!was.has(p.gomId) && !p.quiet) chat.asked?.(p.displayName);
     if (tell && was !== null && wasFriends !== null) {
-      const asker = result.data.incoming.filter((p) => !was.has(p.gomId)).at(-1);
+      const asker = result.data.incoming.filter((p) => !was.has(p.gomId) && !p.quiet).at(-1);
       const friend = result.data.friends.find((p) => !wasFriends.has(p.gomId));
       if (friend !== undefined) showFriendNotice(say.friends.nowFriends(friend.displayName), say.chat.message, () => void chat.writeTo(friend.gomId));
       else if (asker !== undefined) showFriendNotice(say.friends.wantsFriend(asker.displayName), say.friends.see, () => chat.openFriends());

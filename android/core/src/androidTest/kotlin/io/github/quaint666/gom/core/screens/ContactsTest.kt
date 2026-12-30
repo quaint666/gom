@@ -220,6 +220,22 @@ class ContactsTest {
         screen.await("Requests received")
     }
 
+    // Requirement: FRD-18
+    @Test
+    fun a_request_asked_again_within_the_hour_is_counted_and_not_said() {
+        open(NONE)
+        choose("Contacts")
+        screen.await("No friends yet. Send a request above.")
+        screen.waitUntil(10_000) { socket != null }
+
+        server.forget("GET /api/friends")
+        server.route("GET /api/friends", 200, ASKING.replace("\"gomId\"", "\"quiet\":true,\"gomId\""))
+        socket!!.send("""{"t":"friends"}""")
+
+        screen.waitUntil(10_000) { screen.onAllNodes(hasContentDescription("1 friend request")).fetchSemanticsNodes().isNotEmpty() }
+        screen.words("Hoa wants to be friends").assertDoesNotExist()
+    }
+
     // Requirement: FRD-9, CON-12
     @Test
     fun unfriending_asks_first_and_the_friends_page_closes() {

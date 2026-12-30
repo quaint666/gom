@@ -145,6 +145,48 @@ public class FriendNoticeTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "FRD-18")]
+    public async Task Asking_again_after_withdrawing_tells_nobody_again_within_an_hour()
+    {
+        var (a, ca) = await app.Member(); var (b, cb) = await app.Member();
+        using var browser = new FakeBrowser();
+        await Subscribe(cb, browser, "name");
+        async Task Gone(string cookie, string gomId) => (await app.Call(Delete, $"/api/friends/requests/{gomId}", cookie: cookie)).EnsureSuccessStatusCode().Dispose();
+        async Task<bool> Quiet()
+        {
+            using var r = await app.Call(Get, "/api/friends", cookie: cb);
+            return (await AppFixture.Json(r)).GetProperty("incoming")[0].GetProperty("quiet").GetBoolean();
+        }
+        async Task<int> Pushes(int expected)
+        {
+            if (expected > 0) await app.Push.Next(browser.Endpoint, expected - 1);
+            await Task.Delay(300, TestContext.Current.CancellationToken);
+            return app.Push.To(browser.Endpoint).Count;
+        }
+
+        await Ask(ca, b.GomId);
+        Assert.Equal(1, await Pushes(1));
+        Assert.False(await Quiet());
+
+        await Gone(ca, b.GomId);
+        app.Clock.Advance(TimeSpan.FromMinutes(59));
+        await Ask(ca, b.GomId);
+        Assert.Equal(1, await Pushes(0));
+        Assert.True(await Quiet());
+
+        await Gone(ca, b.GomId);
+        app.Clock.Advance(TimeSpan.FromMinutes(2));
+        await Ask(ca, b.GomId);
+        Assert.Equal(2, await Pushes(2));
+        Assert.False(await Quiet());
+
+        // Declined by the one asked, not withdrawn: a new request is news again.
+        await Gone(cb, a.GomId);
+        await Ask(ca, b.GomId);
+        Assert.Equal(3, await Pushes(3));
+    }
+
+    [Fact]
     [Trait("Requirement", "FRD-5")]
     [Trait("Requirement", "FRD-10")]
     public async Task Someone_who_blocked_you_is_not_told_and_you_are_not_told_why()

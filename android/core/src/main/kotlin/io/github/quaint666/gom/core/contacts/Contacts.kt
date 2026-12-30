@@ -15,7 +15,7 @@ import org.json.JSONException
 import org.json.JSONObject
 
 /** A request waiting: someone's to you ([id] and picture given), or yours to them (neither). */
-data class Request(val id: String?, val gomId: String, val name: String, val avatar: String?, val at: Long?)
+data class Request(val id: String?, val gomId: String, val name: String, val avatar: String?, val at: Long?, val quiet: Boolean = false)
 
 /** `GET /api/friends`. */
 data class FriendLists(val friends: List<Person> = emptyList(), val incoming: List<Request> = emptyList(), val outgoing: List<Request> = emptyList()) {
@@ -25,7 +25,7 @@ data class FriendLists(val friends: List<Person> = emptyList(), val incoming: Li
             val lists = JSONObject(body)
             fun requests(name: String) = lists.getJSONArray(name).items().filterIsInstance<JSONObject>().mapNotNull { row ->
                 Request(row.text("id"), row.text("gomId") ?: return@mapNotNull null, row.text("displayName").orEmpty(), row.text("avatar"),
-                    row.text("createdAt")?.let(::millis))
+                    row.text("createdAt")?.let(::millis), row.optBoolean("quiet"))
             }
             FriendLists(friendsOf(body), requests("incoming"), requests("outgoing"))
         } catch (_: JSONException) {

@@ -48,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.quaint666.gom.core.showsNothing
 import io.github.quaint666.gom.core.send.Upload
 import io.github.quaint666.gom.core.thread.ThreadMessage
 import io.github.quaint666.gom.shared.Colours
@@ -91,7 +92,7 @@ fun Composer(writing: Writing, me: String, upLast: () -> ThreadMessage?, send: (
     val up = files.all { it.state == Upload.UP }
     val ready = !held && up && (draft.text.isNotBlank() || files.isNotEmpty())
     fun go() {
-        val body = draft.text.toString().trim()
+        val body = draft.text.toString().let { if (showsNothing(it)) "" else it.trim() }
         if (!held && up && (body.isNotEmpty() || files.isNotEmpty())) send(body)
     }
     val reply = writing.reply
