@@ -15,6 +15,13 @@ public static class Replies
     public const int SnippetChars = 100;
 
     /// <summary>
+    /// The quote of one message with everything in it, for a live event: <c>LiveDelivery</c> empties it for each member who may not
+    /// see it. Never built as one person sees it, or what they may not see is taken from everyone.
+    /// </summary>
+    public static async Task<ReplyDto?> ForDelivery(GomDbContext db, Message message, CancellationToken ct) =>
+        (await For(db, [message], Guid.Empty, 0, ct)).GetValueOrDefault(message.Id);
+
+    /// <summary>
     /// The quote of each reply among these messages, for a reader who sees only what came after <paramref name="readerSeesAfter"/> (they joined, or deleted the conversation for themself, then). A quoted
     /// message from before they joined, taken back, or deleted by the reader for themself, shows nothing of its words or its writer.
     /// Two queries, however many replies.

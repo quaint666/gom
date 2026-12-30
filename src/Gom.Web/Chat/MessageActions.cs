@@ -205,7 +205,7 @@ public static class MessageActions
             seq = await NextUpdate(db, id, messageId, now, ct);
             await tx.CommitAsync(ct);
         }
-        await PublishUpdate(db, found, seq, me, ct, live);
+        await PublishUpdate(db, found, seq, ct, live);
         // Only a person newly mentioned is told, and only of the mention (everyone else heard of the message when it was sent); "@all"
         // added later tells no one, as "@all" never rings through a mute.
         var added = mentioned.Except(found.Mentions).ToArray();
@@ -255,7 +255,7 @@ public static class MessageActions
             seq = await NextUpdate(db, id, messageId, now, ct);
             await tx.CommitAsync(ct);
         }
-        await PublishUpdate(db, found, seq, me, ct, live);
+        await PublishUpdate(db, found, seq, ct, live);
         // As for readable words: only a person newly mentioned is told, and the push has none of the words.
         var added = mentioned.Except(found.Mentions).ToArray();
         if (added.Length > 0)
@@ -314,7 +314,7 @@ public static class MessageActions
             seq = await NextUpdate(db, id, messageId, now, ct);
             await tx.CommitAsync(ct);
         }
-        await PublishUpdate(db, found!, seq, me, ct, live);
+        await PublishUpdate(db, found!, seq, ct, live);
         return Results.NoContent();
     }
 
@@ -334,7 +334,7 @@ public static class MessageActions
             seq = await NextUpdate(db, id, messageId, clock.GetUtcNow(), ct);
             await tx.CommitAsync(ct);
         }
-        await PublishUpdate(db, found!, seq, me, ct, live);
+        await PublishUpdate(db, found!, seq, ct, live);
         return Results.NoContent();
     }
 
@@ -362,20 +362,14 @@ public static class MessageActions
     }
 
     /// <summary>Tells the conversation the message changed: its words, its quote and its reactions as they are now.</summary>
-    internal static async Task PublishUpdate(GomDbContext db, Message message, long seq, Guid actor, CancellationToken ct, LiveDelivery live)
+    internal static async Task PublishUpdate(GomDbContext db, Message message, long seq, CancellationToken ct, LiveDelivery live)
     {
         var author = await db.Users.AsNoTracking().Where(u => u.Id == message.SenderId).Select(u => new PersonDto(u.Id, u.DisplayName)).SingleAsync(ct);
         var current = await db.Messages.AsNoTracking().SingleAsync(m => m.Id == message.Id, ct);
         var reactions = await Reactions.For(db, message.ConversationId, [message.Id], ct);
         long? parentSeq = null;
-        ReplyDto? reply = null;
-        if (current.ReplyToId is { } parent)
-        {
-            // The quote as the actor sees it; readers who joined after the quoted message get it emptied by the delivery.
-            parentSeq = await db.Messages.Where(m => m.Id == parent).Select(m => (long?)m.Seq).SingleOrDefaultAsync(ct);
-            var joined = await db.Members.Where(m => m.ConversationId == current.ConversationId && m.UserId == actor).Select(m => m.JoinedSeq > m.ClearedSeq ? m.JoinedSeq : m.ClearedSeq).SingleOrDefaultAsync(ct);
-            reply = (await Replies.For(db, [current], actor, joined, ct)).GetValueOrDefault(current.Id);
-        }
+        if (current.ReplyToId is { } parent) parentSeq = await db.Messages.Where(m => m.Id == parent).Select(m => (long?)m.Seq).SingleOrDefaultAsync(ct);
+        var reply = await Replies.ForDelivery(db, current, ct);
         var files = await MessageAttachments.For(db, [current.Id], ct);
         await live.PublishAsync(db, seq, "updated", MessageDto.From(current, author, reply, reactions.GetValueOrDefault(current.Id), files.GetValueOrDefault(current.Id)), parentSeq);
     }

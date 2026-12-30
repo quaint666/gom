@@ -183,7 +183,7 @@ public static class MessageEndpoints
         // Only now is it sent: the live delivery and the answer both follow the commit.
         var reply = (await Replies.For(db, [message], me, access.SeesAfter, ct)).GetValueOrDefault(message.Id);
         var dto = MessageDto.From(message, sender, reply, null, (await MessageAttachments.For(db, [message.Id], ct)).GetValueOrDefault(message.Id));
-        await live.PublishAsync(db, dto.Seq, "created", dto, parentSeq);
+        await live.PublishAsync(db, dto.Seq, "created", dto with { Reply = await Replies.ForDelivery(db, message, ct) }, parentSeq);
         await live.ReadChangedAsync(db, id, me, dto.Seq);   // writing something means you have read what came before it
         push.Enqueue(Push.PushJob.From(message, dto.Sender.DisplayName, dto.Attachments));
         return Results.Ok(dto);

@@ -179,12 +179,14 @@ public sealed class LiveDelivery(ConnectionRegistry registry, ILogger<LiveDelive
             var gone = kind == "created" ? [] : await db.Hides.AsNoTracking().Where(h => h.MessageId == message.Id).Select(h => h.UserId).ToListAsync();
             members = members.Where(m => !gone.Contains(m.UserId)).ToList();
             var frame = Frames.Live(message.ConversationId, new EventDto(eventSeq, kind, message));
-            // Two readers can see one answer differently: someone who joined after the quoted message gets the quote with nothing in it.
+            // Two readers can see one answer differently: someone who joined after the quoted message, or deleted it for themself, gets
+            // the quote with nothing in it.
+            var unquoted = message.Reply is null ? [] : await db.Hides.AsNoTracking().Where(h => h.MessageId == message.Reply.Id).Select(h => h.UserId).ToListAsync();
             var hidden = message.Reply is null || parentSeq is null ? frame
                 : Frames.Live(message.ConversationId, new EventDto(eventSeq, kind, message with { Reply = Replies.Hidden(message.Reply.Id) }));
             foreach (var member in members)
             {
-                var send = parentSeq is { } p && member.SeesAfter >= p ? hidden : frame;
+                var send = parentSeq is { } p && (member.SeesAfter >= p || unquoted.Contains(member.UserId)) ? hidden : frame;
                 foreach (var connection in registry.For(member.UserId))
                     connection.TryEnqueue(send);
             }
