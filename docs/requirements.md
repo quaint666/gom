@@ -696,6 +696,7 @@ These are decided but not built; no test is expected until they are, and the che
 - THR-26 [on: android] Sharing the phone's screen into a room MUST ask first before Android 15, show no floating window while sharing, and have its own notification with "Dừng chia sẻ". It MUST stop from the button, that notification, Android's status chip, a locked screen or leaving the room. It MUST carry the phone's sound where Android allows capturing it, never the room's voices, and muting MUST leave that sound playing. It MUST be sent at most 1920 on its longer side. (H 2026-12-29)
 - THR-27 [on: web, android] A phone held sideways MUST show a room's shared screen at full height, with the faces in a narrow column and a panel on the right to mute, turn upright, minimise and leave. The screen MUST zoom from whole to four times. A turn button MUST be offered only where the direction can be locked, and the turn let go when the shared screen goes. (H 2026-12-29)
 - THR-28 [on: web, android] A phone MUST stay awake in a room while a screen is shared, where the app or browser can hold it; with none shared it MAY sleep. (H 2026-12-29)
+- THR-29 [on: android] Leaving Gom while watching a room's shared screen MUST float that screen, with mute and leave buttons. A room with no shared screen MUST NOT float. (H 2026-12-29)
 
 ## Still to cross-check
 
