@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -681,7 +682,9 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
     val enlarge = remember { { picture: LargePicture -> large = picture } }
     // Drawn by the list, a conversation, Contacts and Settings; not by what stands in the whole screen's place.
     val barShown = offline && !gom.sharing.waiting && making == null && !(chat != null && (info || packs != null))
-    CompositionLocalProvider(LocalLarge provides enlarge, LocalBarShown provides barShown) { Box(Modifier.fillMaxSize().background(look.colour(look.pair.bg))) {
+    var notice by remember { mutableStateOf<String?>(null) }
+    val tell = remember { { said: String -> notice = said } }
+    CompositionLocalProvider(LocalLarge provides enlarge, LocalBarShown provides barShown, LocalNotice provides tell) { Box(Modifier.fillMaxSize().background(look.colour(look.pair.bg))) {
         // What another app shared is asked about first, in place of whatever was open (PLT-51).
         val sharing = gom.sharing.waiting
         // A conversation pads itself, so that its menu's shade reaches the edges.
@@ -861,6 +864,7 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
         ContactOverlays(gom, contacts, state.chats.orEmpty().map { it.id to it.memberCount }, open = { show(it) },
             message = { message(it) }, requests = { contactsAt(ContactsPages.REQUESTS) }, call = call)
         large?.let { LargeViewer(gom.pictures, it) { large = null } }
+        notice?.let { said -> Notice(said, Modifier.align(Alignment.BottomCenter).navigationBarsPadding()) { notice = null } }
     } }
 }
 

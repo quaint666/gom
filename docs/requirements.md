@@ -286,6 +286,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - UX-33 [on: web] The list of rooms or threads beside a chat MUST start with a heading as tall as the chat's header, so that their lines meet. (H 2026-12-29)
 - UX-37 [on: web] On a phone, a page inside a conversation's information MUST have one heading, its own. (H 2026-12-29)
 - UX-39  [on: web, android] Without a connection, one bar MUST say so, and nothing else on the screen MUST say it again. (H 2026-12-30)
+- UX-40  [on: web, android] An action that cannot be done MUST be said in a notice at the foot that goes by itself; a wrong entry MUST be said beside its field. (H 2026-12-30)
 - UX-41  [on: web, android] An underlined link MUST only go somewhere; anything that does something MUST be a button or a row. (H 2026-12-30)
 - UX-42  [on: web, android] A picture or cover the person may change MUST carry a pencil, and nothing loose beside it, that offers to choose a new one, view it and remove it: a sheet on a phone, a menu beside it on a wider screen. (H 2026-12-30)
 - UX-43  [on: web, android] What opens in place MUST close by the reverse of the motion it opened with. (H 2026-12-30)
