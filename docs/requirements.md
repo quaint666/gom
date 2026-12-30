@@ -287,7 +287,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - UX-37 [on: web] On a phone, a page inside a conversation's information MUST have one heading, its own. (H 2026-12-29)
 - UX-41  [on: web, android] An underlined link MUST only go somewhere; anything that does something MUST be a button or a row. (H 2026-12-30)
 - UX-42  [on: web, android] A picture or cover the person may change MUST carry a pencil, and nothing loose beside it, that offers to choose a new one, view it and remove it: a sheet on a phone, a menu beside it on a wider screen. (H 2026-12-30)
-- UX-43  [on: web] What opens in place MUST close by the reverse of the motion it opened with. (H 2026-12-30)
+- UX-43  [on: web, android] What opens in place MUST close by the reverse of the motion it opened with. (H 2026-12-30)
 - UX-31 [no test: a colour, compared with the page by eye] A conversation's information MUST stand on the same colour in the Android app as on a phone-width page. (H 2026-12-29)
 - UX-32 [on: android] A sheet MUST cover the whole screen, the tabs at the foot included, wherever it is opened from. (H 2026-12-29)
 - UX-34 [on: android] A card or question shown over a screen MUST have what the web page has on a phone: the same title and ✕, and the same actions in the same order and arrangement. (H 2026-12-29)

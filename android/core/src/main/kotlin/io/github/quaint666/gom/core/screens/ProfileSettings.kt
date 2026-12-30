@@ -212,10 +212,12 @@ private fun KvRow(label: String, value: String, act: (() -> Unit)? = null, empty
 
 /** What an opened row shows under itself, in the card. */
 @Composable
-private fun KvEditor(content: @Composable ColumnScope.() -> Unit) = Column(
-    Modifier.fillMaxWidth().background(LocalLook.current.colour(LocalLook.current.pair.surface)).padding(14.dp),
-    verticalArrangement = Arrangement.spacedBy(10.dp), content = content,
-)
+private fun KvEditor(open: Boolean, content: @Composable ColumnScope.() -> Unit) = Unfold(open) {
+    Column(
+        Modifier.fillMaxWidth().background(LocalLook.current.colour(LocalLook.current.pair.surface)).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp), content = content,
+    )
+}
 
 /** Each is opened to change it. What is typed stays when the phone turns or the app is left, until it is saved (SET-15). */
 @Composable
@@ -226,7 +228,7 @@ private fun NameAndAbout(data: SettingsData, profile: Profile, sending: Sending,
     var telling by rememberSaveable { mutableStateOf(false) }
 
     KvRow(words.settings.displayName, profile.displayName, act = { naming = !naming })
-    if (naming) KvEditor {
+    KvEditor(naming) {
         val name = rememberSaveable(saver = TextFieldState.Saver) { TextFieldState(profile.displayName) }
         Field(words.settings.displayName, name, ContentType.PersonFullName, KeyboardType.Text, hint = words.settings.displayNameHint(profile.gomId),
             most = limits.number("nameChars").takeIf { it > 0 })
@@ -239,7 +241,7 @@ private fun NameAndAbout(data: SettingsData, profile: Profile, sending: Sending,
         }
     }
     KvRow(words.common.about, profile.about ?: words.settings.noAbout, act = { telling = !telling }, empty = profile.about == null)
-    if (telling) KvEditor {
+    KvEditor(telling) {
         val about = rememberSaveable(saver = TextFieldState.Saver) { TextFieldState(profile.about.orEmpty()) }
         Field(words.common.about, about, ContentType.PersonFullName, KeyboardType.Text,
             hint = words.settings.aboutHint(limits.number("aboutChars"), limits.number("aboutLines")),
