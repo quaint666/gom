@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -99,7 +100,9 @@ fun MessageMenu(message: ThreadMessage, me: String, reactions: List<String>, may
 private fun Emojis(reactions: List<String>, yours: String?, choose: (String) -> Unit) {
     val words = LocalWords.current
     val look = LocalLook.current
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+    // In a strip of its own, rounded (`.menu .emoji-row`).
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(24.dp)).background(look.colour(look.pair.bg))
+        .padding(horizontal = 4.dp, vertical = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
         for (emoji in reactions) {
             val label = words.chat.reactWith(emoji)
             Box(

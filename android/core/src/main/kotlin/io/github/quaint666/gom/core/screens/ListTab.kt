@@ -21,6 +21,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import io.github.quaint666.gom.core.Gom
 import io.github.quaint666.gom.core.Me
+import io.github.quaint666.gom.core.calls.call
+import io.github.quaint666.gom.core.calls.offers
 import io.github.quaint666.gom.core.chats.ChatActions
 import io.github.quaint666.gom.core.chats.ChatList
 import io.github.quaint666.gom.core.chats.Person
@@ -139,7 +141,8 @@ fun ListMenu(tab: ListTabState, gom: Gom, list: ChatList, state: ChatList.State,
     val chats = state.chats.orEmpty()
     val chat = tab.menu?.let { id -> chats.firstOrNull { it.id == id } } ?: return
     val pins = chats.filter { it.pinned && !it.hidden && !it.announcements }.map { it.id }
-    RowMenu(chat, pins, now, ZoneId.systemDefault(), act = { act ->
+    val call = { tab.menu = null; gom.calls.call(chat) }.takeIf { gom.calls.offers(chat) }
+    RowMenu(chat, pins, now, ZoneId.systemDefault(), call = call, act = { act ->
         tab.menu = null
         tab.note = null
         tab.scope.launch {
