@@ -63,6 +63,10 @@ private const val SHADE_MS = 150
 private const val RISE_MS = 200
 private const val FALL_MS = 180
 
+/** Between the blocks of a card or question, and at its sides: chosen by H by sight (2026-12-30). A menu's rows touch. */
+private val BETWEEN = 12.dp
+private val SIDES = 16.dp
+
 /** Where the sheets opened below are drawn, when that is not where they were opened from. */
 private val LocalSheets = staticCompositionLocalOf<SnapshotStateList<State<@Composable () -> Unit>>?> { null }
 
@@ -84,13 +88,13 @@ internal fun SheetsOver(content: @Composable () -> Unit) {
  * the shade fades in, and slides down as it is put away (UX-29).
  */
 @Composable
-fun Sheet(title: String, close: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun Sheet(title: String, close: () -> Unit, menu: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val sheets = LocalSheets.current
     if (sheets == null) {
-        Drawn(title, close, content)
+        Drawn(title, close, menu, content)
         return
     }
-    val drawn = rememberUpdatedState<@Composable () -> Unit> { Drawn(title, close, content) }
+    val drawn = rememberUpdatedState<@Composable () -> Unit> { Drawn(title, close, menu, content) }
     DisposableEffect(sheets) {
         sheets.add(drawn)
         onDispose { sheets.remove(drawn) }
@@ -98,7 +102,7 @@ fun Sheet(title: String, close: () -> Unit, content: @Composable ColumnScope.() 
 }
 
 @Composable
-private fun Drawn(title: String, close: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+private fun Drawn(title: String, close: () -> Unit, menu: Boolean, content: @Composable ColumnScope.() -> Unit) {
     val words = LocalWords.current
     val look = LocalLook.current
     var leaving by remember { mutableStateOf(false) }
@@ -126,9 +130,10 @@ private fun Drawn(title: String, close: () -> Unit, content: @Composable ColumnS
                 .graphicsLayer { translationY = away.value * size.height }.clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
                 .background(look.colour(look.pair.surface)).clickable(remember { MutableInteractionSource() }, indication = null) {}
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
-                .verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp).semantics { paneTitle = title },
+                .verticalScroll(rememberScrollState()).padding(horizontal = SIDES, vertical = 8.dp).semantics { paneTitle = title },
+            verticalArrangement = Arrangement.spacedBy(if (menu) 0.dp else BETWEEN),
         ) {
-            Box(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp).size(width = 32.dp, height = 4.dp).clip(RoundedCornerShape(2.dp))
+            Box(Modifier.align(Alignment.CenterHorizontally).padding(bottom = if (menu) 8.dp else 0.dp).size(width = 32.dp, height = 4.dp).clip(RoundedCornerShape(2.dp))
                 .background(look.colour(look.pair.border)))
             CompositionLocalProvider(LocalDismiss provides dismiss) { content() }
         }
@@ -138,7 +143,7 @@ private fun Drawn(title: String, close: () -> Unit, content: @Composable ColumnS
 /** What a menu asks before something that cannot be taken back (UX-10). */
 @Composable
 internal fun Question(question: String, note: String?, yes: String, no: String, close: () -> Unit, confirmed: () -> Unit) {
-    Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(BETWEEN)) {
         BasicText(question, style = style(LocalLook.current.pair.text, 16, FontWeight.SemiBold))
         note?.let { Hint(it) }
         DangerButton(yes, solid = true, act = confirmed)
@@ -181,7 +186,7 @@ internal fun Fit(button: @Composable () -> Unit) = Box(Modifier.width(IntrinsicS
 /** A question in the place of the buttons it came from (the pages' `.ask`): the answer that does it, then the way out. */
 @Composable
 internal fun Ask(question: String, note: String?, yes: String, no: String, back: () -> Unit, danger: Boolean = false, confirmed: () -> Unit) {
-    Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(BETWEEN)) {
         BasicText(question, style = style(LocalLook.current.pair.text, 16, FontWeight.SemiBold))
         note?.let { Hint(it) }
         ButtonRow {

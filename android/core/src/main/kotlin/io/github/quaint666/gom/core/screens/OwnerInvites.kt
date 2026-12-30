@@ -77,7 +77,7 @@ internal fun InvitesPart(api: ManageApi, groups: () -> List<OwnerGroup>?, origin
     }
     if (picking) GroupChoice(mine.value.orEmpty(), group, words.owner.addToGroup, { picking = false }) { group = it }
     menu?.let { id ->
-        Sheet(words.owner.inviteOptions, { menu = null }) {
+        Sheet(words.owner.inviteOptions, { menu = null }, menu = true) {
             Choice(words.owner.revokeInvite) {
                 menu = null
                 revoking = id
