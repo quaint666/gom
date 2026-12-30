@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { dismissDialog, dismissMenu, leave, leaveSheet, slideThread } from '../Scripts/motion.js';
+import { dismissDialog, dismissMenu, foldMotion, leave, leaveSheet, slideThread } from '../Scripts/motion.js';
 
 /** An element that animates the way a browser would: `finish()` ends the last animation started on it. */
 function animated() {
@@ -168,5 +168,60 @@ describe('a phone\'s conversation opening and closing', () => {
     slideThread('in', old);
     expect(old).toHaveBeenCalledTimes(1);
     expect(document.documentElement.dataset.slide).toBeUndefined();
+  });
+});
+
+describe('what opens in place', () => {
+  function fold() {
+    const root = document.createElement('div');
+    const details = document.createElement('details');
+    const summary = document.createElement('summary');
+    const body = animated();
+    details.append(summary, body.el);
+    root.append(details);
+    foldMotion(root);
+    const press = () => {
+      const e = new MouseEvent('click', { bubbles: true, cancelable: true });
+      summary.dispatchEvent(e);
+      return e;
+    };
+    return { details, body, press };
+  }
+  const settle = async () => { for (let i = 0; i < 4; i++) await Promise.resolve(); };
+
+  it('UX-43: closes by the reverse of the motion it opened with', async () => {
+    media();
+    const f = fold();
+    f.press();
+    expect(f.details.open).toBe(true);
+    const opened = f.body.runs[0]!;
+    await f.body.finish();
+
+    expect(f.press().defaultPrevented).toBe(true);
+    expect(f.details.open).toBe(true);   // still there while it moves out
+    const closing = f.body.runs[1]!;
+    expect(closing.frames).toEqual([...opened.frames].reverse());
+    expect(closing.ms).toBe(opened.ms);
+    closing.end(); await settle();
+    expect(f.details.open).toBe(false);
+  });
+
+  it('UX-43: a second press while it closes keeps it open', async () => {
+    media();
+    const f = fold();
+    f.details.open = true;
+    f.press();
+    f.press();
+    f.body.runs[0]!.end(); await settle();
+    expect(f.details.open).toBe(true);
+  });
+
+  it('UX-5: opens and closes at once when the device asks for less motion', () => {
+    media('(prefers-reduced-motion: reduce)');
+    const f = fold();
+    f.press();
+    f.press();
+    expect(f.details.open).toBe(false);
+    expect(f.body.runs).toHaveLength(0);
   });
 });
