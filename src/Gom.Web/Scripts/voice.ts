@@ -13,6 +13,12 @@ export const VOICE_RATE = 16_000;
 /** The speeds a sound goes round: a long voice message is heard faster. */
 export const SOUND_SPEEDS = [1, 1.5, 2];
 
+/** Whether a sound is a voice message, by the name the recorder gives it in either language: the word, then [voiceStamp]. */
+export const isVoice = (name: string): boolean => / \d{4}-\d{2}-\d{2} \d{2}\.\d{2}\.\d{2}\.wav$/.test(name);
+
+/** How long a voice message plays, from its size alone ([wav] at [VOICE_RATE]): a header of 44 bytes, two bytes a sample. */
+export const voiceSeconds = (size: number): number => Math.max(0, (size - 44) / (VOICE_RATE * 2));
+
 /** A recording under way: stop it for its WAV (null if nothing came of it), or throw it away. */
 export interface Recording {
   stop(): Promise<Blob | null>;

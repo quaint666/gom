@@ -205,4 +205,18 @@ class FileTest {
         awaitThere("Record a voice message")
         assertTrue(server.sent(UP).isEmpty())
     }
+
+    // Requirement: MED-54
+    @Test
+    fun a_voice_message_is_a_line_with_its_length_and_no_name_size_or_speed() {
+        // 42 seconds as this app records: a 44-byte header, then 16,000 samples a second of two bytes each.
+        val voice = file("v1", "Voice 2026-12-30 09.11.22.wav").put("audio", true).put("size", 44 + 42 * 32_000)
+        open(history(carrying(voice)))
+        awaitThere("Play Voice 2026-12-30 09.11.22.wav")
+
+        screen.words("0:42").assertExists()
+        screen.words("Voice 2026-12-30 09.11.22.wav").assertDoesNotExist()
+        screen.words("1×").assertDoesNotExist()
+        check(!there("Save"))
+    }
 }
