@@ -377,6 +377,8 @@ describe('settings: the profile picture', () => {
     const a = withPicture('a1');
     mountSettings(root, a, vi.fn());
     await flush();
+    root.querySelector<HTMLButtonElement>('[data-avatar-pick]')!.click();
+    await flush();
     root.querySelector<HTMLButtonElement>('[data-avatar-remove]')!.click();
     await flush();
     expect(a.removeAvatar).toHaveBeenCalled();
@@ -430,7 +432,7 @@ describe('settings: the cover and "Giới thiệu"', () => {
     await mounted(who());
     expect(root.querySelector('[data-avatar] img.pf-cover')).toBeNull();
     expect(root.querySelector('[data-avatar] svg.pf-cover')!.getAttribute('viewBox')).toBe('0 0 1600 600');
-    expect(text(root.querySelector('[data-cover-pick]')!)).toBe('Thêm ảnh bìa');
+    expect(root.querySelector('[data-cover-pick]')!.getAttribute('aria-label')).toBe('Thêm ảnh bìa');
     expect(root.querySelector('[data-cover-remove]')).toBeNull();
     expect(root.querySelector('[data-cover-file]')!.getAttribute('accept')).toBe('image/jpeg,image/png,image/webp');
   });
@@ -439,7 +441,7 @@ describe('settings: the cover and "Giới thiệu"', () => {
     const setCover = vi.fn(async () => ok({ cover: 'c2' }));
     await mounted(who({ cover: 'c1' }, { setCover }));
     expect(root.querySelector('[data-avatar] img.pf-cover')!.getAttribute('src')).toBe('/api/covers/c1');
-    expect(text(root.querySelector('[data-cover-pick]')!)).toBe('Đổi ảnh bìa');
+    expect(root.querySelector('[data-cover-pick]')!.getAttribute('aria-label')).toBe('Đổi ảnh bìa');
     await choose();
     document.querySelector<HTMLButtonElement>('[data-crop-save]')!.click();
     await flush();
@@ -447,9 +449,39 @@ describe('settings: the cover and "Giới thiệu"', () => {
     expect(root.querySelector('[data-avatar] img.pf-cover')!.getAttribute('src')).toBe('/api/covers/c2');
   });
 
+  it('UX-42: the pencil on a picture offers to choose, view and remove it, and nothing to remove is loose on the page', async () => {
+    await mounted(who({ avatar: 'a1', cover: 'c1' }));
+    expect(root.querySelector('[data-avatar-remove], [data-cover-remove]')).toBeNull();
+    for (const [kind, src] of [['avatar', '/api/avatars/a1/large'], ['cover', '/api/covers/c1']] as const) {
+      const chooser = vi.spyOn(root.querySelector<HTMLInputElement>(`[data-${kind}-file]`)!, 'click');
+      const open = async () => { root.querySelector<HTMLButtonElement>(`[data-${kind}-pick]`)!.click(); await flush(); };
+      await open();
+      expect(root.querySelector(`[data-${kind}-remove]`)).not.toBeNull();
+      root.querySelector<HTMLButtonElement>(`[data-${kind}-choose]`)!.click();
+      expect(chooser).toHaveBeenCalledOnce();
+      await flush();
+      await open();
+      root.querySelector<HTMLButtonElement>(`[data-${kind}-view]`)!.click();
+      expect(document.querySelector('[data-picture-viewer] img')!.getAttribute('src')).toBe(src);
+      document.querySelector<HTMLButtonElement>('[data-picture-viewer] [data-viewer-close]')!.click();
+      await flush();
+    }
+  });
+
+  it('UX-42: with no picture yet, the pencil opens the chooser at once', async () => {
+    await mounted(who());
+    const chooser = vi.spyOn(root.querySelector<HTMLInputElement>('[data-cover-file]')!, 'click');
+    root.querySelector<HTMLButtonElement>('[data-cover-pick]')!.click();
+    await flush();
+    expect(chooser).toHaveBeenCalledOnce();
+    expect(root.querySelector('[role="menu"]')).toBeNull();
+  });
+
   it('SET-13: removes the cover', async () => {
     const removeCover = vi.fn(async () => ok(undefined));
     await mounted(who({ cover: 'c1' }, { removeCover }));
+    root.querySelector<HTMLButtonElement>('[data-cover-pick]')!.click();
+    await flush();
     root.querySelector<HTMLButtonElement>('[data-cover-remove]')!.click();
     await flush();
     expect(removeCover).toHaveBeenCalled();

@@ -51,8 +51,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.zIndex
 import io.github.quaint666.gom.core.Doors
 import io.github.quaint666.gom.core.Gom
@@ -201,10 +199,12 @@ fun ChatInfo(gom: Gom, me: Me, chat: Conversation, shown: OpenThread, news: Int,
         // Asked for before the page: what it asks before saving stands in a sheet, drawn over the page.
         val files = rememberFiles(gom.player, gom.attachments) { note = it }
         val reported = titleOf(chat)
+        // The picture's menu is drawn here, over the whole page: the face it comes from sits in the page's scroll.
+        var picture by remember { mutableStateOf<PictureAsk?>(null) }
         if (card) Sheet(words.chat.info, close) {
             if (dialog == null) ErrorBox(sending.failure?.let { words.sayGroup(it, limits) })
             GroupCard(chat, gom, members.orEmpty(), edits, waiting.size,
-                face = { GroupFace(chat, gom, edits, sending, limits, ::change) },
+                face = { GroupFace(chat, gom, edits, sending, limits, { picture = it }, ::change) },
                 rename = { open(RENAME) }, add = { open(ADD) }, person = person, members = { full(MEMBERS) }, manage = { full(MANAGE) },
                 report = { close(); report(reported) }, leave = { open(LEAVE) })
         }
@@ -267,7 +267,7 @@ fun ChatInfo(gom: Gom, me: Me, chat: Conversation, shown: OpenThread, news: Int,
                     else -> {
                         val name = titleOf(chat)
                         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                            GroupFace(chat, gom, edits, sending, limits, ::change)
+                            GroupFace(chat, gom, edits, sending, limits, { picture = it }, ::change)
                             if (chat.group && edits) Box(
                                 Modifier.align(Alignment.TopEnd).size(44.dp).clip(CircleShape).clickable(role = Role.Button) { open(RENAME) }
                                     .semantics { contentDescription = words.chat.renameGroup },
@@ -307,6 +307,9 @@ fun ChatInfo(gom: Gom, me: Me, chat: Conversation, shown: OpenThread, news: Int,
         }
 
         MediaViewer(media, gom, me.id, files, ::show)
+        picture?.let { asked ->
+            PictureMenu(asked.title, { picture = null }, asked.choose, asked.removeWords, asked.remove)
+        }
 
         val which = dialog?.substringBefore(':')
         val member = members?.firstOrNull { it.id == dialog?.substringAfter(':', "") }
@@ -435,11 +438,11 @@ private fun lasts(seconds: Long?): String {
 /** A chat's picture, looked at large by a tap, and for who may change a group's, the camera on it. */
 @Composable
 private fun GroupFace(chat: Conversation, gom: Gom, edits: Boolean, sending: Sending, limits: Map<String, Any>,
-    change: (() -> Doors.Answered) -> Unit) {
+    ask: (PictureAsk) -> Unit, change: (() -> Doors.Answered) -> Unit) {
     val large = chat.avatar?.takeUnless { chat.announcements }?.let { LargePicture(it, titleOf(chat)) }
     Box {
         Box(Modifier.clip(CircleShape).opensLarge(large, LocalWords.current.chat.viewAvatar)) { Avatar(chat, gom.pictures, 72.dp) }
-        if (chat.group && edits) GroupPicture(gom, chat, sending, limits.number("imageBytes"), Modifier.align(Alignment.BottomEnd)) { request ->
+        if (chat.group && edits) GroupPicture(gom, chat, sending, limits.number("imageBytes"), Modifier.align(Alignment.BottomEnd), ask) { request ->
             change(request)
         }
     }
@@ -513,7 +516,7 @@ private fun MemberRow(member: Member, gom: Gom, open: () -> Unit, manage: (() ->
 
 /** The group's picture, chosen through Android's own picker or removed (GRP-12). */
 @Composable
-private fun GroupPicture(gom: Gom, chat: Conversation, sending: Sending, imageBytes: Int, modifier: Modifier,
+private fun GroupPicture(gom: Gom, chat: Conversation, sending: Sending, imageBytes: Int, modifier: Modifier, ask: (PictureAsk) -> Unit,
     run: (() -> Doors.Answered) -> Unit) {
     val words = LocalWords.current
     val context = LocalContext.current.applicationContext
@@ -524,20 +527,14 @@ private fun GroupPicture(gom: Gom, chat: Conversation, sending: Sending, imageBy
         run { api.setPictureAt(path + crop?.query().orEmpty(), context.contentResolver.getType(uri), { context.contentResolver.openInputStream(uri) }, most) }
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? -> uri?.let(cropped) }
-    val look = LocalLook.current
-    var asked by remember { mutableStateOf(false) }
     val label = if (chat.avatar == null) words.settings.choosePicture else words.settings.changePicture
     fun pick() {
         if (!sending.busy) picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
     }
-    Box(modifier.size(32.dp).clip(CircleShape).background(look.colour(look.pair.btn))
-        .clickable(role = Role.Button) { if (chat.avatar == null) pick() else asked = true }.semantics { contentDescription = label },
-        contentAlignment = Alignment.Center) { Icon(look.colour(Colours.onBtn), *CAMERA_STROKES, size = 16.dp) }
-    if (asked) Popup(alignment = Alignment.TopStart, onDismissRequest = { asked = false }, properties = PopupProperties(focusable = true)) {
-        Column(Modifier.width(240.dp).clip(RoundedCornerShape(12.dp)).background(look.colour(look.pair.surface)).padding(8.dp)) {
-            LinkWords(words.settings.changePicture) { asked = false; pick() }
-            LinkWords(words.settings.removePicture) { asked = false; run { api.removePictureAt(path) } }
-        }
+    // The picture itself opens large at a press, so the menu has no "view".
+    Pencil(label, modifier, size = 32) {
+        if (chat.avatar == null) pick()
+        else ask(PictureAsk(label, ::pick, words.settings.removePicture) { run { api.removePictureAt(path) } })
     }
 }
 
