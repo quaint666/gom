@@ -11,7 +11,8 @@ import java.util.Locale
 /** One piece of a public page, in the order it is drawn. */
 sealed interface PageBlock {
     data class Heading(val text: String) : PageBlock
-    data class Para(val text: String, val soft: Boolean = false) : PageBlock
+    /** [address], where there is one, ends the sentence as a link, as the page has it. */
+    data class Para(val text: String, val soft: Boolean = false, val address: String? = null) : PageBlock
     data class Bullets(val items: List<String>, val numbered: Boolean = false) : PageBlock
 
     /** A part that a press on its title opens and closes; [marker] stands after the title. */
@@ -68,8 +69,7 @@ private fun privacy(page: JSONObject, locale: Locale) = PublicPage(page.getStrin
     }
     page.optJSONObject("source")?.let {
         add(PageBlock.Heading(it.getString("heading")))
-        add(PageBlock.Para(it.getString("lead")))
-        add(PageBlock.Address(it.getString("url"), it.getString("url")))
+        add(PageBlock.Para(it.getString("lead"), address = it.getString("url")))
     }
     val contact = page.getJSONObject("contact")
     add(PageBlock.Heading(contact.getString("heading")))
