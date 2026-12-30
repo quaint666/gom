@@ -270,9 +270,13 @@ const rooms: Rooms | undefined = webCalls === undefined ? undefined : (() => {
     inCall: () => webCalls.busy(),
     guardLeaving: (on) => { if (on) addEventListener('beforeunload', askBeforeLeaving); else removeEventListener('beforeunload', askBeforeLeaving); },
     phone: () => matchMedia('(pointer: coarse)').matches,
+    ...((turn) => (turn === undefined ? {} : { turn }))(screenTurner()),
+    ...((awake) => (awake === undefined ? {} : { awake }))(screenAwake()),
+    sideways: () => matchMedia('(pointer: coarse) and (orientation: landscape)').matches,
     timer: { set: (fn, ms) => window.setTimeout(fn, ms), clear: (id) => window.clearTimeout(id) },
   });
   addEventListener('pagehide', () => made.leaving());
+  matchMedia('(orientation: landscape)').addEventListener('change', () => made.turned());
   return made;
 })();
 // Inside the desktop app: it alerts for a call that rings and has Mute and Hang up in its tray, so it is told how the call stands and

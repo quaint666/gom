@@ -16,7 +16,7 @@ const listed = (people: (typeof huy)[]): AudioRoom => ({ ...KITCHEN, createdBy: 
 const offerFrom = (from: string, sdp = 'v=0 their offer\na=fingerprint:one', relayOnly = false) =>
   ({ kind: 'signal' as const, room: KITCHEN.id, from, type: 'offer' as const, sdp, relayOnly });
 
-function setup(over: { people?: RoomJoin['people']; inCall?: boolean; api?: Partial<{ [K in keyof RoomApi]: ReturnType<typeof vi.fn> }>; mic?: () => Promise<MediaStream>; phone?: boolean; computerSound?: boolean } = {}) {
+function setup(over: { people?: RoomJoin['people']; inCall?: boolean; api?: Partial<{ [K in keyof RoomApi]: ReturnType<typeof vi.fn> }>; mic?: () => Promise<MediaStream>; phone?: boolean; computerSound?: boolean; turner?: boolean } = {}) {
   const host = document.createElement('div');
   document.body.replaceChildren(host);
   const peers: FakePeer[] = [];
@@ -48,6 +48,9 @@ function setup(over: { people?: RoomJoin['people']; inCall?: boolean; api?: Part
     return { getTracks: () => [shown, ...audio], getVideoTracks: () => [shown], getAudioTracks: () => audio } as unknown as MediaStream;
   });
   const mix = vi.fn(() => ({ track: both as unknown as MediaStreamTrack, close: vi.fn() }));
+  let held = false;
+  const turn = { lock: vi.fn(async () => undefined), unlock: vi.fn() };
+  const awake = vi.fn<(on: boolean) => void>();
   const deps: RoomDeps = {
     api: api as unknown as RoomApi, host,
     peer: (config) => { const p = new FakePeer(config); peers.push(p); return p as unknown as PeerLike; },
@@ -61,6 +64,9 @@ function setup(over: { people?: RoomJoin['people']; inCall?: boolean; api?: Part
     mix,
     picture: (t) => ({ of: t }) as unknown as MediaStream,
     phone: () => over.phone ?? false,
+    ...(over.turner === false ? {} : { turn }),
+    awake,
+    sideways: () => held,
     timer: { set: (fn, ms) => { const id = next++; timers.set(id, { at: clock + ms, fn }); return id; }, clear: (id) => { timers.delete(id); } },
   };
   const pass = async (ms: number) => {
@@ -81,7 +87,7 @@ function setup(over: { people?: RoomJoin['people']; inCall?: boolean; api?: Part
   const text = () => host.textContent?.replace(/\s+/g, ' ').trim() ?? '';
   const press = async (what: string) => { host.querySelector<HTMLButtonElement>(`[data-room="${what}"]`)!.click(); await flush(); };
   const join = async () => { await rooms.join(GROUP, 'Family', KITCHEN); await pass(GATHER_MS); };
-  return { rooms, api, host, peers, shown, both, display, mix, track, stream, sounds, loud, guard, text, press, join, pass, list: (to: AudioRoom[]) => { list = to; }, call: (on: boolean) => { inCall = on; } };
+  return { rooms, api, host, peers, shown, both, display, mix, track, stream, sounds, loud, guard, text, press, join, pass, list: (to: AudioRoom[]) => { list = to; }, turn, awake, hold: (sideways: boolean) => { held = sideways; rooms.turned(); }, call: (on: boolean) => { inCall = on; } };
 }
 
 beforeEach(() => { document.body.dataset['lang'] = 'vi'; });
@@ -355,5 +361,86 @@ describe('sharing a screen in a room', () => {
     await share(t);
     await t.press('hang');
     expect(t.shown.stopped).toBe(true);
+  });
+});
+
+describe('watching a shared screen on a phone', () => {
+  /** In the room on a phone, and Huy starts or stops sharing. */
+  const theirs = async (t: ReturnType<typeof setup>, on: boolean) => {
+    t.list([{ ...listed([huy]), sharing: on ? 'u-huy' : null }]);
+    t.rooms.changed(GROUP);
+    await flush();
+  };
+  const watching = async (over: { turner?: boolean } = {}) => {
+    const t = setup({ phone: true, ...over });
+    await t.join();
+    await theirs(t, true);
+    return t;
+  };
+  const there = (t: ReturnType<typeof setup>, what: string) => t.host.querySelector(`[data-room="${what}"]`) !== null;
+
+  it('THR-27: held sideways it has the screen, the faces and a panel to mute, turn upright, minimise and leave', async () => {
+    const t = await watching();
+    t.hold(true);
+    expect(t.host.querySelector('.room-side video.screen')).not.toBeNull();
+    expect(t.host.querySelectorAll('.side-faces .room-face')).toHaveLength(2);
+    expect([...t.host.querySelectorAll('.side-panel [data-room]')].map((b) => b.getAttribute('data-room'))).toEqual(['minimise', 'mute', 'turn', 'hang']);
+    await t.press('mute');
+    expect(t.track.enabled).toBe(false);
+    await t.press('hang');
+    expect(t.api.leaveRoom).toHaveBeenCalledWith(KITCHEN.id);
+    expect(t.host.querySelector('.room-side')).toBeNull();
+  });
+
+  it('THR-27: with nothing shared, held sideways is the room as ever', async () => {
+    const t = setup({ phone: true });
+    await t.join();
+    t.hold(true);
+    expect(t.host.querySelector('.room-side')).toBeNull();
+    expect(there(t, 'turn')).toBe(false);
+  });
+
+  it('THR-27: the turn button turns the phone each way', async () => {
+    const t = await watching();
+    await t.press('turn');
+    expect(t.turn.lock).toHaveBeenLastCalledWith('landscape');
+    t.hold(true);
+    await t.press('turn');
+    expect(t.turn.lock).toHaveBeenLastCalledWith('portrait');
+  });
+
+  it('THR-27: the turn is let go when the shared screen goes, and when minimised', async () => {
+    const t = await watching();
+    await t.press('turn');
+    await theirs(t, false);
+    expect(t.turn.unlock).toHaveBeenCalledTimes(1);
+    await theirs(t, true);
+    await t.press('turn');
+    await t.press('minimise');
+    expect(t.turn.unlock).toHaveBeenCalledTimes(2);
+  });
+
+  it('THR-27: no turn button where the browser cannot lock a direction, nor on a computer', async () => {
+    const t = await watching({ turner: false });
+    expect(there(t, 'turn')).toBe(false);
+    t.hold(true);
+    expect(there(t, 'turn')).toBe(false);
+    const computer = setup();
+    await computer.join();
+    await theirs(computer, true);
+    expect(there(computer, 'turn')).toBe(false);
+  });
+
+  it('THR-28: the phone stays awake while a screen is shared, and only then', async () => {
+    const t = await watching();
+    expect(t.awake).toHaveBeenLastCalledWith(true);
+    await t.press('minimise');
+    expect(t.awake).toHaveBeenLastCalledWith(true);
+    await theirs(t, false);
+    expect(t.awake).toHaveBeenLastCalledWith(false);
+    await theirs(t, true);
+    await t.press('open');
+    await t.press('hang');
+    expect(t.awake).toHaveBeenLastCalledWith(false);
   });
 });
