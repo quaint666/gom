@@ -285,6 +285,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - UX-30 [no test: movement, checked by eye] The ring round whoever talks in a room MUST fade in and out, the bar of a minimised room or call MUST slide in from the top, and on a phone the sheet of rooms or threads MUST rise, each within 200 ms and only where less motion is not asked for. (H 2026-12-29)
 - UX-33 [on: web] The list of rooms or threads beside a chat MUST start with a heading as tall as the chat's header, so that their lines meet. (H 2026-12-29)
 - UX-37 [on: web] On a phone, a page inside a conversation's information MUST have one heading, its own. (H 2026-12-29)
+- UX-43  [on: web] What opens in place MUST close by the reverse of the motion it opened with. (H 2026-12-30)
 - UX-31 [no test: a colour, compared with the page by eye] A conversation's information MUST stand on the same colour in the Android app as on a phone-width page. (H 2026-12-29)
 - UX-32 [on: android] A sheet MUST cover the whole screen, the tabs at the foot included, wherever it is opened from. (H 2026-12-29)
 - UX-34 [on: android] A card or question shown over a screen MUST have what the web page has on a phone: the same title and ✕, and the same actions in the same order and arrangement. (H 2026-12-29)

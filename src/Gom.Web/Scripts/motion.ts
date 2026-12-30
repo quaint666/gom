@@ -66,3 +66,41 @@ export function leaveSheet(page: Element | null, done: () => void): void {
   if (typeof matchMedia !== 'function' || !matchMedia('(max-width: 1199.98px)').matches) { done(); return; }
   leave(page, [{ opacity: 1 }, { opacity: 0 }], 150, done);
 }
+
+/** A part opening in place rises a little as it fades in (UX-43: closing is the same, backwards). */
+const FOLD: Keyframe[] = [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }];
+const FOLD_MS = 150;
+
+/**
+ * Every fold under `root` (a `<details>`) opens and closes with a motion. It stays open while it moves out; a press meanwhile keeps
+ * it. Where nothing may or can move, the browser does it at once, as before.
+ */
+export function foldMotion(root: HTMLElement | Document): void {
+  const closing = new WeakMap<Element, Animation[]>();
+  const play = (details: Element, frames: Keyframe[], fill: FillMode): Animation[] => [...details.children]
+    .filter((c) => c.tagName !== 'SUMMARY' && typeof (c as HTMLElement).animate === 'function')
+    .map((c) => (c as HTMLElement).animate(frames, { duration: FOLD_MS, easing: 'cubic-bezier(.2, .7, .2, 1)', fill }));
+  root.addEventListener('click', (e) => {
+    const summary = (e.target as Element | null)?.closest?.('summary');
+    const details = summary?.parentElement as HTMLDetailsElement | null | undefined;
+    if (!details || details.tagName !== 'DETAILS' || e.defaultPrevented || !motionAllowed()) return;
+    const leaving = closing.get(details);
+    if (leaving !== undefined) {
+      e.preventDefault();
+      closing.delete(details);
+      for (const a of leaving) a.cancel();
+      return;
+    }
+    e.preventDefault();
+    if (!details.open) { details.open = true; play(details, FOLD, 'none'); return; }
+    const out = play(details, [...FOLD].reverse(), 'forwards');
+    closing.set(details, out);
+    const shut = () => {
+      if (closing.get(details) !== out) return;
+      closing.delete(details);
+      details.open = false;
+      for (const a of out) a.cancel();
+    };
+    void Promise.all(out.map((a) => a.finished)).then(shut, shut);
+  });
+}
