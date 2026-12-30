@@ -285,6 +285,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - UX-32 [on: android] A sheet MUST cover the whole screen, the tabs at the foot included, wherever it is opened from. (H 2026-12-29)
 - UX-34 [on: android] A card or question shown over a screen MUST have what the web page has on a phone: the same title and ✕, and the same actions in the same order and arrangement. (H 2026-12-29)
 - UX-35 [on: android] A menu MUST offer what the web page's offers on a phone, in the same order and groups. (H 2026-12-29)
+- UX-36 [on: android] A screen MUST show what the web page's shows on a phone, laid out the same way, except where only the app can do a thing. (H 2026-12-29)
 
 ## NOT — Notifications
 

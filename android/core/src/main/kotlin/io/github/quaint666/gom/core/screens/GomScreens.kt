@@ -171,7 +171,7 @@ fun GomScreens(gom: Gom, browse: (Uri) -> Unit, update: () -> Unit, link: DoorLi
                             foot = { LanguageChoice(LocalLanguage.current) { appearance.speak(it) } },
                         ) {
                             if (open) {
-                                Hint(words.account.noAccount, centred = true)
+                                Ruled(words.account.noAccount)
                                 Button(words.account.askToJoin, secondary = true) { joining = true }
                             } else {
                                 Hint(words.account.invitedOnly, centred = true)

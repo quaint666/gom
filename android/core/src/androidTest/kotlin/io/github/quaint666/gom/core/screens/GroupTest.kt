@@ -111,6 +111,17 @@ class GroupTest {
         screen.await("Binh")
     }
 
+    // Requirement: UX-36
+    @Test
+    fun a_members_role_is_a_tag_beside_their_name() {
+        information("member")
+        members()
+
+        // Its own words, not run into the line with the Gom ID.
+        screen.words("Deputy").assertExists()
+        screen.words("@gom_u2").assertExists()
+    }
+
     /** From the information to who is in it. */
     private fun members() {
         tap("Members")
@@ -141,7 +152,7 @@ class GroupTest {
 
         screen.onNode(hasText("Lan") and hasClickAction() and !hasSetTextAction()).performTouchInput { longClick(durationMillis = 700) }
         tap("Make a group with Lan")
-        screen.await("Lan\n@gom_u2")
+        screen.await("Lan @gom_u2")
         tap("Create group")
         screen.await("A group name needs 1 to 60 characters and no control characters.")
         assertEquals(0, server.sent("POST /api/conversations/group").size)
@@ -163,7 +174,8 @@ class GroupTest {
         information("member")
         members()
 
-        screen.words("Deputy · @gom_u2").assertExists()
+        screen.words("Deputy").assertExists()
+        screen.words("@gom_u2").assertExists()
         screen.words("@gom_u3").assertDoesNotExist()
         screen.onNodeWithContentDescription("Rename the group").assertDoesNotExist()
         screen.words("Manage group").assertDoesNotExist()
@@ -206,9 +218,9 @@ class GroupTest {
         members()
 
         tap("Add people")
-        screen.await("Hoa\n@gom_u9")
-        screen.words("Lan\n@gom_u2").assertDoesNotExist()
-        tap("Hoa\n@gom_u9")
+        screen.await("Hoa @gom_u9")
+        screen.words("Lan @gom_u2").assertDoesNotExist()
+        tap("Hoa @gom_u9")
         tap("Add 1 person")
 
         assertEquals("gom_u9", sent("POST /api/conversations/g/members").getString("gomId"))

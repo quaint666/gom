@@ -62,6 +62,8 @@ fun Field(
     onDone: (() -> Unit)? = null, prefix: String? = null, hidden: Boolean? = null, hint: String? = null, focus: FocusRequester? = null,
     most: Int? = null, lines: Int = 1, aside: (@Composable () -> Unit)? = null, trailing: (@Composable () -> Unit)? = null,
     placeholder: String? = null,
+    /** What stands at the far end of the label's line (`.label-row`). */
+    beside: (@Composable () -> Unit)? = null,
 ) {
     val look = LocalLook.current
     var focused by remember { mutableStateOf(false) }
@@ -78,7 +80,11 @@ fun Field(
     val cursor = SolidColor(look.colour(look.pair.text))
     val decorator = TextFieldDecorator { input ->
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            BasicText(label, style = style(look.pair.text, 14, FontWeight.SemiBold))
+            if (beside == null) BasicText(label, style = style(look.pair.text, 14, FontWeight.SemiBold))
+            else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                BasicText(label, Modifier.weight(1f), style = style(look.pair.text, 14, FontWeight.SemiBold))
+                beside()
+            }
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).background(look.colour(look.pair.surface))
                     .border(if (focused) 2.dp else 1.dp, look.colour(if (focused) look.pair.btn else look.pair.edge), shape)
@@ -139,13 +145,13 @@ fun IdField(state: TextFieldState, hint: String? = null) =
 @Composable
 fun PasswordField(
     label: String, state: TextFieldState, new: Boolean, shown: Boolean, toggle: () -> Unit, onDone: (() -> Unit)? = null,
-    hint: String? = null, aside: (@Composable () -> Unit)? = null,
+    hint: String? = null, aside: (@Composable () -> Unit)? = null, beside: (@Composable () -> Unit)? = null,
 ) {
     val look = LocalLook.current
     val name = LocalWords.current.account.showPassword
     Field(
         label, state, if (new) ContentType.NewPassword else ContentType.Password, KeyboardType.Password, onDone = onDone,
-        hidden = !shown, hint = hint, aside = aside,
+        hidden = !shown, hint = hint, aside = aside, beside = beside,
         trailing = {
             Box(
                 Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = toggle).semantics {

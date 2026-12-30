@@ -43,7 +43,7 @@ import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private const val COLUMNS = 3
+private const val COLUMNS = 4
 private const val PLAY_MARK = "M8 5l11 7-11 7z"
 /** The server's names for its two lists: videos are with the pictures. */
 private const val PICTURES = "image"

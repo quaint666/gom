@@ -1,5 +1,6 @@
 package io.github.quaint666.gom.core.screens
 
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -9,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import io.github.quaint666.gom.core.Gom
@@ -58,7 +60,8 @@ internal fun SafetyView(name: String, safety: Safety, mark: (String?) -> Unit) {
     }
     Hint(words.safety.note(name))
     // While a changed key waits, the new number is the one to compare (E2E-59); it is taken above the message field.
-    BasicText(laidOut(safety.waiting ?: number), style = style(look.pair.text, 20, FontWeight.SemiBold, TextAlign.Center))
+    BasicText(laidOut(safety.waiting ?: number), Modifier.fillMaxWidth(),
+        style = style(look.pair.text, 18, FontWeight.SemiBold, TextAlign.Center).copy(fontFamily = FontFamily.Monospace))
     when {
         safety.waiting != null -> Unit
         safety.verified -> {

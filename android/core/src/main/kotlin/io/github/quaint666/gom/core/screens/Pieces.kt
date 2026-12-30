@@ -194,7 +194,8 @@ fun Note(text: String, more: String? = null) {
 
 /** A button as the pages draw one (`.btn`): 48 high, the width of the column. [secondary]: outlined, on the surface. */
 @Composable
-fun Button(label: String, secondary: Boolean = false, enabled: Boolean = true, tone: Tone? = null, act: () -> Unit) {
+fun Button(label: String, secondary: Boolean = false, enabled: Boolean = true, tone: Tone? = null, icon: Array<out String>? = null,
+    act: () -> Unit) {
     val look = LocalLook.current
     val shape = RoundedCornerShape(8.dp)
     val fill = look.colour(if (secondary) look.pair.surface else look.pair.btn)
@@ -203,7 +204,13 @@ fun Button(label: String, secondary: Boolean = false, enabled: Boolean = true, t
         Modifier.fillMaxWidth().heightIn(min = 48.dp).alpha(if (enabled) 1f else 0.6f).clip(shape).background(fill).border(1.dp, edge, shape)
             .clickable(enabled = enabled, role = Role.Button, onClick = act).padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
-    ) { BasicText(label, style = style(tone ?: if (secondary) look.pair.text else Colours.onBtn, 16, FontWeight.SemiBold, TextAlign.Center)) }
+    ) {
+        val ink = tone ?: if (secondary) look.pair.text else Colours.onBtn
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            icon?.let { Icon(look.colour(ink), *it, size = 18.dp) }
+            BasicText(label, style = style(ink, 16, FontWeight.SemiBold, TextAlign.Center))
+        }
+    }
 }
 
 /** Words that can be tapped, underlined as a link; 44 high. */
@@ -233,5 +240,16 @@ fun LanguageChoice(current: String, choose: (String) -> Unit) {
                 ) { BasicText(name, style = style(if (chosen) Colours.onBtn else look.pair.muted, 14, FontWeight.SemiBold, TextAlign.Center)) }
             }
         }
+    }
+}
+
+/** Words between two lines (`.rule`). */
+@Composable
+internal fun Ruled(words: String) {
+    val look = LocalLook.current
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f).height(1.dp).background(look.colour(look.pair.border)))
+        BasicText(words, style = style(look.pair.muted, 14))
+        Box(Modifier.weight(1f).height(1.dp).background(look.colour(look.pair.border)))
     }
 }

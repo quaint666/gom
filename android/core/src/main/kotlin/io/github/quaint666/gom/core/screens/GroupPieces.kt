@@ -92,7 +92,7 @@ internal fun PickPeople(people: List<Person>, pictures: Pictures, typed: TextFie
     for (person in shown) {
         Box(Modifier.fillMaxWidth().clip(card).background(look.colour(look.pair.surface)).border(1.dp, look.colour(look.pair.border), card)
             .padding(horizontal = 12.dp)) {
-            Tick("${person.name}\n@${person.gomId}", person.gomId in picked, { Avatar(person.name, person.avatar, pictures, 36.dp) }) { on ->
+            Tick("${person.name} @${person.gomId}", person.gomId in picked, { Avatar(person.name, person.avatar, pictures, 36.dp) }) { on ->
                 pick(if (on) picked + person.gomId else picked - person.gomId)
             }
         }
