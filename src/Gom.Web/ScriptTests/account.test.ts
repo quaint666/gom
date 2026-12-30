@@ -1,4 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { mountFriends } from '../Scripts/pages/friends.js';
+import { noConnection$ } from '../Scripts/view/offline.js';
 import { createApi } from '../Scripts/api.js';
 import { mountOwner } from '../Scripts/pages/owner.js';
 import { mountSettings } from '../Scripts/pages/settings.js';
@@ -394,6 +396,22 @@ describe('settings: the profile picture', () => {
     root.querySelector('form[data-nickname]')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     await flush();
     expect(root.querySelector('[data-profile] .av img')!.getAttribute('src')).toBe('/api/avatars/a1?moving=1');
+  });
+});
+
+describe('settings: with no connection', () => {
+  afterEach(() => { noConnection$.value = null; });
+
+  it('UX-39: Settings and Contacts show the bar the chats show', async () => {
+    noConnection$.value = () => {};
+    mountSettings(root, fakeApi({ me: vi.fn(async () => ok(me)), sessions: vi.fn(async () => ok([])) }), vi.fn());
+    await flush();
+    expect(root.querySelector('.settings > .warn')).not.toBeNull();
+    const contacts = document.createElement('div');
+    document.body.append(contacts);
+    mountFriends(contacts, fakeApi({ me: vi.fn(async () => ok(me)) }), vi.fn(), 'https://gom.example');
+    await flush();
+    expect(contacts.querySelector('.settings > .warn')).not.toBeNull();
   });
 });
 

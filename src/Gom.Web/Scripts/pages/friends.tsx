@@ -5,6 +5,7 @@ import { MenuColumn } from '../friends/list.js';
 import { Pane } from '../friends/panes.js';
 import { Sure } from '../friends/rows.js';
 import { createActions, createStore, FriendsCtx, type FriendsContext } from '../friends/store.js';
+import { OfflineNote } from '../view/offline.js';
 import * as icons from '../view/icons.js';
 import { forgetHold } from '../menu.js';
 import { say } from '../say.js';
@@ -39,6 +40,7 @@ function Friends({ root, api, go, origin }: { root: HTMLElement; api: Api; go: (
   return (
     <FriendsCtx.Provider value={ctx}>
       <div class="settings contacts" data-open={detail === null ? '' : detail.kind}>
+        <OfflineNote />
         <MenuColumn />
         <Pane />
       </div>

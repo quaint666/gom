@@ -5,6 +5,7 @@ import type { Api, Attachment, ChatEvent, ChatMessage, Conversation, Failure, Re
 import { createOfflineBar } from '../chat/offline.js';
 import { CLIP, buildThread, callPreview, listTime, mergeChange, mergeMessages, missedByMe, playLength, type Shown, type Noted } from '../chat/model.js';
 import type { LiveControl, LiveHandlers } from '../chat/live.js';
+import { noConnection$, OfflineNote } from '../view/offline.js';
 import * as icons from '../view/icons.js';
 import { MenuItem } from '../view/menu.js';
 import { ErrorBox, TabBar } from '../view/ui.js';
@@ -417,9 +418,12 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   const isOffline = (): boolean => state.offline || !navigator.onLine;
   /** One bar across the whole window, above both panes, with a way to try again now. */
   const offlineBar = createOfflineBar(deps.timer, isOffline, () => update());
-  const banner = () => offlineBar.due()
-    ? <div class="warn" role="status">{icons.wifiOff()}<span>{say.chat.offline}</span><button class="linkish" type="button" data-retry="" onClick={() => live?.retryNow()}>{say.common.retry}</button></div>
-    : null;
+  const retryNow = () => live?.retryNow();
+  const banner = () => {
+    // The window's other places say the same (view/offline.tsx).
+    noConnection$.value = offlineBar.due() ? retryNow : null;
+    return <OfflineNote />;
+  };
 
   const empty = () => (
     <div class="empty">

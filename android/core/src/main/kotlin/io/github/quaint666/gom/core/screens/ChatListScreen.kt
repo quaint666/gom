@@ -191,6 +191,6 @@ internal fun Offline(said: String, retry: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(look.colour(Colours.warnText), *WIFI_OFF, size = 20.dp)
         BasicText(said, Modifier.weight(1f), style = style(Colours.warnText, 14))
-        LinkWords(LocalWords.current.common.retry, strong = true, act = retry)
+        SmallButton(LocalWords.current.common.retry, act = retry)
     }
 }

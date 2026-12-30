@@ -679,7 +679,9 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
     // A profile, cover or group picture being looked at, over everything (MED-19).
     var large by remember { mutableStateOf<LargePicture?>(null) }
     val enlarge = remember { { picture: LargePicture -> large = picture } }
-    CompositionLocalProvider(LocalLarge provides enlarge) { Box(Modifier.fillMaxSize().background(look.colour(look.pair.bg))) {
+    // Drawn by the list, a conversation, Contacts and Settings; not by what stands in the whole screen's place.
+    val barShown = offline && !gom.sharing.waiting && making == null && !(chat != null && (info || packs != null))
+    CompositionLocalProvider(LocalLarge provides enlarge, LocalBarShown provides barShown) { Box(Modifier.fillMaxSize().background(look.colour(look.pair.bg))) {
         // What another app shared is asked about first, in place of whatever was open (PLT-51).
         val sharing = gom.sharing.waiting
         // A conversation pads itself, so that its menu's shade reaches the edges.
