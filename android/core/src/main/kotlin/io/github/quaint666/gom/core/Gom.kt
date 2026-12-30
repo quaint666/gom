@@ -4,6 +4,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import android.content.Context
+import android.net.ConnectivityManager
 import android.os.Build
 import android.os.SystemClock
 import io.github.quaint666.gom.Shares
@@ -166,6 +167,8 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
             gom.shortcuts = PhoneShortcuts(app)
             gom.player.speaker = { AndroidSpeaker(app) }
             gom.voice.mic = AndroidMic(app, Lists.VOICE_RATE)
+            val networks = app.getSystemService(ConnectivityManager::class.java)
+            gom.attachments.unmetered = { !networks.isActiveNetworkMetered }
             return gom
         }
     }
