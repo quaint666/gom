@@ -38,6 +38,7 @@ import { mountSignIn } from './pages/signin.js';
 import { mountSignUp } from './pages/signup.js';
 import { language, pageTitle, rememberLanguage } from './say.js';
 import { BLACK_STORAGE_KEY, PALETTE_STORAGE_KEY, applyBlack, applyPalette, applyScheme, isPalette, isPattern, rememberPattern, storedBlack, storedPalette, storedScheme, syncThemeColor } from './theme.js';
+import { foldMotion } from './motion.js';
 import { showUpdateBar, versionOf, watchForUpdate, shownOnce } from './update.js';
 import { recordVoice } from './voice.js';
 import { createShell, viewOf, type Shell } from './shell.js';
@@ -405,6 +406,7 @@ const open = (): void => {
     }
   }
 };
+foldMotion(document);
 // The Linux app's own page does first what the server does for one it sends (PLT-46).
 if (isBundled()) {
   const page = document.body.dataset['page'] ?? '';
