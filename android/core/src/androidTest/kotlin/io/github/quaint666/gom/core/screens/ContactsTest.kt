@@ -264,6 +264,24 @@ class ContactsTest {
         screen.await("No friends yet. Send a request above.")
     }
 
+    // Requirement: UX-38
+    @Test
+    fun a_friends_page_opened_again_shows_what_it_showed_last_before_the_server_answers() {
+        server.route("GET /api/people/u7", 200, card("friends"))
+        open(FRIEND)
+        choose("Contacts")
+        choose("Hoa")
+        screen.await("Likes tea")
+        press("Back")
+
+        // The server cannot say now: the page has what it had all the same.
+        server.forget("GET /api/people/u7")
+        server.route("GET /api/people/u7", 500)
+        choose("Hoa")
+
+        screen.await("Likes tea")
+    }
+
     // Requirement: UX-34
     @Test
     fun a_friends_card_has_a_title_a_cross_and_its_buttons_beside_each_other_as_the_page_has_them() {

@@ -114,9 +114,11 @@ fun ChatInfo(gom: Gom, me: Me, chat: Conversation, shown: OpenThread, news: Int,
     val limits = remember(gom) { gom.client.kept()?.limits.orEmpty() }
     var view by rememberSaveable(chat.id) { mutableStateOf(start) }
     var dialog by rememberSaveable(chat.id) { mutableStateOf<String?>(null) }
-    var members by remember(chat.id) { mutableStateOf(shown.members.takeIf { it.isNotEmpty() }) }
-    var waiting by remember(chat.id) { mutableStateOf(emptyList<Waiting>()) }
-    var banned by remember(chat.id) { mutableStateOf(emptyList<Banned>()) }
+    var members by rememberSeen(gom, "members/${chat.id}", shown.members.takeIf { it.isNotEmpty() })
+    var lastWaiting by rememberSeen<List<Waiting>>(gom, "waiting/${chat.id}")
+    val waiting = lastWaiting.orEmpty()
+    var lastBanned by rememberSeen<List<Banned>>(gom, "banned/${chat.id}")
+    val banned = lastBanned.orEmpty()
     var done by remember(chat.id) { mutableIntStateOf(0) }
     var asked by rememberSaveable(chat.id) { mutableStateOf(false) }
     val sending = rememberSending()
@@ -149,8 +151,8 @@ fun ChatInfo(gom: Gom, me: Me, chat: Conversation, shown: OpenThread, news: Int,
         withContext(Dispatchers.IO) { api.members(chat.id) }?.let { members = it }
         if (edits) {
             withContext(Dispatchers.IO) { api.waiting(chat.id) to api.banned(chat.id) }.let { (asks, bans) ->
-                asks?.let { waiting = it }
-                bans?.let { banned = it }
+                asks?.let { lastWaiting = it }
+                bans?.let { lastBanned = it }
             }
         }
     }
@@ -554,7 +556,7 @@ private fun AddPeople(gom: Gom, api: GroupsApi, chat: Conversation, members: Lis
     val words = LocalWords.current
     val search = rememberTextFieldState()
     var picked by rememberSaveable(chat.id) { mutableStateOf(emptyList<String>()) }
-    var friends by remember { mutableStateOf<List<Person>?>(null) }
+    var friends by rememberSeen<List<Person>>(gom, "friends")
     var failed by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         val got = withContext(Dispatchers.IO) { api.friends() }

@@ -64,10 +64,10 @@ private fun answered(refused: Failure?): Doors.Answered =
 @Stable
 internal class OwnerData(val api: OwnerApi, val manage: ManageApi) {
     /** What the menu's rows say: null until counted. */
-    var invites by mutableStateOf<Int?>(null)
-    var members by mutableStateOf<Int?>(null)
-    var packs by mutableStateOf<Int?>(null)
-    var reports by mutableStateOf<Int?>(null)
+    var invites by mutableStateOf(manage.held["count/invites"] as Int?)
+    var members by mutableStateOf(manage.held["count/members"] as Int?)
+    var packs by mutableStateOf(manage.held["count/packs"] as Int?)
+    var reports by mutableStateOf(manage.held["count/reports"] as Int?)
 
     suspend fun count() {
         suspend fun <T> got(ask: () -> Read<T>): T? = withContext(Dispatchers.IO) { (ask() as? Read.Got)?.value }
@@ -75,25 +75,30 @@ internal class OwnerData(val api: OwnerApi, val manage: ManageApi) {
         got { manage.members() }?.let { all -> members = all.count { !it.deleted } }
         got { manage.packs() }?.let { packs = it.size }
         got { manage.reports() }?.let { reports = it.size }
+        for ((name, count) in listOf("invites" to invites, "members" to members, "packs" to packs, "reports" to reports)) {
+            count?.let { manage.held["count/$name"] = it }
+        }
     }
 
-    var requests by mutableStateOf<JoinRequests?>(null)
+    var requests by mutableStateOf(manage.held["requests"] as JoinRequests?)
     var requestsFailure by mutableStateOf<Failure?>(null)
-    var groups by mutableStateOf(emptyList<OwnerGroup>())
-    var contacts by mutableStateOf<List<ContactMessage>?>(null)
+    @Suppress("UNCHECKED_CAST")
+    var groups by mutableStateOf(manage.held["groups-to-join"] as List<OwnerGroup>? ?: emptyList())
+    @Suppress("UNCHECKED_CAST")
+    var contacts by mutableStateOf(manage.held["contacts"] as List<ContactMessage>?)
     var contactsFailure by mutableStateOf<Failure?>(null)
 
     suspend fun loadRequests() {
         when (val read = withContext(Dispatchers.IO) { api.requests() }) {
-            is Read.Got -> { requests = read.value; requestsFailure = null }
+            is Read.Got -> { requests = read.value; manage.held["requests"] = read.value; requestsFailure = null }
             is Read.Refused -> requestsFailure = read.failure
         }
-        withContext(Dispatchers.IO) { api.groups() }?.let { groups = it }
+        withContext(Dispatchers.IO) { api.groups() }?.let { groups = it; manage.held["groups-to-join"] = it }
     }
 
     suspend fun loadContacts() {
         when (val read = withContext(Dispatchers.IO) { api.contacts() }) {
-            is Read.Got -> { contacts = read.value; contactsFailure = null }
+            is Read.Got -> { contacts = read.value; manage.held["contacts"] = read.value; contactsFailure = null }
             is Read.Refused -> contactsFailure = read.failure
         }
     }

@@ -65,6 +65,9 @@ internal class Shelf(private val asked: () -> Int, private val ask: (Int) -> Uni
     fun more() = ask(asked() + 1)
 }
 
+/** One list as it was last shown. */
+private class SeenShelf(val items: List<MediaItem>, val hasMore: Boolean, val pages: Int)
+
 /** The server's [pages] pages of one list, one after the other; null when one could not be had. Blocks. */
 private fun fetch(gom: Gom, chat: String, kind: String, pages: Int): MediaPage? {
     val path = "/api/conversations/${chat.filter { it.isLetterOrDigit() || it == '-' }}/media?kind=$kind"
@@ -85,10 +88,18 @@ private fun fetch(gom: Gom, chat: String, kind: String, pages: Int): MediaPage? 
 /** The lists of [chat], asked for while [shown], and again when something new is said there (GRP-22). */
 @Composable
 internal fun rememberMedia(gom: Gom, me: String, chat: Conversation, shown: Boolean): Media {
-    var picturePages by rememberSaveable(chat.id) { mutableIntStateOf(1) }
-    var filePages by rememberSaveable(chat.id) { mutableIntStateOf(1) }
+    fun name(kind: String) = "media/${chat.id}/$kind"
+    fun last(kind: String) = gom.seen.pages[name(kind)] as SeenShelf?
+    var picturePages by rememberSaveable(chat.id) { mutableIntStateOf(last(PICTURES)?.pages ?: 1) }
+    var filePages by rememberSaveable(chat.id) { mutableIntStateOf(last(FILES)?.pages ?: 1) }
     val media = remember(chat.id) {
-        Media(Shelf({ picturePages }) { picturePages = it }, Shelf({ filePages }) { filePages = it })
+        fun Shelf.filled(kind: String) = apply {
+            last(kind)?.let {
+                items = it.items
+                hasMore = it.hasMore
+            }
+        }
+        Media(Shelf({ picturePages }) { picturePages = it }.filled(PICTURES), Shelf({ filePages }) { filePages = it }.filled(FILES))
     }
     // Encrypted ones are opened as the chat opens them; the words are held for as long as this is.
     val opened = remember(chat.id) { OpenedWords(gom.e2e, me, chat.id, gom.attachments) }
@@ -96,11 +107,14 @@ internal fun rememberMedia(gom: Gom, me: String, chat: Conversation, shown: Bool
         if (!shown) return@LaunchedEffect
         // One after the other, the pictures first.
         for ((shelf, kind) in listOf(media.pictures to PICTURES, media.files to FILES)) {
-            val got = withContext(Dispatchers.IO) { fetch(gom, chat.id, kind, shelf.pages) }
+            val pages = shelf.pages
+            val got = withContext(Dispatchers.IO) { fetch(gom, chat.id, kind, pages) }
             shelf.failed = got == null
             if (got != null) {
-                shelf.items = withContext(Dispatchers.IO) { got.items.map { read(opened, it, chat.group) } }
+                val items = withContext(Dispatchers.IO) { got.items.map { read(opened, it, chat.group) } }
+                shelf.items = items
                 shelf.hasMore = got.hasMore
+                gom.seen.pages[name(kind)] = SeenShelf(items, got.hasMore, pages)
             }
         }
     }

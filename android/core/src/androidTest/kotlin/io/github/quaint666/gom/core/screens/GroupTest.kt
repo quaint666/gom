@@ -245,6 +245,28 @@ class GroupTest {
         screen.waitUntil(10_000) { server.sent("DELETE /api/conversations/g/requests/u9").size == 1 }
     }
 
+    // Requirement: UX-38
+    @Test
+    fun the_friends_to_add_show_at_once_the_next_time_and_are_then_brought_up_to_date() {
+        information("member")
+        members()
+        tap("Add people")
+        screen.await("Hoa @gom_u9")
+        tap("Cancel")
+
+        // The server cannot say: what was there last is there all the same.
+        server.forget("GET /api/friends")
+        server.route("GET /api/friends", 500)
+        tap("Add people")
+        screen.await("Hoa @gom_u9")
+        tap("Cancel")
+
+        server.forget("GET /api/friends")
+        server.route("GET /api/friends", 200, """{"friends":[{"id":"u7","gomId":"gom_u7","displayName":"Tuan","avatar":null}]}""")
+        tap("Add people")
+        screen.await("Tuan @gom_u7")
+    }
+
     // Requirement: GRP-7
     @Test
     fun leaving_asks_again_and_can_be_called_off() {

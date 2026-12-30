@@ -37,7 +37,7 @@ fun NewGroupScreen(gom: Gom, with: String, reload: () -> Unit, back: () -> Unit,
     val name = rememberTextFieldState()
     val search = rememberTextFieldState()
     var picked by rememberSaveable { mutableStateOf(if (with.isEmpty()) emptyList() else listOf(with)) }
-    var friends by remember { mutableStateOf<List<Person>?>(null) }
+    var friends by rememberSeen<List<Person>>(gom, "friends")
     var failed by remember { mutableStateOf(false) }
     var tries by remember { mutableIntStateOf(0) }
     val sending = rememberSending()

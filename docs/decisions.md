@@ -659,3 +659,4 @@ One line each: the decision, then the reason.
 - 2026-12-30 (audit): a session's use is written at most hourly, not daily: the expiry counts from the written use, and a day behind signed out devices used within 30 days.
 - 2026-12-30 (H): who was told of a friend request is remembered in memory only (FRD-18): one server, and a restart costs one repeated notification at worst.
 - 2026-12-30 (H): full pictures are fetched ahead of their opening only on a network Android calls not metered, and with the two caches already there, not an image library: the wait was the need, and mobile data is the person's money.
+- 2026-12-30: what each app page showed last is kept in memory only, for one sign-in (UX-38), and goes with it and with the keys: nothing more is written to the phone, and a restart of the app starts empty.

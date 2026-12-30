@@ -68,9 +68,12 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
         keys?.wiped = {
             (chats as? WordStore)?.forgetWords()
             media.clear()
+            seen.forget()
         }
         (chats as? LocalCopies)?.left = media::keepOnly
     }
+
+    val seen = Seen { account.session }
 
     /** The server's word on this device's keys, from the screen that asks first to the chats that ask next (PLT-57). */
     val keyAnswer = HandOver(SystemClock::elapsedRealtime)
@@ -137,6 +140,7 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
             voice.clear()
             stickers.forget()
             media.clear()
+            seen.forget()
             recents.forget()
             notices.wipe()
             calls.end()
