@@ -169,7 +169,7 @@ private fun KeyDoor(gom: Gom, me: Me, flows: KeyFlows, state: KeyState?, again: 
     @Composable
     fun Leave() {
         losing?.let { Note(words.common.unsentLost(it)) }
-        LinkWords(words.common.signOut) {
+        SmallButton(words.common.signOut) {
             act {
                 val count = withContext(Dispatchers.IO) { gom.chats.outbox().size }
                 if (count > 0 && losing == null) {

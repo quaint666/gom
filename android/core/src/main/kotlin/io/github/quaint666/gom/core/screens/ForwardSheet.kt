@@ -123,7 +123,7 @@ internal fun ForwardSheet(gom: Gom, what: Passing, chats: List<Conversation>, ow
         Row(Modifier.fillMaxWidth().background(look.colour(look.pair.surface)).padding(horizontal = 14.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             BasicText(words.chat.forward, Modifier.weight(1f).semantics { heading() }, style = style(look.pair.text, 18, FontWeight.SemiBold))
-            LinkWords(words.common.cancel, strong = true) { if (!busy) close() }
+            SmallButton(words.common.cancel) { if (!busy) close() }
         }
         Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
             what.sticker?.let { StickerPicture(stickerArt(gom.stickers, it, STICKER), STICKER) }

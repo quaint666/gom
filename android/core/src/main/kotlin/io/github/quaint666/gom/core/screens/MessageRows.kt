@@ -563,9 +563,9 @@ private fun Waiting(message: ThreadMessage, context: RowsContext) {
             style = style(look.pair.muted, 13))
         SendState.FAILED -> Column(horizontalAlignment = Alignment.End) {
             ErrorBox(message.error?.let(context.why) ?: words.chat.notSent)
-            Row {
-                LinkWords(words.chat.resend) { context.retry(message.clientId) }
-                LinkWords(words.chat.discard) { context.discard(message.clientId) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SmallButton(words.chat.resend, primary = true) { context.retry(message.clientId) }
+                SmallButton(words.chat.discard) { context.discard(message.clientId) }
             }
         }
         else -> {}

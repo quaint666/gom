@@ -11,8 +11,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -233,18 +233,18 @@ fun ChatInfo(gom: Gom, me: Me, chat: Conversation, shown: OpenThread, news: Int,
                         if (waiting.isEmpty() && banned.isEmpty()) Hint(words.chat.manageEmpty)
                         if (waiting.isNotEmpty()) SectionTitle(words.group.waiting)
                         for (one in waiting) {
-                            Named(one.name, words.group.wantsToAdd(one.askedBy))
-                            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                LinkWords("${words.group.approve} ${one.name}", strong = true) {
+                            PersonLine(one.name, words.group.wantsToAdd(one.askedBy)) {
+                                SmallButton(words.group.approve, primary = true, named = "${words.group.approve} ${one.name}") {
                                     change({ letIn { api.approve(chat.id, one.id) } })
                                 }
-                                LinkWords("${words.group.decline} ${one.name}") { change({ api.decline(chat.id, one.id) }) }
+                                SmallButton(words.group.decline, named = "${words.group.decline} ${one.name}") { change({ api.decline(chat.id, one.id) }) }
                             }
                         }
                         if (banned.isNotEmpty()) SectionTitle(words.group.banned)
                         for (one in banned) {
-                            Named(one.name, null)
-                            if (leads) LinkWords("${words.group.unban} ${one.name}") { change({ api.unban(chat.id, one.id) }) }
+                            PersonLine(one.name, null) {
+                                if (leads) SmallButton(words.group.unban, named = "${words.group.unban} ${one.name}") { change({ api.unban(chat.id, one.id) }) }
+                            }
                         }
                         if (leads) Choice(words.group.disband, danger = Colours.errText) { open(END) }
                     }
@@ -465,6 +465,15 @@ private fun Named(name: String, under: String?) {
     Column {
         BasicText(name, style = style(look.pair.text, 16, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
         under?.let { BasicText(it, style = style(look.pair.muted, 14)) }
+    }
+}
+
+/** A person in a list, with what may be done about them as buttons at the end of the line (UX-41). */
+@Composable
+private fun PersonLine(name: String, under: String?, buttons: @Composable RowScope.() -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) { Named(name, under) }
+        buttons()
     }
 }
 

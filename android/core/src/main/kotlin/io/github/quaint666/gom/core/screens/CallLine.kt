@@ -65,7 +65,7 @@ internal fun CallCard(message: ThreadMessage, call: Call, context: RowsContext) 
                 BasicText("$way · $length$time", style = style(if (mine) Colours.glass else look.pair.muted, 13))
                 val back = context.callBack
                 // Only a missed call offers to call back, and only to the one who missed it.
-                if (back != null && missed) LinkWords(words.calls.callBack, strong = true) { back(call.video) }
+                if (back != null && missed) SmallButton(words.calls.callBack) { back(call.video) }
             }
         }
     }

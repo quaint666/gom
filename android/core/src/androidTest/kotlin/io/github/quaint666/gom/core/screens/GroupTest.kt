@@ -24,6 +24,8 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
+import androidx.compose.ui.test.onNodeWithText
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 private const val MEMBERS = "GET /api/conversations/g/members"
@@ -237,7 +239,8 @@ class GroupTest {
         server.route("GET /api/conversations/g/requests", 200, """{"requests":[{"id":"u9","displayName":"Hoa","by":{"id":"u1","displayName":"Minh"}}]}""")
         socket!!.send("""{"t":"conversations"}""")
 
-        tap("Cancel request Hoa")
+        screen.waitUntil(10_000) { screen.onAllNodes(hasContentDescription("Cancel request Hoa")).fetchSemanticsNodes().isNotEmpty() }
+        screen.onNode(hasContentDescription("Cancel request Hoa")).performSemanticsAction(SemanticsActions.OnClick)
 
         screen.waitUntil(10_000) { server.sent("DELETE /api/conversations/g/requests/u9").size == 1 }
     }
@@ -274,7 +277,7 @@ class GroupTest {
         screen.words("Stay").assertDoesNotExist()
     }
 
-    // Requirement: GRP-8
+    // Requirement: GRP-8, UX-41
     @Test
     fun a_deputy_approves_by_name_who_a_member_asked_to_add() {
         server.route("POST /api/conversations/g/requests/u9/approve", 204)
@@ -287,7 +290,12 @@ class GroupTest {
         screen.await("1 request waiting")
         tap("Manage group")
         screen.await("Binh wants to add")
-        tap("Approve Hoa")
+        // Buttons at the end of the person's line, not words under it (UX-41).
+        val name = screen.onNodeWithText("Binh wants to add", useUnmergedTree = true).fetchSemanticsNode()
+        val approve = screen.onNode(hasContentDescription("Approve Hoa")).fetchSemanticsNode()
+        assertTrue(approve.positionInRoot.x > name.positionInRoot.x)
+        assertTrue(approve.positionInRoot.y < name.positionInRoot.y + name.size.height)
+        screen.onNode(hasContentDescription("Approve Hoa")).performSemanticsAction(SemanticsActions.OnClick)
 
         screen.waitUntil(10_000) { server.sent("POST /api/conversations/g/requests/u9/approve").size == 1 }
     }

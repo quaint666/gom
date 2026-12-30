@@ -34,7 +34,7 @@ internal fun OwnRequests(api: GroupsApi, chat: String, news: Int, done: Int, bus
     for (one in mine) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             BasicText(one.name, Modifier.weight(1f), style = style(LocalLook.current.pair.text, 16))
-            LinkWords("${words.friends.withdraw} ${one.name}", strong = true) { if (!busy) takeBack(one.id) }
+            SmallButton(words.friends.withdraw, named = "${words.friends.withdraw} ${one.name}") { if (!busy) takeBack(one.id) }
         }
     }
 }

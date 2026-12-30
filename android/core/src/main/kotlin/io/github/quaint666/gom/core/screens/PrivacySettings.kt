@@ -44,7 +44,7 @@ internal fun PrivacyPart(data: SettingsData, back: () -> Unit) {
             else -> for (person in blocked) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     BasicText(person.name, Modifier.weight(1f), style = style(LocalLook.current.pair.text, 16))
-                    LinkWords(words.friends.unblock) {
+                    SmallButton(words.friends.unblock) {
                         sending.send({ data.api.unblock(person.id) }, stay = true) { data.blocked = data.blocked?.filterNot { it.id == person.id } }
                     }
                 }
