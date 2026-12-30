@@ -144,6 +144,50 @@ class SettingsTest {
         screen.waitUntil(10_000) { app.gom.media.attachments().keys == setOf("other", "small") }
     }
 
+    // Requirement: MED-48
+    @Test
+    fun a_large_file_says_what_it_is_and_from_which_conversation() {
+        app.gom.chats.belongTo("u1")
+        app.gom.chats.keepList("u1", """[{"id":"c1","kind":"group","title":"Family"}]""")
+        fun message(seq: Int, file: String) = JSONObject("""{"id":"m$seq","seq":$seq,"sender":{"id":"u2","displayName":"Lan"},""" +
+            """"createdAt":"2020-03-04T05:06:07Z","attachments":[$file]}""")
+        app.gom.chats.page("c1", listOf(message(1, """{"id":"one","kind":"file","name":"budget.pdf"}"""),
+            message(2, """{"id":"two","kind":"video","name":"clip.mp4"}"""),
+            message(3, """{"id":"three","kind":"file","name":"Lan 2020-03-04 05.06.07.wav"}""")), 3, null, false)
+        for ((id, megabytes) in listOf("one" to 8, "two" to 7, "three" to 6)) keep("a~$id~whole", megabytes * 1024 * 1024)
+        openFiles()
+
+        screen.press("See and choose")
+
+        screen.await("budget.pdf")
+        screen.await("Video")
+        screen.await("Voice message")
+        screen.words("clip.mp4").assertDoesNotExist()
+        assertEquals(3, screen.onAllNodes(hasText("Family · ", substring = true)).fetchSemanticsNodes().size)
+    }
+
+    // Requirement: MED-48, MED-51
+    @Test
+    fun all_the_large_files_are_chosen_at_once_and_cleared_again() {
+        keep("a~big~whole", 7 * 1024 * 1024)
+        keep("a~other~whole", 6 * 1024 * 1024)
+        keep("a~small~whole", 1024 * 1024)
+        openFiles()
+        screen.press("See and choose")
+
+        screen.press("Select all")
+        screen.await("2 selected · 13 MB")
+        screen.press("Clear")
+        screen.await("0 selected · 0 MB")
+
+        screen.press("Select all")
+        screen.press("Remove")
+        screen.await("Remove 2 files from this phone? Messages stay, and files download again when you open them.")
+        screen.onAllNodes(hasText("Remove") and hasClickAction()).onLast().performSemanticsAction(SemanticsActions.OnClick)
+
+        screen.waitUntil(10_000) { app.gom.media.attachments().keys == setOf("small") }
+    }
+
     // Requirement: MED-49, MED-51
     @Test
     fun a_conversations_files_are_counted_together_and_removed_without_its_messages() {
