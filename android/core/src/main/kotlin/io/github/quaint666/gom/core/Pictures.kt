@@ -33,7 +33,8 @@ class Pictures(private val http: GomHttp, private val kept: MediaKept? = null) {
         kept?.get(name)?.let { held -> return Fetched(held.bytes.use { it.readBytes() }, held.said) }
         return http.execute(http.request(path).build()).use { answer ->
             if (!answer.isSuccessful) null
-            else Fetched(answer.body.bytes(), answer.header("Content-Type")?.substringBefore(';').orEmpty())
+            // No type said is still a type: an empty one is only what was kept to be drawn small, which [large] fetches again.
+            else Fetched(answer.body.bytes(), answer.header("Content-Type")?.substringBefore(';').orEmpty().ifEmpty { "application/octet-stream" })
                 .also { kept?.put(name, it.type, it.bytes.inputStream()) }
         }
     }
