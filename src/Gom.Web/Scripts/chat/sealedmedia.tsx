@@ -8,7 +8,8 @@ import type { Opened, SealedFiles } from '../e2e/files.js';
 import { say } from '../say.js';
 import { formatSize } from '../text.js';
 import * as icons from '../view/icons.js';
-import { AudioCard } from './audio.js';
+import { isVoice, voiceSeconds } from '../voice.js';
+import { AudioCard, clockOf } from './audio.js';
 import { playLength } from './model.js';
 import { Playable } from './playable.js';
 import { cannotOpen, openingWords, pictureProps } from './picture.js';
@@ -51,7 +52,8 @@ export function sealedFile(files: SealedFiles, a: HeldAttachment, ask: (a: Attac
   return (
     <button key={a.id} class="filecard" type="button" data-sound={a.id} disabled={opened === null} aria-label={say.chat.playSound(a.name)}
       onClick={() => { wanted.add(a.id); void files.open(a); }}>{icons.play()}
-      <span class="fi"><b>{a.name}</b><small>{opened === null ? say.chat.opening : a.durationMs ? playLength(a.durationMs) : formatSize(a.size)}</small></span></button>
+      <span class="fi">{isVoice(a.name) ? null : <b>{a.name}</b>}<small>{opened === null ? say.chat.opening
+        : isVoice(a.name) ? clockOf(voiceSeconds(a.size)) : a.durationMs ? playLength(a.durationMs) : formatSize(a.size)}</small></span></button>
   );
 }
 

@@ -393,6 +393,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - MED-51  [on: android] Removing from this page MUST NOT remove any message or anything on the server, and what was removed MUST be fetched again when next looked at. Anything not yet sent, or saved to the phone, MUST NOT be touched. (H 2026-12-27)
 - MED-52  [on: web, android] A picture or sticker refused for its size MUST be said next to where it was chosen, naming that place's limit. (H 2026-12-29)
 - MED-53  [on: server] A sticker pack's name MUST follow the same rules as a group's name, up to 40 characters. (H 2026-12-30)
+- MED-54  [on: web, android] A voice message MUST show play, a line that can be dragged and its time, and its speed while playing, with no file name or size; saving it MUST be in the message's menu. (H 2026-12-30)
 - MED-55  [on: android] A picture opened large MUST show what the app already has of it at once, and MUST say it is downloading only after half a second with nothing to show. (H 2026-12-30)
 - MED-56  [on: android] On a network that is not metered, the app MUST fetch the full version of the pictures shown in the open chat before they are opened; on a metered one it MUST fetch a full version only when it is opened. (H 2026-12-30)
 

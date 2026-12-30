@@ -2,7 +2,7 @@ import type { Attachment } from '../api.js';
 import * as icons from '../view/icons.js';
 import { formatSize } from '../text.js';
 import { say } from '../say.js';
-import { SOUND_SPEEDS } from '../voice.js';
+import { isVoice, SOUND_SPEEDS, voiceSeconds } from '../voice.js';
 
 /**
  * A sound file in a message (an attachment the server found to be sound: `audio`): a play button, how far it has played, and a way to
@@ -25,10 +25,12 @@ const parts = (e: Event) => {
 
 /** Where the card says it is: the bar and "played / length". */
 function show(e: Event): void {
-  const { sound, seek, time } = parts(e);
+  const { card, sound, seek, time } = parts(e);
   const length = Number.isFinite(sound.duration) ? sound.duration : 0;
   seek.value = String(length > 0 ? Math.round((sound.currentTime / length) * 1000) : 0);
-  time.textContent = `${clockOf(sound.currentTime)} / ${clockOf(length)}`;
+  // A voice message says one time: its length, or where it has got to.
+  time.textContent = card.hasAttribute('data-voice') ? clockOf(sound.currentTime > 0 ? sound.currentTime : length)
+    : `${clockOf(sound.currentTime)} / ${clockOf(length)}`;
 }
 
 /** Play or pause; any other sound in the page stops first, so two never play over each other. */
@@ -54,22 +56,29 @@ function faster(e: Event): void {
   (e.currentTarget as Element).textContent = `${next}×`;
 }
 
-const playing = (on: boolean) => (e: Event) => { parts(e).card.toggleAttribute('data-playing', on); };
+const playing = (on: boolean) => (e: Event) => {
+  const { card } = parts(e);
+  card.toggleAttribute('data-playing', on);
+  if (card.hasAttribute('data-voice')) card.querySelector<HTMLButtonElement>('[data-audio-speed]')!.hidden = !on;
+};
 
 // Where it has got to and its speed are written on the elements by the handlers above, so the markup gives only what they start at
 // (`defaultValue`, not `value`): a page drawn again leaves them.
-/** `src`: what this device opened, of an encrypted chat; `ready` is told of its player. */
+/**
+ * `src`: what this device opened, of an encrypted chat; `ready` is told of its player. A voice message is a line with its time, and
+ * its speed while it plays; it is saved from the message's menu (MED-54).
+ */
 export const AudioCard = ({ a, src, ready }: { a: Attachment; src?: string; ready?(el: HTMLAudioElement | null): void }) => (
-  <div class="audiocard" data-audio={a.id}>
+  <div class="audiocard" data-audio={a.id} data-voice={isVoice(a.name) ? '' : undefined}>
     <button class="pb" type="button" data-audio-play="" aria-label={say.chat.playSound(a.name)} onClick={toggle}>
       <span class="when-paused">{icons.play()}</span><span class="when-playing">{icons.pause()}</span></button>
     <div class="mid">
-      <b>{a.name}</b>
+      {isVoice(a.name) ? null : <b>{a.name}</b>}
       <input class="seek" type="range" min="0" max="1000" defaultValue="0" data-audio-seek="" aria-label={say.chat.soundPosition} onInput={seekTo} />
-      <small data-audio-time="">{formatSize(a.size)}</small>
+      <small data-audio-time="">{isVoice(a.name) ? clockOf(voiceSeconds(a.size)) : formatSize(a.size)}</small>
     </div>
-    <button class="speed" type="button" data-audio-speed="" title={say.chat.soundSpeed} onClick={faster}>1×</button>
-    <a class="ib small" href={src ?? `/api/attachments/${a.id}`} download={a.name} aria-label={say.chat.save} data-file={a.id}>{icons.download()}</a>
+    <button class="speed" type="button" data-audio-speed="" title={say.chat.soundSpeed} hidden={isVoice(a.name)} onClick={faster}>1×</button>
+    {isVoice(a.name) ? null : <a class="ib small" href={src ?? `/api/attachments/${a.id}`} download={a.name} aria-label={say.chat.save} data-file={a.id}>{icons.download()}</a>}
     <audio preload="none" src={src ?? `/api/attachments/${a.id}?play=true`} ref={ready}
       onLoadedMetadata={show} onTimeUpdate={show} onPlay={playing(true)} onPause={playing(false)} onEnded={playing(false)} />
   </div>

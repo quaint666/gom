@@ -91,3 +91,31 @@ describe('a sound card\'s speed', () => {
     expect(seen).toEqual([['1.5×', 1.5, 1.5], ['2×', 2, 2], ['1×', 1, 1]]);
   });
 });
+
+describe('a voice message', () => {
+  // 42 seconds as this app records: a 44-byte header, then 16,000 samples a second of two bytes each.
+  const voice = { ...song, id: 'v1', name: 'Voice 2026-12-30 09.11.22.wav', size: 44 + 42 * 32_000 };
+
+  it('MED-54: shows play, a line to drag and its length, with no file name, size or way to save on the card', () => {
+    render(<AudioCard a={voice} />, host);
+    expect(host.querySelector('b')).toBeNull();
+    expect(host.querySelector('a[download]')).toBeNull();
+    expect(host.querySelector('[data-audio-time]')!.textContent).toBe('0:42');
+    expect(host.querySelector('[data-audio-seek]')).not.toBeNull();
+    expect(host.querySelector('[data-audio-play]')).not.toBeNull();
+  });
+
+  it('MED-54: offers its speed only while it plays, and shows where it has got to', () => {
+    render(<AudioCard a={voice} />, host);
+    const sound = host.querySelector('audio')!;
+    const speed = host.querySelector<HTMLButtonElement>('[data-audio-speed]')!;
+    expect(speed.hidden).toBe(true);
+    sound.dispatchEvent(new Event('play'));
+    expect(speed.hidden).toBe(false);
+    set(sound, { duration: 42, currentTime: 16 });
+    sound.dispatchEvent(new Event('timeupdate'));
+    expect(host.querySelector('[data-audio-time]')!.textContent).toBe('0:16');
+    sound.dispatchEvent(new Event('pause'));
+    expect(speed.hidden).toBe(true);
+  });
+});

@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.quaint666.gom.shared.Lists
 import io.github.quaint666.gom.core.AttachmentPictures
 import io.github.quaint666.gom.core.sound.Player
 import io.github.quaint666.gom.core.sound.Playing
@@ -66,6 +67,14 @@ class Files(val player: Player, val play: (String) -> Unit, val save: (Attached)
 /** Whether this one is shown as a card: a picture is drawn, and one that is gone is said in words. */
 internal fun Attached.carded(): Boolean = kind == "file" && !removed && !shut && id != null
 
+/** The name the recorder gives a voice message in either language (VoiceBar): the word, then when it was said. */
+private val VOICE_NAME = Regex(""" \d{4}-\d{2}-\d{2} \d{2}\.\d{2}\.\d{2}\.wav$""")
+
+internal fun isVoice(name: String): Boolean = VOICE_NAME.containsMatchIn(name)
+
+/** How long a voice message plays, in seconds, from its size alone: a header of 44 bytes, two bytes a sample. */
+internal fun voiceSeconds(size: Long): Int = ((size - 44) / (Lists.VOICE_RATE * 2)).toInt().coerceAtLeast(0)
+
 /** A time as a player shows it: "0:07", "3:24", "1:02:03". */
 internal fun timeOf(seconds: Int): String {
     val hours = seconds / 3600
@@ -87,7 +96,8 @@ internal fun FileCards(shown: List<Attached>, files: Files, sent: Boolean, ink: 
                     BasicText(name, style = style(ink, 15, FontWeight.SemiBold), maxLines = 2, overflow = TextOverflow.Ellipsis)
                     file.size?.let { BasicText(size(it.toInt(), words.locale), style = style(ink, 12)) }
                 }
-                if (sent) Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { files.save(file) }
+                // A voice message is saved from its message's menu (MED-54).
+                if (sent && !(file.audio && isVoice(name))) Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { files.save(file) }
                     .semantics { contentDescription = words.chat.save }, contentAlignment = Alignment.Center) {
                     Icon(look.colour(ink), DOWNLOAD)
                 }
@@ -135,8 +145,9 @@ private fun androidx.compose.foundation.layout.RowScope.Sound(file: Attached, na
         }, contentAlignment = Alignment.Center) {
         if (playing) Icon(look.colour(Colours.onBtn), *PAUSE) else Icon(look.colour(Colours.onBtn), PLAY)
     }
+    val voice = isVoice(name)
     Column(Modifier.weight(1f)) {
-        BasicText(name, style = style(ink, 14, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (!voice) BasicText(name, style = style(ink, 14, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
         Box(Modifier.fillMaxWidth().height(24.dp).pointerInput(id) { detectTapGestures { player.seek(id, it.x / size.width) } }
             .pointerInput(id) { detectHorizontalDragGestures { change, _ -> player.seek(id, change.position.x / size.width); change.consume() } }
             .semantics {
@@ -147,11 +158,15 @@ private fun androidx.compose.foundation.layout.RowScope.Sound(file: Attached, na
             Box(Modifier.fillMaxWidth().height(4.dp).background(look.colour(look.pair.border)))
             Box(Modifier.fillMaxWidth(part).height(4.dp).background(look.colour(look.pair.link)))
         }
-        val said = if (now != null) "${timeOf((now?.position ?: 0) / 1000)} / ${timeOf(length / 1000)}" else file.size?.let { size(it.toInt(), words.locale) }
+        val at = (now?.position ?: 0) / 1000
+        // A voice message says one time: its length, or where it has got to.
+        val said = if (voice) timeOf(if (at > 0) at else if (length > 0) length / 1000 else voiceSeconds(file.size ?: 0))
+            else if (now != null) "${timeOf(at)} / ${timeOf(length / 1000)}" else file.size?.let { size(it.toInt(), words.locale) }
         said?.let { BasicText(it, style = style(ink, 12)) }
     }
     val times = if (speed == speed.toInt().toFloat()) speed.toInt().toString() else speed.toString()
-    Box(Modifier.heightIn(min = 48.dp).width(40.dp).clickable(onClickLabel = words.chat.soundSpeed, role = Role.Button) { player.faster(id) },
+    // A voice message offers its speed only while it plays.
+    if (!voice || playing) Box(Modifier.heightIn(min = 48.dp).width(40.dp).clickable(onClickLabel = words.chat.soundSpeed, role = Role.Button) { player.faster(id) },
         contentAlignment = Alignment.Center) { BasicText("$times×", style = style(ink, 13, FontWeight.SemiBold)) }
 }
 
