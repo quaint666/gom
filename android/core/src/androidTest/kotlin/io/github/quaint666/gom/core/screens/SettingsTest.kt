@@ -6,25 +6,26 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.test.onLast
-import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performSemanticsAction
 import io.github.quaint666.gom.core.Kept
+import io.github.quaint666.gom.core.settings.SettingsApi
 import org.json.JSONObject
-import org.junit.Assert.assertNull
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -289,6 +290,23 @@ class SettingsTest {
         assertEquals("lotus", sent("PUT /api/me/pattern").getString("pattern"))
         screen.await("Sky · Lotus")
         assertEquals("troi", Kept(phone.folder).palette)
+    }
+
+    // Requirement: SET-4
+    @Test
+    fun what_is_kept_for_the_next_start_has_the_colour_chosen_last_not_the_one_before() {
+        server.route("PUT /api/me/palette", 204)
+        app.gom.chats.belongTo("u1")
+        open()
+        screen.press("Appearance and language")
+        screen.press("Jade", scroll = false)
+        screen.await("Jade · Plain")
+
+        screen.press("Sky")
+        screen.await("Sky · Plain")
+
+        // What the next start paints from before the server has answered.
+        screen.waitUntil(10_000) { SettingsApi(app.gom.http, app.gom.chats).keptProfile()?.palette == "troi" }
     }
 
     // Requirement: UX-14, SET-4

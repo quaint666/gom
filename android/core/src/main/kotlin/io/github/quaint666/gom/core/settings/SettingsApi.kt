@@ -96,13 +96,25 @@ class SettingsApi(private val http: GomHttp,
 
     private fun blockedOf(row: JSONObject) = row.text("id")?.let { Blocked(it, row.text("displayName") ?: "?") }
 
-    fun language(code: String) = ask("PUT", "/api/me/language", JSONObject().put("language", code))
+    fun language(code: String) = mine("language", code, ask("PUT", "/api/me/language", JSONObject().put("language", code)))
 
-    fun palette(code: String) = ask("PUT", "/api/me/palette", JSONObject().put("palette", code))
+    fun palette(code: String) = mine("palette", code, ask("PUT", "/api/me/palette", JSONObject().put("palette", code)))
 
-    fun pattern(code: String) = ask("PUT", "/api/me/pattern", JSONObject().put("pattern", code))
+    fun pattern(code: String) = mine("pattern", code, ask("PUT", "/api/me/pattern", JSONObject().put("pattern", code)))
 
-    fun receipts(on: Boolean) = ask("PATCH", "/api/me/receipts", JSONObject().put("enabled", on))
+    fun receipts(on: Boolean) = mine("readReceipts", on, ask("PATCH", "/api/me/receipts", JSONObject().put("enabled", on)))
+
+    /** A choice the server took is put in what is kept of "/api/me" too, so that the next start does not show the one before. */
+    private fun mine(field: String, value: Any, asked: Doors.Answered): Doors.Answered {
+        if (asked is Doors.Answered.Ok) copies?.keptAnswer("/api/me")?.let { kept ->
+            try {
+                copies.keepAnswer("/api/me", JSONObject(kept).put(field, value).toString())
+            } catch (_: JSONException) {
+                // Not an answer to begin with: the next one heard takes its place.
+            }
+        }
+        return asked
+    }
 
     /** An id is a name, never a path. */
     fun unblock(id: String) = ask("DELETE", "/api/blocks/by-id/${id.filter { it.isLetterOrDigit() || it == '-' }}")
