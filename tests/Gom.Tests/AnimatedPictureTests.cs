@@ -192,6 +192,24 @@ public class AnimatedPictureTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode);
     }
 
+    // The Linux app follows no redirect from /api, so a moving picture has to come to it in the first answer.
+    [Fact]
+    [Trait("Requirement", "MED-13")]
+    public async Task The_Linux_app_asking_for_the_moving_one_is_given_it_at_once()
+    {
+        var (_, cookie) = await app.Member();
+        var gif = Gif(40, 30, 3);
+        var id = await SetAvatar(cookie, gif);
+
+        using var client = app.Factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions { HandleCookies = false, AllowAutoRedirect = false, BaseAddress = new Uri(AppFixture.Origin) });
+        using var ask = new HttpRequestMessage(Get, $"/api/avatars/{id}?moving=1") { Headers = { { "Cookie", $"{Gom.Web.Auth.SessionCookie.Name}={cookie}" }, { "X-Test-Ip", "10.9.9.8" }, { "Gom-Linux-Version", "4.0.0" } } };
+        using var answer = await client.SendAsync(ask, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
+        Assert.Equal("image/gif", answer.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(gif, await answer.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken));
+    }
+
     [Fact]
     [Trait("Requirement", "MED-13")]
     public async Task Asked_for_the_moving_one_a_photo_is_its_small_one()

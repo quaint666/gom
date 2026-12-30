@@ -263,7 +263,8 @@ public static class AvatarEndpoints
     /// group's, for its members. Only a current picture is served: the id changes when the picture does, so its address may be kept
     /// for good. The large one of a picture set before there were large ones is the small one; so is the large one of a moving picture
     /// asked for still (a device that wants less motion, looking closely). The small one asked for moving, as the pages' round pictures
-    /// ask, is sent on to the large one when that moves, so a moving picture is fetched under one address only.
+    /// ask, is sent on to the large one when that moves, so a moving picture is fetched under one address only. The Linux app follows
+    /// no redirect from /api (docs/desktop.md), so to it the large one is answered at once.
     /// </summary>
     private static async Task<IResult> Fetch(Guid avatarId, bool large, HttpContext http, GomDbContext db, IBlobStore store, CancellationToken ct, bool still = false, bool moving = false)
     {
@@ -275,11 +276,12 @@ public static class AvatarEndpoints
         {
             bool moves;
             await using (kept) moves = await Moves(kept, ct);
-            if (moves)
+            if (moves && !http.Request.Headers.ContainsKey(AppReleases.LinuxHeader))
             {
                 KeepForGood(http);
                 return Results.Redirect($"/api/avatars/{avatarId}/large");
             }
+            large |= moves;
         }
         var stream = (large ? store.OpenRead(avatarId + AttachmentFiles.Large) : null) ?? store.OpenRead(avatarId.ToString());
         if (stream is null) return Results.NotFound();

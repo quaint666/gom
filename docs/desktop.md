@@ -35,6 +35,7 @@ address stays the server's `https` origin, so cookies, the `Origin` header, the 
 
 - **What reaches the server:** `/api/` and the socket, nothing else. Another address is answered "not found" by the app without asking.
   An `/api` answer can never be shown as a page or follow a redirect, whatever it says about itself.
+  So the server answers this app a moving profile picture at once, where it sends a browser on to the large one.
 - **How** (`src/intercept.ts`, rules in `src/bundle.ts`): every request of the window is paused through the DevTools protocol's `Fetch`
   domain and answered or let through; apart from that, no page, script or style from the origin is accepted unless the app made it,
   so if the first ever stops, a load fails instead of running the server's. `protocol.handle('https')` was tried and loses `Origin`,
