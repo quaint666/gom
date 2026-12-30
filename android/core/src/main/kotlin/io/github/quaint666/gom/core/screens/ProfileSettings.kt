@@ -134,6 +134,14 @@ private fun Pictured(gom: Gom, data: SettingsData, profile: Profile, sending: Se
     val cover by produceState(profile.cover?.let(gom.pictures::held), profile.cover) {
         value = profile.cover?.let { withContext(Dispatchers.IO) { gom.pictures.load(it, "covers") } }
     }
+    // Which picture's pencil was pressed, where there is one there to look at or remove (UX-42).
+    var asked by rememberSaveable { mutableStateOf<PictureKind?>(null) }
+    fun pencil(kind: PictureKind, held: String?) {
+        if (sending.busy) return
+        if (held != null) asked = kind else (if (kind == PictureKind.AVATAR) avatarPicker else coverPicker).launch(pictures)
+    }
+    val choose = if (profile.avatar == null) words.settings.choosePicture else words.settings.changePicture
+    val chooseCover = if (profile.cover == null) words.settings.addCover else words.settings.changeCover
     val card = RoundedCornerShape(16.dp)
     Column(Modifier.fillMaxWidth().clip(card).background(look.colour(look.pair.surface)).border(1.dp, look.colour(look.pair.border), card)) {
         val shape = if (coverWide > 0 && coverHigh > 0) coverWide.toFloat() / coverHigh else COVER_SHAPE
@@ -142,20 +150,12 @@ private fun Pictured(gom: Gom, data: SettingsData, profile: Profile, sending: Se
                 .opensLarge(profile.cover?.let { LargePicture(it, profile.displayName, cover = true) }, words.chat.viewCover)) {
                 cover?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
             }
-            Row(
-                Modifier.align(Alignment.BottomEnd).padding(10.dp).clip(RoundedCornerShape(8.dp)).background(look.colour(look.pair.surface))
-                    .clickable(role = Role.Button) { coverPicker.launch(pictures) }.heightIn(min = 36.dp).padding(horizontal = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(look.colour(look.pair.text), *CAMERA_STROKES, size = 16.dp)
-                BasicText(if (profile.cover == null) words.settings.addCover else words.settings.changeCover, style = style(look.pair.text, 14, FontWeight.SemiBold))
-            }
+            Pencil(chooseCover, Modifier.align(Alignment.BottomEnd).padding(10.dp)) { pencil(PictureKind.COVER, profile.cover) }
         }
         // As the pages lay it: the picture 28 over the cover's lower edge, the names starting 12 under it.
         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val large = profile.avatar?.let { LargePicture(it, profile.displayName) }
-            val choose = if (profile.avatar == null) words.settings.choosePicture else words.settings.changePicture
-            // The picture stands over the cover's lower edge, ringed in the card's colour, the camera on its corner.
+            // The picture stands over the cover's lower edge, ringed in the card's colour, the pencil on its corner.
             Box(Modifier.layout { picture, within ->
                 val placed = picture.measure(within)
                 val over = 28.dp.roundToPx()
@@ -164,23 +164,24 @@ private fun Pictured(gom: Gom, data: SettingsData, profile: Profile, sending: Se
                 Box(Modifier.size(88.dp).clip(CircleShape).background(look.colour(look.pair.surface)), contentAlignment = Alignment.Center) {
                     Box(Modifier.clip(CircleShape).opensLarge(large, words.chat.viewAvatar)) { Avatar(profile.displayName, profile.avatar, gom.pictures, 80.dp) }
                 }
-                Box(
-                    Modifier.align(Alignment.BottomEnd).offset(4.dp, 4.dp).size(36.dp).clip(CircleShape).background(look.colour(look.pair.btn))
-                        .clickable(role = Role.Button) { avatarPicker.launch(pictures) }.semantics { contentDescription = choose },
-                    contentAlignment = Alignment.Center,
-                ) { Icon(look.colour(Colours.onBtn), *CAMERA_STROKES, size = 18.dp) }
+                Pencil(choose, Modifier.align(Alignment.BottomEnd).offset(4.dp, 4.dp)) { pencil(PictureKind.AVATAR, profile.avatar) }
             }
             Column(Modifier.weight(1f).padding(top = 12.dp)) {
                 BasicText(profile.displayName, style = style(look.pair.text, 19, FontWeight.Bold))
                 BasicText("@${profile.gomId}", style = style(look.pair.muted, 14))
             }
         }
-        if (profile.avatar != null || profile.cover != null) FlowRow(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (profile.avatar != null) SmallButton(words.settings.removePicture) { remove(PictureKind.AVATAR) }
-            if (profile.cover != null) SmallButton(words.settings.removeCover) { remove(PictureKind.COVER) }
-        }
         Spacer(Modifier.height(14.dp))
+    }
+    asked?.let { kind ->
+        val avatar = kind == PictureKind.AVATAR
+        val id = if (avatar) profile.avatar else profile.cover
+        val change = if (avatar) choose else chooseCover
+        val large = LocalLarge.current
+        if (id != null) PictureMenu(change, { asked = null }, choose = { pencil(kind, null) },
+            viewWords = if (avatar) words.chat.viewAvatar else words.chat.viewCover,
+            view = { large(LargePicture(id, profile.displayName, cover = !avatar)) },
+            removeWords = if (avatar) words.settings.removePicture else words.settings.removeCover, remove = { remove(kind) })
     }
 }
 

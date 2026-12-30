@@ -154,7 +154,8 @@ class ProfileSettingsTest {
         screen.onNode(hasContentDescription("Choose a picture") and hasClickAction()).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         assertEquals("a picture", sent("PUT /api/me/avatar"))
         screen.await("Picture saved.")
-        screen.press("Remove picture")
+        screen.press("Change picture")
+        screen.press("Remove picture", scroll = false)
 
         sent("DELETE /api/me/avatar")
         screen.waitUntil(10_000) { screen.onAllNodes(hasContentDescription("Choose a picture")).fetchSemanticsNodes().isNotEmpty() }
@@ -169,10 +170,24 @@ class ProfileSettingsTest {
 
         screen.press("Add cover photo")
         assertEquals("a picture", sent("PUT /api/me/cover"))
-        screen.await("Remove cover photo")
-        screen.press("Remove cover photo")
+        screen.waitUntil(10_000) { screen.onAllNodes(hasContentDescription("Change cover photo")).fetchSemanticsNodes().isNotEmpty() }
+        screen.press("Change cover photo")
+        screen.press("Remove cover photo", scroll = false)
 
         sent("DELETE /api/me/cover")
-        screen.await("Add cover photo")
+        screen.waitUntil(10_000) { screen.onAllNodes(hasContentDescription("Add cover photo")).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    // Requirement: UX-42
+    @Test
+    fun the_pencil_on_a_picture_offers_to_choose_view_and_remove_it_and_nothing_is_loose_under_it() {
+        open(profile { put("avatar", "a1") })
+        screen.words("Remove picture").assertDoesNotExist()
+
+        screen.press("Change picture")
+
+        for (offered in listOf("Change picture", "View profile picture", "Remove picture")) {
+            screen.waitUntil(10_000) { screen.onAllNodes(hasText(offered) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
+        }
     }
 }

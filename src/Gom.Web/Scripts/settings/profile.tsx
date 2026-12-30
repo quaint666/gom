@@ -1,12 +1,15 @@
-import { useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import type { Failure, User } from '../api.js';
 import { chooseCrop } from '../crop.js';
 import { limits } from '../limits.js';
 import { say } from '../say.js';
 import { errorText } from '../text.js';
+import { menuPoint } from '../menu.js';
 import { coverUrl, viewedAvatarUrl } from '../ui.js';
 import * as icons from '../view/icons.js';
+import { MenuItem, RowMenu } from '../view/menu.js';
 import { Avatar, CoverStrip, ErrorBox, Viewable } from '../view/ui.js';
+import { showPicture } from '../zoom.js';
 import { useSettings } from './context.js';
 
 /** The file just picked, handed on; the field is emptied so the same one can be picked again. */
@@ -18,8 +21,7 @@ const picked = (take: (file: File) => void) => (e: Event) => {
 };
 
 /**
- * Hồ sơ's top, laid out as others see it: the cover with a button to choose one, the picture over it with a camera button, and the
- * name. A photo's part is chosen in a dialog before it is saved. Without uploads on the server, only the letters on a plain band.
+ * Hồ sơ's top, laid out as others see it: the cover, the picture over it, each with a pencil (UX-42), and the name. A photo's part is chosen in a dialog before it is saved. Without uploads on the server, only the letters on a plain band.
  */
 function PictureCard({ u }: { u: User }) {
   const { api, store, busy, start, stop, signIn } = useSettings();
@@ -33,6 +35,36 @@ function PictureCard({ u }: { u: User }) {
     stop();
     if (result.ok) { store.user.value = { ...store.user.value!, ...change }; setStatus(said); }
     else { setStatus(''); setFailed(result as Failure); }
+  };
+
+  const [menu, setMenu] = useState<{ kind: 'avatar' | 'cover'; at: { x: number; y: number } } | null>(null);
+  const avatarFile = useRef<HTMLInputElement>(null);
+  const coverFile = useRef<HTMLInputElement>(null);
+  const file = (kind: 'avatar' | 'cover') => (kind === 'cover' ? coverFile : avatarFile).current;
+  const words = {
+    avatar: { pencil: u.avatar ? say.settings.changePicture : say.settings.choosePicture, view: say.chat.viewAvatar, remove: say.settings.removePicture },
+    cover: { pencil: u.cover ? say.settings.changeCover : say.settings.addCover, view: say.chat.viewCover, remove: say.settings.removeCover },
+  };
+
+  /** The one control on a picture: with one there it asks what to do, else there is only choosing. */
+  const pencil = (kind: 'avatar' | 'cover') => (
+    <button class={`me-cam ${kind === 'cover' ? 'pf-coveredit' : ''}`} type="button" {...{ [`data-${kind}-pick`]: '' }} disabled={busy}
+      aria-label={words[kind].pencil} title={words[kind].pencil} aria-haspopup={u[kind] ? 'menu' : undefined}
+      onClick={(e) => { if (u[kind]) setMenu({ kind, at: menuPoint(e) }); else file(kind)?.click(); }}>{icons.pencil()}</button>
+  );
+
+  const menuView = () => {
+    if (menu === null) return null;
+    const { kind, at } = menu;
+    const run = (act: () => void) => () => { setMenu(null); act(); };
+    return (
+      <RowMenu label={words[kind].pencil} at={at} onClose={() => setMenu(null)}>
+        <MenuItem attr={`${kind}-choose`} icon={icons.camera()} label={words[kind].pencil} run={run(() => file(kind)?.click())} />
+        <MenuItem attr={`${kind}-view`} icon={icons.eye()} label={words[kind].view}
+          run={run(() => showPicture({ src: kind === 'cover' ? coverUrl(u.cover!) : viewedAvatarUrl(u.avatar!), name: u.displayName }))} />
+        <MenuItem attr={`${kind}-remove`} icon={icons.trash()} label={words[kind].remove} danger run={run(() => void remove(kind))} />
+      </RowMenu>
+    );
   };
 
   async function choose(file: File, kind: 'avatar' | 'cover'): Promise<void> {
@@ -58,27 +90,23 @@ function PictureCard({ u }: { u: User }) {
       <div class="pf-coverbox">{u.cover
         ? <Viewable mark="view-cover" label={say.chat.viewCover} src={coverUrl(u.cover)} name={u.displayName} wide><CoverStrip cover={u.cover} /></Viewable>
         : <CoverStrip cover={null} />}
-        <label class="btn secondary small pf-coverbtn" for="cover-file" data-cover-pick="">{icons.camera()} {u.cover ? say.settings.changeCover : say.settings.addCover}</label>
-        <input class="file-input" id="cover-file" type="file" accept="image/jpeg,image/png,image/webp" data-cover-file="" disabled={busy}
+        {pencil('cover')}
+        <input ref={coverFile} class="file-input" id="cover-file" type="file" accept="image/jpeg,image/png,image/webp" data-cover-file="" disabled={busy} tabIndex={-1}
           onChange={picked((file) => void choose(file, 'cover'))} />
       </div>
       <div class="pf-who">
         <div class="me-pic">{u.avatar
           ? <Viewable mark="view-picture" label={say.chat.viewAvatar} src={viewedAvatarUrl(u.avatar)} name={u.displayName}><Avatar name={u.displayName} big picture={u.avatar} large /></Viewable>
           : <Avatar name={u.displayName} big picture={null} />}
-          <label class="me-cam" for="avatar-file" title={u.avatar ? say.settings.changePicture : say.settings.choosePicture}>{icons.camera()}
-            <span class="sr-only">{u.avatar ? say.settings.changePicture : say.settings.choosePicture}</span></label>
-          <input class="file-input" id="avatar-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" data-avatar-file="" disabled={busy}
+          {pencil('avatar')}
+          <input ref={avatarFile} class="file-input" id="avatar-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" data-avatar-file="" disabled={busy} tabIndex={-1}
             onChange={picked((file) => void choose(file, 'avatar'))} />
         </div>
         <div class="pf-name"><b>{u.displayName}</b><small>@{u.gomId}</small></div>
       </div>
       <ErrorBox failure={failed} />
-      {u.avatar || u.cover ? <div class="pf-remove">
-        {u.avatar ? <button class="btn secondary small" type="button" data-avatar-remove="" disabled={busy} onClick={() => void remove('avatar')}>{say.settings.removePicture}</button> : null}
-        {u.cover ? <button class="btn secondary small" type="button" data-cover-remove="" disabled={busy} onClick={() => void remove('cover')}>{say.settings.removeCover}</button> : null}
-      </div> : null}
       <p class="hint" role="status" data-avatar-status="">{status}</p>
+      {menuView()}
     </div>
   );
 }
