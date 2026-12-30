@@ -38,6 +38,18 @@ class PublicPageWordsTest {
         assertEquals(listOf(true, false), releases.map { it.open })
     }
 
+    // no requirement: the look, as the web page has it
+    @Test
+    fun the_source_address_ends_the_sentence_that_leads_to_it() {
+        val privacy = """{"locale":"en-GB","privacy":{"title":"Privacy","updated":"Updated {date}","date":"2026-12-26","intro":"Hi.","sections":[],
+            "source":{"heading":"Source code","lead":"Read it at","url":"https://example.test/src"},
+            "contact":{"heading":"Contact","lead":"Write.","body":"Message","reply":"Reply","replyHint":"Hint","send":"Send","sent":"Sent"}}}"""
+
+        val blocks = publicPageWords(privacy, "privacy")!!.blocks
+
+        assertEquals(PageBlock.Para("Read it at", address = "https://example.test/src"), blocks[blocks.indexOf(PageBlock.Heading("Source code")) + 1])
+    }
+
     // Requirement: PLT-41
     @Test
     fun words_that_are_not_the_page_asked_for_are_not_drawn() {

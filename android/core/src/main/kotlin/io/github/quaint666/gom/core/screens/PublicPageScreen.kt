@@ -51,6 +51,12 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
@@ -165,7 +171,13 @@ private fun Block(gom: Gom, block: PageBlock, browse: (Uri) -> Unit, cards: Bool
     when (block) {
         is PageBlock.Heading -> BasicText(block.text, Modifier.padding(top = 8.dp).semantics { heading() },
             style = style(look.pair.text, 17, FontWeight.Bold))
-        is PageBlock.Para -> if (block.soft) Hint(block.text) else BasicText(block.text, style = plain)
+        is PageBlock.Para -> if (block.soft) Hint(block.text) else if (block.address == null) BasicText(block.text, style = plain)
+            else BasicText(buildAnnotatedString {
+                append(block.text)
+                append(' ')
+                val link = TextLinkStyles(SpanStyle(color = look.colour(look.pair.link), textDecoration = TextDecoration.Underline))
+                withLink(LinkAnnotation.Url(block.address, link) { browse(block.address.toUri()) }) { append(block.address) }
+            }, style = plain)
         is PageBlock.Bullets -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             block.items.forEachIndexed { at, item ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -175,9 +187,7 @@ private fun Block(gom: Gom, block: PageBlock, browse: (Uri) -> Unit, cards: Bool
             }
         }
         is PageBlock.Fold -> Fold(gom, block, browse, cards, policy)
-        // An address said in full is a link; one with words of its own is a button (`.btn.secondary`).
-        is PageBlock.Address -> if (block.label == block.url) LinkWords(block.label) { browse(block.url.toUri()) }
-            else Button(block.label, secondary = true) { browse(block.url.toUri()) }
+        is PageBlock.Address -> Button(block.label, secondary = true) { browse(block.url.toUri()) }
         is PageBlock.Policy -> LinkWords(block.label, act = policy)
         is PageBlock.Contact -> ContactForm(gom, block)
     }
