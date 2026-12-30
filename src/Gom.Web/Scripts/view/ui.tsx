@@ -9,6 +9,7 @@ import { avatarUrl, coverUrl, outside } from '../ui.js';
 import { showPicture } from '../zoom.js';
 import { noCorrection } from './attrs.js';
 import * as icons from './icons.js';
+import { noConnection$ } from './offline.js';
 
 /** The pieces every page is made of. */
 
@@ -19,7 +20,8 @@ export const Brand = () => <div class="logo">{icons.logo()}<span>Gom</span></div
 
 /** A sentence about what went wrong, with an icon (never colour alone). Announced by screen readers when it appears. */
 export const ErrorBox = ({ failure }: { failure: Failure | null }) =>
-  failure === null ? null : <div class="alert" role="alert">{icons.alert()}<div>{errorText(failure)}</div></div>;
+  // While the bar says there is no connection, nothing else says it again (UX-39).
+  failure === null || (failure.error === 'network' && noConnection$.value !== null) ? null : <div class="alert" role="alert">{icons.alert()}<div>{errorText(failure)}</div></div>;
 
 const Hint = ({ text }: { text?: string | undefined }) => text ? <p class="hint">{text}</p> : null;
 

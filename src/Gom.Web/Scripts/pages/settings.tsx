@@ -18,6 +18,7 @@ import { PrivacyPart } from '../settings/privacy.js';
 import { ProfilePart } from '../settings/profile.js';
 import { OWNER_ONLY, isOwnerPart, sectionOf, titleOf, type Section } from '../settings/sections.js';
 import { createStore, loadLists } from '../settings/store.js';
+import { OfflineNote } from '../view/offline.js';
 import { useBusy, useOnce } from '../view/hooks.js';
 import { mountView } from '../view/mount.js';
 import { SHOWN } from '../shell.js';
@@ -172,6 +173,7 @@ function Settings({ root, api, go, installer, pusher, nav, app, browserCalls, de
   return (
     <SettingsCtx.Provider value={ctx}>
       <div class="settings" data-open={section ?? ''}>
+        <OfflineNote />
         <div class="settings-menu">
           <AppBar title={say.settings.title} />
           <div class="page">

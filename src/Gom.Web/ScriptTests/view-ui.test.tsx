@@ -2,6 +2,7 @@ import { render } from 'preact';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { avatarTone } from '../Scripts/chat/model.js';
 import { say } from '../Scripts/say.js';
+import { noConnection$, OfflineNote } from '../Scripts/view/offline.js';
 import { PALETTES, PATTERNS } from '../Scripts/theme.js';
 import { AppBar, Avatar, CodeField, CoverStrip, ErrorBox, IdField, LanguageChoice, Picker, Question, Segmented, TabBar } from '../Scripts/view/ui.js';
 import { LookPicker } from '../Scripts/view/lookpicker.js';
@@ -25,6 +26,34 @@ describe('an error', () => {
     expect(text(box).length).toBeGreaterThan(10);
     draw(<ErrorBox failure={null} />);
     expect(root.children).toHaveLength(0);
+  });
+});
+
+describe('without a connection', () => {
+  afterEach(() => { noConnection$.value = null; });
+
+  it('UX-39: while the bar says so, an error box says nothing about the connection, and still says anything else', () => {
+    noConnection$.value = () => {};
+    draw(<ErrorBox failure={fail('network', 0)} />);
+    expect(root.querySelector('[role="alert"]')).toBeNull();
+    draw(<ErrorBox failure={fail('invalid_credentials', 401)} />);
+    expect(root.querySelector('[role="alert"]')).not.toBeNull();
+    noConnection$.value = null;
+    draw(<ErrorBox failure={fail('network', 0)} />);
+    expect(root.querySelector('[role="alert"]')).not.toBeNull();
+  });
+
+  it('UX-39: the bar on a page is the same bar, with a button that tries again; nothing while connected', () => {
+    draw(<OfflineNote />);
+    expect(root.querySelector('.warn')).toBeNull();
+    const retry = vi.fn();
+    noConnection$.value = retry;
+    draw(<OfflineNote />);
+    expect(text(root.querySelector('.warn')!)).toContain(say.chat.offline);
+    const button = root.querySelector<HTMLButtonElement>('.warn button')!;
+    expect(button.classList).not.toContain('linkish');
+    button.click();
+    expect(retry).toHaveBeenCalledTimes(1);
   });
 });
 

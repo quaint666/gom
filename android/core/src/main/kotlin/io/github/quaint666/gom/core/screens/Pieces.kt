@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -162,10 +163,14 @@ fun Hint(text: String, centred: Boolean = false) = BasicText(
     text, Modifier.fillMaxWidth(), style = style(LocalLook.current.pair.muted, 14, align = if (centred) TextAlign.Center else TextAlign.Start),
 )
 
+/** Whether the "no connection" bar is on the screen. */
+val LocalBarShown = compositionLocalOf { false }
+
 /** What went wrong, in words and with an icon, never by colour alone (UX-4); TalkBack says it when it appears. */
 @Composable
 fun ErrorBox(text: String?) {
-    if (text == null) return
+    // While the bar says there is no connection, nothing else says it again (UX-39).
+    if (text == null || LocalBarShown.current && text == LocalWords.current.errors.network) return
     val look = LocalLook.current
     val shape = RoundedCornerShape(8.dp)
     Row(

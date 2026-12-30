@@ -71,6 +71,9 @@ button.info-person:hover { background: color-mix(in srgb, var(--tint) 50%, var(-
 /* Settings: a menu, and one part at a time on a phone (with a way back); on a wide screen the menu beside the open part.
    Every part is in the page and only the open one is shown, so a part keeps what was typed when another is opened. */
 .settings { min-block-size: 100dvh; }
+/* "No connection" across the whole window, above both columns (UX-39). */
+.settings > .warn { grid-column: 1 / -1; }
+.settings:has(> .warn) { grid-template-rows: auto minmax(0, 1fr); }
 /* The menu fills the window, so its foot bar rests at the bottom while its content is still coming, and does not jump down as it arrives. */
 .settings-menu { display: flex; flex-direction: column; min-block-size: 100dvh; }
 .settings-menu .page { flex: 1; }

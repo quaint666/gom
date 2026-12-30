@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { noConnection$ } from '../Scripts/view/offline.js';
 import { avatarTone, clock } from '../Scripts/chat/model.js';
 import type { Attachment, ChatMessage, Conversation } from '../Scripts/api.js';
 import type { ChatDeps } from '../Scripts/pages/chat.js';
@@ -1106,6 +1107,17 @@ describe('chat: the connection banner', () => {
     h.handlers().state(true);
     await flush();
     expect(root.querySelector('.warn')).toBeNull();
+  });
+
+  it('UX-39: the other places of the window hear that the bar is up, and that it is gone', async () => {
+    const h = start({ path: `/c/${C1}`, chats, history: { [C1]: [msg(1, 'minh')] } });
+    await flush();
+    h.handlers().state(false);
+    await secondPasses(h);
+    expect(noConnection$.value).not.toBeNull();
+    h.handlers().state(true);
+    await flush();
+    expect(noConnection$.value).toBeNull();
   });
 
   it('PLT-5: says nothing when the connection is back within 1 second', async () => {
