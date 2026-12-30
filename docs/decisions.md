@@ -658,3 +658,4 @@ One line each: the decision, then the reason.
 - 2026-12-29 (H): from 4.0.0 the native app is the Android app: it takes the web-view app's id and signing key in the `app` module, so the publish step is unchanged, and the web-view code is deleted (the `v3.7.0` tag keeps it).
 - 2026-12-30 (audit): a session's use is written at most hourly, not daily: the expiry counts from the written use, and a day behind signed out devices used within 30 days.
 - 2026-12-30 (H): who was told of a friend request is remembered in memory only (FRD-18): one server, and a restart costs one repeated notification at worst.
+- 2026-12-30 (H): full pictures are fetched ahead of their opening only on a network Android calls not metered, and with the two caches already there, not an image library: the wait was the need, and mobile data is the person's money.
