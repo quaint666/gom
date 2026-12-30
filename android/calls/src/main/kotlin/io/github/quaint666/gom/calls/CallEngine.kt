@@ -2,10 +2,12 @@ package io.github.quaint666.gom.calls
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -389,23 +391,27 @@ class CallEngine(
         val offer = connection.offer()
         if (!live(c)) return
         if (offer.isEmpty()) { finish(c, Ending.Failed); return }   // no addresses to offer (CAL-10)
-        val clientId = newId()
-        suspend fun send() = server.start(c.view.conversation, clientId, offer, c.view.videoCall && servers.data.video)
-        var started = send()
-        // The reply may be what was lost: the same start again is the same call, so they are not left ringing for nobody.
-        if (unanswered(started)) started = send()
-        if (started !is Reply.Ok) {
-            if (live(c)) refused(c, started as Reply.Failed)
-            return
+        // Once the start is on its way it is followed to its answer also when [scope] ends: the service stops soon after a
+        // hang up, and a call given up before it had an id would then ring the other side until the server gave it up.
+        withContext(NonCancellable) {
+            val clientId = newId()
+            suspend fun send() = server.start(c.view.conversation, clientId, offer, c.view.videoCall && servers.data.video)
+            var started = send()
+            // The reply may be what was lost: the same start again is the same call, so they are not left ringing for nobody.
+            if (unanswered(started)) started = send()
+            if (started !is Reply.Ok) {
+                if (live(c)) refused(c, started as Reply.Failed)
+                return@withContext
+            }
+            val call = started.data
+            if (c.cancelled || !live(c)) { server.hangUp(call.id); return@withContext }
+            show(c) { it.copy(id = call.id) }
+            c.ringSeconds = call.ringSeconds
+            val early = endedEarly.remove(call.id)
+            if (call.state == "ended" || early != null) { finish(c, endingOf(c, call.outcome ?: early ?: "failed")); return@withContext }
+            show(c) { it.copy(ringing = true) }
+            keepAlive(c, call.aliveSeconds)
         }
-        val call = started.data
-        if (c.cancelled || !live(c)) { server.hangUp(call.id); return }
-        show(c) { it.copy(id = call.id) }
-        c.ringSeconds = call.ringSeconds
-        val early = endedEarly.remove(call.id)
-        if (call.state == "ended" || early != null) { finish(c, endingOf(c, call.outcome ?: early ?: "failed")); return }
-        show(c) { it.copy(ringing = true) }
-        keepAlive(c, call.aliveSeconds)
     }
 
     /** No answer at all came back: the request may or may not have arrived. */

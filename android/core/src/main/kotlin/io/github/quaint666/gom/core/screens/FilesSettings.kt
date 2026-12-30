@@ -56,12 +56,12 @@ private const val GIGABYTE = 1024 * MEGABYTE
 /** A kept file over this is listed by itself (MED-48). */
 private const val BIG = 5 * MEGABYTE
 
-/** "12 KB", "312 MB", "1.4 GB". */
-internal fun room(bytes: Long): String = when {
+/** "12 KB", "312 MB", "1.4 GB", with the decimal mark of [locale], a [Words.locale]. */
+internal fun room(bytes: Long, locale: String): String = when {
     bytes in 1 until MEGABYTE -> "${(bytes + KILOBYTE - 1) / KILOBYTE} KB"
     bytes < GIGABYTE -> "${(bytes + MEGABYTE / 2) / MEGABYTE} MB"
     bytes % GIGABYTE == 0L -> "${bytes / GIGABYTE} GB"
-    else -> String.format(Locale.ROOT, "%.1f GB", bytes.toDouble() / GIGABYTE)
+    else -> String.format(Locale.forLanguageTag(locale), "%.1f GB", bytes.toDouble() / GIGABYTE)
 }
 
 private data class KeptFile(val id: String, val bytes: Long, val chat: String?)
@@ -141,7 +141,7 @@ internal fun FilesPart(gom: Gom, user: String, data: SettingsData, back: () -> U
                 else {
                     NavGroup { big.forEach { file -> BigRow(gom, file, file.id in chosen) { chosen = if (file.id in chosen) chosen - file.id else chosen + file.id } } }
                     val picked = big.filter { it.id in chosen }
-                    Hint(words.settings.filesSelected(picked.size, room(picked.sumOf { it.bytes })))
+                    Hint(words.settings.filesSelected(picked.size, room(picked.sumOf { it.bytes }, words.locale)))
                     Button(words.settings.filesRemove, enabled = picked.isNotEmpty()) { sure = picked.map { it.id }.toSet() }
                 }
             }
@@ -154,7 +154,7 @@ internal fun FilesPart(gom: Gom, user: String, data: SettingsData, back: () -> U
         SettingsPage(words.settings.files, back) {
             if (read == null) return@SettingsPage
             Share(read.phone)
-            Part(words.settings.filesCache, room(read.cache), words.settings.filesCacheNote) {
+            Part(words.settings.filesCache, room(read.cache, words.locale), words.settings.filesCacheNote) {
                 Button(words.settings.filesClean, secondary = true, enabled = read.cache > 0) {
                     then {
                         gom.media.clearPreviews()
@@ -162,21 +162,21 @@ internal fun FilesPart(gom: Gom, user: String, data: SettingsData, back: () -> U
                     }
                 }
             }
-            Part(words.settings.filesBig, room(big.sumOf { it.bytes }), null) {
+            Part(words.settings.filesBig, room(big.sumOf { it.bytes }, words.locale), null) {
                 Button(words.settings.filesSee, secondary = true) { choosing = true }
             }
             SectionTitle(words.settings.filesChats)
             if (read.chats.isEmpty()) Hint(words.settings.filesNone)
             else NavGroup {
                 read.chats.forEach { chat ->
-                    NavRow(NavIcons.files, chat.title, value = room(chat.bytes)) { sure = chat.ids }
+                    NavRow(NavIcons.files, chat.title, value = room(chat.bytes, words.locale)) { sure = chat.ids }
                 }
             }
             // All of Gom but what the parts above account for.
             val other = (read.phone.gom - read.cache - read.files.sumOf { it.bytes }).coerceAtLeast(0)
-            Part(words.settings.filesOtherData, room(other), words.settings.filesOtherNote) {}
+            Part(words.settings.filesOtherData, room(other, words.locale), words.settings.filesOtherNote) {}
             SectionTitle(words.settings.filesMost)
-            Segments(MEDIA_CHOICES.map { it to room(it) }, most) { choice ->
+            Segments(MEDIA_CHOICES.map { it to room(it, words.locale) }, most) { choice ->
                 most = choice
                 then {
                     gom.kept.mediaMost = choice
@@ -197,7 +197,7 @@ private fun Share(phone: PhoneRoom) {
     val percent = phone.gom * 100.0 / total
     val said = if (percent < 1) "<1" else Math.round(percent).toString()
     val others = (phone.total - phone.free - phone.gom).coerceAtLeast(0)
-    BasicText(words.settings.filesShare(room(phone.gom), said), style = style(look.pair.text, 20, FontWeight.Bold))
+    BasicText(words.settings.filesShare(room(phone.gom, words.locale), said), style = style(look.pair.text, 20, FontWeight.Bold))
     Row(Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp)).background(look.colour(look.pair.tint))) {
         // A sliver is still seen.
         Box(Modifier.weight((percent / 100).toFloat().coerceAtLeast(0.01f)).fillMaxSize().background(look.colour(look.pair.btn)))
@@ -235,6 +235,7 @@ private fun Part(title: String, size: String, note: String?, act: @Composable ()
 /** One large file: its small picture where one is kept, its size, and whether it is chosen. */
 @Composable
 private fun BigRow(gom: Gom, file: KeptFile, chosen: Boolean, choose: () -> Unit) {
+    val words = LocalWords.current
     val look = LocalLook.current
     val picture by produceState<Bitmap?>(null, file.id) {
         value = withContext(Dispatchers.IO) {
@@ -250,7 +251,7 @@ private fun BigRow(gom: Gom, file: KeptFile, chosen: Boolean, choose: () -> Unit
             picture?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
                 ?: Icon(look.colour(look.pair.muted), "M7 3h7l5 5v13H7z", "M14 3v5h5", size = 22.dp)
         }
-        BasicText(room(file.bytes), Modifier.weight(1f), style = style(look.pair.text, 16))
+        BasicText(room(file.bytes, words.locale), Modifier.weight(1f), style = style(look.pair.text, 16))
         if (chosen) Icon(look.colour(look.pair.link), "M5 12l5 5L20 7")
     }
 }
