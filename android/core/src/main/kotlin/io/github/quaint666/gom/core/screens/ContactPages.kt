@@ -191,7 +191,7 @@ internal fun PersonHead(gom: Gom, name: String, avatar: String?, cover: String?,
     /** The size of a card's picture, which stands beside the name and over the cover's lower edge. */
     picture: Dp = 88.dp) {
     val look = LocalLook.current
-    val covered by produceState<android.graphics.Bitmap?>(null, cover) {
+    val covered by produceState(cover?.let(gom.pictures::held), cover) {
         value = cover?.let { withContext(Dispatchers.IO) { gom.pictures.load(it, "covers") } }
     }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {

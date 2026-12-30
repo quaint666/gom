@@ -131,7 +131,7 @@ private fun Pictured(gom: Gom, data: SettingsData, profile: Profile, sending: Se
     val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let(coverCrop) }
     val pictures = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
     // A plain band where there is no cover.
-    val cover by produceState<android.graphics.Bitmap?>(null, profile.cover) {
+    val cover by produceState(profile.cover?.let(gom.pictures::held), profile.cover) {
         value = profile.cover?.let { withContext(Dispatchers.IO) { gom.pictures.load(it, "covers") } }
     }
     val card = RoundedCornerShape(16.dp)
