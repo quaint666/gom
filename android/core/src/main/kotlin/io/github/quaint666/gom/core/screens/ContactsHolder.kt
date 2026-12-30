@@ -127,7 +127,7 @@ class ContactsHolder(
 
     private fun announce(was: FriendLists, now: FriendLists) {
         val friend = now.friends.firstOrNull { new -> was.friends.none { it.gomId == new.gomId } }
-        val asker = now.incoming.lastOrNull { new -> was.incoming.none { it.gomId == new.gomId } }
+        val asker = now.incoming.lastOrNull { new -> !new.quiet && was.incoming.none { it.gomId == new.gomId } }
         if (friend != null) {
             if ((notice as? FriendNotice.Friends)?.gomId != friend.gomId) notice = FriendNotice.Friends(friend.name, friend.gomId)
         } else if (asker != null) notice = FriendNotice.Asked(asker.name)

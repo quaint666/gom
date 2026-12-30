@@ -144,6 +144,15 @@ describe('chat: account news and friend requests on the desktop', () => {
     expect(d.notes).toEqual([{ c: 'requests', title: 'Gom', body: 'Bác b muốn kết bạn với bạn' }]);
   });
 
+  it('FRD-18: raises nothing for a request asked again within the hour', async () => {
+    const { d, h, state } = await start();
+    state.friends = lists('a', 'b');
+    state.friends.incoming[1]!.quiet = true;
+    h.handlers().friends!();
+    await flush();
+    expect(d.notes).toEqual([]);
+  });
+
   it('PLT-34: names nobody in a friend request at the "nothing" level', async () => {
     const { d, h, state } = await start('nothing');
     state.friends = lists('a', 'b');

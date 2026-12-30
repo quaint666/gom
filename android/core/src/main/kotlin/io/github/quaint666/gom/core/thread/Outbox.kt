@@ -2,6 +2,7 @@ package io.github.quaint666.gom.core.thread
 
 import io.github.quaint666.gom.core.Answer
 import io.github.quaint666.gom.core.OutboxStore
+import io.github.quaint666.gom.core.showsNothing
 import io.github.quaint666.gom.core.e2e.Content
 import io.github.quaint666.gom.core.e2e.FileRef
 import io.github.quaint666.gom.core.e2e.Readable
@@ -85,6 +86,7 @@ class Outbox(private val me: String, private val name: String, private val store
      * is turned away is never sent: its words are kept for the chat's message field (E2E-53).
      */
     fun postOnce(chat: String, body: String): Posted {
+        if (showsNothing(body)) return Posted.SENT   // there is nothing to send (MSG-70)
         restore()
         val before = synchronized(this) { waiting.mapTo(mutableSetOf()) { it.clientId } }
         val send = hold(chat, body)
@@ -122,9 +124,11 @@ class Outbox(private val me: String, private val name: String, private val store
      */
     fun hold(chat: String, body: String, reply: Quote? = null, files: List<Attached> = emptyList(), sticker: String? = null,
         mentions: List<String> = emptyList(), clientId: String = newId(), passedOn: Boolean = false): () -> Unit {
-        val item = JSONObject().put("clientId", clientId).put("body", body).put("createdAt", now())
+        val said = if (showsNothing(body)) "" else body
+        if (said.isEmpty() && files.isEmpty() && sticker == null) return {}   // nothing to say (MSG-70)
+        val item = JSONObject().put("clientId", clientId).put("body", said).put("createdAt", now())
         // Passed-on words mention nobody, "@all" included (MSG-25).
-        if (passedOn && '@' in body) item.put("noMentions", true)
+        if (passedOn && '@' in said) item.put("noMentions", true)
         // Already uploaded: the message names them, in the order chosen (MED-22).
         if (files.isNotEmpty()) item.put("attachments", JSONArray(files.map(Attached::json)))
         if (reply != null) item.put("reply", quoteJson(reply))

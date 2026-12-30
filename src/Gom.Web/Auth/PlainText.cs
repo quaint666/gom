@@ -25,6 +25,23 @@ public static class PlainText
         return false;
     }
 
+    /// <summary>
+    /// Whether nothing of it shows: only spaces, control and format characters, and the few characters that are drawn as nothing.
+    /// Words like that are no words. <c>Scripts/blank.ts</c> and the app's <c>showsNothing</c> are the same list.
+    /// </summary>
+    public static bool ShowsNothing(string? text)
+    {
+        if (text is null) return true;
+        foreach (var rune in text.EnumerateRunes())
+        {
+            if (Rune.IsWhiteSpace(rune) || Rune.GetUnicodeCategory(rune) is UnicodeCategory.Control or UnicodeCategory.Format) continue;
+            if (rune.Value is 0x034F or 0x115F or 0x1160 or 0x17B4 or 0x17B5 or (>= 0x180B and <= 0x180F) or 0x2800 or 0x3164
+                or (>= 0xFE00 and <= 0xFE0F) or 0xFFA0 or (>= 0xE0100 and <= 0xE01EF)) continue;
+            return false;
+        }
+        return true;
+    }
+
     /// <summary>An emoji before it (or the mark or skin tone that ends one), and an emoji after it.</summary>
     private static bool Joins(string text, int at)
     {

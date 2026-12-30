@@ -47,6 +47,7 @@ public static class MessageEndpoints
         {
             if (c is not ('\n' or '\t') && char.GetUnicodeCategory(c) == UnicodeCategory.Control) return (null, "invalid_message");
         }
+        if (PlainText.ShowsNothing(body)) return (null, "empty_message");
         if (new StringInfo(body).LengthInTextElements > maxChars) return (null, "message_too_long");
         return (body, null);
     }
@@ -87,7 +88,7 @@ public static class MessageEndpoints
         var attached = request.Attachments?.Distinct().ToList() ?? [];
         if (request.Attachments is not null && attached.Count != request.Attachments.Count) return Error(StatusCodes.Status400BadRequest, "invalid_attachment");
         if (attached.Count > Math.Max(1, uploads.Value.MaxPerMessage)) return Error(StatusCodes.Status400BadRequest, "too_many_attachments");
-        var (body, problem) = ciphertext is not null || ((attached.Count > 0 || request.Sticker is not null) && string.IsNullOrWhiteSpace(request.Body)) ? ("", null) : Clean(request.Body, options.Value.MaxChars);
+        var (body, problem) = ciphertext is not null || ((attached.Count > 0 || request.Sticker is not null) && PlainText.ShowsNothing(request.Body)) ? ("", null) : Clean(request.Body, options.Value.MaxChars);
         if (body is null) return Error(StatusCodes.Status400BadRequest, problem!);
         // Only your own uploads to this conversation that no message has taken yet; sealed ones for an encrypted message and no other.
         var sealedFiles = ciphertext is not null;
