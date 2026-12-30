@@ -5956,6 +5956,16 @@ describe("chat: someone's card", () => {
     expect(card()!.querySelector('[data-card-unblock]')).not.toBeNull();
   });
 
+  it('UX-41: on a card, reporting is a button after everything the card says, not an underlined link', async () => {
+    start({ path: `/c/${G}`, chats: [group], history: { [G]: [msg(1, 'minh', 'chào')] }, api: { person: vi.fn(async () => ok(cardOf({ about: 'Ở Đà Lạt' }))) }, report: vi.fn() });
+    await flush();
+    await click('[data-sender="u-minh"]');
+    const report = card()!.querySelector<HTMLButtonElement>('[data-card-report]')!;
+    expect(report.classList).toContain('btn');
+    expect(report.classList).not.toContain('linkish');
+    expect(report).toBe([...card()!.querySelectorAll('button')].at(-1));
+  });
+
   it('FRD-15: a blocked person\'s card offers to unblock by id, and neither to block again nor to befriend', async () => {
     const unblock = vi.fn(async () => ok(undefined));
     inGroup({ person: vi.fn(async () => ok(cardOf({ blocked: true }))), unblock });
