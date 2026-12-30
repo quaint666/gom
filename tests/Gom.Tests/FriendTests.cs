@@ -53,6 +53,36 @@ public class FriendTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.False(await Blocked());
     }
 
+    [Fact]
+    [Trait("Requirement", "FRD-8")]
+    public async Task After_an_unfriend_a_request_still_waiting_does_not_let_either_one_send_until_it_is_accepted()
+    {
+        var (a, ca) = await app.Member();
+        var (b, cb) = await app.Member();
+        using (await Ask(ca, b.GomId)) { }
+        using (await app.Call(Post, $"/api/friends/requests/{a.GomId}/accept", new { }, cb)) { }
+        using var opened = await app.Call(Post, "/api/conversations/direct", new { gomId = b.GomId }, ca);
+        var chat = (await AppFixture.Json(opened)).GetProperty("id").GetGuid();
+        Task<HttpResponseMessage> Send(string cookie) =>
+            app.Call(Post, $"/api/conversations/{chat}/messages", new { clientId = Guid.NewGuid().ToString(), body = "chào" }, cookie);
+        using var unfriended = await app.Call(HttpMethod.Delete, $"/api/friends/{b.GomId}", cookie: ca);
+        Assert.Equal(HttpStatusCode.NoContent, unfriended.StatusCode);
+
+        using var asked = await Ask(ca, b.GomId);
+
+        Assert.Equal("pending", (await AppFixture.Json(asked)).GetProperty("status").GetString());
+        foreach (var cookie in new[] { ca, cb })
+        {
+            using var refused = await Send(cookie);
+            Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+            Assert.Equal("not_friends", (await AppFixture.Json(refused)).GetProperty("error").GetString());
+        }
+
+        using (await app.Call(Post, $"/api/friends/requests/{a.GomId}/accept", new { }, cb)) { }
+        using var sent = await Send(ca);
+        Assert.Equal(HttpStatusCode.OK, sent.StatusCode);
+    }
+
     // ---- asking
 
     [Fact]
