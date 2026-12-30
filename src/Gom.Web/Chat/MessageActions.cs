@@ -125,6 +125,7 @@ public static class MessageActions
         if (access is null) return Results.NotFound();
         if (!await db.Messages.AnyAsync(m => m.Id == messageId && m.ConversationId == id && m.Seq > access.SeesAfter && m.DeletedAt == null && m.Notice == null
                 && !db.Hides.Any(h => h.UserId == me && h.MessageId == m.Id), ct)) return Results.NotFound();
+        if (access.ThreadClosed) return Error(StatusCodes.Status403Forbidden, "thread_closed");
         if (Announcements.PostRefusal(access.Kind, http.User) is { } refusal) return Error(StatusCodes.Status403Forbidden, refusal);   // the pins there are the owner's
         if (access.Kind == ConversationKind.Direct && !await Friendships.StillFriends(db, id, me, ct)) return Error(StatusCodes.Status403Forbidden, "not_friends");
 
@@ -148,6 +149,7 @@ public static class MessageActions
         var me = GomClaims.User(http.User);
         var access = await Access.Of(db, id, me, ct);
         if (access is null) return Results.NotFound();
+        if (access.ThreadClosed) return Error(StatusCodes.Status403Forbidden, "thread_closed");
         if (Announcements.PostRefusal(access.Kind, http.User) is { } refusal) return Error(StatusCodes.Status403Forbidden, refusal);
         var removed = await db.Pins.Where(p => p.ConversationId == id && p.MessageId == messageId).ExecuteDeleteAsync(ct);
         if (removed > 0) await live.PinsChangedAsync(db, id);

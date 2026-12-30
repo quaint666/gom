@@ -264,6 +264,8 @@ public class ThreadTests(AppFixture app) : IClassFixture<AppFixture>
         await Is(Send(thread, t.CB, "hai"), HttpStatusCode.Forbidden, "thread_closed");
         await Is(app.Call(HttpMethod.Patch, $"/api/conversations/{thread}/messages/{mine}", new { body = "sửa" }, t.CA), HttpStatusCode.Forbidden, "thread_closed");
         await Is(app.Call(Put, $"/api/conversations/{thread}/messages/{mine}/reaction", new { emoji = "👍" }, t.CB), HttpStatusCode.Forbidden, "thread_closed");
+        await Is(app.Call(HttpMethod.Put, $"/api/conversations/{thread}/messages/{mine}/pin", null, t.CB), HttpStatusCode.Forbidden, "thread_closed");
+        await Is(app.Call(HttpMethod.Delete, $"/api/conversations/{thread}/messages/{mine}/pin", null, t.CB), HttpStatusCode.Forbidden, "thread_closed");
         Assert.True(Assert.Single(await Threads(t.Chat, t.CB)).GetProperty("closed").GetBoolean());
         await Is(app.Call(Delete, $"/api/conversations/{thread}/messages/{mine}", cookie: t.CA), HttpStatusCode.NoContent);
 

@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using static Gom.Web.ApiErrors;
 using Gom.Web.Auth;
 using Gom.Web.Chat;
@@ -9,7 +10,7 @@ using Microsoft.Extensions.Options;
 namespace Gom.Web.Social;
 
 /// <summary>A group's audio rooms (docs/requirements.md, THR): making one, going in and out, and what the devices inside pass each other.</summary>
-public static class RoomEndpoints
+public static partial class RoomEndpoints
 {
     public sealed record NameRequest(string? Name);
     public sealed record SignalRequest(Guid? To, string? Type, string? Sdp);
@@ -247,8 +248,18 @@ public static class RoomEndpoints
         return Results.NoContent();
     }
 
+    /// <summary>
+    /// Only the relay's addresses: other candidates are dropped, and what else can name the sender's own (a relayed candidate's
+    /// "raddr", the connection and RTCP lines) is blanked.
+    /// </summary>
     private static string RelayOnly(string sdp) => string.Join('\n', sdp.Split('\n')
-        .Where(line => !line.StartsWith("a=candidate:", StringComparison.Ordinal) || line.Contains(" typ relay", StringComparison.Ordinal)));
+        .Where(line => !line.StartsWith("a=rtcp:", StringComparison.Ordinal)
+            && (!line.StartsWith("a=candidate:", StringComparison.Ordinal) || line.Contains(" typ relay", StringComparison.Ordinal)))
+        .Select(line => line.StartsWith("c=IN ", StringComparison.Ordinal) ? "c=IN IP4 0.0.0.0" + (line.EndsWith('\r') ? "\r" : "")
+            : line.StartsWith("a=candidate:", StringComparison.Ordinal) ? Related().Replace(line, " raddr 0.0.0.0 rport 0") : line));
+
+    [GeneratedRegex(@" raddr \S+ rport \d+")]
+    private static partial Regex Related();
 
     private static async Task<IResult> Muted(Guid id, OnRequest request, HttpContext http, GomDbContext db, CallRelay relay, CancellationToken ct)
     {

@@ -258,6 +258,29 @@ public class RoomTests(CallFixture app) : IClassFixture<CallFixture>
 
     [Fact]
     [Trait("Requirement", "THR-9")]
+    public async Task A_blocked_pair_get_no_address_of_their_own_in_any_line_of_the_offer()
+    {
+        var (group, p) = await Group();
+        var room = await Room(group, p[0]);
+        await using (var db = app.Db.NewContext())
+        {
+            db.Blocks.Add(new Block { BlockerId = p[1].User.Id, BlockedId = p[2].User.Id, CreatedAt = app.Clock.Now });
+            await db.SaveChangesAsync(Ct);
+        }
+        await Join(room, p[1]);
+        using var page = await app.Page(p[1].Cookie);
+        await Join(room, p[2]);
+
+        await Is(Signal(room, p[2], p[1], Head + "c=IN IP4 192.0.2.7\r\na=rtcp:5000 IN IP4 192.0.2.7\r\n"
+            + "a=candidate:3 1 udp 1 198.51.100.4 6000 typ relay raddr 192.0.2.7 rport 5000\r\n"), HttpStatusCode.NoContent);
+
+        var sdp = (await Frame(page, "room")).GetProperty("sdp").GetString()!;
+        Assert.DoesNotContain("192.0.2.7", sdp);
+        Assert.Equal(Head + "c=IN IP4 0.0.0.0\r\na=candidate:3 1 udp 1 198.51.100.4 6000 typ relay raddr 0.0.0.0 rport 0\r\n", sdp);
+    }
+
+    [Fact]
+    [Trait("Requirement", "THR-9")]
     public async Task A_call_to_someone_in_a_room_gets_busy()
     {
         var (group, p) = await Group();
