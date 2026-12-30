@@ -21,8 +21,8 @@ export type Choice = 'system' | Scheme;
 export const chosenScheme = (): Choice => storedScheme() ?? 'system';
 export const chooseScheme = (choice: Choice): void => applyScheme(choice === 'system' ? null : choice);
 
-/** The five pairs a person can choose, in the order Settings shows them. The codes are Chat/Appearance.cs's (a server test checks). */
-export const PALETTES = ['ngoc', 'la', 'troi', 'man', 'nghe'] as const;
+/** The six pairs a person can choose, in the order Settings shows them. The codes are Chat/Appearance.cs's (a server test checks). */
+export const PALETTES = ['ngoc', 'la', 'troi', 'man', 'nghe', 'son'] as const;
 export type Palette = typeof PALETTES[number];
 export const isPalette = (value: unknown): value is Palette => typeof value === 'string' && (PALETTES as readonly string[]).includes(value);
 

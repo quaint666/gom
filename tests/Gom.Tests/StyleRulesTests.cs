@@ -271,14 +271,14 @@ public partial class StyleRulesTests
         Assert.DoesNotMatch(@"\.settings-pane \{[^}]*overflow-y: auto", dialogs);
     }
 
-    /// <summary>Dark is a little deeper than each pair's own dark half, by a slider (H): five blocks mix the dark surfaces with black by --lift, only when pure black is off; the default is the same in the stylesheet, the script and the first-paint file.</summary>
+    /// <summary>Dark is a little deeper than each pair's own dark half, by a slider (H): six blocks mix the dark surfaces with black by --lift, only when pure black is off; the default is the same in the stylesheet, the script and the first-paint file.</summary>
     [Fact]
     // no requirement: the look, from design/design-notes.md
     public void Dark_is_mixed_with_black_by_a_depth_the_slider_sets()
     {
         var tokens = File.ReadAllText(Path.Combine(StylesDir(), "00-tokens.css"));
         var blocks = Regex.Matches(tokens, @":root:not\(\[data-black\]\)[^{]*\{ (--black-bg: color-mix\(in srgb, #[0-9A-Fa-f]{6} var\(--lift\), #000\);[^}]*)\}");
-        Assert.Equal(5, blocks.Count);
+        Assert.Equal(6, blocks.Count);
         foreach (Match b in blocks) foreach (var v in new[] { "bg", "surface", "border", "hover", "press", "pat", "card" }) Assert.Contains($"--black-{v}: color-mix(in srgb, #", b.Groups[1].Value);
         var web = Path.GetFullPath(Path.Combine(StylesDir(), ".."));
         var theme = File.ReadAllText(Path.Combine(web, "Scripts", "theme.ts"));

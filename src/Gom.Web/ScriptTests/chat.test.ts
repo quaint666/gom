@@ -4723,7 +4723,7 @@ describe('chat: the desktop shell (info panel)', () => {
     chooseEveryone();
     await flush();
     const panel = () => root.querySelector<HTMLElement>('[data-look-panel]')!;
-    expect(panel().querySelectorAll('[data-look-colours] input')).toHaveLength(6);   // each person's own, then the five pairs
+    expect(panel().querySelectorAll('[data-look-colours] input')).toHaveLength(7);   // each person's own, then the six pairs
     expect(panel().querySelector<HTMLInputElement>('[data-look-colours] input[value=""]')!.checked).toBe(true);
     const troi = panel().querySelector<HTMLInputElement>('[data-look-colours] input[value="troi"]')!;
     troi.checked = true; troi.dispatchEvent(new Event('change'));

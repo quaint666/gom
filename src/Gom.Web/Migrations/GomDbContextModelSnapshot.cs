@@ -633,7 +633,7 @@ namespace Gom.Web.Migrations
 
                             t.HasCheckConstraint("ck_conversations_last_seq", "last_seq >= 0");
 
-                            t.HasCheckConstraint("ck_conversations_palette", "palette IS NULL OR palette IN ('ngoc', 'la', 'troi', 'man', 'nghe')");
+                            t.HasCheckConstraint("ck_conversations_palette", "palette IS NULL OR palette IN ('ngoc', 'la', 'troi', 'man', 'nghe', 'son')");
 
                             t.HasCheckConstraint("ck_conversations_parent", "(kind = 'thread') = (parent_id IS NOT NULL)");
 
@@ -766,7 +766,7 @@ namespace Gom.Web.Migrations
 
                             t.HasCheckConstraint("ck_conversation_members_mute", "NOT (muted AND muted_until IS NOT NULL)");
 
-                            t.HasCheckConstraint("ck_conversation_members_palette", "own_palette IS NULL OR own_palette IN ('ngoc', 'la', 'troi', 'man', 'nghe')");
+                            t.HasCheckConstraint("ck_conversation_members_palette", "own_palette IS NULL OR own_palette IN ('ngoc', 'la', 'troi', 'man', 'nghe', 'son')");
 
                             t.HasCheckConstraint("ck_conversation_members_pattern", "own_pattern IS NULL OR own_pattern IN ('plain', 'men', 'tiles', 'terrazzo', 'chanh', 'nonla', 'banhchung', 'drum', 'lotus', 'blossom', 'dao', 'rice')");
 
@@ -2291,7 +2291,7 @@ namespace Gom.Web.Migrations
 
                             t.HasCheckConstraint("ck_users_name", "btrim(display_name) <> ''");
 
-                            t.HasCheckConstraint("ck_users_palette", "palette IN ('ngoc', 'la', 'troi', 'man', 'nghe')");
+                            t.HasCheckConstraint("ck_users_palette", "palette IN ('ngoc', 'la', 'troi', 'man', 'nghe', 'son')");
 
                             t.HasCheckConstraint("ck_users_pattern", "pattern IN ('plain', 'men', 'tiles', 'terrazzo', 'chanh', 'nonla', 'banhchung', 'drum', 'lotus', 'blossom', 'dao', 'rice')");
 

@@ -393,7 +393,7 @@ describe('settings: colours', () => {
     root.querySelector<HTMLButtonElement>('[data-look-open]')!.click();
     await flush();
     const codes = (selector: string) => [...root.querySelectorAll<HTMLInputElement>(`${selector} input[name="look-palette"]`)].map((i) => i.value);
-    expect(codes('[data-look-colours]')).toEqual(['ngoc', 'la', 'troi', 'man', 'nghe']);
+    expect(codes('[data-look-colours]')).toEqual(['ngoc', 'la', 'troi', 'man', 'nghe', 'son']);
     const man = root.querySelector<HTMLInputElement>('[data-look-colours] input[value="man"]')!;
     man.checked = true;
     man.dispatchEvent(new Event('change', { bubbles: true }));

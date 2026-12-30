@@ -382,7 +382,7 @@ export const vi = {
     pattern: 'Hình nền cuộc trò chuyện',
     patternNote: 'Theo màu chủ đạo của bạn. Chỉ mình bạn thấy.',
     patterns: { plain: 'Trơn', men: 'Gạch men hoa', tiles: 'Gạch bông', terrazzo: 'Đá mài', chanh: 'Hoa chanh', nonla: 'Nón lá', banhchung: 'Bánh chưng', drum: 'Bánh trung thu', lotus: 'Hoa sen', blossom: 'Hoa mai', dao: 'Hoa đào', rice: 'Bát cơm' },
-    palettes: { ngoc: 'Ngọc', la: 'Lá', troi: 'Trời', man: 'Mận', nghe: 'Nghệ' },
+    palettes: { ngoc: 'Ngọc', la: 'Lá', troi: 'Trời', man: 'Mận', nghe: 'Nghệ', son: 'Son' },
     schemeSystem: 'Hệ thống',
     schemeLight: 'Sáng',
     schemeDark: 'Tối',

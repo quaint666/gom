@@ -1030,8 +1030,8 @@ Chosen first: TypeScript with lit-html, esbuild into one `main.js`, one shell HT
 browser without an import map, and one bundle is the smallest fix. Costs: the page code is large (the chat page was about 3,300 lines before the split of 2026-12-08;
 most of it is now in the modules under `Scripts/chat/`, each a `createX(page)` with private state), and there is no framework to lean on.
 
-The look (3.0.0) has one source: `Styles/00-tokens.css` holds every colour as a `light-dark()` pair, one block for each of the five
-colour pairs (Ngọc, Lá, Trời, Mận, Nghệ), a `--black-*` set for pure black and `--lift` for how deep dark is; the other stylesheets
+The look (3.0.0) has one source: `Styles/00-tokens.css` holds every colour as a `light-dark()` pair, one block for each of the six
+colour pairs (Ngọc, Lá, Trời, Mận, Nghệ, Son), a `--black-*` set for pure black and `--lift` for how deep dark is; the other stylesheets
 use only those tokens, and `StyleRulesTests` fails on a colour, corner, text size or movement outside the rules. Why: so nobody can
 make an unreadable combination, and a conversation's own pair (`data-palette` on its pane) takes a whole set at once
 (`docs/redesign.md` section 2).

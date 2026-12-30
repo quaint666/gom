@@ -83,7 +83,7 @@ describe('the person\'s colour', () => {
     localStorage.setItem('gom-palette', 'neon');
     expect(storedPalette()).toBe('ngoc');
     expect(isPalette('neon')).toBe(false);
-    expect(PALETTES).toHaveLength(5);
+    expect(PALETTES).toHaveLength(6);
   });
 });
 
