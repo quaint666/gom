@@ -188,10 +188,6 @@ private fun CardSheet(gom: Gom, contacts: ContactsHolder, userId: String, versio
                     if (!shown.blocked) Fit { DangerButton(words.common.block, solid = false) { asks = CardAsks.BLOCK } }
                 }
             }
-            if (!shown.deleted) LinkWords(words.common.report) {
-                close()
-                contacts.report = ReportTarget(shown.name, canBlock = friends, userId = shown.id)
-            }
             shown.about?.let {
                 SectionTitle(words.common.about)
                 Lead(it)
@@ -204,6 +200,11 @@ private fun CardSheet(gom: Gom, contacts: ContactsHolder, userId: String, versio
                         open(group.id)
                     }
                 }
+            }
+            // Last on the card, a button: it does something, so it is not an underlined link (UX-41).
+            if (!shown.deleted) Button(words.common.report, secondary = true, icon = ICON_ALERT) {
+                close()
+                contacts.report = ReportTarget(shown.name, canBlock = friends, userId = shown.id)
             }
         }
     }

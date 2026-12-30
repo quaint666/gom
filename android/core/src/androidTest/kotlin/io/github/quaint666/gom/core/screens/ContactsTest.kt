@@ -2,6 +2,7 @@ package io.github.quaint666.gom.core.screens
 
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -363,5 +364,27 @@ class ContactsTest {
 
         screen.await("Sent to the owner.")
         assertEquals("u7", JSONObject(server.sent("POST /api/reports").single()).getString("userId"))
+    }
+
+    // Requirement: UX-41
+    @Test
+    fun on_a_card_reporting_comes_after_everything_the_card_says() {
+        server.forget("GET /api/conversations")
+        server.route("GET /api/conversations", 200, list(chat("a", "Hoa") {
+            put("peer", JSONObject().put("id", "u7").put("displayName", "Hoa"))
+            last(said("see you"))
+        }))
+        server.route("GET /api/people/u7", 200, card("none", gomId = null))
+        open(NONE)
+        choose("Hoa")
+        screen.waitUntil(10_000) { screen.onAllNodes(hasText("Hoa") and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
+        choose("Hoa")
+        screen.await("Likes tea")
+
+        // Where they are laid, on the screen or scrolled past it.
+        val about = screen.onNodeWithText("Likes tea", useUnmergedTree = true).fetchSemanticsNode()
+        val report = screen.onNodeWithText("Report", useUnmergedTree = true).fetchSemanticsNode()
+
+        assertTrue(report.positionInRoot.y >= about.positionInRoot.y + about.size.height)
     }
 }
