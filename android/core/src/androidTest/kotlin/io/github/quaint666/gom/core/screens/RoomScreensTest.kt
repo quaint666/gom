@@ -60,6 +60,8 @@ private class FakePhoneRooms : PhoneRooms {
     override fun leave() { asked += "leave"; here.value = null }
     override fun mute() { asked += "mute"; here.value = here.value?.let { it.copy(muted = !it.muted) } }
     override fun close() { here.value = null }
+    override fun share() { asked += "share" }
+    override fun stopShare() { asked += "stopShare" }
     @Composable
     override fun Screen(screen: Any, modifier: Modifier) = BasicText("the screen: $screen", modifier)
 }
@@ -199,6 +201,25 @@ class RoomScreensTest {
         screen.await("Leave")
         tap("Leave")
         assertEquals("leave", rooms.asked.last())
+    }
+
+    // Requirement: THR-24
+    @Test
+    fun the_room_offers_to_share_the_screen_and_says_while_it_is_shared() {
+        open()
+        screen.onNodeWithContentDescription("Rooms").performClick()
+        tap("Kitchen")
+        screen.await("You")
+        screen.words("Share").assertDoesNotExist()
+        rooms.here.value = rooms.here.value!!.copy(shareable = true)
+
+        tap("Share")
+        assertEquals("share", rooms.asked.last())
+        rooms.here.value = rooms.here.value!!.copy(shareable = false, sharing = true)
+
+        screen.await("You are sharing your screen")
+        tap("Stop")
+        assertEquals("stopShare", rooms.asked.last())
     }
 
     // Requirement: THR-27

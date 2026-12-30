@@ -227,6 +227,8 @@ What each part is for, and the file that shows it:
   needs no new offer; the upload is split between those watching.
   In the Android app `calls/RoomEngine.kt` is the same steps, `RoomRtc.kt` the connections and `RoomService.kt` the foreground
   service that keeps a room going with the screen off; `core/screens/RoomPieces.kt` draws the list's part, the screen and the bar.
+  The phone's own screen goes out the same way: `calls/RoomShareActivity.kt` asks Android, the service takes the screen's type,
+  and the engine sends the capture once the server has given it the room's one turn.
 - **Messages** (`Chat/MessageEndpoints.cs` sends, `MessageReading.cs` reads, `MessageActions.cs` changes). The send path is in section 5.1. History is paged by sequence number, not time.
   Search ignores capitals and accents through a trigram index on the messages (made by the `Initial` migration).
 - **Live delivery** (`Chat/Live/`). `SocketEndpoint` accepts the upgrade; `ConnectionRegistry` holds at most five sockets per

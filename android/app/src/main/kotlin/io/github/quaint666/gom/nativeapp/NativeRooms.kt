@@ -1,12 +1,14 @@
 package io.github.quaint666.gom.nativeapp
 
 import android.content.Context
+import android.content.Intent
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import io.github.quaint666.gom.calls.CallService
 import io.github.quaint666.gom.calls.RoomProblem
 import io.github.quaint666.gom.calls.RoomScreenPicture
 import io.github.quaint666.gom.calls.RoomService
+import io.github.quaint666.gom.calls.RoomShareActivity
 import io.github.quaint666.gom.calls.RoomView
 import io.github.quaint666.gom.core.calls.PhoneRooms
 import io.github.quaint666.gom.core.calls.RoomFaceShown
@@ -41,6 +43,10 @@ class NativeRooms(private val context: Context) : PhoneRooms {
 
     override fun mute() = RoomService.mute(context)
 
+    override fun share() = context.startActivity(Intent(context, RoomShareActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+
+    override fun stopShare() = RoomService.stopShare(context)
+
     override fun close() {
         refused.value = null
         RoomService.close()
@@ -57,5 +63,5 @@ class NativeRooms(private val context: Context) : PhoneRooms {
                 RoomProblem.Elsewhere -> "elsewhere"
                 is RoomProblem.Refused -> it.error ?: "network"
             }
-        }, sharer, screen)
+        }, sharer, screen, sharing, shareable)
 }

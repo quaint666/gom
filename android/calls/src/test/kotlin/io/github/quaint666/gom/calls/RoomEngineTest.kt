@@ -31,6 +31,8 @@ private class FakeLink(val relayOnly: Boolean) : RoomLink {
     override suspend fun accept(answer: String) { did += "accept"; waitingForAnswer = false }
     override fun servers(list: List<IceServer>) { did += "servers" }
     override suspend fun talking() = loud
+    var shared: Any? = null
+    override fun share(screen: Any?, bitsPerSecond: Int) { shared = screen; did += if (screen == null) "share off" else "share $bitsPerSecond" }
     override fun close() { did += "close" }
 }
 
@@ -42,7 +44,10 @@ private class FakeSound : RoomSound {
     override fun link(servers: List<IceServer>, relayOnly: Boolean): RoomLink = FakeLink(relayOnly).also { links += it }
     override fun mute(on: Boolean) { muted = on }
     override suspend fun talking() = loud
-    override fun close() { closed = true }
+    var capturing = false
+    override fun share(grant: ScreenGrant, ended: () -> Unit): Any? { capturing = true; return "my screen" }
+    override fun unshare() { capturing = false }
+    override fun close() { capturing = false; closed = true }
 }
 
 private class FakeRooms : RoomServer {
@@ -63,6 +68,8 @@ private class FakeRooms : RoomServer {
     override suspend fun relay(room: String): Reply<Servers> = Reply.Ok(Servers(emptyList(), relay = false, seconds = 10_800))
     override suspend fun signal(room: String, to: String, type: String, sdp: String): Reply<Unit> { asked += "signal $to $type"; return Reply.Ok(Unit) }
     override suspend fun muted(room: String, on: Boolean): Reply<Unit> { asked += "muted $on"; return Reply.Ok(Unit) }
+    var screenSaid: Reply<Unit> = Reply.Ok(Unit)
+    override suspend fun screen(room: String, on: Boolean): Reply<Unit> { asked += "screen $on"; return if (on) screenSaid else Reply.Ok(Unit) }
     override suspend fun blocked(): Reply<Set<String>> = Reply.Ok(blockedIds)
 }
 
@@ -295,5 +302,76 @@ class RoomEngineTest {
         runCurrent()
         assertEquals("leave $ROOM", r.server.asked.last())
         assertEquals(0, r.sound.links.size)
+    }
+
+    // Requirement: THR-24
+    @Test
+    fun my_screen_goes_to_everyone_once_the_server_agrees_also_to_one_who_comes_later() = runTest {
+        val r = Rooms(this)
+        r.join()
+        assertTrue(r.view!!.shareable)
+
+        r.engine.share(ScreenGrant(Unit))
+        runCurrent()
+
+        assertEquals("screen true", r.server.asked.last())
+        assertEquals("my screen", r.sound.links[0].shared)
+        assertTrue(r.view!!.sharing)
+        r.server.listed = listOf(huy, linh)
+        r.offerFrom(linh)
+        assertEquals("my screen", r.sound.links[1].shared)
+
+        r.engine.stopShare()
+        runCurrent()
+        assertEquals(listOf(null, null), r.sound.links.map { it.shared })
+        assertEquals(false, r.sound.capturing)
+        assertEquals("screen false", r.server.asked.last())
+    }
+
+    // Requirement: THR-24
+    @Test
+    fun a_screen_the_server_refuses_is_not_sent_and_the_capture_ends() = runTest {
+        val r = Rooms(this)
+        r.server.screenSaid = Reply.Failed("screen_taken", 409)
+        r.join()
+
+        r.engine.share(ScreenGrant(Unit))
+        runCurrent()
+
+        assertEquals(null, r.sound.links[0].shared)
+        assertEquals(false, r.sound.capturing)
+        assertEquals(false, r.view!!.sharing)
+        assertTrue("screen false" !in r.server.asked)   // it was never ours to give up
+    }
+
+    // Requirement: THR-24
+    @Test
+    fun nothing_is_captured_while_someone_else_shares() = runTest {
+        val r = Rooms(this)
+        r.server.sharing = huy.id
+        r.join()
+        r.engine.frame(RoomFrame.Changed(GROUP))
+        runCurrent()
+        assertEquals(false, r.view!!.shareable)
+
+        r.engine.share(ScreenGrant(Unit))
+        runCurrent()
+
+        assertEquals(false, r.sound.capturing)
+        assertTrue("screen true" !in r.server.asked)
+    }
+
+    // Requirement: THR-26
+    @Test
+    fun leaving_the_room_ends_the_capture() = runTest {
+        val r = Rooms(this)
+        r.join()
+        r.engine.share(ScreenGrant(Unit))
+        runCurrent()
+
+        r.engine.leave()
+        runCurrent()
+
+        assertEquals(false, r.sound.capturing)
     }
 }
