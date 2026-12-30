@@ -290,8 +290,7 @@ describe('service worker: notifications', () => {
     }
   });
 
-  // no requirement: which page the owner's notification of a contact message opens has no line yet
-  it('a tap on a contact message’s notification opens the contact messages, not the requests to join', async () => {
+  it('NOT-26: a tap on a contact message’s notification opens the contact messages, not the requests to join', async () => {
     const open = worker([]);
     await open.fire('push', { data: { json: () => ({ c: '', title: 'Gom', body: 'Có thư liên hệ mới', open: 'contact' }) } });
     await open.fire('notificationclick', { notification: { close: vi.fn(), data: open.shown[0]!.options['data'] } });
@@ -359,8 +358,7 @@ describe('page: a notification was tapped', () => {
     expect(p.answer).toHaveBeenCalledWith(true);
   });
 
-  // no requirement: which page the owner's notification of a contact message opens has no line yet
-  it('shows the contact messages in the open window, without loading it again', () => {
+  it('NOT-26: shows the contact messages in the open window, without loading it again', () => {
     const p = page(true);
     p.send({ open: '/settings/contact' });
     expect(p.show).toHaveBeenCalledWith('/settings/contact');

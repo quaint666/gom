@@ -314,6 +314,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - NOT-23  [on: android] A tap MUST open what the notification names (a chat, a friend's request, a join request, a contact message, the account notice), and Back MUST lead to Chats. (H 2026-12-26)
 - NOT-24  [on: android] A reply from a notification that cannot go out MUST wait as any unsent message (MSG-7) and go when the app is next in front; the notification MUST say it is not sent. (H 2026-12-26)
 - NOT-25  [on: android] Reply MUST work from a locked phone without unlocking it, and MUST NOT be offered on a notification that hides the message's words. (H 2026-12-26)
+- NOT-26  [on: web] A tap on the owner's notification of a contact message MUST open the contact messages. (H 2026-12-30)
 
 ## CON — Contacts
 
