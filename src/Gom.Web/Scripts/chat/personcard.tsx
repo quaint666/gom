@@ -71,8 +71,6 @@ export function createPersonCard(page: Page, chat: PersonCardContext) {
                   </>) : null}
                 {p.blocked ? null : <button class="btn secondary small danger-text" type="button" data-card-block="" onClick={() => { k.asking = 'block'; }}>{say.common.block}</button>}
               </div>)}
-            {page.deps.report === undefined || p.deleted ? null : <button class="linkish report-link" type="button" data-card-report=""
-              onClick={() => { card$.value = null; page.deps.report!({ name: p.displayName, userId: p.id, canBlock: p.friend === 'friends' }); }}>{say.common.report}</button>}
             {p.about ? <><h3>{say.common.about}</h3><p class="pf-about" data-card-about="">{p.about}</p></> : null}
             {p.commonGroups.length === 0 ? null : (
               <>
@@ -81,6 +79,8 @@ export function createPersonCard(page: Page, chat: PersonCardContext) {
                   <button class="info-person" type="button" data-card-group={g.id} onClick={() => { card$.value = null; chat.open(g.id); }}>
                     <Avatar name={g.title ?? '?'} /><span>{g.title ?? '…'}</span><small>{say.common.members(g.memberCount)}</small></button></li>)}</ul>
               </>)}
+            {page.deps.report === undefined || p.deleted ? null : <button class="btn secondary" type="button" data-card-report=""
+              onClick={() => { card$.value = null; page.deps.report!({ name: p.displayName, userId: p.id, canBlock: p.friend === 'friends' }); }}>{icons.alert()}<span>{say.common.report}</span></button>}
           </>)}
       </dialog>
     );
