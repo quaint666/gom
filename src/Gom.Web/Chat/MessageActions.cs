@@ -151,6 +151,7 @@ public static class MessageActions
         if (access is null) return Results.NotFound();
         if (access.ThreadClosed) return Error(StatusCodes.Status403Forbidden, "thread_closed");
         if (Announcements.PostRefusal(access.Kind, http.User) is { } refusal) return Error(StatusCodes.Status403Forbidden, refusal);
+        if (access.Kind == ConversationKind.Direct && !await Friendships.StillFriends(db, id, me, ct)) return Error(StatusCodes.Status403Forbidden, "not_friends");
         var removed = await db.Pins.Where(p => p.ConversationId == id && p.MessageId == messageId).ExecuteDeleteAsync(ct);
         if (removed > 0) await live.PinsChangedAsync(db, id);
         return Results.NoContent();

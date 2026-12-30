@@ -3,6 +3,7 @@ package io.github.quaint666.gom.calls
 import android.content.Context
 import android.media.AudioAttributes
 import android.util.Log
+import java.nio.ByteBuffer
 import kotlin.coroutines.resume
 import kotlin.math.sqrt
 import kotlinx.coroutines.CompletableDeferred
@@ -11,13 +12,16 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.webrtc.AudioTrack
 import org.webrtc.DataChannel
 import org.webrtc.DefaultVideoDecoderFactory
+import org.webrtc.DefaultVideoEncoderFactory
 import org.webrtc.IceCandidate
 import org.webrtc.MediaConstraints
 import org.webrtc.MediaStream
 import org.webrtc.MediaStreamTrack
 import org.webrtc.PeerConnection
 import org.webrtc.PeerConnectionFactory
+import org.webrtc.RtpParameters
 import org.webrtc.RtpReceiver
+import org.webrtc.RtpSender
 import org.webrtc.RtpTransceiver
 import org.webrtc.SdpObserver
 import org.webrtc.SessionDescription
@@ -38,14 +42,22 @@ class RoomRtc(context: Context) : RoomMedia {
             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
         // This side's loudness, for the ring round your own picture: read off the buffers as they are captured.
         val level = Level()
+        // Idle until the screen is shared: then the phone's own sound goes into the microphone's buffers, never the room's voices.
+        val sound = SoundMix()
         val adm = JavaAudioDeviceModule.builder(app)
             .setUseHardwareAcousticEchoCanceler(true)
             .setUseHardwareNoiseSuppressor(true)
             .setAudioAttributes(voice)
-            .setSamplesReadyCallback { level.take(it.data) }
+            // The loudness is read before the phone's sound is added: the ring is for this person's voice.
+            .setAudioBufferCallback { buffer, _, channels, sampleRate, bytes, capturedAt ->
+                level.take(buffer, bytes)
+                sound.add(buffer, bytes, sampleRate, channels)
+                capturedAt
+            }
             .createAudioDeviceModule()
-        // Video is only taken, never sent: a screen someone else shares.
+        // The only video is a shared screen, someone else's or this phone's.
         val factory = PeerConnectionFactory.builder().setAudioDeviceModule(adm)
+            .setVideoEncoderFactory(DefaultVideoEncoderFactory(VideoFeeds.egl.eglBaseContext, true, true))
             .setVideoDecoderFactory(DefaultVideoDecoderFactory(VideoFeeds.egl.eglBaseContext))
             .createPeerConnectionFactory()
         val source = factory.createAudioSource(MediaConstraints())
@@ -54,7 +66,26 @@ class RoomRtc(context: Context) : RoomMedia {
             override fun link(servers: List<IceServer>, relayOnly: Boolean): RoomLink? = RtcLink.of(factory, track, servers, relayOnly)
             override fun mute(on: Boolean) { adm.setMicrophoneMute(on) }
             override suspend fun talking() = level.now > RoomTimes.TALKING
+            private var capture: ScreenCapture? = null
+            override fun share(grant: ScreenGrant, ended: () -> Unit): Any? {
+                unshare()
+                return try {
+                    val started = ScreenCapture(app, factory, grant, ended)
+                    capture = started
+                    started.projection?.let { from -> sound.share { rate, channels -> PhoneSound(from, rate, channels) } }
+                    started.track
+                } catch (e: RuntimeException) {   // the leave was used or taken back, or the capture will not start
+                    Log.w(CallLog.TAG, "screen not shared: ${e.javaClass.simpleName}")
+                    null
+                }
+            }
+            override fun unshare() {
+                sound.stop()
+                capture?.stop()
+                capture = null
+            }
             override fun close() {
+                unshare()
                 track.dispose()
                 source.dispose()
                 factory.dispose()
@@ -67,11 +98,11 @@ class RoomRtc(context: Context) : RoomMedia {
     private class Level {
         @Volatile var now = 0.0
 
-        fun take(bytes: ByteArray) {
+        fun take(bytes: ByteBuffer, size: Int) {
             var sum = 0.0
-            val samples = bytes.size / 2
+            val samples = size / 2
             for (i in 0 until samples) {
-                val s = ((bytes[2 * i + 1].toInt() shl 8) or (bytes[2 * i].toInt() and 0xff)).toShort() / 32768.0
+                val s = ((bytes.get(2 * i + 1).toInt() shl 8) or (bytes.get(2 * i).toInt() and 0xff)).toShort() / 32768.0
                 sum += s * s
             }
             now = if (samples == 0) 0.0 else sqrt(sum / samples)
@@ -82,6 +113,11 @@ class RoomRtc(context: Context) : RoomMedia {
 private class RtcLink private constructor(private val config: PeerConnection.RTCConfiguration) : RoomLink, PeerConnection.Observer {
     private lateinit var pc: PeerConnection
     private var closed = false
+    /** Where the voice and this phone's screen go out; the second once the connection has its video slot. */
+    private var voice: RtpSender? = null
+    private var picture: RtpSender? = null
+    private var shared: VideoTrack? = null
+    private var most = 0
     @Volatile private var gathered = CompletableDeferred<Unit>()
     @Volatile override var onChange: () -> Unit = {}
     @Volatile override var connected = false
@@ -95,8 +131,8 @@ private class RtcLink private constructor(private val config: PeerConnection.RTC
     override suspend fun offer(restart: Boolean): String {
         if (closed) return ""
         // The offer carries a slot for their screen, so that sharing later needs no new offer.
-        if (screen == null) screen = pc.addTransceiver(MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO,
-            RtpTransceiver.RtpTransceiverInit(RtpTransceiver.RtpTransceiverDirection.RECV_ONLY))?.receiver?.track() as? VideoTrack
+        if (screen == null) pc.addTransceiver(MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO,
+            RtpTransceiver.RtpTransceiverInit(RtpTransceiver.RtpTransceiverDirection.SEND_RECV))?.let { carry(it) }
         if (restart) pc.restartIce()
         return local(create { pc.createOffer(it, MediaConstraints()) })
     }
@@ -106,8 +142,8 @@ private class RtcLink private constructor(private val config: PeerConnection.RTC
         if (!set { pc.setRemoteDescription(it, SessionDescription(SessionDescription.Type.OFFER, offer)) } || closed) return ""
         // Taken once: WebRTC's list, asked for again, disposes the handles it gave before.
         if (screen == null) pc.transceivers.firstOrNull { it.mediaType == MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO }?.let {
-            it.direction = RtpTransceiver.RtpTransceiverDirection.RECV_ONLY
-            screen = it.receiver.track() as? VideoTrack
+            it.direction = RtpTransceiver.RtpTransceiverDirection.SEND_RECV
+            carry(it)
         }
         return local(create { pc.createAnswer(it, MediaConstraints()) })
     }
@@ -115,6 +151,35 @@ private class RtcLink private constructor(private val config: PeerConnection.RTC
     override suspend fun accept(answer: String) {
         if (closed || CallProtocol.videos(answer) == null) return
         set { pc.setRemoteDescription(it, SessionDescription(SessionDescription.Type.ANSWER, answer)) }
+    }
+
+    private fun carry(slot: RtpTransceiver) {
+        screen = slot.receiver.track() as? VideoTrack
+        picture = slot.sender
+        put()
+    }
+
+    override fun share(screen: Any?, bitsPerSecond: Int) {
+        if (closed) return
+        shared = screen as? VideoTrack
+        most = bitsPerSecond
+        put()
+    }
+
+    private fun put() {
+        val to = picture ?: return
+        val on = shared
+        to.setTrack(on, false)
+        // Sharp text first, and the phone's sound at a music's rate, as a call's share is sent.
+        if (on != null) limit(to, most, keepSize = true)
+        voice?.let { limit(it, if (on != null) CallProtocol.SOUND_SHARING_BITRATE else null) }
+    }
+
+    private fun limit(sender: RtpSender, bitsPerSecond: Int?, keepSize: Boolean = false) {
+        val parameters = sender.parameters
+        parameters.encodings.forEach { it.maxBitrateBps = bitsPerSecond }
+        if (keepSize) parameters.degradationPreference = RtpParameters.DegradationPreference.MAINTAIN_RESOLUTION
+        sender.parameters = parameters
     }
 
     override fun servers(list: List<IceServer>) {
@@ -196,7 +261,7 @@ private class RtcLink private constructor(private val config: PeerConnection.RTC
             }
             val link = RtcLink(config)
             link.pc = factory.createPeerConnection(config, link) ?: return null
-            link.pc.addTrack(track, listOf("gom"))
+            link.voice = link.pc.addTrack(track, listOf("gom"))
             return link
         }
 

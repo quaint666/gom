@@ -26,6 +26,9 @@ data class RoomShown(
     /** Who else is sharing their screen, by name; and its picture, for [PhoneRooms.Screen]. */
     val sharer: String? = null,
     val screen: Any? = null,
+    /** This phone's screen is going out, and whether it may be. */
+    val sharing: Boolean = false,
+    val shareable: Boolean = false,
 )
 
 /** What the screens need of being in an audio room. The app around them gives it (`NativeRooms` in `native/`), as [PhoneCalls]. */
@@ -40,6 +43,11 @@ interface PhoneRooms {
     fun leave()
 
     fun mute()
+
+    /** This phone's screen into the room: Android is asked first (THR-24, 26). */
+    fun share() = Unit
+
+    fun stopShare() = Unit
 
     /** The word of why the room is over has been read. */
     fun close()

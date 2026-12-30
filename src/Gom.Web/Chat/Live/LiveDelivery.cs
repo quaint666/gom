@@ -69,7 +69,9 @@ public sealed class LiveDelivery(ConnectionRegistry registry, ILogger<LiveDelive
             if (!await db.Users.AsNoTracking().Where(u => u.Id == reader).Select(u => u.ShareReadReceipts).SingleAsync()) return;
             if (await db.Conversations.AnyAsync(c => c.Id == conversation && c.Kind == ConversationKind.Announce)) return;   // nobody's reading shows there
             var watchers = await (from m in db.Members.AsNoTracking() where m.ConversationId == conversation && m.UserId != reader
-                                  join u in db.Users on m.UserId equals u.Id where u.ShareReadReceipts select m.UserId).ToListAsync();
+                                  join u in db.Users on m.UserId equals u.Id where u.ShareReadReceipts
+                                      && !db.Blocks.Any(b => (b.BlockerId == reader && b.BlockedId == m.UserId) || (b.BlockerId == m.UserId && b.BlockedId == reader))
+                                  select m.UserId).ToListAsync();
             var frame = Frames.Read(conversation, reader, seq);
             foreach (var user in watchers)
                 foreach (var connection in registry.For(user))

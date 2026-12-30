@@ -25,6 +25,8 @@ interface RoomLink {
     /** Told when [connected] may have changed. */
     var onChange: () -> Unit
     fun servers(list: List<IceServer>)
+    /** Puts this phone's screen on the connection, at most [bitsPerSecond], or with null takes it off. */
+    fun share(screen: Any?, bitsPerSecond: Int)
     /** Whether their voice is loud enough, now, to be somebody talking. */
     suspend fun talking(): Boolean
     fun close()
@@ -35,6 +37,10 @@ interface RoomSound {
     fun link(servers: List<IceServer>, relayOnly: Boolean): RoomLink?
     fun mute(on: Boolean)
     suspend fun talking(): Boolean
+    /** Starts capturing this phone's screen, and its sound with it, and gives the picture; null when it cannot. */
+    fun share(grant: ScreenGrant, ended: () -> Unit): Any?
+    fun unshare()
+    /** Ends a share too. */
     fun close()
 }
 
@@ -51,6 +57,8 @@ interface RoomServer {
     suspend fun relay(room: String): Reply<Servers>
     suspend fun signal(room: String, to: String, type: String, sdp: String): Reply<Unit>
     suspend fun muted(room: String, on: Boolean): Reply<Unit>
+    /** Claims the one shared screen of the room, or gives it up (THR-10). */
+    suspend fun screen(room: String, on: Boolean): Reply<Unit>
     /** The people you have blocked (THR-9). */
     suspend fun blocked(): Reply<Set<String>>
 }
@@ -82,6 +90,9 @@ data class RoomView(
     /** Who else is sharing their screen, by name, while the server says they are; and its picture. */
     val sharer: String? = null,
     val screen: Any? = null,
+    /** This phone's screen is going out, and whether it may be: nobody else's is (THR-24). */
+    val sharing: Boolean = false,
+    val shareable: Boolean = false,
 )
 
 /**
@@ -117,6 +128,8 @@ class RoomEngine(
         var listed = emptyList<RoomPerson>()
         /** Who is sharing, as the server says. */
         var sharing: String? = null
+        /** This phone's screen, once the server has said that the turn is its own. */
+        var mine: Any? = null
         val jobs = mutableListOf<Job>()
     }
 
@@ -129,7 +142,8 @@ class RoomEngine(
         if (c !== cur) return
         val sharer = c.sharing?.let { c.members[it] }?.takeIf { it.link.screen != null }
         c.view = c.view.copy(others = c.members.values.map { RoomFace(it.person, it.talking, it.link.connected, it.blocked) },
-            sharer = sharer?.person?.name, screen = sharer?.link?.screen)
+            sharer = sharer?.person?.name, screen = sharer?.link?.screen,
+            shareable = !c.view.joining && c.view.problem == null && !c.view.sharing && c.sharing == null)
         state.value = c.view
     }
 
@@ -145,6 +159,45 @@ class RoomEngine(
         c.members.clear()
         c.sound?.close()
         c.sound = null
+        c.mine = null
+        c.view = c.view.copy(sharing = false)
+    }
+
+    /** The upload is shared out between those who watch. */
+    private fun feed(c: Stay) {
+        val screen = c.mine ?: return
+        for (m in c.members.values) m.link.share(screen, CallProtocol.SCREEN_MAX_BITRATE / c.members.size)
+    }
+
+    /** This phone's screen, with Android's leave already taken: captured, and sent once the server agrees (THR-24). */
+    fun share(grant: ScreenGrant) {
+        val c = cur ?: return
+        if (!live(c) || c.view.joining || c.view.sharing || c.sharing != null) return
+        val screen = c.sound?.share(grant) { scope.launch { if (c === cur) stopShare() } } ?: return
+        c.view = c.view.copy(sharing = true)
+        show(c)
+        c.jobs += scope.launch {
+            val said = server.screen(c.view.room, true)
+            if (!live(c) || !c.view.sharing) return@launch
+            if (said is Reply.Failed) { unshare(c); return@launch }
+            c.mine = screen
+            feed(c)
+        }
+    }
+
+    private fun unshare(c: Stay) {
+        for (m in c.members.values) m.link.share(null, 0)
+        c.mine = null
+        c.sound?.unshare()
+        c.view = c.view.copy(sharing = false)
+        show(c)
+    }
+
+    fun stopShare() {
+        val c = cur ?: return
+        if (!live(c) || !c.view.sharing) return
+        unshare(c)
+        scope.launch { server.screen(c.view.room, false) }
     }
 
     /** Out of the room: a problem stays on the screen until closed. */
@@ -222,6 +275,7 @@ class RoomEngine(
         m.blocked = person.id in c.blocked
         link.onChange = { scope.launch { show(c) } }
         c.members[person.id] = m
+        feed(c)
         return m
     }
 
@@ -321,6 +375,11 @@ class RoomEngine(
         if (!live(c) || c!!.servers == null) return
         changed(c.view.group)
         c.jobs += scope.launch { still(c) }
+        // The server may have forgotten who is sharing: says so again.
+        if (c.view.sharing) c.jobs += scope.launch {
+            val said = server.screen(c.view.room, true)
+            if (live(c) && said is Reply.Failed && said.error == "screen_taken") unshare(c)
+        }
     }
 
     /** Closes the screen of a room that is over. */

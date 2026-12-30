@@ -25,6 +25,8 @@ class HttpRoomServer(private val http: GomHttp) : RoomServer {
         post("/api/rooms/$room/signal", JSONObject().put("to", to).put("type", type).put("sdp", sdp)) { }
     override suspend fun muted(room: String, on: Boolean): Reply<Unit> = post("/api/rooms/$room/muted", JSONObject().put("on", on)) { }
 
+    override suspend fun screen(room: String, on: Boolean): Reply<Unit> = post("/api/rooms/$room/screen", JSONObject().put("on", on)) { }
+
     override suspend fun blocked(): Reply<Set<String>> = send({ http.request("/api/blocks").get().build() }) {
         try {
             val all = JSONArray(it)

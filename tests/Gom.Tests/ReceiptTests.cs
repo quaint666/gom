@@ -95,6 +95,31 @@ public class ReceiptTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "FRD-17")]
+    public async Task After_a_block_neither_is_shown_how_far_the_other_has_read_in_their_chat_or_in_a_group()
+    {
+        var p = await NewPair();
+        var (e, ce) = await app.Member();
+        await app.Befriend(p.A, e);
+        using var made = await app.Call(Post, "/api/conversations/group", new { title = "Nhà", members = new[] { p.B.GomId, e.GomId } }, p.CA);
+        var group = (await AppFixture.Json(made)).GetProperty("id").GetGuid();
+        using var m1 = await Send(p.CA, p.Chat, "một");
+        using var m2 = await Send(p.CA, group, "hai");
+        using var blocked = await app.Call(Post, $"/api/blocks/{p.B.GomId}", cookie: p.CA);
+        blocked.EnsureSuccessStatusCode();
+        foreach (var chat in new[] { p.Chat, group }) { await Read(p.CB, chat, 9); await Read(ce, chat == group ? group : await app.OpenChat(ce, p.A.GomId), 9); }
+
+        foreach (var chat in new[] { p.Chat, group })
+        {
+            Assert.DoesNotContain(p.B.Id, (await Reads(p.CA, chat)).Reads.Keys);
+            Assert.DoesNotContain(p.A.Id, (await Reads(p.CB, chat)).Reads.Keys);
+        }
+        // Somebody else's is still shown to both.
+        Assert.Contains(e.Id, (await Reads(p.CA, group)).Reads.Keys);
+        Assert.Contains(e.Id, (await Reads(p.CB, group)).Reads.Keys);
+    }
+
+    [Fact]
     [Trait("Requirement", "MSG-20")]
     public async Task Hiding_yours_hides_theirs_from_you_and_yours_from_them()
     {

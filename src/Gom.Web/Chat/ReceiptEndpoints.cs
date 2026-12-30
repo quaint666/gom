@@ -50,6 +50,7 @@ public static class ReceiptEndpoints
 
         var reads = await (from m in db.Members where m.ConversationId == id && m.UserId != me
                            join u in db.Users on m.UserId equals u.Id where u.ShareReadReceipts
+                               && !db.Blocks.Any(b => (b.BlockerId == me && b.BlockedId == m.UserId) || (b.BlockerId == m.UserId && b.BlockedId == me))
                            select new { userId = m.UserId, seq = m.LastReadSeq }).ToListAsync(ct);
         return Results.Ok(new { enabled = true, reads, delivered });
     }

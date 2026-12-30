@@ -82,6 +82,8 @@ internal val ICON_ROOMS = arrayOf("M4 18v-6a8 8 0 0 1 16 0v6", "M4 15h3v6H5a1 1 
 private val MIC = arrayOf("M12 3a3 3 0 0 0 -3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0 -3 -3z", "M5 11a7 7 0 0 0 14 0", "M12 18v3")
 private val MIC_CROSSED = arrayOf(*MIC, "M3 3l18 18")
 private const val SHRINK = "M6 9l6 6 6-6"
+/** A screen being shared. */
+private val ICON_SHARE = arrayOf("M3 5h18v11H3z", "M8 20h8", "M12 13V8", "M9.5 10.5L12 8l2.5 2.5")
 /** A phone being turned (`view/icons.tsx`). */
 private val ICON_TURN = arrayOf("M9 4h6a1 1 0 0 1 1 1v14a1 1 0 0 1 -1 1H9a1 1 0 0 1 -1 -1V5a1 1 0 0 1 1 -1z", "M4 9a8 8 0 0 1 2 -5M6 4H3M6 4v3", "M20 15a8 8 0 0 1 -2 5M18 20h3M18 20v-3")
 
@@ -259,6 +261,7 @@ private fun RoomScreen(gom: Gom, room: RoomShown, shrink: () -> Unit) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 48.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     BasicText(room.name, Modifier.semantics { heading() }, style = style(look.pair.text, 22, FontWeight.SemiBold))
                     BasicText(why ?: if (room.joining) words.calls.connecting
+                    else if (room.sharing) words.rooms.youShare
                     else room.sharer?.let(words.rooms::isSharing) ?: "${room.under} · ${words.rooms.of(inside, most)}",
                         style = style(look.pair.muted, 14, align = TextAlign.Center))
                 }
@@ -293,6 +296,10 @@ private fun RoomScreen(gom: Gom, room: RoomShown, shrink: () -> Unit) {
                 RoundKey(words.calls.mute, if (room.muted) MIC_CROSSED else MIC,
                     look.colour(if (room.muted) look.pair.text else look.pair.bg),
                     look.colour(if (room.muted) look.pair.surface else look.pair.text), gom.rooms::mute, on = room.muted)
+                if (room.sharing) RoundKey(words.calls.stopShare, ICON_SHARE, look.colour(look.pair.text), look.colour(look.pair.surface),
+                    gom.rooms::stopShare, on = true)
+                else if (room.shareable) RoundKey(words.calls.share, ICON_SHARE, look.colour(look.pair.bg), look.colour(look.pair.text),
+                    gom.rooms::share)
             }
         }
         // Their screen on a phone held sideways: the whole of the height, the faces in a column and a panel beside it (THR-27).

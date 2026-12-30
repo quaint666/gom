@@ -199,7 +199,7 @@ public static class StickerPacks
     {
         var me = GomClaims.User(http.User);
         var name = request.Name?.Trim() ?? "";
-        if (name.Length == 0 || name.Length > NameChars || name.Any(char.IsControl)) return Error(StatusCodes.Status400BadRequest, "invalid_title");
+        if (name.Length == 0 || !DisplayName.Allows(name, NameChars)) return Error(StatusCodes.Status400BadRequest, "invalid_title");
         var pack = new StickerPack { Id = Guid.NewGuid(), Name = name, MakerId = me, CreatedAt = clock.GetUtcNow() };
         // Counted with the person locked, so two made at once cannot both be the last one that fits.
         await using (var tx = await db.Database.BeginTransactionAsync(ct))
@@ -216,7 +216,7 @@ public static class StickerPacks
     private static async Task<IResult> Rename(Guid id, PackRequest request, HttpContext http, GomDbContext db, CancellationToken ct)
     {
         var name = request.Name?.Trim() ?? "";
-        if (name.Length == 0 || name.Length > NameChars || name.Any(char.IsControl)) return Error(StatusCodes.Status400BadRequest, "invalid_title");
+        if (name.Length == 0 || !DisplayName.Allows(name, NameChars)) return Error(StatusCodes.Status400BadRequest, "invalid_title");
         var changed = await MadeBy(db, GomClaims.User(http.User), ActsAsOwner(http)).Where(p => p.Id == id).ExecuteUpdateAsync(s => s.SetProperty(p => p.Name, name), ct);
         return changed == 0 ? Results.NotFound() : Results.NoContent();
     }
