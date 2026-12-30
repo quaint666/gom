@@ -161,7 +161,7 @@ internal fun RowScope.RoundAction(strokes: Array<out String>, label: String, pri
 @Composable
 internal fun ProfileCard(gom: Gom, name: String, gomId: String, avatar: String?, cover: String?, act: () -> Unit) {
     val look = LocalLook.current
-    val picture by produceState<Bitmap?>(null, cover) {
+    val picture by produceState(cover?.let(gom.pictures::held), cover) {
         value = cover?.let { withContext(Dispatchers.IO) { gom.pictures.load(it, "covers") } }
     }
     Column(
