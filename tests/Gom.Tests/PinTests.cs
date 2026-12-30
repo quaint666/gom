@@ -124,6 +124,33 @@ public class PinTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal(HttpStatusCode.NotFound, r.StatusCode);
     }
 
+    [Theory]
+    [Trait("Requirement", "MSG-69")]
+    [InlineData("unfriend")]
+    [InlineData("block")]
+    public async Task After_an_unfriend_or_a_block_nothing_is_pinned_or_unpinned(string how)
+    {
+        var t = await NewTeam();
+        var chat = await app.OpenChat(t.CA, t.B.GomId);
+        var direct = t with { Chat = chat };
+        var one = await Say(direct, t.CA, "một");
+        var two = await Say(direct, t.CA, "hai");
+        (await Pin(direct, t.CA, one)).Dispose();
+        using var ended = how == "unfriend"
+            ? await app.Call(Delete, $"/api/friends/{t.B.GomId}", cookie: t.CA)
+            : await app.Call(Post, $"/api/blocks/{t.B.GomId}", cookie: t.CA);
+        ended.EnsureSuccessStatusCode();
+
+        foreach (var cookie in new[] { t.CA, t.CB })
+        {
+            using var pin = await Pin(direct, cookie, two);
+            using var unpin = await Unpin(direct, cookie, one);
+            Assert.Equal(HttpStatusCode.Forbidden, pin.StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, unpin.StatusCode);
+        }
+        Assert.Equal(["một"], await Pins(direct, t.CB));
+    }
+
     [Fact]
     [Trait("Requirement", "MSG-14")]
     public async Task What_you_deleted_for_yourself_is_not_shown_to_you_among_the_pins_but_still_is_to_others()

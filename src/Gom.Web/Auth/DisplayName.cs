@@ -12,9 +12,11 @@ public static class DisplayName
     {
         var name = input?.Trim();
         if (string.IsNullOrEmpty(name)) return fallback;
-        // The second: what the column holds, counted as the database counts (one emoji a reader sees may be several there).
-        if (new StringInfo(name).LengthInTextElements > MaxLength || name.EnumerateRunes().Count() > MaxLength) return null;
-        if (PlainText.Hides(name)) return null;
-        return name;
+        return Allows(name, MaxLength) ? name : null;
     }
+
+    /// <summary>Whether a trimmed name is short enough and hides nothing. Also a sticker pack's, with its own length.</summary>
+    internal static bool Allows(string name, int max) =>
+        // The second: what the column holds, counted as the database counts (one emoji a reader sees may be several there).
+        new StringInfo(name).LengthInTextElements <= max && name.EnumerateRunes().Count() <= max && !PlainText.Hides(name);
 }
