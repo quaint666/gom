@@ -3,6 +3,11 @@ package io.github.quaint666.gom.core.screens
 import android.animation.ValueAnimator
 import android.widget.ImageView
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -83,8 +88,12 @@ internal fun LargeViewer(pictures: Pictures, shown: LargePicture, close: () -> U
         }
         Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().zooms(zoom, shown), contentAlignment = Alignment.Center) {
             val drawable = remember(fetched) { fetched?.let { decodeSticker(it.bytes) } }
+            // What the app drew of it already stands in until the large one is here (MED-55).
+            val standing = remember(shown) { pictures.held(shown.id) }
             if (drawable == null) {
-                BasicText(if (failed) words.errors.network else words.chat.opening, style = style(WHITE, 14))
+                if (standing != null) Image(standing.asImageBitmap(), shown.name, Modifier.fillMaxSize().zoomedBy(zoom), contentScale = ContentScale.Fit)
+                if (failed) BasicText(words.errors.network, Modifier.background(Color.Black.copy(alpha = 0.6f)).padding(8.dp), style = style(WHITE, 14))
+                else if (standing == null) Opening()
             } else {
                 AndroidView({ ImageView(it) }, Modifier.fillMaxSize().zoomedBy(zoom).clearAndSetSemantics {}, update = { view ->
                     view.setImageDrawable(drawable)

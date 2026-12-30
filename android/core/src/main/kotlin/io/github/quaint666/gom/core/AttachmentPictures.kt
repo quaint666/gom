@@ -37,9 +37,9 @@ internal fun shownType(kind: FileKind, plain: ByteArray): String? = when {
 }
 
 /**
- * The pictures of messages, asked from Gom with the sign-in and held in memory only: none is written to the phone, so none is left
- * behind a message that is gone, or after a sign-out (MED-39). A sealed file is checked and opened here, with keys held in memory
- * alone (E2E-74, E2E-80). Blocks: never on the main thread.
+ * The pictures of messages, asked from Gom with the sign-in. What a saved message carries stays on the phone as the server sent it,
+ * a sealed file still sealed (MED-45); an opened one is in memory only. A sealed file is checked and opened here, with keys held in
+ * memory alone (E2E-74, E2E-80). Blocks: never on the main thread.
  */
 class AttachmentPictures(private val http: GomHttp,
     /** Where what was fetched stays (MED-45); null where nothing is kept. */
@@ -52,6 +52,20 @@ class AttachmentPictures(private val http: GomHttp,
 
     private val movingCache = object : LruCache<String, ByteArray>(MOST_MOVING_BYTES) {
         override fun sizeOf(key: String, value: ByteArray): Int = value.size
+    }
+
+    /** Whether what is fetched now costs the person nothing by the amount. */
+    var unmetered: () -> Boolean = { false }
+
+    /** One fetch at a time of each file: who asks while it is on its way waits for it, and finds it kept. */
+    private val fetching = ConcurrentHashMap<String, Any>()
+
+    /** Brings a picture's full version to the phone ahead of its opening (MED-56): only one that stays, and never one already here. */
+    fun warm(id: String) {
+        val name = kept?.attached(id, part("")) ?: return
+        if (!unmetered() || !carried(id)) return
+        kept.get(name)?.let { it.bytes.close(); return }
+        server(id, "") { _, _ -> true }
     }
 
     /** The bytes of a moving picture, whole, as each place that shows it decodes them itself; null when they cannot be had now. */
@@ -162,7 +176,10 @@ class AttachmentPictures(private val http: GomHttp,
         return type to opened
     }
 
-    private fun server(id: String, rest: String, take: (String, InputStream) -> Boolean): Boolean {
+    private fun server(id: String, rest: String, take: (String, InputStream) -> Boolean): Boolean =
+        synchronized(fetching.getOrPut("$id/${part(rest)}") { Any() }) { fetched(id, rest, take) }
+
+    private fun fetched(id: String, rest: String, take: (String, InputStream) -> Boolean): Boolean {
         // An id is a name, never a path.
         if (!id.all { it.isLetterOrDigit() || it == '-' }) return false
         val name = kept?.attached(id, part(rest))

@@ -101,6 +101,75 @@ class PictureTest {
         assertEquals(2f, place.width / place.height, 0.05f)
     }
 
+    private fun png() = java.io.ByteArrayOutputStream().also {
+        android.graphics.Bitmap.createBitmap(8, 4, android.graphics.Bitmap.Config.ARGB_8888).compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+    }.toByteArray()
+
+    private fun reads(words: String) = screen.onAllNodesWithText(words).fetchSemanticsNodes().isNotEmpty()
+
+    private fun asked(path: String) = server.sent("GET /api/attachments/$path").size
+
+    // Requirement: MED-55
+    @Test
+    fun a_picture_opened_large_shows_its_small_one_while_the_full_one_is_not_here() {
+        // The fifth is behind "+2": nothing of it has been asked for when the viewer comes to it.
+        open(history(carrying("p1", "p2", "p3", "p4", "p5", "p6"))) { server.routeBytes("GET /api/attachments/p5/thumb", png()) }
+        awaitThere("View picture 4 of 6")
+        press("View picture 4 of 6")
+        screen.await("4 / 6")
+
+        screen.onNode(hasContentDescription("Picture viewer")).performTouchInput { swipeLeft() }
+        screen.await("5 / 6")
+
+        awaitThere("p5.webp")
+        check(!reads("Downloading and opening…"))
+    }
+
+    // Requirement: MED-55
+    @Test
+    fun it_says_it_is_downloading_only_after_half_a_second_with_nothing_to_show() {
+        open(history(carrying("p1")))
+        awaitThere("View picture 1 of 1")
+        screen.mainClock.autoAdvance = false
+
+        press("View picture 1 of 1")
+        screen.mainClock.advanceTimeBy(200)
+        check(!reads("Downloading and opening…"))
+        screen.mainClock.advanceTimeBy(600)
+
+        check(reads("Downloading and opening…"))
+    }
+
+    // Requirement: MED-56
+    @Test
+    fun on_a_network_that_is_not_metered_the_open_chats_pictures_are_fetched_before_they_are_opened() {
+        open(history(carrying("p1"))) {
+            it.attachments.unmetered = { true }
+            server.routeBytes("GET /api/attachments/p1", png())
+        }
+        awaitThere("View picture 1 of 1")
+        screen.waitUntil(10_000) { asked("p1") == 1 }
+
+        press("View picture 1 of 1")
+        awaitThere("p1.webp")
+
+        assertEquals(1, asked("p1"))
+    }
+
+    // Requirement: MED-56
+    @Test
+    fun on_a_metered_network_the_full_picture_is_fetched_only_when_it_is_opened() {
+        open(history(carrying("p1"))) { it.attachments.unmetered = { false } }
+        awaitThere("View picture 1 of 1")
+        screen.waitUntil(10_000) { asked("p1/thumb") > 0 }
+        Thread.sleep(1_000)
+        assertEquals(0, asked("p1"))
+
+        press("View picture 1 of 1")
+
+        screen.waitUntil(10_000) { asked("p1") == 1 }
+    }
+
     // no requirement: the look; a picture sent with no words is not squeezed to the width of its time
     @Test
     fun a_picture_with_no_words_is_as_wide_as_its_shape_allows() {

@@ -40,7 +40,7 @@ fun RowMenu(chat: Conversation, pins: List<String>, now: Long, zone: ZoneId, act
         LookSheet(chat, null, false, close) { own, palette, pattern -> act(Act { it.look(chat.id, own, palette, pattern) }) }
         return
     }
-    Sheet(words.chat.optionsFor(chat.title ?: words.chat.announcements), close) {
+    Sheet(words.chat.optionsFor(chat.title ?: words.chat.announcements), close, menu = true) {
         when (shows) {
             Shows.LOOK -> Unit
             Shows.CHOICES -> Choices(chat, pins, call, act, newGroup) { shows = it }

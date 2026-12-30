@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -62,6 +63,9 @@ internal fun Attached.drawn(): Boolean = (kind == "image" || kind == "video") &&
 
 /** How long a video plays, as a player says it; nothing when it is not known. */
 internal fun playLength(ms: Long?): String = if (ms == null || ms <= 0) "" else timeOf(((ms + 500) / 1000).toInt())
+
+/** Pictures brought ahead of their opening, two at a time, so that what is being looked at is not kept waiting. */
+private val AHEAD = Dispatchers.IO.limitedParallelism(2)
 
 /** A picture of a message once it is here; null until then. */
 @Composable
@@ -110,6 +114,7 @@ private fun Tile(picture: Attached, number: Int, of: Int, pictures: AttachmentPi
     val video = picture.kind == "video"
     // A sealed video its sender made no still of has none: asking would fetch the whole film.
     val bitmap = if (video && picture.sealed != null && picture.sealed.t == null) null else loaded(pictures, id, small = true)
+    if (!video) LaunchedEffect(id) { withContext(AHEAD) { pictures.warm(id) } }
     val length = playLength(picture.durationMs)
     val said = if (video) words.chat.videoLabel(picture.name.orEmpty(), length) else words.chat.viewPicture(number, of)
     Box(modifier.clip(RoundedCornerShape(10.dp)).background(look.colour(look.pair.tint))

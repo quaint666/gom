@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -105,6 +106,25 @@ class BasicsTest {
         screen.waitUntil(10_000) { server.sent("GET /api/avatars/a1/large").isNotEmpty() }
         screen.onNodeWithContentDescription("Close").performSemanticsAction(SemanticsActions.OnClick)
         screen.onNodeWithContentDescription("Picture viewer").assertDoesNotExist()
+    }
+
+    // Requirement: MED-55
+    @Test
+    fun a_profile_picture_opened_large_shows_the_round_one_while_the_large_one_is_not_here() {
+        val png = java.io.ByteArrayOutputStream().also {
+            android.graphics.Bitmap.createBitmap(8, 8, android.graphics.Bitmap.Config.ARGB_8888).compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+        }.toByteArray()
+        server.route("GET /api/me", 200, ME)
+        server.routeBytes("GET /api/avatars/a1", png)
+        friendsPage()
+        screen.waitUntil(10_000) { screen.onAllNodes(hasContentDescription("View profile picture")).fetchSemanticsNodes().isNotEmpty() }
+        screen.waitUntil(10_000) { server.sent("GET /api/avatars/a1").isNotEmpty() }
+        screen.waitForIdle()
+
+        screen.onNodeWithContentDescription("View profile picture").performSemanticsAction(SemanticsActions.OnClick)
+
+        val inViewer = hasContentDescription("Hoa") and hasAnyAncestor(hasContentDescription("Picture viewer"))
+        screen.waitUntil(10_000) { screen.onAllNodes(inViewer).fetchSemanticsNodes().isNotEmpty() }
     }
 
     // Requirement: UX-10

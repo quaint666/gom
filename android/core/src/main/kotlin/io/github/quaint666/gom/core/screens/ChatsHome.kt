@@ -768,7 +768,7 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
                 }
                 if (listing && chat.group) ThreadsSheet(threads.of(chat.home), threads.asked(chat.home), here = chat.id, group = chat.home,
                     open = ::show, new = { listing = false; naming = "" }, close = { listing = false }, under = under)
-                if (listingRooms && chat.group && gom.rooms.available) Sheet(words.rooms.title, { listingRooms = false }) {
+                if (listingRooms && chat.group && gom.rooms.available) Sheet(words.rooms.title, { listingRooms = false }, menu = true) {
                     RoomRows(gom, rooms.of(chat.home), here = inRoom?.takeIf { it.problem == null }?.room,
                         mayChange = { it.people.isEmpty() && (it.createdBy == me.id || chat.role == "leader" || chat.role == "deputy") },
                         join = { joinRoom(chat.home, it) }, change = { listingRooms = false; changingRoom = it; namingRoom = true },

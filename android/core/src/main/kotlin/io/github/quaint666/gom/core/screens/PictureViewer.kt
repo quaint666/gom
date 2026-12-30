@@ -56,6 +56,7 @@ import io.github.quaint666.gom.core.thread.dayLabel
 import io.github.quaint666.gom.shared.Colours
 import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -142,11 +143,11 @@ internal fun PictureViewer(shown: List<Viewed>, at: String, moved: (String) -> U
                     return@HorizontalPager
                 }
                 // The small one stands in until the whole one is here.
-                val bitmap = loaded(pictures, viewed.id, small = false) ?: pictures.held(viewed.id, small = true)
+                val bitmap = loaded(pictures, viewed.id, small = false) ?: loaded(pictures, viewed.id, small = true)
                 val chosen = page == pager.currentPage
                 Box(Modifier.fillMaxSize().zooms(zoom, viewed.id), contentAlignment = Alignment.Center) {
                     val zoomed = if (chosen) Modifier.fillMaxSize().zoomedBy(zoom) else Modifier.fillMaxSize()
-                    if (bitmap == null) BasicText(words.chat.opening, style = style(WHITE, 14))
+                    if (bitmap == null) Opening()
                     else Image(bitmap.asImageBitmap(), viewed.picture.name, zoomed, contentScale = ContentScale.Fit)
                     // A moving one plays over its still, unless Android's animations are off (MED-42).
                     if (viewed.picture.animated && ValueAnimator.areAnimatorsEnabled()) {
@@ -175,6 +176,19 @@ internal fun PictureViewer(shown: List<Viewed>, at: String, moved: (String) -> U
             note?.let { BasicText(it, style = style(WHITE, 14, align = TextAlign.Center)) }
         }
     }
+}
+
+/** How long a picture may have nothing to show before the viewer says that it is on its way (MED-55). */
+private const val OPENING_AFTER_MS = 500L
+
+@Composable
+internal fun Opening() {
+    var late by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(OPENING_AFTER_MS)
+        late = true
+    }
+    if (late) BasicText(LocalWords.current.chat.opening, style = style(WHITE, 14))
 }
 
 @Composable
