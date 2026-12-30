@@ -1,6 +1,8 @@
 package io.github.quaint666.gom.core.screens
 
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
@@ -23,6 +25,7 @@ import okhttp3.WebSocketListener
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -81,6 +84,40 @@ class ContactsTest {
     }
 
     private fun wait(request: String, times: Int = 1) = screen.waitUntil(10_000) { server.sent(request).size >= times }
+
+    // Requirement: UX-32
+    @Test
+    fun a_menu_opened_over_contacts_covers_the_tabs_too() {
+        open(NONE)
+        choose("Contacts")
+        screen.await("No friends yet. Send a request above.")
+        val tabs = screen.onNode(hasText("Contacts") and hasClickAction()).fetchSemanticsNode().boundsInRoot.top
+
+        press("Add")
+
+        screen.waitForIdle()
+        val sheet = screen.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle)).fetchSemanticsNode().boundsInRoot
+        assertTrue("the sheet ends at ${sheet.bottom}, above the tabs at $tabs", sheet.bottom > tabs)
+    }
+
+    // Requirement: UX-29
+    @Test
+    fun a_menu_put_away_slides_down_before_it_is_gone() {
+        open(NONE)
+        choose("Contacts")
+        press("Add")
+        screen.waitForIdle()
+        val sheet = screen.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle))
+        val rest = sheet.fetchSemanticsNode().boundsInRoot.top
+        screen.mainClock.autoAdvance = false
+
+        press("Close")
+        screen.mainClock.advanceTimeBy(100)
+
+        assertTrue("it has not moved down", sheet.fetchSemanticsNode().boundsInRoot.top > rest)
+        screen.mainClock.advanceTimeBy(300)
+        sheet.assertDoesNotExist()
+    }
 
     // Requirement: CON-8, CON-9
     @Test
