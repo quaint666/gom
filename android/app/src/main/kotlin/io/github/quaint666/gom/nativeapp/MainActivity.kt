@@ -40,6 +40,7 @@ import kotlinx.coroutines.launch
 private val splashThemes = mapOf(
     "ngoc" to R.style.Theme_Native_ngoc, "la" to R.style.Theme_Native_la, "troi" to R.style.Theme_Native_troi,
     "man" to R.style.Theme_Native_man, "nghe" to R.style.Theme_Native_nghe,
+    "son" to R.style.Theme_Native_son,
 )
 
 class MainActivity : ComponentActivity() {

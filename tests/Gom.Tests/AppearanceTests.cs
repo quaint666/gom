@@ -130,7 +130,7 @@ public partial class AppearanceTests(AppFixture app) : IClassFixture<AppFixture>
         }
     }
 
-    /// <summary>A pair's block of tokens, and the pure black set that goes with it: the five pairs, read from the stylesheet itself.</summary>
+    /// <summary>A pair's block of tokens, and the pure black set that goes with it: the six pairs, read from the stylesheet itself.</summary>
     private static List<(string Code, Dictionary<string, (string Light, string Dark)> Tokens, Dictionary<string, string> Black)> Pairs()
     {
         var css = Source("wwwroot", "css", "gom.css");

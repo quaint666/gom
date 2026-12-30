@@ -378,7 +378,7 @@ export const en: Strings = {
     pattern: 'Chat background',
     patternNote: 'In your colour. Only you see it.',
     patterns: { plain: 'Plain', men: 'Patterned tile', tiles: 'Encaustic tile', terrazzo: 'Terrazzo', chanh: 'Lime blossom', nonla: 'Conical hat', banhchung: 'Sticky rice cake', drum: 'Mooncake', lotus: 'Lotus', blossom: 'Apricot blossom', dao: 'Peach blossom', rice: 'Rice bowl' },
-    palettes: { ngoc: 'Jade', la: 'Leaf', troi: 'Sky', man: 'Plum', nghe: 'Turmeric' },
+    palettes: { ngoc: 'Jade', la: 'Leaf', troi: 'Sky', man: 'Plum', nghe: 'Turmeric', son: 'Vermilion' },
     schemeSystem: 'System',
     schemeLight: 'Light',
     schemeDark: 'Dark',

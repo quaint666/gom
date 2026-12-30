@@ -77,6 +77,7 @@ internal fun paletteName(words: Words, code: String?): String = with(words.setti
         "troi" -> troi
         "man" -> man
         "nghe" -> nghe
+        "son" -> son
         else -> ngoc
     }
 }

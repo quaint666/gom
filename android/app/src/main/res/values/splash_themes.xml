@@ -31,4 +31,10 @@
         <item name="android:windowSplashScreenIconBackgroundColor">@color/splash_btn_nghe</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
     </style>
+    <style name="Theme.Native.son">
+        <item name="android:windowBackground">@color/splash_bg_son</item>
+        <item name="android:windowSplashScreenBackground">@color/splash_bg_son</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/splash_btn_son</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+    </style>
 </resources>

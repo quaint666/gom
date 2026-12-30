@@ -26,7 +26,7 @@ class GeneratedTest {
 
     @Test
     fun everyPairHasItsColours() {
-        assertEquals(listOf("ngoc", "la", "troi", "man", "nghe"), Lists.palettes)
+        assertEquals(listOf("ngoc", "la", "troi", "man", "nghe", "son"), Lists.palettes)
         assertEquals(Lists.palettes, Colours.pairs.keys.toList())
         assertEquals(0xFF2F6F66.toInt(), ngoc.btn.light)
         assertEquals(0xFF38000000.toInt(), Colours.shadow.light)

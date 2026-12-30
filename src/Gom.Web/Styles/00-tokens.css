@@ -65,7 +65,7 @@
   --av6-ink: light-dark(#1E5654, #B5E3DF);
 }
 
-/* The five pairs (docs/redesign.md section 2). Each block is a whole set: the paper, the words and the accent, light and dark, so a
+/* The six pairs (docs/redesign.md section 2; Son is the red of Tết). Each block is a whole set: the paper, the words and the accent, light and dark, so a
    conversation that carries its own pair (a pane with data-palette) takes all of it; the page's own pair is on the root. The codes are
    Chat/Appearance.cs's and Scripts/theme.ts's, in this order; a test keeps them together and checks every block's contrast. Ngọc is the
    default, so it is also :root's. */
@@ -179,6 +179,28 @@
   --out: #7C5A0E;
   --card: light-dark(#F2E6C4, var(--black-card, #4C3D12));
 }
+/* Son */
+[data-palette="son"] {
+  --bg: light-dark(#F5ECDC, var(--black-bg, #1A1110));
+  --surface: light-dark(#FDF9F1, var(--black-surface, #2E1F1D));
+  --text: light-dark(#26231F, var(--black-text, #F8F0EE));
+  --muted: light-dark(#5E574D, var(--black-muted, #CBB9B6));
+  --border: light-dark(#E4D8C2, var(--black-border, #4A3230));
+  --edge: light-dark(#8A7F6B, #96807D);
+  --hover: light-dark(#EADFCB, var(--black-hover, #402B29));
+  --press: light-dark(#DAD0BD, var(--black-press, #503936));
+  --wall: light-dark(#F6DFD9, var(--black-bg, #1A1110));
+  --pat: light-dark(#EECBC3, var(--black-pat, #302220));
+  --btn: #B0231C;
+  --btn-hover: light-dark(#8C1C16, #BE4A44);
+  --badge: #B0231C;
+  --link: light-dark(#B0231C, #F2A29B);
+  --ring: light-dark(#B0231C, #F2A29B);
+  --tint: light-dark(#EBD6D0, #513330);
+  --tint-text: light-dark(#85160F, #F4BDB7);
+  --out: #B0231C;
+  --card: light-dark(#F6DFD9, var(--black-card, #4E2825));
+}
 
 /* Dark, a little deeper than the pair's own dark half (H, from the renders): each dark surface is mixed with black, by --lift (100% is the pair's own, less is nearer black); Settings has the slider, per device, and theme-init.js sets it before the first paint. Pure black below wins when it is on. */
 :root { --lift: 72%; }
@@ -187,6 +209,7 @@
 :root:not([data-black])[data-palette="troi"], :root:not([data-black]) [data-palette="troi"] { --black-bg: color-mix(in srgb, #0F171F var(--lift), #000); --black-surface: color-mix(in srgb, #1C2936 var(--lift), #000); --black-border: color-mix(in srgb, #2F4152 var(--lift), #000); --black-hover: color-mix(in srgb, #2A3A4B var(--lift), #000); --black-press: color-mix(in srgb, #3B4A59 var(--lift), #000); --black-pat: color-mix(in srgb, #1F2D3D var(--lift), #000); --black-card: color-mix(in srgb, #263E55 var(--lift), #000); }
 :root:not([data-black])[data-palette="man"], :root:not([data-black]) [data-palette="man"] { --black-bg: color-mix(in srgb, #1A1218 var(--lift), #000); --black-surface: color-mix(in srgb, #2D212B var(--lift), #000); --black-border: color-mix(in srgb, #473542 var(--lift), #000); --black-hover: color-mix(in srgb, #402F3C var(--lift), #000); --black-press: color-mix(in srgb, #4F404C var(--lift), #000); --black-pat: color-mix(in srgb, #30252E var(--lift), #000); --black-card: color-mix(in srgb, #4B3246 var(--lift), #000); }
 :root:not([data-black])[data-palette="nghe"], :root:not([data-black]) [data-palette="nghe"] { --black-bg: color-mix(in srgb, #19150A var(--lift), #000); --black-surface: color-mix(in srgb, #2C2515 var(--lift), #000); --black-border: color-mix(in srgb, #453A22 var(--lift), #000); --black-hover: color-mix(in srgb, #3E341E var(--lift), #000); --black-press: color-mix(in srgb, #4D4430 var(--lift), #000); --black-pat: color-mix(in srgb, #2F2817 var(--lift), #000); --black-card: color-mix(in srgb, #4C3D12 var(--lift), #000); }
+:root:not([data-black])[data-palette="son"], :root:not([data-black]) [data-palette="son"] { --black-bg: color-mix(in srgb, #1A1110 var(--lift), #000); --black-surface: color-mix(in srgb, #2E1F1D var(--lift), #000); --black-border: color-mix(in srgb, #4A3230 var(--lift), #000); --black-hover: color-mix(in srgb, #402B29 var(--lift), #000); --black-press: color-mix(in srgb, #503936 var(--lift), #000); --black-pat: color-mix(in srgb, #302220 var(--lift), #000); --black-card: color-mix(in srgb, #4E2825 var(--lift), #000); }
 
 /* Pure black (Settings, per device): page and wall black, the surfaces the dark ones darkened. theme-init.js sets the attribute before the first paint. */
 :root[data-black], :root[data-black] [data-palette="ngoc"] { --black-bg: #000000; --black-surface: #151E1D; --black-text: #F0F4F1; --black-muted: #B3C2BE; --black-border: #253130; --black-hover: #202D2C; --black-press: #323E3D; --black-pat: #1D2A29; --black-card: #16342E; }
@@ -194,6 +217,7 @@
 :root[data-black][data-palette="troi"], :root[data-black] [data-palette="troi"] { --black-bg: #000000; --black-surface: #141D26; --black-text: #EFF3F6; --black-muted: #B2BFCD; --black-border: #23313E; --black-hover: #202C38; --black-press: #323D48; --black-pat: #1A2634; --black-card: #1C2E40; }
 :root[data-black][data-palette="man"], :root[data-black] [data-palette="man"] { --black-bg: #000000; --black-surface: #1F171E; --black-text: #F7F0F3; --black-muted: #C8B9C1; --black-border: #352832; --black-hover: #30232D; --black-press: #41353E; --black-pat: #291F27; --black-card: #382634; }
 :root[data-black][data-palette="nghe"], :root[data-black] [data-palette="nghe"] { --black-bg: #000000; --black-surface: #1F1A0F; --black-text: #F8F2E5; --black-muted: #CABDA0; --black-border: #342C1A; --black-hover: #2E2716; --black-press: #3F3829; --black-pat: #282214; --black-card: #392E0E; }
+:root[data-black][data-palette="son"], :root[data-black] [data-palette="son"] { --black-bg: #000000; --black-surface: #1F1615; --black-text: #F8F0EE; --black-muted: #CBB9B6; --black-border: #352422; --black-hover: #30211F; --black-press: #41302E; --black-pat: #291C1B; --black-card: #3A1D1A; }
 
 * { box-sizing: border-box; }
 body {
