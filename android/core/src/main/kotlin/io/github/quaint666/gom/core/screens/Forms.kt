@@ -1,6 +1,7 @@
 package io.github.quaint666.gom.core.screens
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -48,7 +49,13 @@ class Sending(private val scope: CoroutineScope) {
 @Composable
 fun rememberSending(): Sending {
     val scope = rememberCoroutineScope()
-    return remember { Sending(scope) }
+    val sending = remember { Sending(scope) }
+    // While the bar says there is no connection, the red box stays quiet: what was pressed and not done is told of here (UX-40).
+    val bar = LocalBarShown.current
+    val tell = LocalNotice.current
+    val said = LocalWords.current.errors.notDone
+    LaunchedEffect(sending.failure) { if (bar && sending.failure?.code == "network") tell(said) }
+    return sending
 }
 
 /** The server's answer about its limits and terms; [facts] is null when it gave none and none is kept. */

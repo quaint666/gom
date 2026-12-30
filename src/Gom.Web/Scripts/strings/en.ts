@@ -288,6 +288,7 @@ export const en: Strings = {
     invalidEndpoint: 'This browser uses a notification service Gom does not support yet.',
     invalidKeys: 'This browser sent notification details that are not valid.',
     network: 'No connection. Check your network and try again.',
+    notDone: 'That wasn’t done.',
     server: 'Gom has a problem. Please try again in a few minutes.',
     tooManyAttempts: 'Too many attempts. Please wait a while and try again.',
     tooManyAttemptsWait: (seconds: number) => `Too many attempts. Please wait ${count(seconds, 'second', 'seconds')} and try again.`,

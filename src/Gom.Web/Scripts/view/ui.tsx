@@ -1,6 +1,6 @@
 import type { ComponentChildren, VNode } from 'preact';
-import { useLayoutEffect, useRef, useState } from 'preact/hooks';
-import type { Failure } from '../api.js';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { triedToAct, type Failure } from '../api.js';
 import { avatarTone, initials } from '../chat/model.js';
 import { limits } from '../limits.js';
 import { LANGUAGES, language, rememberLanguage, say, type Language } from '../say.js';
@@ -9,6 +9,7 @@ import { avatarUrl, coverUrl, outside } from '../ui.js';
 import { showPicture } from '../zoom.js';
 import { noCorrection } from './attrs.js';
 import * as icons from './icons.js';
+import { tell } from './notice.js';
 import { noConnection$ } from './offline.js';
 
 /** The pieces every page is made of. */
@@ -19,9 +20,12 @@ export const Gate = () => <div class="gate" aria-hidden="true" />;
 export const Brand = () => <div class="logo">{icons.logo()}<span>Gom</span></div>;
 
 /** A sentence about what went wrong, with an icon (never colour alone). Announced by screen readers when it appears. */
-export const ErrorBox = ({ failure }: { failure: Failure | null }) =>
-  // While the bar says there is no connection, nothing else says it again (UX-39).
-  failure === null || (failure.error === 'network' && noConnection$.value !== null) ? null : <div class="alert" role="alert">{icons.alert()}<div>{errorText(failure)}</div></div>;
+export const ErrorBox = ({ failure }: { failure: Failure | null }) => {
+  // While the bar says there is no connection, nothing else says it again (UX-39); what was pressed and not done is told of (UX-40).
+  const quiet = failure !== null && failure.error === 'network' && noConnection$.value !== null;
+  useEffect(() => { if (quiet && triedToAct.has(failure)) tell(say.errors.notDone); }, [failure]);
+  return failure === null || quiet ? null : <div class="alert" role="alert">{icons.alert()}<div>{errorText(failure)}</div></div>;
+};
 
 const Hint = ({ text }: { text?: string | undefined }) => text ? <p class="hint">{text}</p> : null;
 

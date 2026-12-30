@@ -292,6 +292,7 @@ export const vi = {
     invalidEndpoint: 'Trình duyệt này dùng dịch vụ thông báo mà Gom chưa hỗ trợ.',
     invalidKeys: 'Trình duyệt gửi thông tin thông báo không hợp lệ.',
     network: 'Không kết nối được. Kiểm tra mạng rồi thử lại.',
+    notDone: 'Chưa làm được việc đó.',
     server: 'Gom đang gặp sự cố. Hãy thử lại sau ít phút.',
     tooManyAttempts: 'Bạn thử quá nhiều lần. Hãy đợi một lúc rồi thử lại.',
     tooManyAttemptsWait: (seconds: number) => `Bạn thử quá nhiều lần. Hãy đợi ${seconds} giây rồi thử lại.`,

@@ -610,6 +610,9 @@ const versionHeaders = (): Record<string, string> => (isBundled() ? {} : { [PAGE
 const TOO_OLD: ReadonlySet<string> = new Set(['update_required', 'app_update_required']);
 
 /** The square of a chosen picture to keep; nothing: the server takes the middle. */
+/** The failures for want of a connection of a request that was to do something, not to read it. */
+export const triedToAct = new WeakSet<Failure>();
+
 const cropQuery = (crop?: Crop): string => crop === undefined ? '' : `?x=${crop.x}&y=${crop.y}&size=${crop.size}`;
 
 export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, init), makeXhr: () => XMLHttpRequest = () => new XMLHttpRequest(), hooks: ApiHooks = {}): Api {
@@ -630,7 +633,9 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
           : { headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) }),
       });
     } catch {
-      return { ok: false, status: 0, error: 'network' };
+      const unsent: Failure = { ok: false, status: 0, error: 'network' };
+      if (method !== 'GET') triedToAct.add(unsent);
+      return unsent;
     }
     if (response.ok) {
       if (response.status === 204) return { ok: true, data: undefined as T };

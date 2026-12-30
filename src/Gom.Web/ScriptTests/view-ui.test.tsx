@@ -1,6 +1,7 @@
 import { render } from 'preact';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { avatarTone } from '../Scripts/chat/model.js';
+import { createApi } from '../Scripts/api.js';
 import { say } from '../Scripts/say.js';
 import { noConnection$, OfflineNote } from '../Scripts/view/offline.js';
 import { PALETTES, PATTERNS } from '../Scripts/theme.js';
@@ -54,6 +55,28 @@ describe('without a connection', () => {
     expect(button.classList).not.toContain('linkish');
     button.click();
     expect(retry).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('something that could not be done without a connection', () => {
+  const dead = createApi((async () => { throw new TypeError('offline'); }) as unknown as typeof fetch);
+  afterEach(() => { noConnection$.value = null; document.querySelector('[data-notice]')?.closest('div')?.remove(); vi.useRealTimers(); });
+  const notice = () => document.querySelector<HTMLElement>('[data-notice]');
+
+  it('UX-40: a press that failed is said in a notice at the foot, which goes by itself; a page that did not load says nothing more', async () => {
+    noConnection$.value = () => {};
+    const loaded = await dead.sessions();
+    const pressed = await dead.removeAvatar();
+    vi.useFakeTimers();
+    draw(<ErrorBox failure={loaded.ok ? null : loaded} />);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(notice()).toBeNull();
+    draw(<ErrorBox failure={pressed.ok ? null : pressed} />);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(text(notice()!)).toBe(say.errors.notDone);
+    expect(notice()!.getAttribute('role')).toBe('status');
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(notice()).toBeNull();
   });
 });
 
