@@ -1,26 +1,35 @@
 # Next session: where things stand and what comes next
 
-Last checked 2026-12-29 (the release being made; older parts of this file 2026-12-24). `VERSION` says 4.0.0; the newest published on GitHub is 3.7.0, until
+Last checked 2026-12-30 (the release being made; older parts of this file 2026-12-24). `VERSION` says 4.0.0; the newest published on GitHub is 3.7.0, until
 4.0.0 is published (section 0).
 What each release brought is in `docs/releases.md`, and the reasons are in `docs/decisions.md`. This file is only the present: where things stand, what is next, what is limited and what nobody
 has seen yet. Claims are marked **[verified]** (seen in the code or real output), **[stated]** (someone said so; who is given), or **[inferred]** (reasoned, not tried).
 
-## 0. The release being made, 4.0.0 (H, 2026-12-29)
+## 0. The release being made, 4.0.0 (H, 2026-12-30)
 
 It holds encrypted chats, files and groups; threads and audio rooms; a native Android app; and a Linux app that carries its own
 pages. All of it is on `main`, and staging follows `main`. Encryption stays off in production until the release; the order is in
-`docs/operations.md`. The test audit and the security check come after it, in a later release (H, 2026-12-29).
+`docs/operations.md`.
 
-**Left, in order:** testing together on H's phone; production with encryption off, a check, backups, encryption on; then
-the GitHub release and Google Play.
+**Left, the owner's, in order:** production with encryption off, a check, backups, encryption on; then the GitHub release and
+Google Play.
 
-**Seen on H's phone, on staging** **[stated by H, 2026-12-29]**: voice and video calls; a shared screen in a call and in a room;
-a room with sound, with the screen off and in another app; a thread's notification; the upgrade from the web-view app (test key).
-Two faults found there and fixed: no video or shared screen to the phone (#817), and joining a room ended the app (#818).
+**Seen on H's phone, on staging** **[stated by H, 2026-12-29 and 30]**: voice and video calls; a shared screen in a call and in a
+room; a room with sound, with the screen off and in another app; a thread's notification; the upgrade from the web-view app (test
+key); the colour Son, the kept last answer of pages, the files page, and a reinstall.
 
 **Not seen** **[verified on test machines only, where at all]**: a room over the relay or with a headset, a real screen picker with
 the computer's sound, the upgrade as Play signs it, a group with keys used by several people's devices, iPhone. CI starts no
 service of the Android app on a device.
+
+**Next, 4.1.0, in a new session (H, 2026-12-30):**
+- **The client audit** (`docs/test-audit.md`), not started for 4.x.
+- **The server audit's gaps.** Areas 2 to 8 were broken on purpose; the list of uncaught breaks is in the private notes. Each was
+  run against chosen test classes only, so check one against the other classes before writing its test.
+- **A baseline profile for the Android app**, for a freshly installed app, which runs uncompiled at first.
+- **The security check.**
+- **Two tests to look into:** the setup guide test of `SettingsTest` fails on the build VM's emulator and passes in CI; the "That
+  wasn't done" notice (UX-40) covers only a press that failed without a connection, narrower than its line.
 
 **Watch:** the Safari job has failed from a slow or missing macOS runner, not from the code, and passed on a rerun.
 

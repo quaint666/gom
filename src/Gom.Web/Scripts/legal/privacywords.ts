@@ -2,7 +2,7 @@ import type { Limits } from '../limits.js';
 import { language } from '../say.js';
 
 /** When the policy's words last changed: shown at the top, in the page's language. Change it with the words. */
-export const POLICY_DATE = '2026-12-29';
+export const POLICY_DATE = '2026-12-30';
 
 /**
  * The words of the privacy page, in both languages; only legal.js carries them, as the page script is loaded by every page. The
@@ -37,7 +37,7 @@ const vi = {
       'Phòng nói chuyện: tên phòng và người tạo, ai đang ở trong, có đang tắt tiếng hay chia sẻ màn hình không, và dòng trong nhóm ghi ai bắt đầu nói chuyện ở phòng nào, trong bao lâu. Gom không ghi lại cuộc nói chuyện.',
       'Thư bạn gửi người vận hành bằng mẫu ở cuối trang, kèm cách liên lạc nếu bạn để lại.',
       'Trên thiết bị của bạn: tin chưa gửi được giữ trong trình duyệt cho tới khi gửi được, chữ đang soạn được giữ tới khi đóng thẻ. Đăng xuất hoặc xóa tài khoản sẽ xóa cả hai trên trình duyệt đó; nếu phiên đăng nhập kết thúc theo cách khác thì chúng vẫn còn. Trình duyệt cũng có thể giữ ảnh đã xem và vài lựa chọn như màu sắc; tệp bạn tải về nằm lại trên máy.',
-      'Ứng dụng Android còn giữ bản sao các cuộc trò chuyện gần đây để mở được ngay' + (n.encryption ? '; chữ và cảm xúc đã mở từ tin mã hóa được niêm phong bằng khóa do Android giữ. Thiết bị mở được tin mã hóa thì giữ khóa của các tin đó.' : '.') + ' Đăng xuất sẽ xóa tất cả những thứ này.',
+      'Ứng dụng Android còn giữ bản sao các cuộc trò chuyện gần đây để mở được ngay' + (n.encryption ? '; chữ và cảm xúc đã mở từ tin mã hóa được niêm phong bằng khóa do Android giữ. Thiết bị mở được tin mã hóa thì giữ khóa của các tin đó.' : '.') + ' Ảnh, video, tin nhắn thoại và tệp ứng dụng đã tải về cũng được giữ trên điện thoại, tệp mã hóa vẫn để nguyên niêm phong và không tệp nào vào bản sao lưu, tối đa bằng dung lượng bạn chọn; ảnh cỡ lớn có thể được tải trước khi bạn mở, khi mạng không tính theo dung lượng. Mục "Tệp trên máy này" trong Cài đặt cho xem và xóa chúng. Đăng xuất sẽ xóa tất cả những thứ này.',
       'Nhật ký máy chủ: mỗi lần đăng nhập, thử sai, đổi mật khẩu hay xác minh hai bước, tạo liên kết đặt lại và kết thúc phiên được ghi kèm thời điểm, mã số nội bộ của tài khoản, cách xác minh và kết quả; không ghi mật khẩu, mã, tên, tin nhắn hay địa chỉ IP. Người vận hành quyết định giữ nhật ký bao lâu.',
     ] },
     { heading: 'Ai thấy được', about: 'access', items: [
@@ -130,7 +130,7 @@ const en: typeof vi = {
       'Rooms: each room\u2019s name and who made it, who is inside now, whether they are muted or sharing their screen, and the line in the group saying who started talking, in which room and for how long. Gom does not record rooms.',
       'Messages you send the operator with the form at the foot of this page, with your way of being reached if you leave one.',
       'On your device: messages not yet sent stay in the browser until they go, and words being typed stay until the tab closes. Signing out or deleting your account removes both from that browser; if your sign-in ends another way they stay. The browser may also keep pictures it has shown and a few choices such as colours; files you download stay on your device.',
-      'The Android app also keeps copies of recent conversations, so they open at once' + (n.encryption ? '; the words and reactions it has opened from encrypted messages are sealed with a key Android holds. A device that can open encrypted messages keeps the keys for them.' : '.') + ' Signing out removes all of this.',
+      'The Android app also keeps copies of recent conversations, so they open at once' + (n.encryption ? '; the words and reactions it has opened from encrypted messages are sealed with a key Android holds. A device that can open encrypted messages keeps the keys for them.' : '.') + ' Pictures, videos, voice messages and files it has fetched stay on the phone too, encrypted ones still sealed and none of them in backups, up to the size you choose; large pictures may be fetched before you open them on a network that is not metered. "Files on this phone" in Settings shows and removes them. Signing out removes all of this.',
       'Server logs: each sign-in, wrong try, password or two-step change, reset link and ended session is written with the time, the account\u2019s internal number, how it was checked and the result; no password, code, name, message or IP address. The operator decides how long logs are kept.',
     ] },
     { heading: 'Who can see it', about: 'access', items: [
