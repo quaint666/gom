@@ -116,6 +116,23 @@ class ChatInfoTest {
         screen.onNode(hasText("Hoa", substring = true) and !hasSetTextAction()).assertExists()
     }
 
+    // Requirement: UX-42
+    @Test
+    fun the_pencil_on_a_groups_picture_offers_to_remove_it() {
+        server.route("GET /api/conversations/c/members", 200, "[]")
+        server.route("DELETE /api/conversations/c/avatar", 204)
+        open(chat("c", "Family", "group") {
+            put("role", "leader").put("avatar", "a1").put("memberCount", 2).put("lastSeq", 1).put("lastReadSeq", 1).last(said("the last one"))
+        })
+        screen.onNode(hasContentDescription("Conversation info") and hasClickAction()).performClick()
+        screen.await("Members")
+
+        choose("Change picture")
+        screen.tap("Remove picture")
+
+        requested("DELETE /api/conversations/c/avatar")
+    }
+
     // Requirement: MSG-58
     @Test
     fun the_information_offers_the_search_of_the_chat() {
