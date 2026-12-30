@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -331,6 +332,7 @@ private fun PackRow(gom: Gom, pack: Pack, line: String, called: String? = null, 
 }
 
 private val TILE = 72.dp
+private val BETWEEN_TILES = 6.dp
 
 /** Why the last thing was turned down, or that the pack needs its name. */
 @Composable
@@ -350,27 +352,37 @@ private fun PackEditor(gom: Gom, mine: MyPacks, delete: () -> Unit) {
     Field(words.stickers.nameLabel, mine.name, ContentType.PersonFullName, KeyboardType.Text,
         most = mine.limits.number("stickerPackChars").takeIf { it > 0 })
     SectionTitle(words.stickers.stickersCount(codes.size, most))
-    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        for (code in codes) Box(Modifier.size(TILE)) {
-            Box(Modifier.align(Alignment.Center)) { StickerPicture(stickerArt(gom.stickers, code, 52.dp), 52.dp) }
-            Box(
-                Modifier.align(Alignment.TopEnd).size(28.dp).clip(CircleShape).background(look.colour(look.pair.text))
-                    .clickable(enabled = !mine.busy, role = Role.Button) { mine.remove(code) }
-                    .semantics { contentDescription = words.stickers.removeOne },
-                contentAlignment = Alignment.Center,
-            ) { Icon(look.colour(look.pair.surface), "M7 7l10 10", "M17 7L7 17", size = 14.dp) }
-        }
-        if (most == 0 || codes.size < most) {
-            val edge = look.colour(look.pair.border)
-            Column(
-                Modifier.size(TILE).alpha(if (mine.adding) 0.6f else 1f).clip(RoundedCornerShape(16.dp)).drawBehind {
-                    val dash = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))
-                    drawRoundRect(edge, style = Stroke(4.dp.toPx(), pathEffect = dash), cornerRadius = CornerRadius(16.dp.toPx()))
-                }.clickable(enabled = !mine.adding && !mine.busy, role = Role.Button, onClick = pick),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-            ) {
-                Icon(look.colour(look.pair.link), "M12 5v14", "M5 12h14", size = 20.dp)
-                BasicText(words.stickers.addPictures, style = style(look.pair.link, 12, FontWeight.SemiBold, TextAlign.Center), maxLines = 1)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // As many tiles as fit, widened to fill the row, so that no strip is left empty at the right.
+        val across = ((maxWidth + BETWEEN_TILES) / (TILE + BETWEEN_TILES)).toInt().coerceAtLeast(1)
+        val cell = (maxWidth - BETWEEN_TILES * (across - 1)) / across
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(BETWEEN_TILES), verticalArrangement = Arrangement.spacedBy(BETWEEN_TILES)) {
+            for (code in codes) Box(Modifier.size(cell, TILE)) {
+                Box(Modifier.align(Alignment.Center)) { StickerPicture(stickerArt(gom.stickers, code, 52.dp), 52.dp) }
+                // The whole 28 dp takes the press; the circle drawn in its corner is smaller, so that it hides less of the sticker.
+                Box(
+                    Modifier.align(Alignment.TopEnd).size(28.dp)
+                        .clickable(enabled = !mine.busy, role = Role.Button) { mine.remove(code) }
+                        .semantics { contentDescription = words.stickers.removeOne },
+                    contentAlignment = Alignment.TopEnd,
+                ) {
+                    Box(Modifier.size(20.dp).clip(CircleShape).background(look.colour(look.pair.text)), contentAlignment = Alignment.Center) {
+                        Icon(look.colour(look.pair.surface), "M7 7l10 10", "M17 7L7 17", size = 12.dp)
+                    }
+                }
+            }
+            if (most == 0 || codes.size < most) {
+                val edge = look.colour(look.pair.border)
+                Column(
+                    Modifier.size(cell, TILE).alpha(if (mine.adding) 0.6f else 1f).clip(RoundedCornerShape(16.dp)).drawBehind {
+                        val dash = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))
+                        drawRoundRect(edge, style = Stroke(4.dp.toPx(), pathEffect = dash), cornerRadius = CornerRadius(16.dp.toPx()))
+                    }.clickable(enabled = !mine.adding && !mine.busy, role = Role.Button, onClick = pick),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+                ) {
+                    Icon(look.colour(look.pair.link), "M12 5v14", "M5 12h14", size = 20.dp)
+                    BasicText(words.stickers.addPictures, style = style(look.pair.link, 12, FontWeight.SemiBold, TextAlign.Center), maxLines = 1)
+                }
             }
         }
     }

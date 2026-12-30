@@ -1,14 +1,18 @@
 package io.github.quaint666.gom.core.screens
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
@@ -190,5 +194,39 @@ class ChatListTest {
 
         screen.await("running late")
         assertTrue(server.sent("GET /api/conversations").size > asked)
+    }
+
+    // Requirement: CON-5
+    @Test
+    fun a_swipe_that_starts_sideways_still_scrolls_the_list() {
+        answers(*many().toTypedArray())
+        open()
+        screen.await("Chat 01")
+
+        // As a thumb does: across first, then up.
+        screen.onNode(hasText("Chat 05")).performTouchInput {
+            down(center)
+            moveBy(Offset(30 * density, -4 * density))
+            repeat(10) { moveBy(Offset(0f, -16 * density)) }
+            up()
+        }
+        screen.waitForIdle()
+
+        screen.onNode(hasText("Chat 01")).assertIsNotDisplayed()
+        // And it opened nothing: the list is still what is on screen.
+        screen.onNodeWithTag(CHATS).assertIsDisplayed()
+    }
+
+    // Requirement: UX-44
+    @Test
+    fun the_tabs_leave_while_the_keyboard_is_up() {
+        answers(chat("a", "Lan") { last(said("see you")) })
+        open()
+        screen.await("see you")
+        screen.onNodeWithText("Contacts").assertIsDisplayed()
+
+        screen.onNode(hasSetTextAction()).performClick()
+
+        screen.waitUntil(10_000) { screen.onAllNodes(hasText("Contacts")).fetchSemanticsNodes().isEmpty() }
     }
 }

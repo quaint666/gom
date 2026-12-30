@@ -32,10 +32,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -63,7 +65,6 @@ import io.github.quaint666.gom.core.stickers.decodeSticker
 import io.github.quaint666.gom.core.stickers.play
 import io.github.quaint666.gom.shared.Colours
 import io.github.quaint666.gom.shared.Tone
-import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.ZoneId
@@ -153,27 +154,39 @@ private val HOLD_SLOP = 10.dp
 
 /**
  * A tap opens the conversation; a finger held on it, or a right click, opens its menu (MSG-59). TalkBack offers both. A finger
- * that goes sideways is neither: going up or down is the list's scrolling, which ends the press itself.
+ * that moves does neither (CON-5), and takes nothing from the list, which scrolls whichever way the swipe began.
  */
 @Composable
 private fun Modifier.presses(chat: Conversation, context: RowContext): Modifier {
     val label = LocalWords.current.chat.optionsFor(titleOf(chat))
     val menu by rememberUpdatedState { context.menu(chat) }
+    val haptics = LocalHapticFeedback.current
+    // Read by the tap and the hold below, and never drawn: a finger that moved, or the other button, is down.
+    val strayed = remember(chat.id) { booleanArrayOf(false) }
     return pointerInput(chat.id) {
         val slop = HOLD_SLOP.toPx()
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             if (currentEvent.buttons.isSecondaryPressed) menu()
-            var sideways = currentEvent.buttons.isSecondaryPressed
+            strayed[0] = currentEvent.buttons.isSecondaryPressed
             do {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
                 val moved = event.changes.firstOrNull { it.id == down.id }?.let { it.position - down.position }
-                if (moved != null && moved.getDistance() > slop && abs(moved.x) > abs(moved.y)) sideways = true
-                // Taken before the row's own tap and hold see it, so that neither happens.
-                if (sideways) event.changes.forEach { it.consume() }
+                if (moved != null && moved.getDistance() > slop) strayed[0] = true
             } while (event.changes.any { it.pressed })
+            // Once the tap has been told of the lift: TalkBack's own press comes with no finger.
+            awaitPointerEvent(PointerEventPass.Final)
+            strayed[0] = false
         }
-    }.combinedClickable(role = Role.Button, onLongClickLabel = label, onLongClick = { menu() }) { context.open(chat) }
+    }.combinedClickable(
+        role = Role.Button, onLongClickLabel = label, hapticFeedbackEnabled = false,
+        onLongClick = {
+            if (!strayed[0]) {
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                menu()
+            }
+        },
+    ) { if (!strayed[0]) context.open(chat) }
 }
 
 /** A friend the search found who has no conversation with you yet: a tap makes it and opens it. */
