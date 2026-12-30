@@ -116,6 +116,22 @@ class ProfileSettingsTest {
         screen.await("Nothing yet")
     }
 
+    // Requirement: UX-43
+    @Test
+    fun an_editor_put_away_is_still_there_while_it_moves_out() {
+        open(profile { put("about", "Hello") })
+        screen.press("About")
+        screen.waitForIdle()
+        screen.mainClock.autoAdvance = false
+
+        screen.press("About", scroll = false)
+        screen.mainClock.advanceTimeBy(60)
+        screen.field("About").assertExists()
+        screen.mainClock.advanceTimeBy(400)
+
+        screen.field("About").assertDoesNotExist()
+    }
+
     // Requirement: UX-13
     @Test
     fun a_refused_name_is_said_and_what_was_typed_stays() {

@@ -205,7 +205,7 @@ private fun Fold(gom: Gom, fold: PageBlock.Fold, browse: (Uri) -> Unit, card: Bo
                 style = style(look.pair.text, if (card) 15 else 17, FontWeight.Bold))
             if (card) Box(Modifier.rotate(if (open) 270f else 90f)) { Icon(look.colour(look.pair.muted), "M9 5l7 7-7 7", size = 16.dp) }
         }
-        if (open) {
+        Unfold(open) {
             fold.content.forEach { Block(gom, it, browse, policy = policy) }
             Spacer(Modifier.height(4.dp))
         }
