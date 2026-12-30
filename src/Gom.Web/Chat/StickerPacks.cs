@@ -4,6 +4,7 @@ using Gom.Web.Data;
 using Gom.Web.Uploads;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Microsoft.Extensions.Options;
 
 namespace Gom.Web.Chat;
@@ -145,9 +146,16 @@ public static class StickerPacks
         if (!await db.StickerPackSaved.AnyAsync(x => x.PackId == id && x.UserId == me, ct))
         {
             db.StickerPackSaved.Add(new StickerPackSaved { PackId = id, UserId = me, SavedAt = clock.GetUtcNow() });
-            await db.SaveChangesAsync(ct);
+            await SaveOnce(db, ct);
         }
         return Results.NoContent();
+    }
+
+    /// <summary>Saves a new row that a second tap at the same moment may have saved first: then it is as this one wanted it.</summary>
+    private static async Task SaveOnce(GomDbContext db, CancellationToken ct)
+    {
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation }) { }
     }
 
     private static async Task<IResult> Unsave(Guid id, HttpContext http, GomDbContext db, CancellationToken ct)
@@ -165,7 +173,7 @@ public static class StickerPacks
         if (!await db.StickerPackHidden.AnyAsync(x => x.PackId == id && x.UserId == me, ct))
         {
             db.StickerPackHidden.Add(new StickerPackHidden { PackId = id, UserId = me });
-            await db.SaveChangesAsync(ct);
+            await SaveOnce(db, ct);
         }
         return Results.NoContent();
     }

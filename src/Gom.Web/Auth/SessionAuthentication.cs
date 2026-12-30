@@ -26,7 +26,7 @@ public static class GomClaims
     public static Guid Session(ClaimsPrincipal p) => Guid.Parse(p.FindFirstValue(SessionId)!);
 }
 
-/// <summary>Reads the session cookie, finds the live session and user, and slides the expiry at most once a day.</summary>
+/// <summary>Reads the session cookie, finds the live session and user, and slides the expiry (<see cref="NewSession.ExpiresFor"/>).</summary>
 public sealed class SessionAuthenticationHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> schemeOptions, ILoggerFactory logger, UrlEncoder encoder,
     GomDbContext db, TimeProvider clock, IOptions<AuthOptions> auth)
@@ -61,11 +61,9 @@ public sealed class SessionAuthenticationHandler(
         }
 
         var session = found.Session;
-        if (now - session.LastSeenAt >= TimeSpan.FromDays(1))
+        if (now - session.LastSeenAt >= NewSession.SeenEvery)
         {
-            var o = auth.Value;
-            var expires = now.AddDays(o.SessionDays);
-            if (o.SessionMaxDays > 0) expires = Min(expires, session.CreatedAt.AddDays(o.SessionMaxDays));
+            var expires = NewSession.ExpiresFor(now, session.CreatedAt, auth.Value);
             await db.Sessions.Where(s => s.Id == session.Id)
                 .ExecuteUpdateAsync(s => s.SetProperty(x => x.LastSeenAt, now).SetProperty(x => x.ExpiresAt, expires), Context.RequestAborted);
             SessionCookie.Set(Response, token, expires);
@@ -95,6 +93,4 @@ public sealed class SessionAuthenticationHandler(
         else if (Context.User.HasClaim(GomClaims.IsOwner, "true") && !Context.User.HasClaim(c => c.Type == GomClaims.TwoStep))
             await Response.WriteAsJsonAsync(new { error = "two_step_required" });
     }
-
-    private static DateTimeOffset Min(DateTimeOffset a, DateTimeOffset b) => a < b ? a : b;
 }

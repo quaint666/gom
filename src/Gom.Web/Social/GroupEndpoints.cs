@@ -230,6 +230,9 @@ public static class GroupEndpoints
         await Conversations.Lock(db, id, ct);
         if (!await db.Members.AnyAsync(m => m.ConversationId == id && m.UserId == me && m.Role == GroupRole.Leader, ct)) return Error(StatusCodes.Status403Forbidden, "not_allowed");
         if (!await db.Members.AnyAsync(m => m.ConversationId == id && m.UserId == next, ct)) return Results.NotFound();
+        // Not to a locked person while another member can take it (GRP-20).
+        var others = db.Users.Unlocked().Where(u => db.Members.Any(m => m.ConversationId == id && m.UserId == u.Id && u.Id != me));
+        if (!await others.AnyAsync(u => u.Id == next, ct) && await others.AnyAsync(ct)) return Error(StatusCodes.Status400BadRequest, "invalid_member");
         // Two steps, in this order: there is never a moment with two leaders (the index would refuse it).
         await db.Members.Where(m => m.ConversationId == id && m.UserId == me).ExecuteUpdateAsync(s => s.SetProperty(m => m.Role, GroupRole.Member), ct);
         await db.Members.Where(m => m.ConversationId == id && m.UserId == next).ExecuteUpdateAsync(s => s.SetProperty(m => m.Role, GroupRole.Leader), ct);

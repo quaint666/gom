@@ -7,11 +7,25 @@ namespace Gom.Web.Auth;
 /// <summary>Signing a person in on a device, and replacing or ending what it held.</summary>
 public static class NewSession
 {
+    /// <summary>
+    /// How often a session's use is written down, at most. The expiry counts from the use written down, so it can end this much
+    /// before <c>SessionDays</c> have passed since the last one.
+    /// </summary>
+    internal static readonly TimeSpan SeenEvery = TimeSpan.FromHours(1);
+
+    /// <summary>When a session used now runs out (ACC-8).</summary>
+    internal static DateTimeOffset ExpiresFor(DateTimeOffset now, DateTimeOffset createdAt, AuthOptions options)
+    {
+        var expires = now.AddDays(options.SessionDays);
+        var latest = options.SessionMaxDays > 0 ? createdAt.AddDays(options.SessionMaxDays) : DateTimeOffset.MaxValue;
+        return expires < latest ? expires : latest;
+    }
+
     /// <summary>Adds a new session for the user to the context; the caller saves it, then sets the cookie.</summary>
     internal static (string Token, DateTimeOffset Expires, Guid Id, string Device) Start(HttpContext http, GomDbContext db, Guid userId, DateTimeOffset now, AuthOptions options)
     {
         var issued = Tokens.New();
-        var expires = now.AddDays(options.SessionDays);
+        var expires = ExpiresFor(now, now, options);
         var id = Guid.NewGuid();
         var device = DeviceLabel.From(http.Request.Headers.UserAgent.ToString());
         db.Sessions.Add(new Session

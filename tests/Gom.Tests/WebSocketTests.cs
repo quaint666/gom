@@ -393,6 +393,20 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal(1008, await WaitForClose(ws));
     }
 
+    [Theory]
+    [Trait("Requirement", "DLV-7")]
+    [InlineData("{\"t\":\"\\ud800\"}")]
+    [InlineData("{\"t\":\"sync\",\"c\":\"\\udc00\",\"after\":0}")]
+    public async Task A_frame_with_half_a_character_is_a_bad_frame_like_any_other(string frame)
+    {
+        var (_, cookie) = await app.Member();
+        using var ws = await ConnectReady(cookie);
+
+        await SendText(ws, frame);
+
+        Assert.Equal("bad_request", (await Next(ws)).GetProperty("error").GetString());
+    }
+
     [Fact(Timeout = 20_000)]
     // no requirement: how the server counts what it receives
     public async Task Asking_about_a_conversation_that_is_not_yours_is_not_counted_as_a_bad_frame()
