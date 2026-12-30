@@ -253,8 +253,12 @@ async function sync({ server, store, self, mine, old }: Deps, chat: string): Pro
         }
         continue;
       }
-      // Behind still (more steps than one answer holds).
-      if (mls.keyNumber(state) < now.number) { attempt--; continue; }
+      // Behind still (more steps than one answer holds). An answer with no step brings this device no further: asking again would not end.
+      if (mls.keyNumber(state) < now.number) {
+        if (now.steps.length === 0) return { state: 'refused', changed };
+        attempt--;
+        continue;
+      }
 
       const inGroup = mls.members(state);
       const gone = inGroup.filter((m) => !current(m, person(m.userId), pins.get(m.userId)));
