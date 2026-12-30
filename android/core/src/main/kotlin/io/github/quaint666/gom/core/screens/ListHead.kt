@@ -83,6 +83,6 @@ fun HiddenToast(modifier: Modifier, undo: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         BasicText(words.chat.hiddenToast, Modifier.weight(1f), style = style(look.pair.tintText, 14))
-        LinkWords(words.common.undo, strong = true, act = undo)
+        SmallButton(words.common.undo, act = undo)
     }
 }

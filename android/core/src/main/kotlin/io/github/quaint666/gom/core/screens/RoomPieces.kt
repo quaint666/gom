@@ -344,7 +344,7 @@ private fun RoomScreen(gom: Gom, room: RoomShown, shrink: () -> Unit) {
             head()
             if (shared != null) {
                 gom.rooms.Screen(shared, Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp))
-                SmallButton(words.calls.turnSide, ::turn)
+                SmallButton(words.calls.turnSide, act = ::turn)
                 faces()
             } else {
                 Spacer(Modifier.size(24.dp))

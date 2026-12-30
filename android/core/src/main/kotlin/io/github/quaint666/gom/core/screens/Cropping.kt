@@ -177,8 +177,8 @@ internal fun CropPage(bitmap: Bitmap, ratio: Float, moving: Boolean, cover: Bool
         Hint(if (moving) words.crop.moving else words.crop.hint, centred = true)
         if (!moving) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                LinkWords(words.chat.zoomOut) { change(1 / ZOOM_STEP, 0f, 0f) }
-                LinkWords(words.chat.zoomIn, Modifier.padding(start = 24.dp)) { change(ZOOM_STEP, 0f, 0f) }
+                SmallButton(words.chat.zoomOut) { change(1 / ZOOM_STEP, 0f, 0f) }
+                SmallButton(words.chat.zoomIn, Modifier.padding(start = 24.dp)) { change(ZOOM_STEP, 0f, 0f) }
             }
         }
         Button(words.settings.savePicture) { save(if (moving) null else shape()?.cropOf(now())) }

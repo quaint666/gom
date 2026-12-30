@@ -52,7 +52,7 @@ internal fun PinBar(pins: List<ThreadMessage>, me: String, now: Long, reveal: (S
                 BasicText(words.chat.pinned, style = style(look.pair.link, 13, FontWeight.SemiBold))
                 BasicText(pinWords(newest, words), style = style(look.pair.text, 14), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (shown.size > 1) LinkWords(words.chat.pinCount(shown.size)) { all = !all }
+            if (shown.size > 1) SmallButton(words.chat.pinCount(shown.size)) { all = !all }
         }
         if (all && shown.size > 1) for (pin in shown) Pin(pin, me, now) { all = false; reveal(pin.id) }
     }

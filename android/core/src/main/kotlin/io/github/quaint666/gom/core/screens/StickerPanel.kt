@@ -308,10 +308,10 @@ private fun Stickers(gom: Gom, me: String, panel: Panel, send: (String) -> Unit,
                 Box(Modifier.weight(1f)) { PanelHeading(name) }
                 if (here != null && here.mine) {
                     val edit = words.stickers.edit
-                    LinkWords(words.stickers.editShort, Modifier.semantics { contentDescription = edit }) { manage(here.id) }
+                    SmallButton(words.stickers.editShort, named = edit) { manage(here.id) }
                 } else if (here != null) {
-                    if (here.saved) LinkWords(words.stickers.unsave) { panel.take(here, hidden = false) }
-                    else if (here.standard) LinkWords(words.stickers.hide) { panel.take(here, hidden = true) }
+                    if (here.saved) SmallButton(words.stickers.unsave) { panel.take(here, hidden = false) }
+                    else if (here.standard) SmallButton(words.stickers.hide) { panel.take(here, hidden = true) }
                 }
             }
         }
@@ -320,7 +320,7 @@ private fun Stickers(gom: Gom, me: String, panel: Panel, send: (String) -> Unit,
                 Box(Modifier.weight(1f)) {
                     Hint(if (taken.hidden) words.stickers.hidden(taken.pack.name) else words.stickers.unsaved(taken.pack.name))
                 }
-                LinkWords(words.stickers.undo, Modifier.widthIn(min = 44.dp)) { panel.taken = null }
+                SmallButton(words.stickers.undo, Modifier.widthIn(min = 44.dp)) { panel.taken = null }
             }
         }
         items(shown, key = { it }) { code ->

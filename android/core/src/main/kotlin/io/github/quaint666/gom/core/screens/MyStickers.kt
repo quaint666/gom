@@ -298,11 +298,11 @@ private fun PackList(gom: Gom, mine: MyPacks, all: List<Pack>) {
     if (most > 0) Hint(words.stickers.canMake(room))
     if (saved.isNotEmpty()) SectionTitle(words.stickers.savedHeading)
     for (pack in saved) PackRow(gom, pack, words.stickers.byMaker(pack.maker ?: "…", pack.codes.size)) {
-        LinkWords(words.stickers.unsave) { mine.unsave(pack.id) }
+        SmallButton(words.stickers.unsave) { mine.unsave(pack.id) }
     }
     if (hidden.isNotEmpty()) SectionTitle(words.stickers.hiddenHeading)
     for (pack in hidden) PackRow(gom, pack, words.stickers.byMaker(pack.maker ?: "…", pack.codes.size)) {
-        LinkWords(words.stickers.showAgain) { mine.showAgain(pack.id) }
+        SmallButton(words.stickers.showAgain) { mine.showAgain(pack.id) }
     }
 }
 

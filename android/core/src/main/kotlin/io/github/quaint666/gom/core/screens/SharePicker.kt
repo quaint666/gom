@@ -156,7 +156,7 @@ internal fun SharePicker(gom: Gom, me: Me, chats: List<Conversation>?, writing: 
         Row(Modifier.fillMaxWidth().background(look.colour(look.pair.surface)).padding(horizontal = 14.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             BasicText(words.chat.shareTitle, Modifier.weight(1f).semantics { heading() }, style = style(look.pair.text, 18, FontWeight.SemiBold))
-            LinkWords(words.common.cancel, strong = true) { if (!busy) gom.sharing.cancel() }
+            SmallButton(words.common.cancel) { if (!busy) gom.sharing.cancel() }
         }
         SearchBox(typed)
         Column(Modifier.padding(horizontal = 12.dp)) {

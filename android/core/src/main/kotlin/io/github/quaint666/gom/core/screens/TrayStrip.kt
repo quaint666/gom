@@ -233,7 +233,7 @@ internal fun TrayStrip(items: List<TrayItem>, tray: Tray, why: (String) -> Strin
         }
         for (item in items.filter { it.state == Upload.FAILED }) {
             ErrorBox(why(item.error.orEmpty()))
-            LinkWords(words.common.retry) { scope.launch(Dispatchers.IO) { tray.retry(item.key) } }
+            SmallButton(words.common.retry) { scope.launch(Dispatchers.IO) { tray.retry(item.key) } }
         }
     }
 }
