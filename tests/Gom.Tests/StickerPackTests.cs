@@ -143,6 +143,21 @@ public class StickerPackTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-53")]
+    public async Task A_packs_name_follows_the_rules_of_a_groups_name_up_to_40_characters()
+    {
+        var (_, cookie) = await app.Member();
+        var pack = await NewPack(cookie, string.Concat(Enumerable.Repeat("😀", 40)));
+        foreach (var name in new[] { "Nhà\u202Emình", "Nhà\u200Bmình", "Nhà\u2028mình", string.Concat(Enumerable.Repeat("😀", 41)) })
+        {
+            using var made = await app.Call(HttpMethod.Post, "/api/sticker-packs", new { name }, cookie);
+            using var renamed = await app.Call(HttpMethod.Put, $"/api/sticker-packs/{pack}", new { name }, cookie);
+            Assert.Equal(HttpStatusCode.BadRequest, made.StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, renamed.StatusCode);
+        }
+    }
+
+    [Fact]
     [Trait("Requirement", "MED-16")]
     public async Task A_pack_needs_a_name_holds_at_most_100_and_a_person_makes_at_most_10()
     {
