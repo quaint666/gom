@@ -52,7 +52,7 @@ export function createFriendNotices(page: Page, chat: FriendNoticesContext) {
   const requestBadge = () => waiting$.value === null || waiting$.value.size === 0 ? null
     : <span class="badge" data-requests="" role="img" aria-label={say.friends.requestCount(waiting$.value.size)}>{waiting$.value.size > 99 ? '99+' : waiting$.value.size}</span>;
 
-  const friendNoticeView = () => friendNotice$.value === null ? null : friendNotice$.value === null ? null : (
+  const friendNoticeView = () => friendNotice$.value === null ? null : (
     <div class="toast" role="status" data-friend-notice=""><span>{friendNotice$.value.text}</span>
       <button class="btn small" type="button" data-friend-notice-do="" onClick={() => { const n = friendNotice$.value!; deps.timer.clear(n.timer); friendNotice$.value = null; n.run(); }}>{friendNotice$.value.action}</button></div>
   );

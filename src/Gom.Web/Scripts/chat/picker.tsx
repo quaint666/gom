@@ -170,6 +170,6 @@ export function createPicker(page: Page, chat: PickerContext) {
     button: () => (
       <button class="ib picker-btn" type="button" data-picker-toggle="" aria-label={say.chat.picker} aria-expanded={picker$.value !== null ? 'true' : 'false'} onClick={togglePicker}>{icons.smile()}</button>
     ),
-    panel: (conversation: string) => picker$.value === null ? null : picker$.value === null ? null : pickerPanel(conversation, picker$.value),
+    panel: (conversation: string) => picker$.value === null ? null : pickerPanel(conversation, picker$.value),
   };
 }

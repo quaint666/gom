@@ -888,7 +888,7 @@ public class PushTests(PushFixture app) : IClassFixture<PushFixture>
     [Fact]
     [Trait("Requirement", "NOT-13")]
     [Trait("Requirement", "OWN-5")]
-    public async Task The_owner_hears_of_a_contact_message_without_its_words_and_the_tap_opens_the_owner_s_page()
+    public async Task The_owner_hears_of_a_contact_message_without_its_words_and_the_tap_opens_the_contact_messages()
     {
         var (_, owner) = await app.Owner();
         using var phone = new FakeBrowser();
@@ -899,7 +899,7 @@ public class PushTests(PushFixture app) : IClassFixture<PushFixture>
         var sent = await app.Push.Next(phone.Endpoint);
         var note = phone.Read(sent.Body);
         Assert.Equal("Có thư liên hệ mới", note.GetProperty("body").GetString());
-        Assert.Equal("owner", note.GetProperty("open").GetString());
+        Assert.Equal("contact", note.GetProperty("open").GetString());
         Assert.Equal("contact", sent.Headers["Topic"]);
         Assert.DoesNotContain("Xin xóa", note.ToString());        // the words stay on the owner's page, even at the "words" level
         Assert.DoesNotContain("an@example.com", note.ToString());

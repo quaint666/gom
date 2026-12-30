@@ -322,7 +322,7 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
         {
             var say = ServerText.For(d.Language);
             var body = job.Contact ? say.ContactMessage : d.Level == PushLevel.Nothing ? say.JoinRequestUnnamed : say.JoinRequest(job.SenderName);
-            await SendAsync(sends, d.Id, d.Endpoint, d.P256dh, d.Auth, new { c = "", title = "Gom", body, open = "owner" }, "normal", job.Contact ? "contact" : "join-requests", now, ct);
+            await SendAsync(sends, d.Id, d.Endpoint, d.P256dh, d.Auth, new { c = "", title = "Gom", body, open = job.Contact ? "contact" : "owner" }, "normal", job.Contact ? "contact" : "join-requests", now, ct);
         }
     }
 

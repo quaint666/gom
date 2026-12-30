@@ -290,6 +290,14 @@ describe('service worker: notifications', () => {
     }
   });
 
+  // no requirement: which page the owner's notification of a contact message opens has no line yet
+  it('a tap on a contact message’s notification opens the contact messages, not the requests to join', async () => {
+    const open = worker([]);
+    await open.fire('push', { data: { json: () => ({ c: '', title: 'Gom', body: 'Có thư liên hệ mới', open: 'contact' }) } });
+    await open.fire('notificationclick', { notification: { close: vi.fn(), data: open.shown[0]!.options['data'] } });
+    expect(open.openWindow).toHaveBeenCalledWith('https://gom.test/settings/contact');
+  });
+
   it('NOT-9: a tap brings an open Gom window forward on the conversation, or opens one', async () => {
     const navigate = vi.fn(async (u: string) => ({ url: u }));
     const win = { url: 'https://gom.test/', focus: vi.fn(async () => win), navigate };
@@ -348,6 +356,14 @@ describe('page: a notification was tapped', () => {
     const p = page(true);
     p.send({ open: `/c/${C}` });
     expect(p.show).toHaveBeenCalledWith(`/c/${C}`);
+    expect(p.answer).toHaveBeenCalledWith(true);
+  });
+
+  // no requirement: which page the owner's notification of a contact message opens has no line yet
+  it('shows the contact messages in the open window, without loading it again', () => {
+    const p = page(true);
+    p.send({ open: '/settings/contact' });
+    expect(p.show).toHaveBeenCalledWith('/settings/contact');
     expect(p.answer).toHaveBeenCalledWith(true);
   });
 

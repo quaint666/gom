@@ -18,7 +18,7 @@ export function createPushOffer(page: Page) {
   /** The banner that offers notifications: the server's key and the level to register with, while it is offered. */
   const pushOffer$ = page.held<{ key: string; level: PushLevel; busy: boolean; failed: boolean; noService?: boolean } | null>(null);
   /** Once per device: turn notifications on from here (the browser asks in the tap itself), or not now. */
-  const pushBanner = () => pushOffer$.value === null ? null : pushOffer$.value === null ? null : (
+  const pushBanner = () => pushOffer$.value === null ? null : (
     <div class="pushbar" data-push-banner="">
       {icons.bell()}
       <span>{pushOffer$.value.noService ? NO_PUSH_SERVICE : pushOffer$.value.failed ? say.chat.pushFailed : say.chat.pushOffer}</span>

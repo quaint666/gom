@@ -51,7 +51,7 @@ function Join({ api, go, token }: { api: Api; go: (path: string) => void; token:
         <div class="field">
           <label for="display-name">{say.account.displayName}</label>
           <div class="input"><input id="display-name" name="displayName" type="text" autocomplete="nickname" enterkeyhint="next"
-            value={displayName} onInput={(e) => setDisplayName(e.currentTarget.value)} /></div>
+            maxlength={limits().nameChars} value={displayName} onInput={(e) => setDisplayName(e.currentTarget.value)} /></div>
           <p class="hint">{say.account.displayNameNote}</p>
         </div>
         <IdField value={gomId} enterkeyhint="next" onInput={setGomId} hint={say.account.gomIdHint(limits().gomIdMin, limits().gomIdMax)} />

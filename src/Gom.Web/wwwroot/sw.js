@@ -124,8 +124,8 @@ self.addEventListener('push', (event) => {
   const title = typeof note.title === 'string' && note.title ? note.title : 'Gom';
   const words = typeof note.body === 'string' && note.body ? note.body : 'Tin nhắn mới';
   const body = at ? `${words}, ${new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}` : words;
-  // Only a conversation id, the owner's page (someone asked to join) or Contacts (a friend request) is ever made into an address.
-  const url = /^[0-9a-f-]{36}$/i.test(conversation) ? `/c/${conversation}` : note.open === 'owner' ? '/settings/owner' : note.open === 'friends' ? '/friends' : '/';
+  // Only a conversation id, an owner's page (someone asked to join, or wrote to them) or Contacts (a friend request) is ever made into an address.
+  const url = /^[0-9a-f-]{36}$/i.test(conversation) ? `/c/${conversation}` : note.open === 'owner' ? '/settings/owner' : note.open === 'contact' ? '/settings/contact' : note.open === 'friends' ? '/friends' : '/';
   // A message taken back, or a mention added later: kept when the conversation is only read elsewhere (the page closes it on opening).
   const keep = note.keep === true || note.recalled === true ? { keep: true } : {};
   const data = message ? { url, m: message, ...keep } : { url };

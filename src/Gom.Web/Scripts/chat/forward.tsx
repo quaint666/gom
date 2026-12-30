@@ -246,6 +246,6 @@ export function createForward(page: Page, chat: ForwardContext) {
     /** Something another app shared: the person picks where it goes. */
     share(share: AppShare): void { sharing$.value = { share, q: '', busy: false }; },
     view: () => forwarding$.value === null ? null : <>{forwardPanel(forwarding$.value)}{forwarding$.value.asking ? readableWarning(forwarding$.value) : null}</>,
-    shareView: () => sharing$.value === null ? null : sharing$.value === null ? null : sharePanel(sharing$.value),
+    shareView: () => sharing$.value === null ? null : sharePanel(sharing$.value),
   };
 }
