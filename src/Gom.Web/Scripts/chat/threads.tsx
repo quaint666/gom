@@ -118,7 +118,7 @@ export function createThreads(page: Page, ctx: ThreadsContext) {
     return (
       <>
         <button class="mi" type="button" data-main-chat="" onClick={() => openThread(group)}>{icons.users()}<span>{say.threads.mainChat}</span></button>
-        <h3 class="threads-head">{say.threads.title}</h3>
+        <h3 class="threads-head phone-head">{say.threads.title}</h3>
         {open.map(row)}
         {all.length === 0 ? <p class="hint">{say.threads.none}</p> : null}
         <button class="mi" type="button" data-new-thread="" onClick={() => ask(group)}>{icons.plus()}<span>{say.threads.new}</span></button>
@@ -135,6 +135,9 @@ export function createThreads(page: Page, ctx: ThreadsContext) {
     return panel === null ? null : panel.kind === 'list' ? panel.of : panel.kind === 'name' ? 'threads' : 'rooms';
   }
 
+  /** Beside a conversation a list starts with a heading as tall as the chat's header (UX-33); the phone's sheet has its own small one. */
+  const head = (title: string) => <header class="th-head panel-head"><b>{title}</b></header>;
+
   /** `group`: the one whose conversation or thread is open. */
   function view(group: string | undefined) {
     const panel = state.value.panel;
@@ -144,8 +147,8 @@ export function createThreads(page: Page, ctx: ThreadsContext) {
         <div key="shade" class="scrim threads-shade" onPointerDown={pressOnShade} onClick={close} />
         {panel.kind === 'list'
           ? panel.of === 'rooms'
-            ? <aside key="rooms" class="threads-panel" data-room-list="" aria-label={say.rooms.title} onKeyDown={(e) => { if (e.key === 'Escape') close(); }}>{ctx.rooms?.(group) ?? null}</aside>
-            : <aside key="list" class="threads-panel" data-thread-list="" aria-label={say.threads.title} onKeyDown={(e) => { if (e.key === 'Escape') close(); }}>{list(group, panel.closed)}</aside>
+            ? <aside key="rooms" class="threads-panel" data-room-list="" aria-label={say.rooms.title} onKeyDown={(e) => { if (e.key === 'Escape') close(); }}>{head(say.rooms.title)}{ctx.rooms?.(group) ?? null}</aside>
+            : <aside key="list" class="threads-panel" data-thread-list="" aria-label={say.threads.title} onKeyDown={(e) => { if (e.key === 'Escape') close(); }}>{head(say.threads.title)}{list(group, panel.closed)}</aside>
           : panel.kind === 'other'
           ? <div key="other" class="threads-panel" onKeyDown={(e) => { if (e.key === 'Escape') close(); }}>{panel.view()}</div>
           : <form key="name" class="threads-panel" onSubmit={(e) => { e.preventDefault(); void start(); }} onKeyDown={(e) => { if (e.key === 'Escape') close(); }}>

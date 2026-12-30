@@ -28,7 +28,8 @@ export interface DetailsContext {
   /** The viewer's pictures changed under it. */
   picturesChanged(conversation: string): void;
   /** What is inside the panel (`infopane.tsx`). */
-  pane(c: Conversation): ComponentChildren;
+  pane(c: Conversation, headed: boolean): ComponentChildren;
+  part(c: Conversation): { title: string; back(): void } | null;
   closeInfoPage(): void;
   safety: Pick<SafetyPart, 'view' | 'label'>;
   back(): void;
@@ -102,7 +103,7 @@ export function createDetails(page: Page, chat: DetailsContext) {
    */
   const panelBody = (c: Conversation, t: Thread, page: boolean) => {
     paneNow = { t, page };
-    return <aside class="info" aria-label={say.chat.info} data-info-panel="">{chat.pane(c)}</aside>;
+    return <aside class="info" aria-label={say.chat.info} data-info-panel="">{chat.pane(c, !page)}</aside>;
   };
   const infoPanel = (c: Conversation, t: Thread) => panelBody(c, t, false);
 
@@ -166,13 +167,19 @@ export function createDetails(page: Page, chat: DetailsContext) {
   }
 
   /** A phone: the information as a page over the thread, with a way back. */
-  const infoSheet = (c: Conversation, t: Thread) => (
-    <div class="info-sheet" data-info-page="">
-      <header class="th-head"><button class="ib back" type="button" aria-label={say.common.back} data-info-page-close="" onClick={chat.back}>{icons.back()}</button>
-        <b>{say.chat.infoTitle}</b></header>
-      {panelBody(c, t, true)}
-    </div>
-  );
+  const infoSheet = (c: Conversation, t: Thread) => {
+    // One header: the page's, or, with a part of it open, that part's (UX-37).
+    const part = chat.part(c);
+    return (
+      <div class="info-sheet" data-info-page="">
+        <header class="th-head">{part === null
+          ? <button key="close" class="ib back keep" type="button" aria-label={say.common.back} data-info-page-close="" onClick={chat.back}>{icons.back()}</button>
+          : <button key="part" class="ib back keep" type="button" aria-label={say.common.back} data-group-sub-back="" onClick={part.back}>{icons.back()}</button>}
+          <b>{part?.title ?? say.chat.infoTitle}</b></header>
+        {panelBody(c, t, true)}
+      </div>
+    );
+  };
 
   /** Under a 1:1 conversation's name: their Gom ID only (H: the groups you share are in the info panel, so the line never wraps on a phone). */
   function peerLine(c: Conversation): string {

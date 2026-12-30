@@ -75,7 +75,7 @@ export function createRoomRows(page: Page, rooms: Rooms | undefined, ctx: RoomRo
     const all = rooms.of(group);
     return (
       <>
-        <h3 class="threads-head">{say.rooms.title}</h3>
+        <h3 class="threads-head phone-head">{say.rooms.title}</h3>
         {(all ?? []).map((r) => (
           <div key={r.id} class="room-row">
             <button class={`mi ${r.id === rooms.here() ? 'on' : ''}`} type="button" data-join-room={r.id} onClick={() => join(group, r)}>

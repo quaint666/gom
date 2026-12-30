@@ -21,9 +21,13 @@
 .threads-panel .threads-head:first-child { padding-block-start: 0; border-block-start: 0; }
 .threads-panel .mi .badge { margin-inline-start: auto; }
 .threads-panel .mi.on { background: var(--hover); }
+.threads-panel .panel-head { display: none; }
 @media (min-width: 900px) {
   .th-head .back.keep { display: inline-grid; }
   .threads-panel::before { display: none; }
+  /* The list's heading reaches the panel's edges, as the chat's header does its pane's. */
+  .threads-panel .panel-head { display: flex; margin: -16px -12px 0; }
+  .threads-panel .phone-head { display: none; }
   .threads-panel { inset: 0 0 0 auto; inline-size: var(--info-width, 340px); max-block-size: none; border-radius: 0; box-shadow: inset 1px 0 var(--border); }
 }
 @media (min-width: 1200px) {

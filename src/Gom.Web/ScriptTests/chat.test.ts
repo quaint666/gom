@@ -7647,6 +7647,20 @@ describe('chat: the information page on a phone', () => {
     expect(page()!.querySelector('[data-info-hide], [data-info-clear]')).toBeNull();
     expect(page()!.querySelector('[data-group-row="leave"]')).not.toBeNull();
   });
+
+  it('UX-37: a part of the page has one heading, its own, and the page\'s back arrow leaves the part', async () => {
+    await open();
+    page()!.querySelector<HTMLButtonElement>('[data-group-row="media"]')!.click();
+    await flush();
+    const headings = () => [...page()!.querySelectorAll('.th-head b, .gsub b')].map((b) => b.textContent);
+    expect(headings()).toEqual(['Ảnh, video và tệp']);
+    // The header's way back stays on a wider window too, where a header's arrow is otherwise hidden.
+    expect(page()!.querySelector('.th-head button')!.classList.contains('keep')).toBe(true);
+    page()!.querySelector<HTMLButtonElement>('.th-head button')!.click();
+    await flush();
+    expect(headings()).toEqual(['Thông tin']);
+    expect(page()!.querySelector('[data-group-rows]')).not.toBeNull();
+  });
 });
 
 describe('chat: an account still waiting to be let in', () => {
