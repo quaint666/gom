@@ -104,12 +104,16 @@ private const val HAND_OVER = "handOver"
 @Composable
 fun ChatInfo(gom: Gom, me: Me, chat: Conversation, shown: OpenThread, news: Int, now: Long, reload: () -> Unit,
     report: (String) -> Unit, close: () -> Unit,
-    person: (String) -> Unit, search: () -> Unit) {
+    person: (String) -> Unit, search: () -> Unit,
+    /** A group's small card over the conversation (GRP-19), with the same dialogs; [full] goes on to the information at a view. */
+    card: Boolean = false, full: (String?) -> Unit = {},
+    /** The view the information opens at. */
+    start: String? = null) {
     val words = LocalWords.current
     val api = remember(gom) { GroupsApi(gom.http) }
     val actions = remember(gom) { ChatActions(gom.http) }
     val limits = remember(gom) { gom.client.kept()?.limits.orEmpty() }
-    var view by rememberSaveable(chat.id) { mutableStateOf<String?>(null) }
+    var view by rememberSaveable(chat.id) { mutableStateOf(start) }
     var dialog by rememberSaveable(chat.id) { mutableStateOf<String?>(null) }
     var members by remember(chat.id) { mutableStateOf(shown.members.takeIf { it.isNotEmpty() }) }
     var waiting by remember(chat.id) { mutableStateOf(emptyList<Waiting>()) }
@@ -195,8 +199,16 @@ fun ChatInfo(gom: Gom, me: Me, chat: Conversation, shown: OpenThread, news: Int,
         var note by remember { mutableStateOf<String?>(null) }
         // Asked for before the page: what it asks before saving stands in a sheet, drawn over the page.
         val files = rememberFiles(gom.player, gom.attachments) { note = it }
+        val reported = titleOf(chat)
+        if (card) Sheet(words.chat.info, close) {
+            if (dialog == null) ErrorBox(sending.failure?.let { words.sayGroup(it, limits) })
+            GroupCard(chat, gom, members.orEmpty(), edits, waiting.size,
+                face = { GroupFace(chat, gom, edits, sending, limits, ::change) },
+                rename = { open(RENAME) }, add = { open(ADD) }, person = person, members = { full(MEMBERS) }, manage = { full(MANAGE) },
+                report = { close(); report(reported) }, leave = { open(LEAVE) })
+        }
         // The page stands on the surface colour, down behind the navigation bar, as the pages' information does (`.info-sheet`).
-        Box(Modifier.zIndex(-1f).statusBarsPadding().background(LocalLook.current.colour(LocalLook.current.pair.surface)).safeDrawingPadding()) {
+        else Box(Modifier.zIndex(-1f).statusBarsPadding().background(LocalLook.current.colour(LocalLook.current.pair.surface)).safeDrawingPadding()) {
             val title = when (view) {
                 MEMBERS -> words.chat.membersHeading
                 MANAGE -> words.chat.manageGroup
@@ -253,14 +265,8 @@ fun ChatInfo(gom: Gom, me: Me, chat: Conversation, shown: OpenThread, news: Int,
                     }
                     else -> {
                         val name = titleOf(chat)
-                        val large = chat.avatar?.takeUnless { chat.announcements }?.let { LargePicture(it, name) }
                         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                            Box {
-                                Box(Modifier.clip(CircleShape).opensLarge(large, words.chat.viewAvatar)) { Avatar(chat, gom.pictures, 72.dp) }
-                                if (chat.group && edits) GroupPicture(gom, chat, sending, limits.number("imageBytes"), Modifier.align(Alignment.BottomEnd)) { request ->
-                                    change(request)
-                                }
-                            }
+                            GroupFace(chat, gom, edits, sending, limits, ::change)
                             if (chat.group && edits) Box(
                                 Modifier.align(Alignment.TopEnd).size(44.dp).clip(CircleShape).clickable(role = Role.Button) { open(RENAME) }
                                     .semantics { contentDescription = words.chat.renameGroup },
@@ -308,14 +314,19 @@ fun ChatInfo(gom: Gom, me: Me, chat: Conversation, shown: OpenThread, news: Int,
         val closed: (JSONObject) -> Unit = { dialog = null }
         when {
             which == RENAME -> Sheet(words.chat.renameGroup, { open(null) }) {
+                LookTitle(words.chat.renameGroup) { open(null) }
                 ErrorBox(error)
                 val typed = rememberSaveable(saver = TextFieldState.Saver) { TextFieldState(chat.title.orEmpty()) }
                 Field(words.group.name, typed, ContentType.PersonFullName, KeyboardType.Text, most = limits.number("nameChars").takeIf { it > 0 })
                 val wanted = typed.text.toString().trim()
-                Button(words.settings.saveName, enabled = !sending.busy && wanted.isNotEmpty() && wanted != chat.title) {
-                    change({ api.rename(chat.id, wanted) }, closed)
+                ButtonRow(end = true) {
+                    Fit { Button(words.common.cancel, secondary = true) { open(null) } }
+                    Fit {
+                        Button(words.settings.saveName, enabled = !sending.busy && wanted.isNotEmpty() && wanted != chat.title) {
+                            change({ api.rename(chat.id, wanted) }, closed)
+                        }
+                    }
                 }
-                Button(words.common.cancel, secondary = true) { open(null) }
             }
             which == ADD -> AddPeople(gom, api, chat, members.orEmpty(), error, sending.busy, { open(null) }) { picked ->
                 asked = false
@@ -347,26 +358,30 @@ fun ChatInfo(gom: Gom, me: Me, chat: Conversation, shown: OpenThread, news: Int,
                 }
             }
             which == LEAVE -> Sheet(words.common.leaveGroup, { open(null) }) {
-                ErrorBox(error)
                 // A leader with others in the group hands over first: there is nothing to confirm.
-                if (leads && chat.memberCount > 1) {
+                val handOver = leads && chat.memberCount > 1
+                LookTitle(if (handOver) words.common.leaveGroup else words.chat.leaveQ) { open(null) }
+                ErrorBox(error)
+                if (handOver) {
                     Hint(words.chat.leaderMustHandOver)
-                    Button(words.common.close, secondary = true) { open(null) }
+                    ButtonRow(end = true) { Fit { Button(words.common.close) { open(null) } } }
                 } else {
-                    Sure(words.chat.leaveQ, if (leads) words.chat.lastOneDeletes else words.group.leaveNote, words.common.leaveGroup,
-                        words.chat.stay, sending.busy, { open(null) }) { change({ api.leave(chat.id) }, closed) }
+                    Sure(if (leads) words.chat.lastOneDeletes else words.group.leaveNote, words.common.leaveGroup, words.chat.stay,
+                        sending.busy, { open(null) }) { change({ api.leave(chat.id) }, closed) }
                 }
             }
             which == END -> Sheet(words.group.disband, { open(null) }) {
+                LookTitle(words.group.disbandQ) { open(null) }
                 ErrorBox(error)
-                Sure(words.group.disbandQ, words.group.disbandNote, words.group.disband, words.common.cancel, sending.busy, { open(null) }) {
+                Sure(words.group.disbandNote, words.group.disband, words.common.cancel, sending.busy, { open(null) }) {
                     change({ api.end(chat.id) }, closed)
                 }
             }
             which == BLOCK -> Sheet(words.common.block, { open(null) }) {
-                ErrorBox(error)
                 val name = titleOf(chat)
-                Sure(words.common.blockQ(name), words.common.blockNote(name, chat.peerGomId != null), words.common.block,
+                LookTitle(words.common.blockQ(name)) { open(null) }
+                ErrorBox(error)
+                Sure(words.common.blockNote(name, chat.peerGomId != null), words.common.block,
                     words.common.cancel, sending.busy, { open(null) }) { change({ answered(actions.block(chat.peerId.orEmpty())) }, closed) }
             }
             member == null -> {}
@@ -388,15 +403,18 @@ fun ChatInfo(gom: Gom, me: Me, chat: Conversation, shown: OpenThread, news: Int,
                 }
             }
             which == REMOVE && (leads || (edits && member.role == "member")) -> Sheet(words.group.remove, { open(null) }) {
+                LookTitle(words.group.removeQ(member.name)) { open(null) }
                 ErrorBox(error)
                 var ban by rememberSaveable(member.id) { mutableStateOf(false) }
+                Hint(words.group.removeNote(member.name))
                 Tick(words.group.ban, ban) { ban = it }
-                Sure(words.group.removeQ(member.name), words.group.removeNote(member.name), words.group.remove, words.common.cancel,
+                Sure(null, words.group.remove, words.common.cancel,
                     sending.busy, { open(null) }) { change({ api.remove(chat.id, member.id, ban) }, closed) }
             }
             which == HAND_OVER && leads -> Sheet(words.group.handOver, { open(null) }) {
+                LookTitle(words.group.handOverQ(member.name)) { open(null) }
                 ErrorBox(error)
-                Sure(words.group.handOverQ(member.name), words.group.handOverNote, words.group.handOverYes, words.common.cancel,
+                Sure(words.group.handOverNote, words.group.handOverYes, words.common.cancel,
                     sending.busy, { open(null) }, danger = false) { change({ api.handOver(chat.id, member.id) }, closed) }
             }
         }
@@ -413,16 +431,29 @@ private fun lasts(seconds: Long?): String {
     return if (seconds == null) words.disappearOffChoice else words.lasts(seconds.toInt())
 }
 
-/** A question before something that changes who is in it (GRP-7, GRP-14); where it takes away, the yes is solid red (UX-10). */
+/** A chat's picture, looked at large by a tap, and for who may change a group's, the camera on it. */
 @Composable
-private fun Sure(question: String, note: String, yes: String, no: String, busy: Boolean, close: () -> Unit, danger: Boolean = true,
-    confirmed: () -> Unit) {
-    Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        BasicText(question, style = style(LocalLook.current.pair.text, 16, FontWeight.SemiBold))
-        Hint(note)
-        if (danger) DangerButton(yes, solid = true, enabled = !busy, act = confirmed)
-        else Button(yes, enabled = !busy, act = confirmed)
-        Button(no, secondary = true, act = close)
+private fun GroupFace(chat: Conversation, gom: Gom, edits: Boolean, sending: Sending, limits: Map<String, Any>,
+    change: (() -> Doors.Answered) -> Unit) {
+    val large = chat.avatar?.takeUnless { chat.announcements }?.let { LargePicture(it, titleOf(chat)) }
+    Box {
+        Box(Modifier.clip(CircleShape).opensLarge(large, LocalWords.current.chat.viewAvatar)) { Avatar(chat, gom.pictures, 72.dp) }
+        if (chat.group && edits) GroupPicture(gom, chat, sending, limits.number("imageBytes"), Modifier.align(Alignment.BottomEnd)) { request ->
+            change(request)
+        }
+    }
+}
+
+/** What happens, and the way out beside the act, as the pages' dialogs end. */
+@Composable
+private fun Sure(note: String?, yes: String, no: String, busy: Boolean, close: () -> Unit, danger: Boolean = true, confirmed: () -> Unit) {
+    note?.let { Hint(it) }
+    ButtonRow(end = true) {
+        Fit { Button(no, secondary = true, act = close) }
+        Fit {
+            if (danger) DangerButton(yes, solid = true, enabled = !busy, act = confirmed)
+            else Button(yes, enabled = !busy, act = confirmed)
+        }
     }
 }
 
@@ -510,6 +541,7 @@ private fun AddPeople(gom: Gom, api: GroupsApi, chat: Conversation, members: Lis
         if (got == null) failed = true else friends = got
     }
     Sheet(words.chat.addPeople, close) {
+        LookTitle(words.chat.addPeople, close)
         ErrorBox(error ?: words.errors.network.takeIf { failed })
         // A member shows with a Gom ID when they are a friend, so the Gom ID is how a friend inside is told.
         val inside = members.mapNotNull { it.gomId }.toSet()
@@ -524,10 +556,10 @@ private fun AddPeople(gom: Gom, api: GroupsApi, chat: Conversation, members: Lis
             PickPeople(addable, gom.pictures, search, chosen, { picked = it })
         }
         if (chat.joinApproval) Hint(words.chat.addNeedsApproval)
-        Button(if (chosen.isEmpty()) words.group.add else words.chat.addConfirm(chosen.size), enabled = !busy && chosen.isNotEmpty()) {
-            add(chosen)
+        ButtonRow(end = true) {
+            Fit { Button(words.common.cancel, secondary = true, act = close) }
+            Fit { Button(if (chosen.isEmpty()) words.group.add else words.chat.addConfirm(chosen.size), enabled = !busy && chosen.isNotEmpty()) { add(chosen) } }
         }
-        Button(words.common.cancel, secondary = true, act = close)
     }
 }
 

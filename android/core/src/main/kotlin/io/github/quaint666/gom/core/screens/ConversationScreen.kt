@@ -134,7 +134,9 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     /** Says that this person is typing here (MSG-22). */
     typing: () -> Unit = {},
     /** The groups' threads, and what a group's screen or a thread's can do with them. */
-    threads: ThreadsHere = ThreadsHere(), send: (String, Quote?, List<String>) -> Unit) {
+    threads: ThreadsHere = ThreadsHere(),
+    /** A group's name or picture in the header opens its card (GRP-19). */
+    groupCard: () -> Unit = info, send: (String, Quote?, List<String>) -> Unit) {
     val words = LocalWords.current
     val scope = rememberCoroutineScope()
     var reached by rememberSaveable(chat.id) { mutableStateOf<Long?>(null) }
@@ -382,7 +384,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
         Column(Modifier.zIndex(-1f).fillMaxSize().background(look.colour(look.pair.bg)).safeDrawingPadding()) {
             // A press on the messages or the name puts the panel away (MED-24).
             Box(Modifier.closing(panel)) {
-                Header(chat, gom, back, info, person, call = { gom.calls.call(chat) }.takeIf { gom.calls.offers(chat) },
+                Header(chat, gom, back, info, groupCard, person, call = { gom.calls.call(chat) }.takeIf { gom.calls.offers(chat) },
                     video = { gom.calls.call(chat, video = true) }.takeIf { gom.calls.offers(chat) }, threads = threads)
             }
             if (offline) Offline(words.chat.offline, reconnect)
@@ -649,7 +651,8 @@ private fun tickOf(open: OpenThread, chat: Conversation, me: String): (ThreadMes
 }
 
 @Composable
-private fun Header(chat: Conversation, gom: Gom, back: () -> Unit, info: () -> Unit, person: (String) -> Unit, call: (() -> Unit)?,
+private fun Header(chat: Conversation, gom: Gom, back: () -> Unit, info: () -> Unit, groupCard: () -> Unit,
+    person: (String) -> Unit, call: (() -> Unit)?,
     video: (() -> Unit)?, threads: ThreadsHere) {
     val words = LocalWords.current
     val look = LocalLook.current
@@ -659,13 +662,13 @@ private fun Header(chat: Conversation, gom: Gom, back: () -> Unit, info: () -> U
             contentAlignment = Alignment.Center,
         ) { Icon(look.colour(look.pair.text), BACK) }
         val name = titleOf(chat)
-        // In a one-to-one chat the name and picture open the other person's card (CON-10); else the chat's information (GRP-19).
+        // In a one-to-one chat the name and picture open the other person's card (CON-10); else a group's card (GRP-19).
         val peer = chat.peerId.takeIf { chat.kind == "direct" }
         if (chat.thread != null) Column(Modifier.weight(1f).padding(start = 4.dp)) {
             BasicText(name, Modifier.semantics { heading() }, style = barTitle(), maxLines = 1, overflow = TextOverflow.Ellipsis)
             BasicText(threads.groupName, style = style(look.pair.muted, 13), maxLines = 1, overflow = TextOverflow.Ellipsis)
         } else Row(Modifier.weight(1f).heightIn(min = 48.dp)
-            .clickable(role = Role.Button, onClickLabel = words.chat.info.takeIf { peer == null }) { if (peer == null) info() else person(peer) },
+            .clickable(role = Role.Button, onClickLabel = words.chat.info.takeIf { peer == null }) { if (peer != null) person(peer) else if (chat.group) groupCard() else info() },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Avatar(chat, gom.pictures, 44.dp)
             Column(Modifier.weight(1f)) {

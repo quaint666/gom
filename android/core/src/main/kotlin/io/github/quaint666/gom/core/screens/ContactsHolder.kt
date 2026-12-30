@@ -20,6 +20,7 @@ import io.github.quaint666.gom.core.Gom
 import io.github.quaint666.gom.core.chats.Person
 import io.github.quaint666.gom.core.contacts.Asked
 import io.github.quaint666.gom.core.contacts.Blocked
+import io.github.quaint666.gom.core.contacts.Card
 import io.github.quaint666.gom.core.contacts.ContactsApi
 import io.github.quaint666.gom.core.contacts.FriendLists
 import io.github.quaint666.gom.core.contacts.ReportTarget
@@ -83,6 +84,9 @@ class ContactsHolder(
     var report by mutableStateOf<ReportTarget?>(null)
     var sure by mutableStateOf<Sure?>(null)
     var notice by mutableStateOf<FriendNotice?>(null)
+
+    /** What each card said last, so that one opened again is drawn whole at once while it is read anew, as the page's. */
+    val seen = mutableMapOf<String, Card>()
 
     /** The people an act is under way for: a second tap sends nothing (UX-2). */
     private val underWay = mutableSetOf<String>()
