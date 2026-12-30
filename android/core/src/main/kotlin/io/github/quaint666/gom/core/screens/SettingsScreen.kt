@@ -122,7 +122,7 @@ internal fun SettingsScreen(gom: Gom, me: Me, unsent: () -> Int, signOut: () -> 
     data: SettingsData = remember(me.id) { SettingsData(SettingsApi(gom.http, gom.chats)).seed(gom) }) {
     val words = LocalWords.current
     val appearance = LocalAppearance.current
-    val owner = remember(me.id) { OwnerData(OwnerApi(gom.http), ManageApi(gom.http)) }
+    val owner = remember(me.id) { OwnerData(OwnerApi(gom.http), ManageApi(gom.http, gom.seen.pages)) }
     var part by rememberSaveable { mutableStateOf(start) }
     var page by rememberSaveable { mutableStateOf<String?>(null) }
     val kept = rememberSaveableStateHolder()

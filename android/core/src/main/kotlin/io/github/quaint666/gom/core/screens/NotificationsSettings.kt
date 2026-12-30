@@ -41,13 +41,9 @@ import io.github.quaint666.gom.core.notify.PushStep
 import io.github.quaint666.gom.core.say
 import io.github.quaint666.gom.shared.Colours
 import io.github.quaint666.gom.shared.Words
-import java.util.WeakHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-/** What the server last said of this app's notifications: shown at once while it is asked again. */
-private val lastHeard = WeakHashMap<Gom, PushServer>()
 
 /** This phone's notifications as a screen shows them: asked again each time it comes to the front, also from Android's settings. */
 private class PushView(val setting: PushSetting) {
@@ -63,12 +59,12 @@ private class PushView(val setting: PushSetting) {
 private fun rememberPush(gom: Gom): PushView {
     val timers = remember { PhoneTimers() }
     DisposableEffect(timers) { onDispose { timers.close() } }
-    val view = remember(gom) { PushView(PushSetting(gom.notices, timers) { method, path, body -> gom.http.send(method, path, body) }).also { it.server = lastHeard[gom] } }
+    val view = remember(gom) { PushView(PushSetting(gom.notices, timers) { method, path, body -> gom.http.send(method, path, body) }).also { it.server = gom.seen.pages["push"] as PushServer? } }
     val scope = rememberCoroutineScope()
     LifecycleResumeEffect(view) {
         view.looked++
         val asked = scope.launch { withContext(Dispatchers.IO) { view.setting.read() }?.let {
-            lastHeard[gom] = it
+            gom.seen.pages["push"] = it
             view.server = it
         } }
         onPauseOrDispose { asked.cancel() }

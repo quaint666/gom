@@ -38,7 +38,7 @@ internal fun EncryptionPart(gom: Gom, me: Me, back: () -> Unit) {
     val flows = remember(gom, me.id) { keyFlows(gom) } ?: return
     val screens = gom.keyScreens
     val scope = rememberCoroutineScope()
-    var standing by remember { mutableStateOf<Standing?>(null) }
+    var standing by rememberSeen<Standing>(gom, "encryption")
     var round by remember { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf(false) }
     var failure by remember { mutableStateOf<Failure?>(null) }

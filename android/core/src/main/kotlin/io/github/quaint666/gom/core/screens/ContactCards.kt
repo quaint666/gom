@@ -99,14 +99,14 @@ private fun NoticeOfFriend(contacts: ContactsHolder, message: (String) -> Unit, 
 @Composable
 private fun RequestSheet(gom: Gom, contacts: ContactsHolder, from: Request) {
     val words = LocalWords.current
-    var card by remember { mutableStateOf<Card?>(null) }
+    var card by remember { mutableStateOf(from.id?.let(contacts.seen::get)) }
     var failure by remember { mutableStateOf<Failure?>(null) }
     var asking by rememberSaveable { mutableStateOf(false) }
     val close = { contacts.request = null }
     LaunchedEffect(contacts.news) {
         val id = from.id ?: return@LaunchedEffect
         val (read, refused) = withContext(Dispatchers.IO) { contacts.api.card(id) }
-        if (read != null) card = read
+        if (read != null) card = read.also { contacts.seen[id] = it }
         failure = refused
     }
     Sheet(words.friends.requestTitle, close) {

@@ -170,8 +170,13 @@ private fun Requests(gom: Gom, contacts: ContactsHolder) {
 private fun FriendPage(gom: Gom, contacts: ContactsHolder, friend: Person, around: ContactsAround) {
     val words = LocalWords.current
     // Read again when something changed elsewhere; what is shown stays meanwhile (CON-12).
-    var card by remember(friend.gomId) { mutableStateOf<Card?>(null) }
-    LaunchedEffect(friend.id, contacts.news) { withContext(Dispatchers.IO) { contacts.api.card(friend.id).first }?.let { card = it } }
+    var card by remember(friend.gomId) { mutableStateOf(contacts.seen[friend.id]) }
+    LaunchedEffect(friend.id, contacts.news) {
+        withContext(Dispatchers.IO) { contacts.api.card(friend.id).first }?.let {
+            card = it
+            contacts.seen[friend.id] = it
+        }
+    }
     PersonHead(gom, friend.name, card?.avatar ?: friend.avatar, card?.cover, "@${friend.gomId}", page = true)
     card?.about?.let { Lead(it, centred = true) }
     RoundActions {

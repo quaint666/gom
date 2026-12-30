@@ -64,6 +64,8 @@ import kotlinx.coroutines.withContext
 /** The part of Settings for the person's own sticker packs. */
 internal const val MY_STICKERS = "mystickers"
 
+private const val MY_PACKS = "my-packs"
+
 /**
  * "My stickers" (`pages/mystickers.tsx`, MED-16): the packs the person made, saved and hid, and one of theirs being made or changed.
  * A picture goes up as it is: the server makes the sticker. [editing] and [open] say which pack is being changed (none yet for a
@@ -73,9 +75,10 @@ private class MyPacks(private val gom: Gom, private val scope: CoroutineScope, p
     private val openState: MutableState<String?>, val name: TextFieldState, private val counted: () -> (Int) -> Unit) {
     private val api = StickerPacks { method, path, body -> gom.http.send(method, path, body) }
     private val pictures = SettingsApi(gom.http)
-    var packs by mutableStateOf<List<Pack>?>(null)
+    @Suppress("UNCHECKED_CAST")
+    var packs by mutableStateOf(gom.seen.pages[MY_PACKS] as List<Pack>?)
         private set
-    var limits by mutableStateOf<Map<String, Any>>(emptyMap())
+    var limits by mutableStateOf(gom.client.kept()?.limits.orEmpty())
         private set
     var failure by mutableStateOf<Failure?>(null)
         private set
@@ -239,6 +242,7 @@ internal fun MyStickersScreen(gom: Gom, start: String?, backWords: String, back:
     var wanted by rememberSaveable { mutableStateOf(start) }
     val count by rememberUpdatedState(counted)
     val mine = remember(gom) { MyPacks(gom, scope, editing, open, name, { count }) }
+    KeepSeen(gom, MY_PACKS) { mine.packs }
     LaunchedEffect(mine) {
         mine.load(wanted)
         if (mine.packs != null) wanted = null
