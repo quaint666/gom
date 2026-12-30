@@ -36,8 +36,8 @@ interface ChatStore : Copies {
     /** [user]'s chat list as last kept. */
     fun keptList(user: String): String?
 
-    /** The conversation each saved attachment is in, by its id. */
-    fun fileChats(): Map<String, String> = emptyMap()
+    /** The conversation each saved attachment is in and the message that carries it, as kept, by the attachment's id. */
+    fun fileMessages(): Map<String, Pair<String, String>> = emptyMap()
 
     /** For each chat the phone holds messages of, the number of the last event taken. */
     fun cursors(): Map<String, Long>
@@ -179,9 +179,15 @@ class LocalCopies(context: Context, name: String = "chats.db",
         readableDatabase.rawQuery("SELECT json FROM messages WHERE json LIKE ?", arrayOf("%$attachment%")))
 
     /** The conversation each attachment of a saved message is in. */
-    override fun fileChats(): Map<String, String> = readableDatabase.rawQuery("SELECT chat, json FROM messages", null).use { rows ->
-        buildMap { while (rows.moveToNext()) for (id in carriedBy(JSONObject(rows.getString(1)))) put(id, rows.getString(0)) }
-    }
+    override fun fileMessages(): Map<String, Pair<String, String>> =
+        readableDatabase.rawQuery("SELECT chat, json FROM messages", null).use { rows ->
+            buildMap {
+                while (rows.moveToNext()) {
+                    val kept = rows.getString(0) to rows.getString(1)
+                    for (id in carriedBy(JSONObject(kept.second))) put(id, kept)
+                }
+            }
+        }
 
     private fun carried(rows: android.database.Cursor): Set<String> = rows.use {
         buildSet { while (rows.moveToNext()) addAll(carriedBy(JSONObject(rows.getString(0)))) }
