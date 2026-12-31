@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.play.publisher)
+    alias(libs.plugins.baselineprofile)
 }
 
 /** A build setting from ~/.gradle/gradle.properties or -P: the server's address and the Firebase values never live in the repository. */
@@ -105,6 +106,10 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
+    // The builds the Baseline Profile is written from and timed on: never published, so signed with the debug key.
+    buildTypes.configureEach {
+        if (name.startsWith("nonMinified") || name.startsWith("benchmark")) signingConfig = signingConfigs.getByName("debug")
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -157,9 +162,18 @@ val checkUploadKey = tasks.register("checkUploadKey") {
         if (!uploadStore) throw GradleException("gom.upload.storeFile is not a file")
     }
 }
-tasks.matching { Regex("""pre\w+ReleaseBuild""").matches(it.name) }.configureEach { dependsOn(checkUploadKey) }
+tasks.matching { Regex("""pre\w+ReleaseBuild""").matches(it.name) && !Regex("NonMinified|Benchmark").containsMatchIn(it.name) }.configureEach { dependsOn(checkUploadKey) }
+
+// One profile for every flavour, kept in the repository (src/main/generated/baselineProfiles) and packed into each release.
+baselineProfile {
+    mergeIntoMain = true
+    saveInSrc = true
+    automaticGenerationDuringBuild = false
+}
 
 dependencies {
+    baselineProfile(project(":baselineprofile"))
+    implementation(libs.androidx.profileinstaller)
     implementation(project(":core"))
     implementation(project(":notices"))
     // Calls and rooms (docs/voice-calls.md).

@@ -663,3 +663,4 @@ One line each: the decision, then the reason.
 - 2026-12-30 (H): a sixth colour pair, Son, the lacquer red of Tết, chosen from five reds seen on the app; it needs no change to delete buttons, which are outlined until the last question and solid red only there.
 - 2026-12-31 (H): the Linux app keeps refusing every redirect from `/api`, so to it (by `Gom-Linux-Version`) the server answers a moving profile picture at once instead of sending it on to the large one; this also mends installed 4.0.0 apps.
 - 2026-12-31: The "+" (add a friend, make a group) is beside the chat list's search and no longer on Contacts (CON-13), because the chat list is the main screen.
+- 2026-12-31 (H): the Android app ships a Baseline Profile recorded from starting and reading a chat, not one listing all of Gom's code, which gained 2 ms more for a larger profile.
