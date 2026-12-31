@@ -31,8 +31,8 @@ app takes it as its version name.
 5. Publishing the release also builds the Linux app's packages from the tag (`desktop.yml`) and attaches the deb, the rpm and
    `SHA256SUMS` to it a few minutes later; the job fails, and attaches nothing, if the tag is not `v` plus `VERSION` or a package does
    not install in a clean Debian, Ubuntu, Fedora or Arch. Nothing to do by hand (`docs/desktop.md`).
-   Once those files are on the release, the Arch package is set to it with `desktop/aur/update.sh`, its changed `PKGBUILD` and `.SRCINFO`
-   are committed, and the owner pushes the two files to the AUR (`docs/desktop.md`, "The AUR package").
+   Gom is not on the AUR (H, 2026-12-30): Arch is served by Gom's own pacman repository, made by the `repo` workflow, whose
+   run the owner approves.
 6. The tag is built and sent to Google Play's internal testing by the build machine (`publishProdReleaseBundle`, `docs/android.md`):
    testers' phones update from Play by themselves. What Play shows them is `android/app/src/main/play/release-notes/en-US/default.txt`,
    which the release pull request changes too (at most 500 characters).
@@ -95,6 +95,15 @@ encryption switched on it checks what is listed here instead of expecting that b
 (`.github/upgrade-encryption-test.sh`).
 
 ## What's new
+
+### 4.1.0 (31 December 2026)
+
+A computer now only shows a linking code and a phone scans it, the other way round from before (#875). Starting is faster:
+what is asked is asked once and side by side (#871), the Linux app keeps the server's settings (#873), and a device that holds
+its keys draws the chats before the server answers about them (#877). Two or more new sign-ins are one card (#878), and there
+is a thirteenth chat background, lì xì (#872). On Android the backgrounds that made scrolling stutter are drawn once (#870),
+the app ships a Baseline Profile (#880), and the keyboard no longer covers the sign-in button (#874, #879). The chat list
+keeps its title bar on a wide window (#869). Releases no longer carry source maps (#868).
 
 ### 4.0.1 (31 December 2026)
 
