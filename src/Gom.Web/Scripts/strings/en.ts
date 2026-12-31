@@ -1216,6 +1216,14 @@ export const en: Strings = {
     version: (version: string): string => `Version ${version}`,
     latest: (version: string): string => `Latest: v${version}`,
     releases: [
+      { version: '4.0.1', items: [
+        'Android: swiping the chat list no longer gets stuck.',
+        'Android: the tabs at the bottom move out of the way while you type.',
+        'Android: the stickers in a pack you are editing fill the row, and no longer hide behind the remove buttons.',
+        'Linux app: moving profile pictures show again in lists and at the top of a chat.',
+        'The "+" to add a friend or make a group is now beside the search on the chat list.',
+        'Tidier layout: names, list margins and the disappearing-message clock line up.',
+      ] },
       { version: '4.0.0', items: [
         'New messages in one-to-one chats and groups are now end-to-end encrypted. The announcement channel and the names of groups, threads and rooms are not.',
         'You get a recovery key: save it. A new device needs it, or a QR code scanned from a device that already has your keys.',
