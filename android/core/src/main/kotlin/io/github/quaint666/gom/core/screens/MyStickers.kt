@@ -8,10 +8,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -353,36 +354,41 @@ private fun PackEditor(gom: Gom, mine: MyPacks, delete: () -> Unit) {
         most = mine.limits.number("stickerPackChars").takeIf { it > 0 })
     SectionTitle(words.stickers.stickersCount(codes.size, most))
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        // As many tiles as fit, widened to fill the row, so that no strip is left empty at the right.
+        // As many tiles as fit, sharing each row's width: widths worked out one by one can round up to a pixel too many.
         val across = ((maxWidth + BETWEEN_TILES) / (TILE + BETWEEN_TILES)).toInt().coerceAtLeast(1)
-        val cell = (maxWidth - BETWEEN_TILES * (across - 1)) / across
-        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(BETWEEN_TILES), verticalArrangement = Arrangement.spacedBy(BETWEEN_TILES)) {
-            for (code in codes) Box(Modifier.size(cell, TILE)) {
-                Box(Modifier.align(Alignment.Center)) { StickerPicture(stickerArt(gom.stickers, code, 52.dp), 52.dp) }
-                // The whole 28 dp takes the press; the circle drawn in its corner is smaller, so that it hides less of the sticker.
-                Box(
-                    Modifier.align(Alignment.TopEnd).size(28.dp)
-                        .clickable(enabled = !mine.busy, role = Role.Button) { mine.remove(code) }
-                        .semantics { contentDescription = words.stickers.removeOne },
-                    contentAlignment = Alignment.TopEnd,
-                ) {
-                    Box(Modifier.size(20.dp).clip(CircleShape).background(look.colour(look.pair.text)), contentAlignment = Alignment.Center) {
-                        Icon(look.colour(look.pair.surface), "M7 7l10 10", "M17 7L7 17", size = 12.dp)
+        // None stands for the tile that adds pictures.
+        val tiles: List<String?> = if (most == 0 || codes.size < most) codes + null else codes
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(BETWEEN_TILES)) {
+            for (row in tiles.chunked(across)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(BETWEEN_TILES)) {
+                for (code in row) if (code != null) {
+                    Box(Modifier.weight(1f).height(TILE)) {
+                        Box(Modifier.align(Alignment.Center)) { StickerPicture(stickerArt(gom.stickers, code, 52.dp), 52.dp) }
+                        // The whole 28 dp takes the press; the circle drawn in its corner is smaller, so that it hides less of the sticker.
+                        Box(
+                            Modifier.align(Alignment.TopEnd).size(28.dp)
+                                .clickable(enabled = !mine.busy, role = Role.Button) { mine.remove(code) }
+                                .semantics { contentDescription = words.stickers.removeOne },
+                            contentAlignment = Alignment.TopEnd,
+                        ) {
+                            Box(Modifier.size(20.dp).clip(CircleShape).background(look.colour(look.pair.text)), contentAlignment = Alignment.Center) {
+                                Icon(look.colour(look.pair.surface), "M7 7l10 10", "M17 7L7 17", size = 12.dp)
+                            }
+                        }
+                    }
+                } else {
+                    val edge = look.colour(look.pair.border)
+                    Column(
+                        Modifier.weight(1f).height(TILE).alpha(if (mine.adding) 0.6f else 1f).clip(RoundedCornerShape(16.dp)).drawBehind {
+                            val dash = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))
+                            drawRoundRect(edge, style = Stroke(4.dp.toPx(), pathEffect = dash), cornerRadius = CornerRadius(16.dp.toPx()))
+                        }.clickable(enabled = !mine.adding && !mine.busy, role = Role.Button, onClick = pick),
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+                    ) {
+                        Icon(look.colour(look.pair.link), "M12 5v14", "M5 12h14", size = 20.dp)
+                        BasicText(words.stickers.addPictures, style = style(look.pair.link, 12, FontWeight.SemiBold, TextAlign.Center), maxLines = 1)
                     }
                 }
-            }
-            if (most == 0 || codes.size < most) {
-                val edge = look.colour(look.pair.border)
-                Column(
-                    Modifier.size(cell, TILE).alpha(if (mine.adding) 0.6f else 1f).clip(RoundedCornerShape(16.dp)).drawBehind {
-                        val dash = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))
-                        drawRoundRect(edge, style = Stroke(4.dp.toPx(), pathEffect = dash), cornerRadius = CornerRadius(16.dp.toPx()))
-                    }.clickable(enabled = !mine.adding && !mine.busy, role = Role.Button, onClick = pick),
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-                ) {
-                    Icon(look.colour(look.pair.link), "M12 5v14", "M5 12h14", size = 20.dp)
-                    BasicText(words.stickers.addPictures, style = style(look.pair.link, 12, FontWeight.SemiBold, TextAlign.Center), maxLines = 1)
-                }
+                repeat(across - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }

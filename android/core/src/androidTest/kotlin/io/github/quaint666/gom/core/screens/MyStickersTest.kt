@@ -6,10 +6,13 @@ import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.Density
 import androidx.core.app.ActivityOptionsCompat
 import androidx.core.net.toUri
 import androidx.test.platform.app.InstrumentationRegistry
@@ -175,5 +178,28 @@ class MyStickersTest {
         screen.press("Delete pack", scroll = false)
 
         sent("DELETE /api/sticker-packs/p1")
+    }
+
+    // On a phone 384 dp wide at 2.8125 pixels to the dp, a tile's width is not a whole number of pixels.
+    // Requirement: UX-45
+    @Test
+    fun four_stickers_stand_in_a_row_on_a_phone_whose_tiles_do_not_come_to_whole_pixels() {
+        val codes = listOf("a", "b", "c", "d").map { JSONObject().put("code", "c-" + it.repeat(32)) }
+        server.route("GET /api/client", 200, CLIENT)
+        server.route("GET /api/me", 200, profile())
+        server.route(LIST, 200, JSONArray(listOf(pack("p1", "Cats").put("stickers", JSONArray(codes)))).toString())
+        screen.setContent {
+            CompositionLocalProvider(LocalActivityResultRegistryOwner provides picker, LocalDensity provides Density(2.8125f, 1.1f)) {
+                app.Settings("mystickers")
+            }
+        }
+        screen.await("Cats")
+        screen.press("Cats")
+        screen.await("Stickers · 4/100")
+
+        val tops = screen.onAllNodesWithContentDescription("Remove this sticker").fetchSemanticsNodes().map { it.boundsInRoot.top }
+
+        assertEquals(4, tops.size)
+        assertEquals(1, tops.distinct().size)
     }
 }

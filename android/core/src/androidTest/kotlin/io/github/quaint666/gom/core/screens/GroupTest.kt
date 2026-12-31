@@ -408,4 +408,18 @@ class GroupTest {
         screen.await("Now")
         screen.words("1 day").assertDoesNotExist()
     }
+
+    // Requirement: UX-46
+    @Test
+    fun a_friend_to_be_picked_has_their_name_level_with_the_middle_of_their_row() {
+        start(chat("a", "Lan") { getJSONObject("peer").put("gomId", "gom_u2") })
+        screen.onNode(hasText("Lan") and hasClickAction() and !hasSetTextAction()).performTouchInput { longClick(durationMillis = 700) }
+        tap("Make a group with Lan")
+        screen.await("Lan @gom_u2")
+
+        val row = screen.onNode(hasText("Lan @gom_u2") and hasClickAction()).fetchSemanticsNode().boundsInRoot
+        val name = screen.onNode(hasText("Lan @gom_u2"), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+
+        assertEquals(row.center.y, name.center.y, 3f)
+    }
 }
