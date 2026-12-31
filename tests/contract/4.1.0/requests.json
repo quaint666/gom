@@ -1,0 +1,15 @@
+{
+  "join": { "gomId": "$gomId", "password": "$password", "displayName": "Minh", "acceptTerms": true, "acceptTransfer": true, "termsVersion": "$terms" },
+  "signIn": { "gomId": "$gomId", "password": "$password" },
+  "registerApp": { "token": "$token", "level": "name", "video": true, "screen": true },
+  "typing": { "t": "typing", "c": "$chat" },
+  "send": { "clientId": "$clientId", "body": "Chào Lan", "replyTo": "$message" },
+  "sync": { "t": "sync", "c": "$chat", "after": 0 },
+  "read": { "seq": "$seq" },
+  "delivered": { "seq": "$seq" },
+  "relay": { "callId": "$call" },
+  "accept": { "sdp": "v=0\r\no=- 3 4 IN IP4 0.0.0.0\r\ns=-\r\nt=0 0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n", "v": 1 },
+  "sdp": { "type": "offer", "sdp": "v=0\r\no=- 5 6 IN IP4 0.0.0.0\r\ns=-\r\nt=0 0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n" },
+  "startCall": { "conversationId": "$chat", "clientId": "$clientId", "sdp": "v=0\r\no=- 1 2 IN IP4 0.0.0.0\r\ns=-\r\nt=0 0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n", "v": 1, "video": false },
+  "relayBeforeCalling": { "conversationId": "$chat" }
+}

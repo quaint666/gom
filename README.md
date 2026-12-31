@@ -23,6 +23,7 @@ Other ways to install on Linux, and updating, are in [`docs/desktop.md`](docs/de
 |---|---|
 | Running it on your computer, and what it is built with | [`docs/development.md`](docs/development.md) |
 | How it fits together, and why | [`docs/architecture.md`](docs/architecture.md), [`docs/decisions.md`](docs/decisions.md) |
+| Database, API, server and pages, for developers | [`docs/reference/`](docs/reference/) |
 | What it must and must not do | [`docs/requirements.md`](docs/requirements.md) |
 | Encryption, calls, threads and rooms | [`docs/encryption.md`](docs/encryption.md), [`docs/voice-calls.md`](docs/voice-calls.md), [`docs/threads-and-rooms.md`](docs/threads-and-rooms.md) |
 | The Android app | [`docs/android.md`](docs/android.md) |

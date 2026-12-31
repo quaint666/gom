@@ -1,1 +1,1 @@
-The "+" to add a friend or make a group is now on the chat list. Fixes: the chat list no longer gets stuck when swiped, the tabs hide while you type, and the sticker pack editor is tidier.
+Your computer can now show a QR code for your phone to scan. Starts faster, scrolls smoothly on the backgrounds that stuttered, new Lucky money background, and the keyboard no longer covers the sign-in button.

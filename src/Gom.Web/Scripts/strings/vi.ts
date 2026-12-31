@@ -1245,6 +1245,16 @@ export const vi = {
     version: (version: string): string => `Bản ${version}`,
     latest: (version: string): string => `Mới nhất: v${version}`,
     releases: [
+      { version: '4.1.0', items: [
+        'Thêm thiết bị mới dễ hơn: trên máy tính, Gom hiện mã QR (Cài đặt › Mã hóa), rồi bạn quét bằng điện thoại.',
+        'Mở Gom nhanh hơn.',
+        'Nhiều lần đăng nhập mới được gom vào một thẻ, không còn đẩy các cuộc trò chuyện xuống dưới.',
+        'Hình nền mới: Bao lì xì.',
+        'Android: hình nền Hoa chanh, Gạch men hoa và Gạch bông không còn làm cuộn bị giật.',
+        'Android: ngay sau khi cài hoặc cập nhật, ứng dụng khởi động và cuộn mượt hơn.',
+        'Android: nút đăng nhập không còn bị bàn phím che mất.',
+        'Trên màn hình rộng, danh sách trò chuyện đã có lại thanh tiêu đề.',
+      ] },
       { version: '4.0.1', items: [
         'Android: vuốt danh sách trò chuyện không còn bị kẹt.',
         'Android: thanh mục ở cuối màn hình được ẩn đi khi bạn đang gõ.',

@@ -1230,6 +1230,16 @@ export const en: Strings = {
     version: (version: string): string => `Version ${version}`,
     latest: (version: string): string => `Latest: v${version}`,
     releases: [
+      { version: '4.1.0', items: [
+        'Adding a new device is easier: your computer shows a QR code (Settings › Encryption) and your phone scans it.',
+        'Gom opens faster.',
+        'Several new sign-ins are now one card, so they no longer push your chats down.',
+        'A new background: Lucky money.',
+        'Android: the Lime blossom, Patterned tile and Encaustic tile backgrounds no longer make scrolling stutter.',
+        'Android: the app starts and scrolls more smoothly right after it is installed or updated.',
+        'Android: the keyboard no longer covers the sign-in button.',
+        'On wide screens, the chat list has its title bar back.',
+      ] },
       { version: '4.0.1', items: [
         'Android: swiping the chat list no longer gets stuck.',
         'Android: the tabs at the bottom move out of the way while you type.',
