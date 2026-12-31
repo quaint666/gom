@@ -380,7 +380,8 @@ describe('a new phone scans the computer', () => {
     await says(phone.root, say.link.noCameraNew);
   });
 
-  it('E2E-30: an app too old to give the camera is told to update, and no camera is asked for', async () => {
+  // no requirement: E2E-30 was dropped; the pages still say it where an app gives no camera
+  it('an app too old to give the camera is told to update, and no camera is asked for', async () => {
     const t = await world();
     const c = camera();
     const phone = await phoneGate(t, { inApp: true, canScan: () => false });
