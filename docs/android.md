@@ -75,7 +75,7 @@ people only**, one of whom has a chat:
 ```
 
 The excluded task is the same journey for the `prod` build; the profile is one for both. A test server with a certificate of its
-own needs that certificate trusted by the build being recorded, in an overlay under `app/src/stagingNonMinifiedRelease/` that is
+own needs that certificate trusted by the build being recorded, in an overlay for the `stagingNonMinifiedRelease` source set that is
 never committed. `StartupBenchmark` times a cold start without and with the profile; only a real phone's numbers count.
 
 ## The update from the web-view app
