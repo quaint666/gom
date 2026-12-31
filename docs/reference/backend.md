@@ -31,6 +31,14 @@ provider validates on build, so a wiring mistake stops the start); run the one-o
 Settings that would make the server misbehave are refused at start: a missing connection string, uploads folder or two-step
 key, a half-set TURN key, bad App Links, and encryption switched off once an encrypted message is stored.
 
+## Pages and what clients are told
+
+Every page is the same HTML shell with `data-page` (which script runs) and `data-limits` (every limit the server holds, as
+JSON), rendered once at start (`Pages.cs`). The script and style names are swapped for fingerprinted copies only when the
+copy's content matches its name (`Assets.cs`), so a stale list falls back to the plain names. A client with no page from the
+server gets the same facts from `GET /api/client` and the public pages' words from `GET /api/pages/{language}`, both built
+at start from the files the web build wrote.
+
 ## The request pipeline
 
 ```mermaid
@@ -61,6 +69,21 @@ claims; at most once an hour it slides the expiry and re-sets the cookie. Three 
 Passwords are hashed with ASP.NET's PBKDF2 hasher after Unicode NFC normalisation. Hashing runs through `HashLimiter`, so a
 flood of sign-ins cannot take every core. An unknown Gom ID costs the same time as a wrong password. Two-step keys are
 stored sealed with a key from configuration.
+
+**Slowing guesses** happens twice (`Auth/SignInAttempts.cs`). In memory, per address (an IPv6 /64) and per Gom ID, a wait starts
+after the third wrong try, one second and doubling up to 60, and is forgotten after 15 quiet minutes. In the database, per Gom ID and
+device, the 10th and 20th wrong tries in a row hold every try for an hour and the 30th closes it. A browser that has signed
+the person in is counted apart from strangers (`Auth/DeviceCookie.cs`), so someone guessing does not lock the owner of the
+account out. The count is taken before the password is checked, so tries sent together cannot all get in.
+
+**Passwords** need 15 characters, or 10 with two-step, at most 128, not in the embedded list of common ones and not made of
+the Gom ID. The rules apply when a password is set, never at sign-in. **Codes** are TOTP (30-second steps, one step of
+drift, never taken twice) or a single 23-character backup code that is replaced when used.
+
+A session lasts 30 days after its last use by default, with no maximum unless one is set. **Deleting an account**
+(`Auth/AccountDeletion.cs`) keeps the row, emptied and disabled, leaves every group (leadership passes to a deputy, else the
+longest-standing member), and removes friendships, sessions, keys and unsent uploads in one transaction. Public keys that
+others need to check old signatures are kept, retired.
 
 Membership is checked on every read, send and delivery, from the database (`Chat/MemberAccess.cs`), not from a cached list.
 
@@ -118,8 +141,24 @@ cannot be removed is refused. Decode memory is budgeted (`MemoryGate`, `ImageLim
 container. Video is streamed to disk. Files live behind `IBlobStore` (`DiskBlobStore`: write beside, then rename), named by
 server-made ids. A per-person 24-hour byte limit is checked under the person's lock.
 
-Rows are deleted before files, and a daily sweep removes files no row names (it refuses to act if that would be most of
-them).
+One picture is decoded at a time by default (`Uploads:ImageSlots`); a caller that waits too long gets `503 busy`. A moving
+picture is checked frame by frame before it is kept, with limits on size, frames and total pixels, judged from the header
+first.
+
+Rows are deleted before files, and a daily sweep removes files older than a day that no row names (it deletes nothing when
+those are more than 20 and more than half of all files, since that points to a wrong database).
+
+## The owner's tools
+
+- **Storage** shows sizes by group and by person, and one-to-one chats only together. A trim of files marks the rows removed
+  and deletes the bytes; a trim of messages deletes messages and all that hangs off them, 5,000 per transaction so sends are
+  not held up. The page shows a preview first; the server takes a trim only with the word `Delete`, and leaves a notice naming
+  nobody.
+- **Reports** hold a copy of the reported message and the five before it as the reporter saw them. The reported person is
+  told nothing.
+- **The announcement channel** is one conversation, made at start, that every member is in and only the owner (with
+  two-step) writes in.
+- **Contact messages** from the privacy page are capped per day for everyone and deleted after 180 days by default.
 
 ## Encryption, the server's part
 
@@ -140,7 +179,7 @@ All are `BackgroundService`s; each survives a failed run and tries again.
 | `CallJanitor` | every 5 s | ends calls that rang out, went silent or may not go on; tidies rooms |
 | `GroupPurger` | when woken, and every 5 min | removes disbanded groups in small batches |
 | `AttachmentJanitor` | every 10 min | deletes uploads never sent |
-| `EndedJanitor`, `ContactJanitor`, `ReportJanitor`, `WelcomeJanitor` | hourly | expired sessions and links, old contact messages, reports, MLS welcomes |
+| `EndedJanitor`, `ContactJanitor`, `ReportJanitor`, `WelcomeJanitor` | hourly | ended sessions, links and sign-in counts, old contact messages, reports, MLS welcomes |
 | `OrphanJanitor`, `ConsistencyJanitor` | at start and daily | orphan files; data invariants |
 | `PushSender`, `CallPusher`, `TurnRevoker` | on their queues | notifications; taking back relay logins |
 

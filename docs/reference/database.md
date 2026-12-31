@@ -15,11 +15,13 @@ pg_dump --schema-only <empty database>
 ## Conventions
 
 - Names are `snake_case` in the database, whatever the C# property is called.
-- Ids are `uuid`. Message ids are UUIDv7, so they sort by time.
+- Ids are `uuid`. Message, call and room ids are UUIDv7, so they sort by time.
 - Times are `timestamp with time zone`. The application writes them from `TimeProvider`.
 - Enums are stored as text with a `CHECK` listing the values, so a row reads in a plain query. The list comes from the same
   C# constants the code uses.
 - There are no triggers and no stored procedures. Every rule is a constraint, an index or application code.
+- The connection pool is capped at 30 unless the connection string names a size, and GSS encryption is turned off
+  whatever it says (`Data/ConnectionSettings.cs`).
 - Two extensions: `unaccent` and `pg_trgm`. `gom_unaccent(text)` is an immutable wrapper, so an index can be built on it.
 - Foreign keys are `ON DELETE RESTRICT` unless a row has no meaning without its parent. Deleting goes from the leaves
   inward, in code (`Uploads/MessageTrim.cs`, `Social/GroupPurge.cs`).
@@ -67,8 +69,8 @@ erDiagram
 
 Account states are columns of `users`: `requested_at` (a request to join, not yet a member), `refused_at`, `disabled_at`
 (locked), `deleted_at` (deleted; a `CHECK` requires it to be disabled and not the owner). A deleted account keeps its row,
-emptied, so its messages still have a sender and the `gom_id` is never reused. Queries use `Users.Members()` and
-`Users.Unlocked()` (`Data/UserQueries.cs`) rather than writing these conditions out.
+emptied, so its messages still have a sender and the `gom_id` is never reused. Queries use `Unlocked()` (not
+locked) and `Usable()` (not locked and not a request) from `Data/UserQueries.cs` rather than writing these conditions out.
 
 ### Friends and conversations
 
@@ -168,7 +170,8 @@ a sticker pack's row, or a named advisory lock. Person locks use `FOR NO KEY UPD
 still be inserted.
 
 **What no constraint can say** is checked at start and daily (`Data/Consistency.cs`): no message or event numbered past a
-conversation's counter, a direct chat has two people, an open group has a leader. A violation is logged, never repaired.
+conversation's counter, nobody has read or been sent past it, a direct chat has two people, an open group has exactly one
+leader. A violation is logged, never repaired.
 
 ## Migrations
 

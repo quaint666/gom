@@ -72,7 +72,7 @@ each released app sends and reads.
 | `GET /api/me/two-step/new` | member | A fresh authenticator key (nothing is stored yet). |
 | `PUT /api/me/two-step`, `POST …/off`, `POST …/backup-code` | member | Turn two-step on or off, make a backup code. |
 | `GET /api/me/notices` | member | Cards about the account. |
-| `POST /api/me/notices/{id}/ok`, `/not-me` | member | Dismiss one, or end the new session and change the password. |
+| `POST /api/me/notices/{id}/ok`, `/not-me` | member | Dismiss one, or end the new session it reports (takes the password). |
 
 ### Joining
 
@@ -145,7 +145,7 @@ number that is no longer current; fetch the steps and send again).
 | `PUT /api/attachments/{id}/poster` | A video's still picture, made by the sender. |
 | `GET /api/attachments/{id}?play=`, `/thumb` | Fetch, if you may see its message; ranges are served. |
 | `GET /api/conversations/{id}/media` | The pictures or files of a chat. |
-| `GET /api/avatars/{id}`, `/large`, `/api/covers/{id}` | Pictures of people and groups. |
+| `GET /api/avatars/{id}`, `/large`, `/api/covers/{id}` | Pictures of people and groups. `?moving` and `?still` choose how a moving one is answered. |
 | `GET`, `POST /api/sticker-packs`, `PUT`, `DELETE …/{id}` | Your packs. |
 | `POST …/{id}/stickers`, `DELETE /api/stickers/{id}` | Add and remove stickers. |
 | `GET /api/stickers/{id}`, `/pack` | A sticker's picture, and its pack. |
@@ -234,6 +234,20 @@ the newest message.
 **Uploads.** Picture, video or file is decided from the bytes, not the name or the claimed type. `413 too_large`,
 `video_too_large`, `animated_too_large`; `422 invalid_image`, `image_dimensions`, `location_stays`; `429
 daily_upload_limit`; `503 busy`. An upload belongs to its uploader until a message takes it.
+
+**Profile, group and cover pictures.** The body is the picture; `?x=&y=&size=` (all three, each 0 to 1) picks the part kept,
+else the middle. A profile picture may move; a cover may not (`422 animated_cover`). `413 picture_too_large`,
+`animated_avatar_too_large`; `400 invalid_crop`. A group's is set by its leader or a deputy.
+
+**Stickers.** A custom sticker's code is `c-` and its id. Knowing the id is enough to send it, see its pack and save it.
+`400 too_many_packs`, `pack_full`; `413 sticker_too_large`. Taking a sticker or a pack away keeps sent ones drawing;
+only the owner's removal stops the pictures being served.
+
+**Joining.** `403 sign_up_closed`, `sign_up_full`; `409 id_taken`; `400 terms_required`; `409 update_required` when the
+terms accepted are not the version in force. The contact form answers `429 contact_full` when the day's limit for everyone
+is used up.
+
+**Reports.** `429 report_limit`. A report of an encrypted message carries `messageKey`, which opens that message only.
 
 **Calls.** The start is idempotent by `clientId`. A person already in a call gets a `busy` outcome, recorded as a missed
 call; two people calling each other at once get `409 call_waiting` with the other call's id. The first accept wins (`409
