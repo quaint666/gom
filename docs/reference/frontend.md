@@ -141,6 +141,29 @@ sequenceDiagram
 A connection not up 8 s after its offer, or found down later, is offered again. An offer with a new certificate fingerprint means
 that person came in again, and replaces their connection. A shared screen's upload is divided by the number watching.
 
+### Modules and their rules
+
+| `chat/` module | Owns | Worth knowing |
+|---|---|---|
+| `composer.tsx` | the field, edit and reply bars, attach menu | Enter sends only on a keyboard, never while a word is being composed (Telex, VNI) |
+| `outbox.ts` | messages on their way | 5 tries against a failing server, unlimited for no network or a proxy's 502, 503, 504, 530; one queue per conversation |
+| `tray.tsx` | chosen files | 2 uploads at once; video made smaller first; a file whose location cannot be removed is refused |
+| `messages.tsx` | rows | a row is redrawn only when one of the values it lists as inputs changes; a new input must be added there (a test catches a stale row) |
+| `scroller.ts` | the only code that moves the list | follows the newest only when something called for it, so a fling is left alone |
+| `trim.ts` | memory | a thread keeps its newest 300 messages once it passes 400 and the reader is at the end |
+| `viewer.tsx` | full-screen pictures | steps through the conversation's media list, loading older pages at the end |
+| `receipts.ts` | delivered and read | one `delivered` call per burst, with the highest `seq` |
+| `typing.tsx` | "is typing" | sent at most every 3 s, shown for 5 s, off together with read receipts |
+| `forward.tsx` | passing on, and share targets | at most 5 conversations; asks before anything leaves an encrypted chat for a readable one |
+| `search.tsx` | search in a chat | waits 300 ms; only the newest question fills the list |
+| `threads.tsx`, `rooms.tsx` | the side panel of a group | a thread is treated as a conversation with its group's settings and its own numbers |
+| `picker.tsx`, `stickerpack.tsx` | emoji and stickers | the sticker panel fetches only the pack shown |
+| `offline.ts` | the "no connection" bar | shown only after 1 s down, so a quick reconnect does not flash it |
+
+A message row's state is one of `sending`, `queued`, `failed` (only on this device) or stored. The key of a row is the sender and
+`clientId`, so it is the same element before and after the server confirms it. Nothing on this page sets a `style` attribute (the
+content security policy forbids it); sizes go through CSS custom properties.
+
 ## Encryption in the browser
 
 The design and its formats are in [`../encryption.md`](../encryption.md); this is where the code is. Nothing here is loaded unless
