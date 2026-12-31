@@ -3,6 +3,7 @@ package io.github.quaint666.gom.core.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -58,6 +59,8 @@ fun AccountNotices(gom: Gom, told: Int, changePassword: () -> Unit) = AccountNot
 /** The cards' own copy of what there is to tell, held above the list they stand in, which may be drawn anew. */
 internal class AccountNoticesState(val api: SettingsApi) {
     var notices by mutableStateOf(emptyList<Notice>())
+    /** The sign-ins have been opened from their one card (ACC-43). */
+    var opened by mutableStateOf(false)
 }
 
 /** Asks for the notices when the screen comes to the front and when [told] changes. */
@@ -82,12 +85,37 @@ internal fun rememberAccountNotices(gom: Gom, told: Int): AccountNoticesState {
 
 @Composable
 internal fun AccountNotices(state: AccountNoticesState, changePassword: () -> Unit) {
-    val notices = state.notices
-    for (notice in notices) {
+    val all = state.notices
+    // Two or more new sign-ins are one card until opened, so that they do not push the chats off the screen (ACC-43).
+    val signIns = all.count { it.kind == "sign_in" }
+    val together = signIns >= 2 && !state.opened
+    if (together) SignInsCard(signIns) { state.opened = true }
+    for (notice in if (together) all.filterNot { it.kind == "sign_in" } else all) {
         key(notice.id) {
             NoticeCard(state.api, notice, dismissed = { state.notices = state.notices.filterNot { it.id == notice.id } }, changePassword)
         }
     }
+}
+
+/** How many new sign-ins there are, and the way to each. Nothing here answers them: each is answered on its own. */
+@Composable
+private fun SignInsCard(count: Int, open: () -> Unit) {
+    val words = LocalWords.current
+    CardFrame {
+        BasicText(words.accountNotices.signIns(count), style = style(LocalLook.current.pair.text, 14))
+        Button(words.accountNotices.show, act = open)
+    }
+}
+
+/** The frame a card about the account stands in. */
+@Composable
+private fun CardFrame(content: @Composable ColumnScope.() -> Unit) {
+    val look = LocalLook.current
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).clip(RoundedCornerShape(12.dp))
+            .background(look.colour(look.pair.card)).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp), content = content,
+    )
 }
 
 /** One thing that happened to the account. A new sign-in is answered; anything else is only seen. */
@@ -102,11 +130,7 @@ private fun NoticeCard(api: SettingsApi, notice: Notice, dismissed: () -> Unit, 
     var shown by rememberSaveable { mutableStateOf(false) }
     val password = rememberTextFieldState()
     val said = words.of(notice) ?: return
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).clip(RoundedCornerShape(12.dp))
-            .background(look.colour(look.pair.card)).padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+    CardFrame {
         BasicText("$said, ${dated(notice.at, language)}", style = style(look.pair.text, 14))
         ErrorBox(sending.failure?.let { words.saySettings(it) })
         if (asking) {
