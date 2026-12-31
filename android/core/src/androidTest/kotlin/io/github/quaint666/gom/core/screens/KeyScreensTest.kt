@@ -357,7 +357,7 @@ class KeyScreensTest {
         screen.field("Last 4 characters").performTextInput(key.takeLast(4))
         screen.tap("Done")
 
-        screen.await("The keys were replaced. On your other devices, sign in with the new password, then scan the code or enter the new recovery key.")
+        screen.await("The keys were replaced. On your other devices, sign in with the new password, then link them by QR code or enter the new recovery key.")
         val request = JSONObject(server.sent("POST /api/keys/replace").single())
         assertEquals("the old long password", request.getString("password"))
         assertEquals("a new long password", request.getString("newPassword"))

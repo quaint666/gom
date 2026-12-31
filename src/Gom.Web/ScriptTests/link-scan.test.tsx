@@ -38,6 +38,8 @@ function camera(refuse = false) {
 }
 
 async function page(over: Record<string, unknown> = {}, encryptionOver: Partial<Encryption> = {}) {
+  // Only a phone or tablet scans (E2E-120): one whose pointer is a finger.
+  vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === '(pointer: coarse)', addEventListener: () => undefined, removeEventListener: () => undefined }));
   const s = server();
   const { first } = await set(s);
   const keys = await newLinkKeys();
