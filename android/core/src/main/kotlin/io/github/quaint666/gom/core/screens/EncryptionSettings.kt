@@ -44,6 +44,8 @@ internal fun EncryptionPart(gom: Gom, me: Me, back: () -> Unit) {
     var failure by remember { mutableStateOf<Failure?>(null) }
     var checked by remember { mutableStateOf<Boolean?>(null) }
     var status by remember { mutableStateOf<String?>(null) }
+    /** Without the keys, scanning a computer's code for them. */
+    var scanning by remember { mutableStateOf(false) }
     val typed = remember { TextFieldState() }
     val password = remember { TextFieldState() }
 
@@ -75,6 +77,16 @@ internal fun EncryptionPart(gom: Gom, me: Me, back: () -> Unit) {
     SettingsPage(words.keys.title, back) {
         // It takes a recovery key, or shows one.
         Hidden()
+        if (scanning) {
+            ScanForKeysContent(flows, me.id, done = {
+                scanning = false
+                gom.kept.keysPutOff = null
+                screens.asked++
+                standing = null
+                round++
+            }, back = { scanning = false })
+            return@SettingsPage
+        }
         val replacing = screens.replacing
         if (replacing != null) {
             ReplaceContent(gom, me, replacing) { unused ->
@@ -142,6 +154,8 @@ internal fun EncryptionPart(gom: Gom, me: Me, back: () -> Unit) {
                 gom.kept.keysPutOff = null
                 screens.asked++
             }
+            SectionTitle(words.link.add)
+            Button(words.link.scanComputer, secondary = true) { scanning = true }
         }
         SectionTitle(words.keys.recoveryKey)
         Hint(words.keys.since(DateFormat.getDateInstance(DateFormat.MEDIUM, Locale.forLanguageTag(words.locale)).format(Date(since))))

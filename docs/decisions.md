@@ -664,3 +664,8 @@ One line each: the decision, then the reason.
 - 2026-12-31 (H): the Linux app keeps refusing every redirect from `/api`, so to it (by `Gom-Linux-Version`) the server answers a moving profile picture at once instead of sending it on to the large one; this also mends installed 4.0.0 apps.
 - 2026-12-31: The "+" (add a friend, make a group) is beside the chat list's search and no longer on Contacts (CON-13), because the chat list is the main screen.
 - 2026-12-31 (H): the Android app ships a Baseline Profile recorded from starting and reading a chat, not one listing all of Gom's code, which gained 2 ms more for a larger profile.
+- 2026-12-31 (H): a computer (used mainly with a mouse, the Linux app included) only shows linking codes and phones and tablets scan them; a computer with the keys shows a one-time secret the server never sees, which stamps the new phone's public key and the sealed keys sent back (HMAC-SHA256), and two computers use the recovery key (`docs/encryption.md` §5).
+- 2026-12-31 (H): a thirteenth chat background, `lixi` ("Bao lì xì", "Lucky money"): an envelope with a coin on its front, drawn and placed as the other motifs are.
+- 2026-12-31 (H): linking by a computer's code ships without a number to compare on both screens: taking the keys that way needs the password, a picture of the code within its 2 minutes, and the person's own confirmation.
+- 2026-12-31 (H): a device whose kept keys are whole draws the chats before the server has answered about them, and loads Chats anew if the answer does not bear them out, so a start does not wait on that question (E2E-124).
+- 2026-12-31 (H): the main script's limit is 215,000 bytes: linking by a computer's code took it past 210,000.

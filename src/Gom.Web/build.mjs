@@ -30,7 +30,7 @@ const PAGE_WORDS = 'wwwroot/page-words.json';
 /** The same length as the server checks for (Assets.cs). */
 const HASH_LENGTH = 10;
 /** The most the page script may weigh compressed. Over it the build fails: see what grew, and raise it only on purpose. */
-const MAX_MAIN_GZIP_BYTES = 210_000;
+const MAX_MAIN_GZIP_BYTES = 215_000;
 
 /** Writes the stylesheet: the parts one after the other; minified for the image (`--release`), for the oldest browsers Gom supports. */
 async function sheet(minify) {
@@ -51,7 +51,7 @@ async function wordsFile(source, file) {
 const allWords = () => Promise.all([wordsFile('Scripts/legal/gatewords.ts', TERMS_WORDS), wordsFile('Scripts/legal/pagedata.ts', PAGE_WORDS)]);
 
 const bundle = (watching) => ({
-  entryPoints: { main: watching ? 'Scripts/dev.ts' : 'Scripts/main.ts', video: 'Scripts/video.ts', keys: 'Scripts/keys/index.ts', e2e: 'Scripts/e2e/page.ts', link: 'Scripts/link/index.ts', legal: 'Scripts/legal/index.ts' }, bundle: true, format: 'esm', target: 'es2022', jsx: 'automatic', jsxImportSource: 'preact', sourcemap: true, minify: !watching,
+  entryPoints: { main: watching ? 'Scripts/dev.ts' : 'Scripts/main.ts', video: 'Scripts/video.ts', keys: 'Scripts/keys/index.ts', e2e: 'Scripts/e2e/page.ts', link: 'Scripts/link/index.ts', legal: 'Scripts/legal/index.ts' }, bundle: true, format: 'esm', target: 'es2022', jsx: 'automatic', jsxImportSource: 'preact', sourcemap: watching, minify: !watching,
   outdir: 'wwwroot/js',
 });
 

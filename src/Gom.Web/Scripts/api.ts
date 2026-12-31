@@ -287,7 +287,8 @@ export interface Api {
   roomSignal(room: string, to: string, type: 'offer' | 'answer', sdp: string): Promise<Result<void>>;
   roomMuted(room: string, on: boolean): Promise<Result<void>>;
   roomScreen(room: string, on: boolean): Promise<Result<void>>;
-  me(): Promise<Result<User>>;
+  /** `starting`: asked while the page starts, when an answer of a moment ago will do. */
+  me(starting?: boolean): Promise<Result<User>>;
   /** With two-step sign-in on, the first try answers `code_required`; the same again with the code signs in. */
   /** `code` may be the backup code; then `backupCode` is the one that replaces it, to be shown. */
   signIn(gomId: string, password: string, code?: string): Promise<Result<User & { backupCode?: string | null }>>;
@@ -331,6 +332,10 @@ export interface Api {
   /** For the device that scanned: what the one asking is called. */
   linkDevice(id: string): Promise<Result<{ device: string }>>;
   answerLink(id: string, sealed: string): Promise<Result<void>>;
+  /** For the new device, having scanned a computer's code: its stamped public key. */
+  askLink(id: string, ask: string): Promise<Result<void>>;
+  /** For the computer that showed the code: who scanned it, null while nobody has. */
+  askedLink(id: string): Promise<Result<{ ask: string | null; device: string | null }>>;
   peekInvite(token: string): Promise<Result<{ invitedBy: string }>>;
   /** The new account; `group`: the group the invite put them in, if any. */
   join(token: string, body: JoinBody): Promise<Result<User & { group?: string | null }>>;
@@ -615,8 +620,18 @@ export const triedToAct = new WeakSet<Failure>();
 
 const cropQuery = (crop?: Crop): string => crop === undefined ? '' : `?x=${crop.x}&y=${crop.y}&size=${crop.size}`;
 
+/** How long an answer about who is signed in is given again. */
+const ME_KEPT_MS = 3000;
+
 export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, init), makeXhr: () => XMLHttpRequest = () => new XMLHttpRequest(), hooks: ApiHooks = {}): Api {
+  /**
+   * The last answer about who is signed in. Several parts of a page ask as it starts, one after another, and each trip is waited for:
+   * those share one answer. Dropped by anything that changes something, by a refusal, and by time. Any other ask is a new one.
+   */
+  let kept: { at: number; answer: Promise<Result<User>> } | null = null;
+
   async function call<T>(method: string, path: string, body?: unknown, timeoutMs = REQUEST_TIMEOUT_MS, keepalive = false, link?: string): Promise<Result<T>> {
+    if (method !== 'GET') kept = null;
     // An invite or reset link's secret goes in a header, never in an address (INV-14).
     const headers = { ...versionHeaders(), ...(link === undefined ? {} : { 'Gom-Link': link }) };
     // The one place every password goes through: a password manager may fill the recovery key into any of those fields (E2E-18).
@@ -696,17 +711,25 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     }
   }
 
+  async function askMe(): Promise<Result<User>> {
+    const result = await call<User>('GET', '/api/me');
+    if (result.ok && result.data.language !== undefined && result.data.language !== language) hooks.onLanguage?.(result.data.language);
+    if (result.ok && result.data.palette !== undefined) hooks.onPalette?.(result.data.palette);
+    if (result.ok && result.data.termsNeeded === true) hooks.onTerms?.();
+    if (result.ok && result.data.pattern !== undefined) hooks.onPattern?.(result.data.pattern);
+    return result;
+  }
+
   return {
     upload: (conversation, file, onProgress) => upload(conversation, file, `name=${enc(file.name ?? say.chat.fileFallbackName)}`, onProgress),
     uploadSealed: (conversation, kind, sealed, onProgress) => upload(conversation, sealed, `sealed=true&kind=${kind}`, onProgress),
     sealedBytes,
-    me: async () => {
-      const result = await call<User>('GET', '/api/me');
-      if (result.ok && result.data.language !== undefined && result.data.language !== language) hooks.onLanguage?.(result.data.language);
-      if (result.ok && result.data.palette !== undefined) hooks.onPalette?.(result.data.palette);
-      if (result.ok && result.data.termsNeeded === true) hooks.onTerms?.();
-      if (result.ok && result.data.pattern !== undefined) hooks.onPattern?.(result.data.pattern);
-      return result;
+    me: (starting) => {
+      if (starting === true && kept !== null && Date.now() - kept.at < ME_KEPT_MS) return kept.answer;
+      const answer = askMe();
+      kept = { at: Date.now(), answer };
+      void answer.then((result) => { if (!result.ok && kept?.answer === answer) kept = null; });
+      return answer;
     },
     signIn: (gomId, password, code) => call('POST', '/api/session', code === undefined ? { gomId, password } : { gomId, password, code }),
     signOut: () => call('DELETE', '/api/session'),
@@ -734,6 +757,8 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     takeLink: (id) => call('GET', `/api/keys/link/${enc(id)}`),
     linkDevice: (id) => call('GET', `/api/keys/link/${enc(id)}/device`),
     answerLink: (id, sealed) => call('PUT', `/api/keys/link/${enc(id)}`, { sealed }),
+    askLink: (id, ask) => call('PUT', `/api/keys/link/${enc(id)}/ask`, { ask }),
+    askedLink: (id) => call('GET', `/api/keys/link/${enc(id)}/ask`),
     peekInvite: (token) => linked('GET', '/api/join', token),
     join: (token, body) => linked('POST', '/api/join', token, body),
     peekReset: (token) => linked('GET', '/api/reset', token),

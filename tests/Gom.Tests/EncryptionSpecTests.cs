@@ -451,6 +451,80 @@ public class EncryptionSpecTests(EncryptionAppFixture app) : IClassFixture<Encry
         await Expect(HttpStatusCode.BadRequest, "invalid_key_data", HttpMethod.Put, $"/api/keys/link/{link}", new { @sealed = B64(111, 1) }, holder);
     }
 
+    // ---- the other way round: the device with the keys shows the code, the new one scans it
+
+    private static object Ask(byte fill = 3) => new { ask = B64(64, fill) };
+    private static object Stamped(byte fill = 9) => new { @sealed = B64(144, fill) };
+
+    /// <summary>A code shown by a device with keys, and a second session of the same person that has scanned it.</summary>
+    private async Task<(string Holder, string Scanner, Guid Link)> Scanned()
+    {
+        var (user, holder, _) = await Ready();
+        var scanner = await app.SignIn(user.GomId);
+        using var r = await app.Call(HttpMethod.Post, "/api/keys/link", cookie: holder);
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        var link = (await AppFixture.Json(r)).GetProperty("id").GetGuid();
+        await Expect(HttpStatusCode.NoContent, null, HttpMethod.Put, $"/api/keys/link/{link}/ask", Ask(), scanner);
+        return (holder, scanner, link);
+    }
+
+    private async Task<JsonElement> Asked(string cookie, Guid link)
+    {
+        using var r = await app.Call(HttpMethod.Get, $"/api/keys/link/{link}/ask", cookie: cookie);
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        return await AppFixture.Json(r);
+    }
+
+    [Fact]
+    [Trait("Requirement", "E2E-121")]
+    public async Task The_device_that_shows_a_code_is_given_what_the_scanner_sent_and_its_name_and_the_scanner_alone_takes_the_keys()
+    {
+        var (holder, scanner, link) = await Scanned();
+        var asked = await Asked(holder, link);
+        Assert.Equal(B64(64, 3), asked.GetProperty("ask").GetString());
+        Assert.False(string.IsNullOrEmpty(asked.GetProperty("device").GetString()));
+        Assert.Null(await Taken(scanner, link));
+        await Expect(HttpStatusCode.NoContent, null, HttpMethod.Put, $"/api/keys/link/{link}", Stamped(), holder);
+        await Gone(HttpMethod.Get, $"/api/keys/link/{link}", holder);
+        Assert.Equal(B64(144, 9), await Taken(scanner, link));
+        await Gone(HttpMethod.Get, $"/api/keys/link/{link}", scanner);
+    }
+
+    [Fact]
+    [Trait("Requirement", "E2E-121")]
+    public async Task A_code_takes_one_scanner_and_only_the_session_that_showed_it_sees_who()
+    {
+        var (holder, scanner, link) = await Scanned();
+        await Gone(HttpMethod.Put, $"/api/keys/link/{link}/ask", scanner, Ask(4));
+        await Gone(HttpMethod.Get, $"/api/keys/link/{link}/ask", scanner);
+        var (_, stranger, _) = await Ready();
+        await Gone(HttpMethod.Get, $"/api/keys/link/{link}/ask", stranger);
+        Assert.Equal(B64(64, 3), (await Asked(holder, link)).GetProperty("ask").GetString());
+    }
+
+    [Fact]
+    [Trait("Requirement", "E2E-121")]
+    public async Task Nothing_is_asked_until_a_code_is_scanned_and_neither_the_shower_nor_a_stranger_can_be_the_scanner()
+    {
+        var (_, holder, _) = await Ready();
+        using var r = await app.Call(HttpMethod.Post, "/api/keys/link", cookie: holder);
+        var link = (await AppFixture.Json(r)).GetProperty("id").GetGuid();
+        Assert.Null((await Asked(holder, link)).GetProperty("ask").GetString());
+        await Gone(HttpMethod.Put, $"/api/keys/link/{link}/ask", holder, Ask());
+        var (_, stranger, _) = await Ready();
+        await Gone(HttpMethod.Put, $"/api/keys/link/{link}/ask", stranger, Ask());
+        await Expect(HttpStatusCode.BadRequest, "invalid_key_data", HttpMethod.Put, $"/api/keys/link/{link}/ask", new { ask = B64(63, 1) }, holder);
+    }
+
+    // no requirement: each way takes its own size, so keys without a stamp never reach a scanner
+    [Fact]
+    public async Task A_scanned_code_is_answered_only_with_stamped_keys()
+    {
+        var (holder, scanner, link) = await Scanned();
+        await Expect(HttpStatusCode.BadRequest, "invalid_key_data", HttpMethod.Put, $"/api/keys/link/{link}", Sealed(), holder);
+        Assert.Null(await Taken(scanner, link));
+    }
+
     private static string State(JsonElement keys) => keys.GetProperty("device").GetString()!;
 
     [Fact]
@@ -553,7 +627,7 @@ public class EncryptionSpecTests(EncryptionAppFixture app) : IClassFixture<Encry
     {
         var keys = app.Factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             .Where(e => e.RoutePattern.RawText!.StartsWith("/api/keys", StringComparison.Ordinal)).ToList();
-        Assert.Equal(23, keys.Count);
+        Assert.Equal(25, keys.Count);
         Assert.All(keys, e => Assert.NotEmpty(e.Metadata.GetOrderedMetadata<IAuthorizeData>()));
     }
 

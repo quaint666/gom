@@ -637,7 +637,7 @@ namespace Gom.Web.Migrations
 
                             t.HasCheckConstraint("ck_conversations_parent", "(kind = 'thread') = (parent_id IS NOT NULL)");
 
-                            t.HasCheckConstraint("ck_conversations_pattern", "pattern IS NULL OR pattern IN ('plain', 'men', 'tiles', 'terrazzo', 'chanh', 'nonla', 'banhchung', 'drum', 'lotus', 'blossom', 'dao', 'rice')");
+                            t.HasCheckConstraint("ck_conversations_pattern", "pattern IS NULL OR pattern IN ('plain', 'men', 'tiles', 'terrazzo', 'chanh', 'nonla', 'banhchung', 'drum', 'lotus', 'blossom', 'dao', 'rice', 'lixi')");
 
                             t.HasCheckConstraint("ck_conversations_title", "title IS NULL OR btrim(title) <> ''");
                         });
@@ -768,7 +768,7 @@ namespace Gom.Web.Migrations
 
                             t.HasCheckConstraint("ck_conversation_members_palette", "own_palette IS NULL OR own_palette IN ('ngoc', 'la', 'troi', 'man', 'nghe', 'son')");
 
-                            t.HasCheckConstraint("ck_conversation_members_pattern", "own_pattern IS NULL OR own_pattern IN ('plain', 'men', 'tiles', 'terrazzo', 'chanh', 'nonla', 'banhchung', 'drum', 'lotus', 'blossom', 'dao', 'rice')");
+                            t.HasCheckConstraint("ck_conversation_members_pattern", "own_pattern IS NULL OR own_pattern IN ('plain', 'men', 'tiles', 'terrazzo', 'chanh', 'nonla', 'banhchung', 'drum', 'lotus', 'blossom', 'dao', 'rice', 'lixi')");
 
                             t.HasCheckConstraint("ck_conversation_members_pin", "pinned_at IS NOT NULL OR pin_order = 0");
 
@@ -2293,7 +2293,7 @@ namespace Gom.Web.Migrations
 
                             t.HasCheckConstraint("ck_users_palette", "palette IN ('ngoc', 'la', 'troi', 'man', 'nghe', 'son')");
 
-                            t.HasCheckConstraint("ck_users_pattern", "pattern IN ('plain', 'men', 'tiles', 'terrazzo', 'chanh', 'nonla', 'banhchung', 'drum', 'lotus', 'blossom', 'dao', 'rice')");
+                            t.HasCheckConstraint("ck_users_pattern", "pattern IN ('plain', 'men', 'tiles', 'terrazzo', 'chanh', 'nonla', 'banhchung', 'drum', 'lotus', 'blossom', 'dao', 'rice', 'lixi')");
 
                             t.HasCheckConstraint("ck_users_refused", "refused_at IS NULL OR requested_at IS NOT NULL");
 

@@ -15,7 +15,7 @@ public static class Appearance
     /// The backgrounds behind the messages. "plain" has none; each other is wwwroot/patterns/{code}.svg, drawn in the colour's own
     /// pattern tone (<c>--pat</c>) through a mask, and named in both string tables; a test keeps them together.
     /// </summary>
-    public static readonly IReadOnlyList<string> Patterns = ["plain", "men", "tiles", "terrazzo", "chanh", "nonla", "banhchung", "drum", "lotus", "blossom", "dao", "rice"];
+    public static readonly IReadOnlyList<string> Patterns = ["plain", "men", "tiles", "terrazzo", "chanh", "nonla", "banhchung", "drum", "lotus", "blossom", "dao", "rice", "lixi"];
 
     /// <summary>The longest code, for the column.</summary>
     public const int CodeMaxLength = 16;

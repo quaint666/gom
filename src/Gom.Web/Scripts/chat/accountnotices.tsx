@@ -91,7 +91,24 @@ export function createAccountNotices(page: Page, chat: { changePassword: () => v
     chat.changePassword();
   }
 
-  const view = () => notices$.value.map((n) => <Card key={n.id} page={page} notice={n} dismiss={(id) => void dismiss(id)} ended={ended} />);
+  /** The sign-ins have been opened from their one card: they stay listed while the page is. */
+  const opened$ = page.held(false);
+
+  const card = (n: AccountNotice) => <Card key={n.id} page={page} notice={n} dismiss={(id) => void dismiss(id)} ended={ended} />;
+
+  /** Two or more new sign-ins are one card until opened (ACC-43), so that they do not push the chats off the screen. */
+  function view() {
+    const all = notices$.value;
+    const signIns = all.filter((n) => n.kind === 'sign_in').length;
+    if (signIns < 2 || opened$.value) return all.map(card);
+    return [
+      <div key="sign-ins" class="pushbar" role="status" data-sign-ins={signIns}>
+        <span>{say.accountNotices.signIns(signIns)}</span>
+        <button class="btn small" type="button" data-sign-ins-open="" onClick={() => { opened$.value = true; }}>{say.accountNotices.show}</button>
+      </div>,
+      ...all.filter((n) => n.kind !== 'sign_in').map(card),
+    ];
+  }
 
   return { refresh, view };
 }

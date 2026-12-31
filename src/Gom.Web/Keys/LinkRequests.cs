@@ -2,8 +2,9 @@ namespace Gom.Web.Keys;
 
 /// <summary>
 /// The requests to be given keys, held in memory (docs/encryption.md §5): each belongs to the session that made it, lasts
-/// <see cref="Lifetime"/>, and takes one answer, handed out once. The new device's public key is never here: it is only in the
-/// code on its screen. A restart drops them, and the new device shows a new code.
+/// <see cref="Lifetime"/>, and takes one answer, handed out once. When the new device shows the code, its public key is only in the
+/// code. When the device with the keys shows it, one other session asks here with its public key, stamped with the code's secret,
+/// which is never here. A restart drops them, and a new code is shown.
 /// </summary>
 public sealed class LinkRequests(TimeProvider clock)
 {
@@ -15,6 +16,9 @@ public sealed class LinkRequests(TimeProvider clock)
         public required Guid Session { get; init; }
         public required DateTimeOffset Expires { get; init; }
         internal byte[]? Sealed;
+        /// <summary>The session that scanned this request's code, and what it sent; both null when the code is the new device's own.</summary>
+        public Guid? Scanner { get; internal set; }
+        public byte[]? Ask { get; internal set; }
         /// <summary>Set once the sealed keys have been taken in: no second answer.</summary>
         public bool Answered { get; internal set; }
     }
@@ -39,6 +43,17 @@ public sealed class LinkRequests(TimeProvider clock)
     public Request? Find(Guid id, Guid user)
     {
         lock (_lock) return _requests.TryGetValue(id, out var r) && r.User == user && r.Expires > clock.GetUtcNow() ? r : null;
+    }
+
+    /// <summary>Takes in the one session that scanned the code; false when one has, or the keys are already on their way.</summary>
+    public bool Scan(Request request, Guid session, byte[] ask)
+    {
+        lock (_lock)
+        {
+            if (request.Scanner is not null || request.Answered) return false;
+            (request.Scanner, request.Ask) = (session, ask);
+            return true;
+        }
     }
 
     /// <summary>Takes the answer in; false when there is one already.</summary>

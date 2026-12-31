@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG } from '../src/config.js';
-import { readConfig, tryWriteConfig, writeConfig } from '../src/store.js';
+import { readConfig, tryWriteConfig, writeConfig, factsMemory } from '../src/store.js';
 
 let dir: string;
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'gom-store-')); });
@@ -49,5 +49,18 @@ describe('tryWriteConfig', () => {
     mkdirSync(`${file}.tmp`);   // a folder where the temporary file goes: writing it fails, as a full or read-only disk does
     expect(() => writeConfig(file, DEFAULT_CONFIG)).toThrow();
     expect(tryWriteConfig(file, DEFAULT_CONFIG)).toBe(false);
+  });
+});
+
+describe('the server’s settings kept for the next start', () => {
+  it('PLT-60: are given back for the same server only, in a file its owner alone reads', () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'gom-facts-')), 'server-facts.json');
+    expect(factsMemory(file, 'https://a.example').read()).toBeNull();
+    factsMemory(file, 'https://a.example').write({ release: '1' });
+    expect(factsMemory(file, 'https://a.example').read()).toEqual({ release: '1' });
+    expect(factsMemory(file, 'https://b.example').read()).toBeNull();
+    expect(statSync(file).mode & 0o777).toBe(0o600);
+    writeFileSync(file, 'half a fi');
+    expect(factsMemory(file, 'https://a.example').read()).toBeNull();
   });
 });

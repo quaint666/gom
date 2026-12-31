@@ -45,6 +45,7 @@ import kotlinx.coroutines.withContext
 
 private const val ENTER = "enter"
 private const val SHOW = "show"
+private const val SCAN = "scan"
 private const val OVER = "over"
 private const val UNUSED = "unused"
 
@@ -224,6 +225,10 @@ private fun KeyDoor(gom: Gom, me: Me, flows: KeyFlows, state: KeyState?, again: 
                 ShowCodeContent(flows, me.id) { screens.asked++ }
                 Button(words.common.back, secondary = true) { step = ENTER }
             }
+            step == SCAN -> {
+                ScanForKeysContent(flows, me.id, done = { screens.asked++ }, back = { step = ENTER })
+                Leave()
+            }
             step == OVER && new != null && screens.password != null -> {
                 NewKeyContent(new.recoveryKey, words.keyName(me.gomId, new.made), busy, failure) {
                     act {
@@ -284,6 +289,7 @@ private fun KeyDoor(gom: Gom, me: Me, flows: KeyFlows, state: KeyState?, again: 
                     }
                 }
                 untaken?.let { Hint(it) }
+                Button(words.link.scanComputer, secondary = true) { step = SCAN }
                 Button(words.link.get, secondary = true) { step = SHOW }
                 Button(words.keys.later, secondary = true, act = later)
                 // The keys to be replaced are the ones held now: the key made here replaces those, and none set up after.

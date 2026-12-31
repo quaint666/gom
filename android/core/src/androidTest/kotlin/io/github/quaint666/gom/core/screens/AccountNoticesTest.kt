@@ -1,7 +1,10 @@
 package io.github.quaint666.gom.core.screens
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import org.json.JSONObject
 import org.junit.After
@@ -25,10 +28,15 @@ class AccountNoticesTest {
     @After
     fun stop() = phone.close()
 
+    private fun show() {
+        val gom = phone.gom()
+        screen.setContent { GomLook("en", "ngoc") { Column { AccountNotices(gom, told = 0) { toPassword++ } } } }
+    }
+
     private fun open(kind: String) {
         server.route("GET /api/me/notices", 200, """[{"id":"n1","kind":"$kind","device":"Old laptop","at":"2026-12-01T08:00:00Z"}]""")
         val gom = phone.gom()
-        screen.setContent { GomLook("en", "ngoc") { AccountNotices(gom, told = 0) { toPassword++ } } }
+        screen.setContent { GomLook("en", "ngoc") { Column { AccountNotices(gom, told = 0) { toPassword++ } } } }
         screen.waitUntil(10_000) { screen.onAllNodes(hasText(if (kind == "sign_in") "Not me" else "OK")).fetchSemanticsNodes().isNotEmpty() }
     }
 
@@ -69,5 +77,24 @@ class AccountNoticesTest {
 
         screen.waitUntil(10_000) { toPassword == 1 }
         assertEquals("the old long password", JSONObject(server.sent("POST /api/me/notices/n1/not-me").single()).getString("password"))
+    }
+
+    // Requirement: ACC-43
+    @Test
+    fun two_new_sign_ins_are_one_card_until_opened_and_each_is_then_answered() {
+        server.route("GET /api/me/notices", 200, """[{"id":"n1","kind":"sign_in","device":"Old laptop","at":"2026-12-01T08:00:00Z"},
+            {"id":"n2","kind":"sign_in","device":"New phone","at":"2026-12-02T08:00:00Z"}]""")
+        server.route("POST /api/me/notices/n1/ok", 204)
+        show()
+
+        screen.await("2 new sign-ins")
+        screen.onNode(hasText("It was me")).assertDoesNotExist()
+        screen.press("Show", scroll = false)
+
+        screen.waitUntil(10_000) { screen.onAllNodes(hasText("New sign-in: Old laptop", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        screen.onNode(hasText("New sign-in: New phone", substring = true)).assertExists()
+        screen.onAllNodes(hasText("It was me") and hasClickAction())[0].performClick()
+        screen.waitUntil(10_000) { screen.onAllNodes(hasText("Old laptop", substring = true)).fetchSemanticsNodes().isEmpty() }
+        assertEquals(1, server.sent("POST /api/me/notices/n1/ok").size)
     }
 }

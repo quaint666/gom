@@ -4,6 +4,8 @@ import io.github.quaint666.gom.core.Answer
 import io.github.quaint666.gom.core.testSeal
 import java.io.File
 import java.util.Base64
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
 import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -164,6 +166,91 @@ class KeyFlowsTest {
 
         assertEquals(Received.Mismatch, flows.take("u1", waiting))
         assertNull(keys.identity())
+    }
+
+    private val request = "11111111-2222-4333-8444-555555555555"
+    private val secret = ByteArray(32) { 7 }
+    private val shown = "GOM LINK 2 $request ${Base64.getUrlEncoder().withoutPadding().encodeToString(secret)}"
+
+    /** The stamp as the design words it, made here on its own. */
+    private fun stamp(with: ByteArray, label: String, person: String, id: String, vararg parts: ByteArray): ByteArray {
+        val mac = Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(with, "HmacSHA256")) }
+        mac.update("$label\n$person\n$id\n".encodeToByteArray())
+        parts.forEach(mac::update)
+        return mac.doFinal()
+    }
+
+    /** The phone's public key and stamp, as sent. */
+    private fun asked() = Base64.getDecoder()
+        .decode(JSONObject(sent.last { it.first == "PUT /api/keys/link/$request/ask" }.second).getString("ask"))
+
+    // no requirement: what the computer checks (E2E-122), and the secret stays in the code as the web keeps it (E2E-121)
+    @Test
+    fun a_scanned_computers_code_sends_a_stamped_public_key_and_never_the_secret() {
+        assertEquals(LinkAsked.Other, flows.ask("u1", "https://example.com"))
+        assertEquals(LinkAsked.Other, flows.ask("u1", "GOM LINK 1 $request ${"A".repeat(43)}"))
+        assertEquals(emptyList<Pair<String, String>>(), sent)
+
+        assertTrue(flows.ask("u1", shown) is LinkAsked.Sent)
+
+        val ask = asked()
+        assertEquals(64, ask.size)
+        assertArrayEquals(stamp(secret, "gom/link/ask/v1", "u1", request, ask.copyOf(32)), ask.copyOfRange(32, 64))
+        val everything = sent.joinToString()
+        assertTrue(encode(secret) !in everything && shown.substringAfterLast(' ') !in everything)
+    }
+
+    // no requirement: the web's bytes (`link-shown.test.tsx` expects the same), so that a phone's stamp fits in a browser
+    @Test
+    fun stamps_as_the_web_does() {
+        val phone = KeyFlows(DeviceKeys(keys, crypto, send), crypto, link, send) { n -> ByteArray(n) { 3 } }
+
+        assertTrue(phone.ask("u1", shown) is LinkAsked.Sent)
+
+        assertEquals("d682572c02c54ee2998f18dda91f58538fea6c9a636d3edb8b532abc5301c7ca",
+            asked().copyOfRange(32, 64).joinToString("") { "%02x".format(it) })
+    }
+
+    // Requirement: E2E-123
+    @Test
+    fun keys_stamped_with_the_codes_secret_are_taken() {
+        serverHolds()
+        val waiting = (flows.ask("u1", shown) as LinkAsked.Sent).waiting
+        val sealed = account + backupKey
+        val answer = sealed + stamp(secret, "gom/link/answer/v1", "u1", request, asked().copyOf(32), sealed)
+        answers["GET /api/keys/link/$request"] = Answer(200, """{"sealed":"${encode(answer)}"}""")
+
+        assertEquals(Received.Done, flows.take("u1", waiting))
+        assertArrayEquals(account, keys.identity()?.accountSecret)
+    }
+
+    // Requirement: E2E-123
+    @Test
+    fun keys_stamped_wrongly_or_not_at_all_are_refused() {
+        serverHolds()
+        val sealed = account + backupKey
+        val wrongs: List<(ByteArray) -> ByteArray> = listOf(
+            { _ -> sealed },
+            { public -> sealed + stamp(ByteArray(32) { 8 }, "gom/link/answer/v1", "u1", request, public, sealed) },
+            { public -> sealed + stamp(secret, "gom/link/answer/v1", "u2", request, public, sealed) },
+            { public -> sealed + stamp(secret, "gom/link/ask/v1", "u1", request, public, sealed) },
+            { _ -> sealed + stamp(secret, "gom/link/answer/v1", "u1", request, ByteArray(32), sealed) },
+        )
+        for (wrong in wrongs) {
+            val waiting = (flows.ask("u1", shown) as LinkAsked.Sent).waiting
+            answers["GET /api/keys/link/$request"] = Answer(200, """{"sealed":"${encode(wrong(asked().copyOf(32)))}"}""")
+
+            assertEquals(Received.Mismatch, flows.take("u1", waiting))
+            assertNull(keys.identity())
+        }
+    }
+
+    // no requirement: what the phone is told when the server takes another scanner's first
+    @Test
+    fun a_code_another_device_scanned_first_is_gone() {
+        answers["PUT /api/keys/link/$request/ask"] = Answer(404, """{"error":"link_gone"}""")
+
+        assertEquals(LinkAsked.Gone, flows.ask("u1", shown))
     }
 
     // Requirement: E2E-21

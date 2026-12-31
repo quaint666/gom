@@ -10,7 +10,8 @@
   .list-pane { position: relative; }
   /* The bar covers the top end of the list's side border, which would otherwise notch it where two panes meet. */
   .list-pane::before { content: ""; position: absolute; inset-block-start: -3px; inset-inline: 0 -1px; block-size: 3px; background: var(--btn); }
-  .list-pane > .bar { display: none; }
+  /* The pane draws the top 3 px line itself. */
+  .list-pane > .bar { border-block-start: 0; min-block-size: calc(var(--head) - 3px); }
 }
 @media (min-width: 1200px) {
   .info-btn { display: inline-grid; }

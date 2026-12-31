@@ -35,19 +35,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -67,7 +73,6 @@ import io.github.quaint666.gom.shared.Colours
 import io.github.quaint666.gom.shared.Lists
 import io.github.quaint666.gom.shared.Patterns
 import io.github.quaint666.gom.shared.Words
-import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 /** The names are the pages' words; a code they do not have reads as the first, which is what is drawn then (SET-4). */
@@ -95,6 +100,7 @@ internal fun patternName(words: Words, code: String?): String = with(words.setti
         "blossom" -> blossom
         "dao" -> dao
         "rice" -> rice
+        "lixi" -> lixi
         else -> plain
     }
 }
@@ -316,22 +322,25 @@ internal fun PatternDrawing(code: String, tint: Color, zoom: Float, modifier: Mo
             path to shape
         }
     }
-    Canvas(modifier.clipToBounds()) {
-        val unit = 1.dp.toPx() * zoom
-        val side = tile.size * unit
-        for (row in 0 until ceil(size.height / side).toInt()) {
-            for (column in 0 until ceil(size.width / side).toInt()) {
-                translate(column * side, row * side) {
-                    scale(unit, pivot = Offset.Zero) {
-                        for ((path, shape) in shapes) {
-                            if (shape.fill) drawPath(path, tint)
-                            if (shape.stroke > 0f) drawPath(path, tint, style = Stroke(shape.stroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
-                        }
-                    }
+    // One tile is drawn into an image and the screen is filled with it in a single step: drawn shape by shape on every frame, the
+    // close patterns (men, tiles, chanh) made scrolling a chat stutter. The image is kept while the screen only changes its size,
+    // as it does on every frame the keyboard slides.
+    val density = LocalDensity.current
+    val direction = LocalLayoutDirection.current
+    val side = with(density) { (tile.size * 1.dp.toPx() * zoom).roundToInt() }.coerceAtLeast(1)
+    val repeated = remember(code, tint, side) {
+        val image = ImageBitmap(side, side)
+        CanvasDrawScope().draw(density, direction, androidx.compose.ui.graphics.Canvas(image), Size(side.toFloat(), side.toFloat())) {
+            scale(side / tile.size, pivot = Offset.Zero) {
+                for ((path, shape) in shapes) {
+                    if (shape.fill) drawPath(path, tint)
+                    if (shape.stroke > 0f) drawPath(path, tint, style = Stroke(shape.stroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
                 }
             }
         }
+        ShaderBrush(ImageShader(image, TileMode.Repeated, TileMode.Repeated))
     }
+    Box(modifier.drawBehind { drawRect(repeated) })
 }
 
 /** How deep dark is, from [Lists.LIFT_MIN] to [Lists.LIFT_MAX]: dragged, tapped, or set by a screen reader. */
