@@ -34,7 +34,7 @@ class GeneratedTest {
 
     @Test
     fun theBackgroundsEmojiAndStickers() {
-        assertEquals(12, Lists.patterns.size)
+        assertEquals(13, Lists.patterns.size)
         assertEquals(listOf("smileys", "people", "nature", "food", "travel", "activities", "objects", "symbols", "flags"), Lists.stickerPacks.map { it.key })
         assertEquals("😀", Lists.emojiGroups.first().items.first())
         assertEquals("1f600", Lists.stickerPacks.first().items.first())

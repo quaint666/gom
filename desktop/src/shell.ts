@@ -25,7 +25,7 @@ import { openSetupWindow } from './setup.js';
 import { listSources } from './sources.js';
 import { AWAY_STATUSES, createRecovery, type Recovery } from './recovery.js';
 import { isOfflineAddress, offlinePage } from './offline.js';
-import { readConfig, tryWriteConfig } from './store.js';
+import { readConfig, tryWriteConfig, factsMemory } from './store.js';
 import { STRINGS, pickLanguage } from './strings.js';
 import { createTray, type AppTray } from './tray.js';
 import { createMainWindow } from './window.js';
@@ -281,6 +281,13 @@ export function startShell(): void {
     guarded = clearServerCode(pages, server)
       .then(() => installPages(created, {
         server, bundle, fetch: (url, init) => pages.fetch(url, init), log: (line) => log.write(line),
+        memory: factsMemory(join(app.getPath('userData'), 'server-facts.json'), server),
+        // After the page has finished, which would otherwise count as the server answering.
+        onAway: (status) => {
+          if (win !== created) return;
+          if (created.webContents.isLoading()) created.webContents.once('did-stop-loading', () => mine.answered(status));
+          else mine.answered(status);
+        },
         onLost: () => { if (quitting || win !== created) return; log.write('the pages are no longer answered by the app'); spoiled = true; mine.renderGone('lost'); },
       }))
       // Nothing is loaded into a window that cannot be guarded: the "cannot connect" page shows, and a new window is tried.

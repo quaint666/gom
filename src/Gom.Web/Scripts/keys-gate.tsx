@@ -93,7 +93,10 @@ function KeyGate({ encryption, api, go, done }: { encryption: Encryption; api: A
   async function check(): Promise<void> {
     setState({ kind: 'loading' });
     setError(null);
-    const me = await api.me();
+    // The keys' code is fetched while the question is out, not after its answer.
+    const loading = encryption.load();
+    loading.catch(() => undefined);
+    const me = await api.me(true);
     if (!me.ok) {
       if (me.error === 'unauthorized') { go(`/sign-in?next=${encodeURIComponent(location.pathname)}`); return; }
       setState({ kind: 'failed', failure: me });
@@ -103,7 +106,7 @@ function KeyGate({ encryption, api, go, done }: { encryption: Encryption; api: A
     if ((me.data.standing ?? 'member') !== 'member') { done(); return; }
     setWho(me.data);
     let keys;
-    try { keys = await encryption.load(); } catch { setState({ kind: 'failed', failure: null }); return; }
+    try { keys = await loading; } catch { setState({ kind: 'failed', failure: null }); return; }
     const found = await keys.keyState(deps(), me.data.id);
     if (found === 'ready') { keepPutOff(me.data.id, false); done(); }
     else if (found === 'setup') setState({ kind: 'setup', next: keys.beginSetup(deps(), me.data.id) });

@@ -11,10 +11,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -43,6 +45,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -70,13 +73,15 @@ import io.github.quaint666.gom.shared.Tone
 @Composable
 fun Door(foot: (@Composable ColumnScope.() -> Unit)? = null, centred: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val look = LocalLook.current
+    // While the keyboard is up the gate and the name stand aside, so that the button under the fields stays in view (UX-48).
+    val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     BoxWithConstraints(Modifier.fillMaxSize().background(look.colour(look.pair.bg)).safeDrawingPadding().imePadding()) {
         val room = maxHeight
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
             Column(Modifier.widthIn(max = 440.dp).fillMaxWidth().heightIn(min = room), verticalArrangement = Arrangement.SpaceBetween) {
-                if (!centred) Gate() else Spacer(Modifier.height(0.dp))
+                if (!centred && !typing) Gate() else Spacer(Modifier.height(0.dp))
                 Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Brand(Modifier.fillMaxWidth())
+                    if (!typing) Brand(Modifier.fillMaxWidth())
                     content()
                 }
                 if (foot == null) Spacer(Modifier.height(if (centred) 24.dp else 0.dp))
