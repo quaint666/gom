@@ -50,6 +50,43 @@ describe('account notices', () => {
     expect(cards()[0]!.querySelector('[data-notice-not-me]')).toBeNull();
   });
 
+  const three: AccountNotice[] = [signIn, { ...signIn, id: 'n3', device: 'Gom app on Linux' }, { ...signIn, id: 'n4', device: 'Firefox on Windows' }];
+  const devices = () => cards().map((c) => text(c)).filter((said) => said.includes(AT_SHOWN));
+  const AT_SHOWN = formatTime(AT);
+
+  it('ACC-43: two or more new sign-ins are one card saying how many, with nothing that answers them all', async () => {
+    await start(three);
+
+    expect(cards()).toHaveLength(0);
+    const one = root.querySelector('[data-sign-ins]')!;
+    expect(text(one)).toContain(say.accountNotices.signIns(3));
+    expect([...one.querySelectorAll('button')].map((b) => b.textContent)).toEqual([say.accountNotices.show]);
+  });
+
+  it('ACC-43: opening it lists each with its device and time, and each is answered on its own', async () => {
+    const dismissNotice = vi.fn(async () => ok(undefined));
+    await start(three, { dismissNotice });
+    await tap('[data-sign-ins-open]');
+
+    expect(devices()).toHaveLength(3);
+    expect(cards().map((c) => c.querySelectorAll('[data-notice-ok], [data-notice-not-me]').length)).toEqual([2, 2, 2]);
+    await tap('[data-account-notice] [data-notice-ok]');
+    expect(dismissNotice).toHaveBeenCalledTimes(1);
+    expect(dismissNotice).toHaveBeenCalledWith('n1');
+    expect(cards()).toHaveLength(2);
+  });
+
+  it('ACC-43: other news stands on its own beside it, and a single sign-in stays a card of its own', async () => {
+    await start([...three.slice(0, 2), changed]);
+    expect(cards().map((c) => c.dataset['accountNotice'])).toEqual(['password_changed']);
+    expect(text(root.querySelector('[data-sign-ins]')!)).toContain(say.accountNotices.signIns(2));
+
+    root = document.createElement('div'); document.body.replaceChildren(root);
+    await start([signIn, changed]);
+    expect(root.querySelector('[data-sign-ins]')).toBeNull();
+    expect(cards()).toHaveLength(2);
+  });
+
   it('E2E-23: while the keys are put off, Chats keeps a bar that leads back to the question', async () => {
     const keysMissing = vi.fn();
     startChat(root, { keysMissing });

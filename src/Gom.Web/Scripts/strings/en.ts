@@ -367,6 +367,9 @@ export const en: Strings = {
     encryption_device: (device: string) => `A device just received your encryption keys: ${device}`,
     keys_replaced: (device: string) => `Your encryption keys were started over: ${device}`,
     recovery_key_changed: (device: string) => `Your recovery key was changed: ${device}`,
+    /** Two or more new sign-ins as one card (ACC-43). */
+    signIns: (n: number) => `${n} new sign-ins`,
+    show: 'Show',
     itWasMe: 'It was me',
     notMe: 'Not me',
     ok: 'OK',

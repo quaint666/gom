@@ -371,6 +371,9 @@ export const vi = {
     encryption_device: (device: string) => `Thiết bị vừa nhận khóa mã hóa: ${device}`,
     keys_replaced: (device: string) => `Khóa mã hóa đã được tạo lại từ đầu: ${device}`,
     recovery_key_changed: (device: string) => `Khóa khôi phục đã được đổi: ${device}`,
+    /** Two or more new sign-ins as one card (ACC-43). */
+    signIns: (n: number) => `${n} đăng nhập mới`,
+    show: 'Xem',
     itWasMe: 'Là tôi',
     notMe: 'Không phải tôi',
     ok: 'OK',
