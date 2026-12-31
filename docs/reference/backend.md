@@ -33,6 +33,13 @@ key, a half-set TURN key, bad App Links, and encryption switched off once an enc
 
 ## The request pipeline
 
+```mermaid
+flowchart LR
+    R([request]) --> T[telemetry port] --> F[forwarded headers] --> S[security headers] --> E[failures to 500]
+    E --> X[static files] --> W[WebSockets] --> O[origin check] --> U[unknown page to /]
+    U --> V[too-old app or page: 409] --> A[authentication and policy] --> H([endpoint])
+```
+
 In order:
 
 1. telemetry port, when set (nothing else answers on it);
@@ -68,6 +75,18 @@ begin transaction
   write rows and the stream event
 commit
 then: publish to sockets, answer, enqueue notifications
+```
+
+Who takes which lock:
+
+```mermaid
+flowchart TB
+    send["send, edit, react, take back, pin"] --> conv[("conversation row")]
+    group["join, leave, remove, rename, settings, threads, rooms, call end"] --> conv
+    steps["MLS key steps and handovers"] --> conv
+    signin["sessions, password, two-step, keys, devices, pins of chats"] --> person[("person row")]
+    limits["daily upload bytes, pinned chats, packs"] --> person
+    lists["waiting requests, contact messages"] --> named[("named advisory lock")]
 ```
 
 Queries are LINQ. Raw SQL appears only for atomic steps, always parameterised through interpolated `SqlQuery` /

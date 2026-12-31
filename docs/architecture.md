@@ -11,9 +11,10 @@ since 2026-12-04 **[not re-verified]**. On 2026-12-17 the text about the offline
 (marked). Where no reason was ever written down, the text says **why: not recorded** and does not make one up. The
 diagrams are Mermaid, which GitHub draws; the text beside each says the same in words.
 
-For 4.1.0 (2026-12-31) statements that had gone stale were corrected against the code; the diagrams were not redrawn **[not re-verified]**.
+For 4.1.0 (2026-12-31) statements that had gone stale were corrected against the code, and the diagrams of the server's and the
+Android app's components were redrawn. The other diagrams' arrows were not traced again **[not re-verified]**.
 The schema, the addresses and the code layout are in [`reference/`](reference/): [database](reference/database.md),
-[API](reference/api.md), [server](reference/backend.md) and [pages](reference/frontend.md).
+[API](reference/api.md), [server](reference/backend.md) and [pages](reference/frontend.md), [Android app](reference/android.md).
 
 The C4 levels are drawn as Mermaid flowcharts in C4's notation (each box says its name, its kind and technology, and what it
 is for; dark blue is a person, blue the system or a container, light blue a component, grey an outside system). Mermaid's own
@@ -140,7 +141,8 @@ flowchart TB
         direction TB
         pagesc["<b>Pages and assets</b><br/>[Component: Pages.cs, Assets.cs]<br/>One HTML shell per route,<br/>fingerprinted scripts and styles,<br/>the page version"]:::component
         auth["<b>Auth</b><br/>[Component: Auth/]<br/>Sign-up, sign-in, sessions, two-step,<br/>invites, reset, account deletion,<br/>Origin check, security headers"]:::component
-        social["<b>Social</b><br/>[Component: Social/]<br/>Friends, blocks, conversations,<br/>groups and their roles"]:::component
+        social["<b>Social</b><br/>[Component: Social/]<br/>Friends, blocks, conversations,<br/>groups, threads, audio rooms,<br/>reports"]:::component
+        keys["<b>Keys</b><br/>[Component: Keys/]<br/>Encryption's server part: public keys,<br/>sealed backups, MLS steps in order,<br/>linking. Opens nothing"]:::component
         messages["<b>Messages</b><br/>[Component: Chat/Message*.cs]<br/>Send, history, search, edit, recall,<br/>reactions, pins, read positions"]:::component
         live["<b>Live delivery</b><br/>[Component: Chat/Live/]<br/>The /ws endpoint, the registry of sockets,<br/>one queue and one writer per socket"]:::component
         uploads["<b>Uploads</b><br/>[Component: Uploads/]<br/>Upload, picture and video handling,<br/>avatars, covers, trims, the blob store"]:::component
@@ -155,6 +157,8 @@ flowchart TB
     messages -->|"after the commit"| live
     messages -->|"after the commit"| push
     social -->|"tells devices to reload their list"| live
+    keys -->|"keys changed"| live
+    messages -->|"may this be sealed here?"| keys
     calls -->|"call frames"| live
     calls -->|"ring and stop"| push
     uploads -->|"bytes"| files
@@ -298,7 +302,9 @@ flowchart TB
     subgraph app ["Android app [Container: android/]"]
         direction TB
         main["<b>MainActivity, NativeApp</b><br/>[Component: Kotlin, app/]<br/>The process, links, shares<br/>and tapped notifications"]:::component
-        screens["<b>Screens and what they keep</b><br/>[Component: Compose, core/]<br/>Chats, contacts, settings,<br/>encryption, the phone's copies"]:::component
+        screens["<b>Screens and what they keep</b><br/>[Component: Compose, core/]<br/>Chats, contacts, settings,<br/>the phone's copies"]:::component
+        e2e["<b>Encryption</b><br/>[Component: core/e2e, mls/ in Rust]<br/>Keys, MLS, sealing and opening,<br/>linking"]:::component
+        net["<b>GomHttp</b><br/>[Component: net/]<br/>Requests, cookies, retries,<br/>the app's release"]:::component
         pushsvc["<b>PushService, Notices, Registration</b><br/>[Component: FCM, notices/]<br/>Registers the app, fetches a message's<br/>words, shows the notification"]:::component
         callsvc["<b>CallService, RoomService</b><br/>[Component: foreground services]<br/>Ring, hold the call or room,<br/>own the microphone"]:::component
         engine["<b>CallEngine, RoomEngine</b><br/>[Component: Kotlin]<br/>The state machines and the<br/>server's protocols"]:::component
@@ -310,10 +316,13 @@ flowchart TB
     pushsvc -->|"a ring starts it"| callsvc
     main -->|"shows"| screens
     screens -->|"starts a call or joins a room"| callsvc
+    screens -->|"seals and opens"| e2e
+    screens -->|"asks through"| net
+    e2e -->|"keys and steps"| net
     callsvc -->|"drives"| engine
     callsvc -->|"shows"| screen
     engine -->|"sound and pictures"| media
-    screens -->|"HTTPS, socket"| srv
+    net -->|"HTTPS, socket"| srv
     pushsvc -->|"fetches the words with the app's session"| srv
     engine -->|"HTTPS, socket"| srv
     classDef person fill:#08427b,stroke:#052e56,color:#fff
@@ -758,7 +767,7 @@ sequenceDiagram
     N->>WP: encrypted Web Push to each browser device (RFC 8291, VAPID)
     WP-->>SW: delivers
     SW->>SW: shows one notification per conversation
-    Note over N: held 5 s for a person with a page open, dropped if read; a later read is pushed to apps woken for the chat
+    Note over N: held 5 s for a person with a page open, dropped if read. A later read is pushed to apps woken for the chat
     Note over SW,A: a chat read elsewhere is closed when this device next connects (a recall or an added mention stays)
 ```
 

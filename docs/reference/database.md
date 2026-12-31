@@ -24,6 +24,32 @@ pg_dump --schema-only <empty database>
 - Foreign keys are `ON DELETE RESTRICT` unless a row has no meaning without its parent. Deleting goes from the leaves
   inward, in code (`Uploads/MessageTrim.cs`, `Social/GroupPurge.cs`).
 
+## The core, drawn
+
+Only the relations that matter for the chat itself; every table is listed below.
+
+```mermaid
+erDiagram
+    users ||--o{ sessions : "signs in with"
+    users ||--o{ conversation_members : "is in"
+    conversations ||--o{ conversation_members : has
+    conversations ||--o{ conversations : "threads (parent_id)"
+    conversations ||--o{ messages : holds
+    conversations ||--o{ message_events : "ordered by seq"
+    users ||--o{ messages : sends
+    messages ||--o{ message_events : "changed by"
+    messages ||--o{ attachments : carries
+    messages ||--o{ message_reactions : gets
+    messages ||--o{ message_pins : "pinned as"
+    messages ||--o{ message_hides : "hidden by"
+    sessions ||--o| push_subscriptions : "browser notifications"
+    sessions ||--o| fcm_devices : "app notifications"
+    conversations ||--o| chat_keys : "MLS group"
+    chat_keys ||--o{ key_steps : "one per number"
+    users ||--o{ devices : "holds keys on"
+    users ||--o| account_keys : "public key"
+```
+
 ## Tables
 
 ### People and sign-in

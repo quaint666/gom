@@ -58,7 +58,7 @@ each released app sends and reads.
 | `POST /api/session` | anyone | Sign in: `gomId`, `password`, `code` when two-step is on. |
 | `DELETE /api/session` | signed in | Sign out this device. |
 | `GET /api/sessions` | member | Signed-in devices. |
-| `DELETE /api/sessions/{id}` | member | End one (takes the password). |
+| `DELETE /api/sessions/{id}` | member | End one; another device than this one takes the password. |
 | `POST /api/sessions/end-others` | member | End all others (takes the password). |
 | `GET /api/me` | signed in | Who is signed in, their standing and preferences. |
 | `PATCH /api/me` | member | Change the display name. |
@@ -105,10 +105,10 @@ An invite or reset secret travels after `#` in the link, so no server or proxy l
 | `POST /api/conversations/group` | Make a group from friends. |
 | `PATCH`, `DELETE /api/conversations/{id}` | Rename; disband (leader). |
 | `GET`, `POST /api/conversations/{id}/members` | List; add a friend. |
-| `DELETE …/members/me`, `…/members/{userId}` | Leave; remove. |
+| `DELETE …/members/me`, `…/members/{userId}?ban=true` | Leave; remove, optionally so they cannot be added back. |
 | `PUT …/members/{userId}/role`, `POST …/leader` | Name a deputy; hand over leadership. |
 | `POST …/members/{userId}/friend-request` | Ask a fellow member to be friends. |
-| `GET …/requests`, `POST …/requests/{userId}/approve`, `DELETE …/{userId}` | Join approval. |
+| `GET …/requests?mine=`, `POST …/requests/{userId}/approve`, `DELETE …/{userId}` | Join approval; `mine=true` lists what you asked for. |
 | `GET …/bans`, `DELETE …/bans/{userId}` | Who may not return. |
 | `PUT …/settings`, `…/look`, `…/disappear`, `…/avatar` | Group and shared settings. |
 | `PUT …/mute`, `…/pinned`, `…/hidden`, `…/unread`, `…/my-look`, `…/words-hidden`, `POST …/clear` | Yours alone. |
@@ -143,7 +143,7 @@ number that is no longer current; fetch the steps and send again).
 | `POST /api/conversations/{id}/attachments?name=…` (encrypted: `?sealed=true&kind=…`) | Upload; the body is the bytes. |
 | `POST /api/conversations/{id}/attachments/copy` | Forward: a new, independent copy. |
 | `PUT /api/attachments/{id}/poster` | A video's still picture, made by the sender. |
-| `GET /api/attachments/{id}`, `/thumb` | Fetch, if you may see its message. |
+| `GET /api/attachments/{id}?play=`, `/thumb` | Fetch, if you may see its message; ranges are served. |
 | `GET /api/conversations/{id}/media` | The pictures or files of a chat. |
 | `GET /api/avatars/{id}`, `/large`, `/api/covers/{id}` | Pictures of people and groups. |
 | `GET`, `POST /api/sticker-packs`, `PUT`, `DELETE …/{id}` | Your packs. |
@@ -201,6 +201,53 @@ number that is no longer current; fetch the steps and send again).
 
 `GET /api/client` (release, minimum app versions, limits, terms words) and `GET /api/pages/{vi|en}` (help and legal pages)
 are for anyone. `GET /healthz` answers 200 only when the database does. `/.well-known/assetlinks.json` names the Android app.
+
+## Rules by area
+
+What the server decides, with the codes a client has to handle.
+
+**Sign-in.** `401 invalid_credentials` (also for a locked account or a Gom ID that does not exist), `401 code_required`,
+`401 invalid_code`, `429 too_many_attempts`, `403 sign_in_closed`. Signing in on a browser that held a session ends the old
+one.
+
+**Changing how you sign in** (password, two-step, key replacement) ends every other session in the same transaction, gives
+this one a new token and tells the person.
+
+**Friends.** Asking someone who has already asked you makes you friends and answers `{"status":"friends"}`. Asking someone who
+blocked you looks like any other request to you; they are not told. Blocking removes the friendship.
+
+**Groups.** A plain member adding a friend to a group with approval gets `202 {"status":"pending"}`. A leader removes anyone;
+a deputy only plain members. A leader with others in the group must hand over before leaving (`409
+leader_must_hand_over`); a leader alone leaving closes the group. Codes: `banned`, `group_full`, `already_member`,
+`already_requested`, `not_friends`.
+
+**Settings that leave a line in the chat** (rename, picture, shared look, disappearing time) write it under the conversation
+lock, in order with messages. Only a leader or deputy sets the disappearing time of a group; the choices are fixed
+(`Chat/Disappearing.cs`). A thread has none of these: `not_on_a_thread`.
+
+**Messages.** A send or edit: `thread_closed`, `not_friends`, `too_many_messages`, `invalid_reply`, `invalid_attachment`,
+`chat_encrypted`, `keys_stale`; an encrypted edit also `revision_taken`. Taking back keeps the row, empties it and adds a
+`deleted` event. History returns 50 by default and at most 100; `to=` with `before=` widens the page back to a message, up
+to 2,000 messages. Search returns at most 30, newest first. A read or delivered position only moves forward and never past
+the newest message.
+
+**Uploads.** Picture, video or file is decided from the bytes, not the name or the claimed type. `413 too_large`,
+`video_too_large`, `animated_too_large`; `422 invalid_image`, `image_dimensions`, `location_stays`; `429
+daily_upload_limit`; `503 busy`. An upload belongs to its uploader until a message takes it.
+
+**Calls.** The start is idempotent by `clientId`. A person already in a call gets a `busy` outcome, recorded as a missed
+call; two people calling each other at once get `409 call_waiting` with the other call's id. The first accept wins (`409
+call_answered`). Codes: `cannot_take_calls`, `invalid_sdp`, `unsupported_version`, `in_call`, `not_in_call`, `call_ended`,
+`screen_taken`. An SDP may describe one audio and at most two video streams, and video only if every device of the other
+person can show it.
+
+**Rooms.** `room_full`, `room_not_empty` (rename or delete while people are in), `not_in_room`, `screen_taken`. Between two
+people where either blocked the other, only relay addresses are passed on. A room is left automatically after silence, after
+being alone for a while, or on losing the right to be there.
+
+**Keys.** Writes that lose a race answer `keys_exist`, `keys_changed`, `backup_changed`, `step_taken`, `keys_behind` or
+`device_removed`; `no_keys` means this session has no device. Bodies with unknown fields are refused, so nothing secret can
+arrive unnoticed. A repeated identical request is taken as done.
 
 ## The socket
 

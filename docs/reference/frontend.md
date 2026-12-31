@@ -39,6 +39,26 @@ old, signed out elsewhere, terms to accept). Uploads use `XMLHttpRequest` for pr
 `chat/live.ts` owns the socket: connect, wait, reconnect with growing delays, give up on 4401 and 4426, and hand frames to
 the page. The page keeps the last `seq` of each conversation and asks `sync` after every connect.
 
+## The live connection
+
+`createLive` (`chat/live.ts`) is a small state machine:
+
+```mermaid
+stateDiagram-v2
+    [*] --> Connecting
+    Connecting --> Ready: ready frame
+    Ready --> Waiting: closed or silent for 60 s
+    Connecting --> Waiting: closed
+    Waiting --> Connecting: backoff 1 s doubling to 30 s, with jitter
+    Ready --> Displaced: 1008 while the page is hidden
+    Displaced --> Connecting: after some minutes
+    Ready --> Stopped: 4401, 4426, or 1008 while in view
+    Stopped --> [*]
+```
+
+Coming back to the page or the network reconnects at once if nothing has arrived for a while. A frame it does not know, or
+one with a missing field, is ignored.
+
 ## Chat state
 
 `chat/store.ts` holds what is shared between parts of the chat page as signals; `chat/model.ts` applies stream events to a
@@ -48,6 +68,26 @@ in `chat/` with its state private.
 **Outbox** (`chat/outbox.ts`): a message is written to local storage before it is sent, shown at once, sent one at a time
 per conversation with the same `clientId` until answered, and kept across a reload. A bad network is waited out; a server
 that keeps failing is given up on after a few tries and the message marked failed.
+
+## The chat page
+
+`pages/chat.tsx` (`mountChat`) owns the list, the open conversation and the applying of events; each feature is a module it
+creates with `createX(page)`: composer, outbox, messages, reactions, gestures, tray, voice bar, viewer, search, forward,
+mentions, typing, threads, rooms, safety, receipts, notices and the list's parts. Its main paths:
+
+```mermaid
+flowchart LR
+    list["GET conversations"] --> rows["the list"]
+    open["open a chat"] --> history["GET messages"] --> thread["the thread"]
+    socket["socket frame"] --> apply["apply(conversation, event)"] --> thread
+    apply --> rows
+    gap["reconnect or a gap"] --> sync["sync after last seq"] --> socket
+    compose["composer"] --> outbox["outbox"] --> post["POST messages"] --> apply
+```
+
+`apply` is idempotent: messages are keyed by `seq`, a change to a message not loaded is dropped unless it belongs inside
+what is shown, and events that arrive while history is loading are kept and laid over the answer. A pending message is
+matched to its stored one by sender and `clientId`.
 
 ## Encryption in the browser
 
@@ -59,7 +99,10 @@ that keeps failing is given up on after a few tries and the message marked faile
 | `link/` | the two directions of QR linking, sealing (HPKE) and stamps (HMAC) |
 
 `e2e/page.ts` wraps `api` and the live handlers, so the chat page works with readable messages and does not know which
-chats are encrypted. What a sender put in a message is treated as untrusted input: only known fields are read
+chats are encrypted. It seals on the way out (send, edit, react, upload, forward, report) and opens on the way in
+(history, events, list previews, pins, media, search, which for an encrypted chat reads history back and matches on the
+device). It decides whether a chat is sealed from what this device has seen as well as from the server, so a server cannot
+turn an encrypted chat readable by relabelling it. Live events are opened one at a time, so their order holds. What a sender put in a message is treated as untrusted input: only known fields are read
 (`e2e/envelope.ts`).
 
 Where encryption is on, the content security policy still allows only Gom's own script. That is the limit of what a web
