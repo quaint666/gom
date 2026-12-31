@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { options } from 'preact';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Api, Result } from '../Scripts/api.js';
 import { newIdentity } from '../Scripts/keys/crypto.js';
 import * as flow from '../Scripts/keys/flow.js';
@@ -252,8 +253,8 @@ describe('the recovery key before the chats', () => {
 
   it('E2E-15: signing out from here wipes this person\'s keys', async () => {
     const b = browser();
-    await b.store.save({ userId: user, identity: newIdentity() });
-    // The server cannot be asked, so the screen offers sign-out while the keys are still on the device.
+    await b.store.save({ userId: user, identity: newIdentity(), aside: true });
+    // Keys set aside wait for the server, which cannot be asked: the screen offers sign-out while they are still on the device.
     const s = server();
     s.api.keys = () => Promise.resolve(no('server', 500));
     const { root, go } = open(s, b);
@@ -364,4 +365,65 @@ describe('the recovery key before the chats', () => {
     expect(holds.at(-1)).toBe(false);
   });
 
+});
+
+describe('the chats on a device that already holds the keys', () => {
+  // Drawn a moment after a change, as a browser does: the tests' drawing at once runs the gate's first question twice.
+  const atOnce = options.debounceRendering;
+  beforeEach(() => { options.debounceRendering = (draw) => { queueMicrotask(draw); }; });
+  afterEach(() => { options.debounceRendering = atOnce!; });
+
+  const held = async () => {
+    const s = server();
+    const { first } = await set(s);
+    return { s, first };
+  };
+
+  it('E2E-124: they are drawn while the server has not answered about the keys', async () => {
+    const { s, first } = await held();
+    s.api.keys = () => new Promise(() => undefined);
+    const { root } = open(s, first);
+    await vi.waitFor(() => expect(root.textContent).toBe('chats'));
+  });
+
+  it('E2E-124: an answer that bears the keys out leaves them as they are', async () => {
+    const { s, first } = await held();
+    const asked = vi.spyOn(s.api, 'keys');
+    const { mount, openChats } = open(s, first);
+    await vi.waitFor(() => expect(asked).toHaveBeenCalled());
+    await tick();
+    expect(mount).toHaveBeenCalledTimes(1);
+    expect(openChats).not.toHaveBeenCalled();
+  });
+
+  it('E2E-124: keys that no longer hold have Chats loaded anew, and the key screen takes their place', async () => {
+    const { s, first } = await held();
+    s.tamper('another-key');
+    const before = open(s, first);
+    await vi.waitFor(() => expect(before.openChats).toHaveBeenCalled());
+    document.body.replaceChildren();
+
+    const after = open(s, first);
+    await shown(after.root, '#recovery-key');
+    expect(after.mount).not.toHaveBeenCalled();
+  });
+
+  it('E2E-124: no answer about the keys leaves the chats up', async () => {
+    const { s, first } = await held();
+    s.goDown(true);
+    const asked = vi.spyOn(s.api, 'keys');
+    const { root, openChats } = open(s, first);
+    await vi.waitFor(() => expect(asked).toHaveBeenCalled());
+    await tick();
+    expect(root.textContent).toBe('chats');
+    expect(openChats).not.toHaveBeenCalled();
+  });
+
+  it('E2E-124: a device this sign-in had to add has Chats loaded anew, to use its keys', async () => {
+    const { s, first } = await held();
+    for (const device of s.devices.values()) device.bound = false;
+    const { openChats } = open(s, first);
+    await vi.waitFor(() => expect(openChats).toHaveBeenCalledTimes(1));
+    expect([...s.devices.values()][0]!.bound).toBe(true);
+  });
 });

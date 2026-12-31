@@ -198,6 +198,8 @@ study of 109 websites' QR sign-in found flaws in 43%, most often a code not tied
   and a notification, to the sessions older than the one that did it.
 - Keys the server no longer matches are kept aside, not deleted, until new ones are in place (a server restored from an old copy
   would otherwise cost them). A browser holds one person's keys: opening Chats wipes anyone else's.
+- In the browser, a device whose kept keys are whole draws the chats first and asks the server behind them; an answer that does not
+  bear them out (or a device that had to be added to this sign-in) loads Chats anew, where the screens above apply (E2E-124).
 - Ways back in, easiest first: a signed-in device scans the new one's QR code (section 5); the password manager fills in the key;
   the person types it. A passkey (fingerprint or face) may be added later as another way, once tried inside the Android app; it is
   not available in the Linux app, and the key stays, since a deleted passkey would take its data with it.
