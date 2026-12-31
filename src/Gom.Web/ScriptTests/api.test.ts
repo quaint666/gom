@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApi, REQUEST_TIMEOUT_MS, UPLOAD_STALL_MS } from '../Scripts/api.js';
 import { errorText } from '../Scripts/text.js';
 import textSource from '../Scripts/text.ts?raw';
@@ -325,3 +325,42 @@ describe('api: uploading a picture or a file', () => {
   });
 });
 
+
+describe('who is signed in, asked as a page starts', () => {
+  const asked = (fetchFn: ReturnType<typeof vi.fn>) => fetchFn.mock.calls.filter(([url, init]) => url === '/api/me' && (init as RequestInit).method === 'GET').length;
+  const server = (status = 200) => vi.fn(async (_url: string, init: RequestInit) => init.method === 'GET' ? json({ gomId: 'me' }, status) : new Response(null, { status: 204 }));
+  afterEach(() => vi.useRealTimers());
+
+  // no requirement: how soon a page is drawn; each part of it that asks would otherwise wait for a trip of its own
+  it('asks once for the parts of a page that ask one after another', async () => {
+    const fetchFn = server();
+    const api = createApi(fetchFn as unknown as typeof fetch);
+    await api.me(true);
+    expect(await api.me(true)).toEqual({ ok: true, data: { gomId: 'me' } });
+    expect(asked(fetchFn)).toBe(1);
+  });
+
+  // no requirement: how soon a page is drawn; an answer shared at the start must not outlive what could change it
+  it.each([
+    ['something was changed', async (api: ReturnType<typeof createApi>) => { await api.signOut(); }, 200],
+    ['a few seconds have passed', async () => { vi.setSystemTime(Date.now() + 3000); }, 200],
+    ['the answer was no', async () => undefined, 500],
+  ])('asks again once %s', async (_, happen, status) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const fetchFn = server(status);
+    const api = createApi(fetchFn as unknown as typeof fetch);
+    await api.me(true);
+    await happen(api);
+    await api.me(true);
+    expect(asked(fetchFn)).toBe(2);
+  });
+
+  // no requirement: a colour or a language changed on another device is heard at the next ask
+  it('asks anew for every other part, however soon', async () => {
+    const fetchFn = server();
+    const api = createApi(fetchFn as unknown as typeof fetch);
+    await api.me(true);
+    await api.me();
+    expect(asked(fetchFn)).toBe(2);
+  });
+});

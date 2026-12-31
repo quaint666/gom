@@ -1501,7 +1501,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
 
   
   update();
-  const begin = () => api.me().then(async (result) => {
+  const begin = () => api.me(true).then(async (result) => {
     if (!result.ok) { handleFailure(result); return; }
     // Someone who asked to join and is not yet a member sees only the waiting screen: no list, no socket.
     if ((result.data.standing ?? 'member') !== 'member') {
