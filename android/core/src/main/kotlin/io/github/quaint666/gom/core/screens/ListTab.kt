@@ -66,8 +66,9 @@ fun rememberListTab(): ListTabState {
 /** The Chats tab: the list, its search and filter. [open] opens a conversation. */
 @Composable
 fun ListTab(tab: ListTabState, gom: Gom, me: Me, list: ChatList, state: ChatList.State, now: Long, retry: () -> Unit,
-    addFriend: () -> Unit, unsent: (String) -> String = { "" }, open: (String) -> Unit) {
+    addFriend: () -> Unit, newGroup: () -> Unit, unsent: (String) -> String = { "" }, open: (String) -> Unit) {
     val words = LocalWords.current
+    var adding by rememberSaveable { mutableStateOf(false) }
     val query = tab.typed.text.toString()
     val searching = query.isNotBlank()
     var friends by remember { mutableStateOf(emptyList<Person>()) }
@@ -123,8 +124,13 @@ fun ListTab(tab: ListTabState, gom: Gom, me: Me, list: ChatList, state: ChatList
                     }
                 }
             },
-            filter = { tab.unread = it }, start = ::start, note = tab.note, retry = retry, addFriend = addFriend,
+            filter = { tab.unread = it }, start = ::start, note = tab.note, retry = retry, addFriend = addFriend, plus = { adding = true },
         )
+        // The "+": one icon, two ways in (CON-13).
+        if (adding) Sheet(words.friends.plus, { adding = false }, menu = true) {
+            Choice(words.friends.addFriend, NavIcons.groupWith.strokes) { adding = false; addFriend() }
+            Choice(words.friends.newGroup, NavIcons.members.strokes) { adding = false; newGroup() }
+        }
         tab.hidden?.let { id ->
             HiddenToast(Modifier.align(Alignment.BottomCenter)) {
                 tab.hidden = null

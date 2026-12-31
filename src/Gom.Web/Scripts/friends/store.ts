@@ -28,8 +28,6 @@ export interface FriendsStore {
   detail: Signal<Detail>;
   /** Friends' cards (picture, wallpaper, about), fetched when a friend is opened. */
   cards: Signal<Map<string, PersonCard>>;
-  /** The "+" menu (add a friend, make a group), and where it was opened. */
-  plusMenu: Signal<{ at: At } | null>;
   /** The friend whose "..." menu (unfriend, block) is open, and where it was opened. */
   menu: Signal<{ gomId: string; at: At } | null>;
   /** The group whose menu is open (nothing to do with a friend's), and the group being asked about leaving. */
@@ -49,7 +47,7 @@ export interface FriendsStore {
 export function createStore(): FriendsStore {
   return {
     user: signal(null), lists: signal(NONE), blocked: signal([]), groups: signal([]), lastTalk: signal(new Map()), tab: signal('friends'), query: signal(''),
-    detail: signal(null), cards: signal(new Map()), plusMenu: signal(null), menu: signal(null), groupMenu: signal(null), leaving: signal(null),
+    detail: signal(null), cards: signal(new Map()), menu: signal(null), groupMenu: signal(null), leaving: signal(null),
     friendId: signal(''), status: signal(''), copied: signal(''), error: signal(null), request: signal(null), nowFriends: signal(null), sure: signal(null),
   };
 }

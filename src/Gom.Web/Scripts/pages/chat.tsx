@@ -31,6 +31,7 @@ import { createGestures } from '../chat/gestures.js';
 import { EMOJI, HEART, createReactions } from '../chat/reactions.js';
 import { createListMenu } from '../chat/listmenu.js';
 import { createListFilter } from '../chat/listfilter.js';
+import { createPlusMenu } from '../chat/plusmenu.js';
 import { cardsDrag } from '../chat/cardsdrag.js';
 import { createOutbox } from '../chat/outbox.js';
 import type { Thread } from '../chat/store.js';
@@ -210,6 +211,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   const tray = createTray(page, { openId: () => state.openId, sealed: (id) => sealedOnly(id), thread: (id) => threadOf(id), note: (words) => { state.notice = words; }, post: (id, what) => outbox.post(id, what), signIn: () => go('/sign-in') });
   const outbox = createOutbox(page, { me: () => state.me, threads, thread: (id) => threadOf(id), has: (id) => chatOf(id) !== undefined, apply: (id, event) => apply(id, event), signIn: () => go('/sign-in') });
   const listFilter = createListFilter(page, { chats: () => shownChats(), openId: () => state.openId });
+  const plusMenu = createPlusMenu(page, go);
   const listMenu = createListMenu(page, {
     chat: (id) => chatOf(id), closeMenu: () => { state.menu = null; }, isMuted: (c) => isMuted(c), bell: (c) => choices.bell(c), askBlock: (id) => personCard.askBlock(id), callable: (c) => messages.callable(c), call: (c) => messages.callIn(c),
     leaveGroup: (id) => leaveGroup(id), note: (words) => { state.notice = words; }, refreshList: () => refreshList(), forget: (id, thread) => forget(id, thread),
@@ -729,11 +731,14 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
             <a class="brand" href="/" aria-label={say.chat.home} onClick={onHome}>{icons.logo()}<span>Gom</span></a>
           </header>
           <div class="list-tools">
-            {state.chats === null || state.chats.length === 0 ? null : (
-              <div key="search" class="searchfield input list-search">{icons.search()}
-                <input type="search" name="filter" aria-label={say.common.searchChats} placeholder={say.common.search} autocomplete="off" maxlength={limits().nameChars}
-                  value={state.filter} onInput={(e) => { state.filter = e.currentTarget.value; loadFriends(); }}
-                  onKeyDown={(e) => { if (e.key === 'Escape') { state.filter = ''; } }} /></div>)}
+            <div key="find" class="list-find">
+              {state.chats === null || state.chats.length === 0 ? null : (
+                <div key="search" class="searchfield input list-search">{icons.search()}
+                  <input type="search" name="filter" aria-label={say.common.searchChats} placeholder={say.common.search} autocomplete="off" maxlength={limits().nameChars}
+                    value={state.filter} onInput={(e) => { state.filter = e.currentTarget.value; loadFriends(); }}
+                    onKeyDown={(e) => { if (e.key === 'Escape') { state.filter = ''; } }} /></div>)}
+              {plusMenu.button()}
+            </div>
             {state.chats === null || state.chats.length === 0 || state.filter.trim() !== '' ? null : <div key="filter" class="list-filter">{listFilter.control()}</div>}
           </div>
           {deps.keysMissing === undefined ? null : (
@@ -753,6 +758,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
         {topics.view(state.openId === null ? undefined : home(state.openId))}
         {open !== undefined && state.infoPage ? details.sheet(open, threadOf(state.openId!)) : null}
         {listMenu.view()}
+        {plusMenu.view()}
         {state.openId === null ? personCard.view() : null}
         {choices.muteView()}
         {open?.kind === 'group' ? infoPane.overlays(open) : null}

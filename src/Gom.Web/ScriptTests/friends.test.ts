@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApi } from '../Scripts/api.js';
 import { mountAdd } from '../Scripts/pages/add.js';
+import { render } from 'preact';
 import { avatarTone } from '../Scripts/chat/model.js';
 import { mountFriends } from '../Scripts/pages/friends.js';
 import { mountSignIn } from '../Scripts/pages/signin.js';
@@ -10,7 +11,7 @@ import { errorText } from '../Scripts/text.js';
 import { fail, fakeApi, fill, flush, ok, submit, text } from './helpers.js';
 
 let root: HTMLElement;
-beforeEach(() => { root = document.createElement('div'); document.body.replaceChildren(root); });
+beforeEach(() => { if (root !== undefined) render(null, root); root = document.createElement('div'); document.body.replaceChildren(root); });
 
 const me = { gomId: 'mom', displayName: 'Mẹ', isOwner: false };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -122,11 +123,8 @@ describe('friends page', () => {
   const tray = (id: string) => { root.querySelector<HTMLButtonElement>(`[data-friend="${id}"] button[data-more]`)!.click(); };
   const choose = (action: string) => { root.querySelector<HTMLButtonElement>(`[data-row-actions] button[data-${action}]`)!.click(); };
   const mount = (a = api()) => { mountFriends(root, a, vi.fn(), 'https://gom.test'); return a; };
-  /** The "+" over the list opens a menu; "Thêm bạn" in it puts the form on the right. */
-  const openAdd = async () => {
-    root.querySelector<HTMLButtonElement>('button[data-plus]')!.click(); await flush();
-    root.querySelector<HTMLButtonElement>('[data-row-actions] [data-add-friend]')!.click(); await flush();
-  };
+  /** As the chat list's "+" comes here to add a friend: the form is on the right from the start. */
+  const mountAdding = (a = api()) => { history.replaceState(null, '', '/friends?add'); return mount(a); };
   /** Opens a friend's page by tapping their row. */
   const openFriend = async (id: string) => { root.querySelector<HTMLButtonElement>(`[data-friend="${id}"] button[data-select]`)!.click(); await flush(); };
 
@@ -292,9 +290,8 @@ describe('friends page', () => {
   });
 
   it('CON-7: shows your own add-me link, to copy', async () => {
-    mount();
+    mountAdding();
     await flush();
-    await openAdd();
     const field = root.querySelector<HTMLInputElement>('input[data-mylink]')!;
     expect(field.value).toBe('https://gom.test/add/mom');
     expect(field.readOnly).toBe(true);
@@ -307,9 +304,8 @@ describe('friends page', () => {
   });
 
   it('ACC-15: has an ID field that is not autofilled as a username and not autocorrected', async () => {
-    mount();
+    mountAdding();
     await flush();
-    await openAdd();
     const input = root.querySelector<HTMLInputElement>('input[name="friendId"]')!;
     expect(input.getAttribute('autocomplete')).toBe('off');
     expect(input.getAttribute('autocapitalize')).toBe('none');
@@ -319,9 +315,8 @@ describe('friends page', () => {
 
   it('CON-7: asks by ID, says what happened, clears the field and reloads', async () => {
     const a = api({ askFriend: vi.fn(async () => ok({ status: 'pending' })) });
-    mount(a);
+    mountAdding(a);
     await flush();
-    await openAdd();
     fill(root, 'input[name="friendId"]', ' Cuong ');
     submit(root);
     await flush();
@@ -333,9 +328,8 @@ describe('friends page', () => {
 
   it('FRD-1: forgives an "@" typed with the ID', async () => {
     const a = api({ askFriend: vi.fn(async () => ok({ status: 'pending' })) });
-    mount(a);
+    mountAdding(a);
     await flush();
-    await openAdd();
     fill(root, 'input[name="friendId"]', ' @lan ');
     submit(root);
     await flush();
@@ -344,9 +338,8 @@ describe('friends page', () => {
   });
 
   it('CON-7, FRD-3: says "you are now friends" when the other had already asked', async () => {
-    mount(api({ askFriend: vi.fn(async () => ok({ status: 'friends' })) }));
+    mountAdding(api({ askFriend: vi.fn(async () => ok({ status: 'friends' })) }));
     await flush();
-    await openAdd();
     fill(root, 'input[name="friendId"]', 'lan');
     submit(root);
     await flush();
@@ -354,9 +347,8 @@ describe('friends page', () => {
   });
 
   it('UX-13: shows a refused request in words and keeps what was typed', async () => {
-    mount(api({ askFriend: vi.fn(async () => fail('user_not_found', 404)) }));
+    mountAdding(api({ askFriend: vi.fn(async () => fail('user_not_found', 404)) }));
     await flush();
-    await openAdd();
     fill(root, 'input[name="friendId"]', 'nobody');
     submit(root);
     await flush();
@@ -365,9 +357,8 @@ describe('friends page', () => {
   });
 
   it('CON-7: does not send an empty ID', async () => {
-    const a = mount();
+    const a = mountAdding();
     await flush();
-    await openAdd();
     submit(root);
     await flush();
     expect(a.askFriend).not.toHaveBeenCalled();
@@ -840,23 +831,27 @@ describe('contacts: tabs, recent and A to Z, and search', () => {
     expect(root.querySelector<HTMLInputElement>('input[name="contacts-tab"][value="groups"]')!.checked).toBe(true);
   });
 
-  it('CON-1: has one "+" over the list, and its menu offers both ways: add a friend and make a group', async () => {
-    const go = vi.fn();
-    mountFriends(root, fakeApi({ me: vi.fn(async () => ok({ id: 'u1', gomId: 'mom', displayName: 'Mẹ', isOwner: false })), friends: vi.fn(async () => ok({ ...lists })), blocks: vi.fn(async () => ok([])), conversations: vi.fn(async () => ok([])) }), go, 'https://gom.test');
-    await flush();
-    expect(root.querySelectorAll('button[data-plus]')).toHaveLength(1);
-    expect(root.querySelector('form[data-add]')).toBeNull();   // nothing on the right yet
-    root.querySelector<HTMLButtonElement>('button[data-plus]')!.click(); await flush();
-    expect([...root.querySelectorAll('[data-row-actions] [role="menuitem"]')].map((b) => text(b))).toEqual(['Thêm bạn', 'Nhóm mới']);
-    root.querySelector<HTMLButtonElement>('[data-row-actions] [data-new-group]')!.click(); await flush();
-    expect(go).toHaveBeenCalledWith('/groups/new');
-  });
-
-  it('CON-1: puts the add-friend form on the right when "Thêm bạn" is chosen, with the send icon inside the field', async () => {
+  it('CON-13: opens the add-friend form when told of an address that asks for it, having been there before', async () => {
     mount();
     await flush();
-    root.querySelector<HTMLButtonElement>('button[data-plus]')!.click(); await flush();
-    root.querySelector<HTMLButtonElement>('[data-row-actions] [data-add-friend]')!.click(); await flush();
+    history.pushState(null, '', '/friends?add');
+    dispatchEvent(new PopStateEvent('popstate'));
+    await flush();
+    expect(root.querySelector('.contacts')!.getAttribute('data-open')).toBe('add');
+    expect(location.search).toBe('');
+  });
+
+  it('CON-13: has no "+" of its own', async () => {
+    mount();
+    await flush();
+    expect(root.querySelectorAll('button[data-plus], button[data-list-plus]')).toHaveLength(0);
+    expect(root.querySelector('form[data-add]')).toBeNull();   // nothing on the right yet
+  });
+
+  it('CON-13: puts the add-friend form on the right for one who came to add a friend, with the send icon inside the field', async () => {
+    history.replaceState(null, '', '/friends?add');
+    mount();
+    await flush();
     expect(root.querySelector('.contacts')!.getAttribute('data-open')).toBe('add');
     expect(root.querySelector('[data-add-pane] form[data-add] button[type="submit"]')!.getAttribute('aria-label')).toBe('Gửi lời mời');
     expect(root.querySelector('[data-add-pane] [data-mylink]')).not.toBeNull();

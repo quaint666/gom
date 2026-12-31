@@ -39,10 +39,9 @@ const touch = (el: Element, type: string, x = 5, y = 5) => el.dispatchEvent(Obje
 
 describe('an error with a page open on a phone', () => {
   it('CON-7: a refused "add by ID" is said in the pane, which is all a phone shows', async () => {
+    history.replaceState(null, '', '/friends?add');
     mount({ askFriend: vi.fn(async () => fail('user_not_found', 404)) });
     await flush();
-    root.querySelector<HTMLButtonElement>('[data-plus]')!.click(); await flush();
-    root.querySelector<HTMLButtonElement>('[data-add-friend]')!.click(); await flush();
     const field = root.querySelector<HTMLInputElement>('#friend-id')!;
     field.value = 'nobody'; field.dispatchEvent(new Event('input', { bubbles: true }));
     root.querySelector('form[data-add]')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); await flush();
@@ -139,10 +138,12 @@ describe('the pane on the right', () => {
     root.querySelector<HTMLButtonElement>('[data-action="open-requests"]')!.click(); await flush();
     expect(title()).toBe(say.friends.incoming);
     expect(root.querySelector('[data-action="open-requests"]')!.getAttribute('aria-current')).toBe('true');
-    root.querySelector<HTMLButtonElement>('[data-plus]')!.click(); await flush();
-    root.querySelector<HTMLButtonElement>('[data-add-friend]')!.click(); await flush();
+    document.body.replaceChildren(root);
+    root.replaceChildren();
+    history.replaceState(null, '', '/friends?add');
+    mount(); await flush();
     expect(title()).toBe(say.friends.addFriend);
-    expect(root.querySelector('[data-action="open-requests"]')!.hasAttribute('aria-current')).toBe(false);
+    expect(root.querySelector('[data-action="open-requests"]')?.hasAttribute('aria-current') ?? false).toBe(false);
   });
 
   // no requirement: how often the page asks the server
@@ -186,10 +187,9 @@ describe('the pane on the right', () => {
 
   it('CON-7: the status names the person in lower case, and the field is emptied', async () => {
     const askFriend = vi.fn(async () => ok({ status: 'sent' }));
+    history.replaceState(null, '', '/friends?add');
     open({ askFriend });
     await flush();
-    root.querySelector<HTMLButtonElement>('[data-plus]')!.click(); await flush();
-    root.querySelector<HTMLButtonElement>('[data-add-friend]')!.click(); await flush();
     const field = root.querySelector<HTMLInputElement>('#friend-id')!;
     field.value = '  Bao  '; field.dispatchEvent(new Event('input', { bubbles: true }));
     root.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); await flush();
@@ -202,10 +202,9 @@ describe('the pane on the right', () => {
   it('UX-2: a form submitted is not sent twice while the first is out', async () => {
     let finish: (v: unknown) => void = () => {};
     const askFriend = vi.fn(() => new Promise((r) => { finish = r; }));
+    history.replaceState(null, '', '/friends?add');
     open({ askFriend });
     await flush();
-    root.querySelector<HTMLButtonElement>('[data-plus]')!.click(); await flush();
-    root.querySelector<HTMLButtonElement>('[data-add-friend]')!.click(); await flush();
     const field = root.querySelector<HTMLInputElement>('#friend-id')!;
     field.value = 'bao'; field.dispatchEvent(new Event('input', { bubbles: true }));
     const form = root.querySelector('form')!;
@@ -269,21 +268,15 @@ describe('the menus', () => {
     more.click(); await flush();
     expect(more.getAttribute('aria-expanded')).toBe('true');
     expect(root.querySelector('[data-row-actions]')!.getAttribute('tabindex')).toBe('-1');
-    const plus = root.querySelector<HTMLButtonElement>('[data-plus]')!;
-    expect(plus.getAttribute('aria-expanded')).toBe('false');
-    plus.click(); await flush();
-    expect(plus.getAttribute('aria-expanded')).toBe('true');
   });
 
-  it('CON-5: Escape closes a menu and the focus goes back to what opened it, for a friend, a group and the "+"', async () => {
+  it('CON-5: Escape closes a menu and the focus goes back to what opened it, for a friend and a group', async () => {
     fresh(); await flush();
     const escape = () => root.querySelector('[data-row-actions]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    for (const [open, back] of [['[data-more="minh"]', '[data-more="minh"]'], ['[data-plus]', '[data-plus]']] as const) {
-      root.querySelector<HTMLButtonElement>(open)!.click(); await flush();
-      escape(); await flush();
-      expect(menuOpen()).toBe(false);
-      expect(document.activeElement).toBe(root.querySelector(back));
-    }
+    root.querySelector<HTMLButtonElement>('[data-more="minh"]')!.click(); await flush();
+    escape(); await flush();
+    expect(menuOpen()).toBe(false);
+    expect(document.activeElement).toBe(root.querySelector('[data-more="minh"]'));
     pick('groups'); await flush();
     root.querySelector<HTMLButtonElement>('[data-more-group="g1"]')!.click(); await flush();
     escape(); await flush();

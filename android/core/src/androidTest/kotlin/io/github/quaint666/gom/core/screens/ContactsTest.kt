@@ -89,10 +89,8 @@ class ContactsTest {
 
     // Requirement: UX-32
     @Test
-    fun a_menu_opened_over_contacts_covers_the_tabs_too() {
+    fun a_menu_opened_over_the_chat_list_covers_the_tabs_too() {
         open(NONE)
-        choose("Contacts")
-        screen.await("No friends yet. Send a request above.")
         val tabs = screen.onNode(hasText("Contacts") and hasClickAction()).fetchSemanticsNode().boundsInRoot.top
 
         press("Add")
@@ -106,7 +104,6 @@ class ContactsTest {
     @Test
     fun a_menu_put_away_slides_down_before_it_is_gone() {
         open(NONE)
-        choose("Contacts")
         press("Add")
         screen.waitForIdle()
         val sheet = screen.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle))
@@ -148,6 +145,18 @@ class ContactsTest {
         screen.await("F")
     }
 
+    // Requirement: CON-13
+    @Test
+    fun the_chat_list_has_the_plus_and_contacts_has_none() {
+        open(NONE)
+        screen.waitUntil(10_000) { screen.onAllNodes(hasContentDescription("Add")).fetchSemanticsNodes().isNotEmpty() }
+
+        choose("Contacts")
+
+        screen.await("No friends yet. Send a request above.")
+        screen.onNodeWithContentDescription("Add").assertDoesNotExist()
+    }
+
     // Requirement: CON-9
     @Test
     fun an_empty_chat_list_offers_to_add_friends() {
@@ -163,7 +172,6 @@ class ContactsTest {
     fun a_request_by_id_says_what_happened_and_your_link_can_be_copied_or_shared() {
         server.route("POST /api/friends/requests", 200, """{"status":"pending"}""")
         open(NONE)
-        choose("Contacts")
         press("Add")
         choose("Add friend")
         screen.await("${server.origin}/add/minh_tam")

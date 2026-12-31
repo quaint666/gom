@@ -9,7 +9,9 @@
 .searchfield { min-block-size: 40px; border-radius: 24px; background: var(--bg); color: var(--muted); }
 .searchfield .i { inline-size: 18px; block-size: 18px; }
 .searchfield input { min-block-size: 38px; font-size: 16px; }
-.list-search { margin: 8px 14px; }
+.list-find { display: flex; align-items: center; gap: 8px; margin: 8px 14px; }
+.list-find .searchfield { flex: 1; min-inline-size: 0; }
+.list-find .plus { flex: none; margin-inline-start: auto; background: var(--hover); }
 .searchbar .searchfield { min-block-size: 36px; border-radius: 16px; padding-inline: 12px; }
 .searchbar .searchfield input { min-block-size: 34px; font-size: 16px; }
 .searchfield:focus-within { box-shadow: none; outline: 2px solid var(--ring); outline-offset: 1px; }

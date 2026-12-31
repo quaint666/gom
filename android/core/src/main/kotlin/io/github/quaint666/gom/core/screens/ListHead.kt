@@ -86,3 +86,14 @@ fun HiddenToast(modifier: Modifier, undo: () -> Unit) {
         SmallButton(words.common.undo, act = undo)
     }
 }
+
+private const val PLUS = "M12 5v14M5 12h14"
+
+/** The round "+" beside the chat list's search (CON-13). */
+@Composable
+internal fun PlusButton(press: () -> Unit) {
+    val look = LocalLook.current
+    val said = LocalWords.current.friends.plus
+    Box(Modifier.size(44.dp).clip(CircleShape).background(look.colour(look.pair.hover)).clickable(role = Role.Button, onClick = press)
+        .semantics { contentDescription = said }, contentAlignment = Alignment.Center) { Icon(look.colour(look.pair.text), PLUS) }
+}

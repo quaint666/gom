@@ -62,13 +62,11 @@ class ContactsAround(
     val call: ((gomId: String) -> Unit)? = null,
 )
 
-private const val PLUS = "M12 5v14M5 12h14"
 private const val DOTS_DOWN = "M12 5h.01M12 12h.01M12 19h.01"
 private val MORE = arrayOf("M5 12h.01", "M12 12h.01", "M19 12h.01")
 
-/** Which menu is open over the list: the "+", a friend's or a group's. */
+/** Which menu is open over the list: a friend's or a group's. */
 private sealed interface OpenMenu {
-    data object Plus : OpenMenu
     data class Friend(val gomId: String) : OpenMenu
     data class Group(val id: String) : OpenMenu
 }
@@ -109,13 +107,8 @@ private fun Lists(gom: Gom, contacts: ContactsHolder, chats: List<Conversation>,
         Row(Modifier.topBar().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             BasicText(said.title, Modifier.semantics { heading() }, style = barTitle())
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) {
-                SearchBox(contacts.search, if (groupsTab) said.findGroups else said.findFriends, inset = 0.dp, gap = 12.dp)
-            }
-            Box(Modifier.size(44.dp).clip(CircleShape).background(look.colour(look.pair.hover)).clickable(role = Role.Button) { menu(OpenMenu.Plus) }
-                .semantics { contentDescription = said.plus }, contentAlignment = Alignment.Center) { Icon(look.colour(look.pair.text), PLUS) }
+        Box(Modifier.padding(horizontal = 18.dp)) {
+            SearchBox(contacts.search, if (groupsTab) said.findGroups else said.findFriends, inset = 0.dp, gap = 12.dp)
         }
         Box(Modifier.padding(horizontal = 18.dp)) {
             // Choosing another tab drops the question of leaving (CON-6).
@@ -295,10 +288,6 @@ private fun Menus(gom: Gom, contacts: ContactsHolder, open: OpenMenu, chats: Lis
         act()
     }
     when (open) {
-        OpenMenu.Plus -> Sheet(words.friends.plus, close, menu = true) {
-            Choice(words.friends.addFriend, NavIcons.groupWith.strokes, act = chosen { contacts.open(ContactsPages.ADD) })
-            around.newGroup?.let { make -> Choice(words.friends.newGroup, NavIcons.members.strokes, act = chosen { make(null) }) }
-        }
         is OpenMenu.Friend -> {
             val friend = contacts.lists?.friends?.firstOrNull { it.gomId == open.gomId } ?: return
             Sheet(words.friends.optionsFor(friend.name), close, menu = true) {

@@ -852,6 +852,7 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
                             ListTab(tab, gom, me, list, state.copy(offline = offline, chats = state.chats?.map { it.reading(lines[it.id], chars, it.lastMessage?.envelope in tried) }),
                                 now, chats::reconnect,
                                 addFriend = { contactsAt(ContactsPages.ADD) },
+                                newGroup = { making = "" },
                                 unsent = { id -> writings[id]?.takeIf { it.editing == null }?.draft?.text?.toString().orEmpty() }) { open = it }
                         }
                     }

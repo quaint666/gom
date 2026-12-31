@@ -105,6 +105,7 @@ export function createShell(o: ShellOptions): Shell {
     open(path) {
       const place = (Object.keys(PATHS) as View[]).find((v) => PATHS[v] === path);
       if (place !== undefined) { go(place); return true; }
+      if (path === '/friends?add') { go('contacts', path); return true; }
       if (CHAT_PATH.test(path)) { go('chats', path); return true; }
       if (path.startsWith('/settings/')) { go('settings', path); return true; }
       return false;
