@@ -33,6 +33,23 @@ So that a server (or a proxy in front of it) that has been taken over cannot cha
 answers the server origin's pages, scripts, styles, fonts and pictures from its own copy (built into the package by `web.mjs`). The
 address stays the server's `https` origin, so cookies, the `Origin` header, the socket and stored keys are as before.
 
+```mermaid
+flowchart TB
+    req["A request from the window<br/>to the server's origin"] --> api{"Path under /api/?"}
+    api -->|"yes, as a script or style"| no["Blocked"]
+    api -->|"yes"| net["Sent to the server; the answer is made inert:<br/>no redirect, never a page"]
+    api -->|"no"| get{"GET or HEAD?"}
+    get -->|"no"| no
+    get -->|"yes"| file{"A file in the bundle?"}
+    file -->|"yes"| own["Answered from the app, with the app's policy"]
+    file -->|"no"| doc{"A page address the app knows?"}
+    doc -->|"yes"| shell["The bundled shell, filled from /api/client"]
+    doc -->|"no"| nf["404, the server is not asked"]
+```
+
+The second lock is separate: any page, script or style from that origin which does not carry the mark the app puts on its own answers
+is cancelled.
+
 - **What reaches the server:** `/api/` and the socket, nothing else. Another address is answered "not found" by the app without asking.
   An `/api` answer can never be shown as a page or follow a redirect, whatever it says about itself.
   So the server answers this app a moving profile picture at once, where it sends a browser on to the large one.
@@ -225,7 +242,7 @@ Seen on a real desktop (Ubuntu 24.04, GNOME 46, Wayland, in a virtual machine): 
 `repo/` and `.github/workflows/repo.yml` make the apt, dnf and pacman repository ("Updates through the system").
 `src/bundle.ts` and `src/intercept.ts` answer the server's origin from the app's copy of the pages, which `web.mjs` builds;
 `src/shell.ts` ties it together (config, window, tray, close, bridge, server screen, recovery); `window.ts`, `permissions.ts`, `tray.ts`,
-`menu.ts`, `notify.ts`, `setup.ts`, `picker.ts` and `sources.ts` are Electron's parts; `package.mjs`, `electron-builder.yml`, `packaging/` and `aur/` make and check the packages; `address.ts`, `autostart.ts`, `command.ts`, `config.ts`, `guard.ts`, `log.ts`, `offline.ts`, `protocol.ts`, `bridge.ts`,
+`menu.ts`, `notify.ts`, `setup.ts`, `picker.ts` and `sources.ts` are Electron's parts; `sharesound.ts`, `soundrig.ts` and `sound.ts` offer one app's sound with a shared screen (`soundrig.ts` runs `pactl`, `pw-dump` and `pw-link`); `package.mjs`, `electron-builder.yml`, `packaging/` and `aur/` make and check the packages; `address.ts`, `autostart.ts`, `command.ts`, `config.ts`, `guard.ts`, `log.ts`, `offline.ts`, `protocol.ts`, `bridge.ts`,
 `callalert.ts`, `notes.ts`, `notifytext.ts`, `recovery.ts`, `report.ts`, `screen.ts`, `store.ts` and `strings.ts` need no window and are tested alone (`npm test`). `tests/launch.test.ts` and `tests/hostile.test.ts` start the
 real app under a virtual display (`xvfb-run`) against a stand-in server, with a stand-in `xdg-open`, and needs a network the first time (Electron
 fetches its program then). The launch test also clicks the real picker, through Chromium's debugging port. `build.mjs` bundles the main process and the three preloads.

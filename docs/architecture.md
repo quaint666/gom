@@ -14,7 +14,8 @@ diagrams are Mermaid, which GitHub draws; the text beside each says the same in 
 For 4.1.0 (2026-12-31) statements that had gone stale were corrected against the code, and the diagrams of the server's and the
 Android app's components were redrawn. The other diagrams' arrows were not traced again **[not re-verified]**.
 The schema, the addresses and the code layout are in [`reference/`](reference/): [database](reference/database.md),
-[API](reference/api.md), [server](reference/backend.md) and [pages](reference/frontend.md), [Android app](reference/android.md).
+[API](reference/api.md), [server](reference/backend.md) and [pages](reference/frontend.md), [Android app](reference/android.md),
+[CI and releases](reference/ci.md); the Linux app has [its own document](desktop.md).
 
 The C4 levels are drawn as Mermaid flowcharts in C4's notation (each box says its name, its kind and technology, and what it
 is for; dark blue is a person, blue the system or a container, light blue a component, grey an outside system). Mermaid's own
