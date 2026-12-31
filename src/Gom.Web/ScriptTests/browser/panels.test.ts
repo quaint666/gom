@@ -40,3 +40,14 @@ describe('the lists beside a group’s conversation', () => {
       expect(shown.map((e) => e.textContent)).toEqual([title]);
     });
 });
+
+describe('the chat list on a wide window', () => {
+  it('UX-47: starts with its title bar, its foot in line with the chat header’s', async () => {
+    startChat(root, { path: `/c/${C1}`, chats: [chat(C1, 'Nhà')], history: { [C1]: [msg(1, 'minh')] } });
+    await vi.waitFor(() => expect(root.querySelector('.thread-pane .th-head')).not.toBeNull());
+    const header = root.querySelector('.thread-pane .th-head')!.getBoundingClientRect();
+    const bar = root.querySelector<HTMLElement>('.list-pane > .bar')!;
+    await expect.element(page.elementLocator(bar)).toBeVisible();
+    expect(bar.getBoundingClientRect().bottom).toBe(header.bottom);
+  });
+});
