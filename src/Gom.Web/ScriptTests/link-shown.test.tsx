@@ -284,6 +284,20 @@ describe('the computer with the keys shows a code', () => {
 });
 
 describe('a new phone scans the computer', () => {
+  it('E2E-125: a phone is offered the scan where it is asked for the recovery key', async () => {
+    const t = await world();
+    const phone = await phoneGate(t);
+    expect(q(phone.root, '[data-scan-code]').textContent).toBe(say.link.scanComputer);
+  });
+
+  it('E2E-125: a phone without the keys is offered the scan in Settings', async () => {
+    const t = await world();
+    device('phone');
+    const root = await settings(t.api, encryptionFor(t.second.store));
+    await shown(root, '[data-scan-code]');
+    expect(q(root, '[data-scan-code]').textContent).toBe(say.link.scanComputer);
+  });
+
   /** The phone has scanned and asked; `answer` is what the computer would send back. */
   async function scanned(over: Partial<Encryption> = {}) {
     const t = await world();

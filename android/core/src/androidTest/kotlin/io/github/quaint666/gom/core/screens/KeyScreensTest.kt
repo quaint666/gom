@@ -331,7 +331,7 @@ class KeyScreensTest {
 
     private val shownCode = "GOM LINK 2 $LINK_ID " + "A".repeat(43)
 
-    // Requirement: E2E-21
+    // Requirement: E2E-21, E2E-125
     @Test
     fun a_phone_without_keys_scans_a_computers_code_and_waits_for_it_to_be_confirmed() {
         serverHolds(PhoneDeviceCrypto.publicKey(accountSecret))
@@ -359,7 +359,7 @@ class KeyScreensTest {
         screen.runOnIdle { assertTrue(!looking) }
     }
 
-    // Requirement: E2E-29, E2E-117
+    // Requirement: E2E-29, E2E-117, E2E-125
     @Test
     fun settings_on_a_phone_without_keys_offers_the_scan_and_says_what_to_do_without_a_camera() {
         val backup = sealBackup(ByteArray(40) { 4 }, "u1", ByteArray(32) { 2 }, accountSecret)

@@ -84,7 +84,7 @@ interface LinkCrypto {
 internal class Stamps(val secret: ByteArray, val publicKey: ByteArray)
 
 /** A request this phone waits on, to be given the keys: of the code it shows (E2E-28), or of one it scanned (E2E-123). */
-class LinkWait(val id: String, val code: String, val seconds: Long, internal val secretKey: ByteArray,
+class LinkWait internal constructor(val id: String, val code: String, val seconds: Long, internal val secretKey: ByteArray,
     internal val stamps: Stamps? = null) {
     /** Handed out once by the server, so kept until it is taken in or refused. */
     internal var held: OpenedKeys? = null
