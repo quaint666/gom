@@ -1,1 +1,1 @@
-Chats and groups are now end-to-end encrypted: save your recovery key. New: threads and audio rooms in groups, with screen sharing to watch. The app has been rebuilt and keeps you signed in. Safer sign-in, message reports, and many fixes.
+Fixes: the chat list no longer gets stuck when swiped, the tabs hide while you type, and the sticker pack editor is tidier.
