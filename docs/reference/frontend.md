@@ -291,6 +291,29 @@ Screens are Preact components; shared ones are in `view/`. Words are never writt
 parts with design tokens in `00-tokens.css`; six colour pairs, light, dark and black. `StyleRulesTests` in the server tests
 checks rules of the look, so a style change needs `dotnet test` as well as `npm test`.
 
+## Pages and state
+
+| `data-page` | Code | State |
+|---|---|---|
+| Chats | `pages/chat.tsx`, `chat/` | its own `held` objects and signals |
+| Contacts | `pages/friends.tsx`, `friends/` | one store of signals, actions beside it |
+| Settings | `pages/settings.tsx`, `settings/` | one store; the owner's parts are `pages/owner.tsx` with `owner/`, storage is `pages/storage.tsx`, the owner's reports come from `legal.js` |
+| Sign-in, sign-up, join, reset, add, welcome, waiting | `pages/` | component state |
+| Help, what's new, privacy, terms, delete account | `pages/`, `legal/` | public, no sign-in |
+
+Conventions that hold across pages:
+
+- **One act at a time.** `useBusy` guards with a plain flag, not with what is drawn, so a second tap in the same instant sends
+  nothing.
+- **A link never changes anything.** Opening `/add/<id>`, an invite or a reset link only reads; the change needs a button.
+- **Secrets in links** come after `#`, so they are not sent in the address; the page passes them in a header.
+- **Questions** before anything hard to undo use one component (`Question`), with the button named for the act.
+- **Destructive owner actions** need a preview, then a typed word, and changing a choice drops the preview.
+- **Signing out** asks first if messages are still unsent, then removes drafts, the outbox and this person's keys.
+
+`held` (`view/held.ts`) makes an ordinary object report writes, so a page is redrawn without any part asking; lists are replaced,
+never pushed to.
+
 ## One shell, three places
 
 `main.ts` builds everything a page needs once (API, live socket factory, push, calls, rooms, app bridges) and mounts the page named
