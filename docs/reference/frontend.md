@@ -291,10 +291,55 @@ Screens are Preact components; shared ones are in `view/`. Words are never writt
 parts with design tokens in `00-tokens.css`; six colour pairs, light, dark and black. `StyleRulesTests` in the server tests
 checks rules of the look, so a style change needs `dotnet test` as well as `npm test`.
 
+## One shell, three places
+
+`main.ts` builds everything a page needs once (API, live socket factory, push, calls, rooms, app bridges) and mounts the page named
+in `data-page`. `shell.ts` holds Chats, Contacts and Settings side by side: Chats is mounted at once (its socket carries calls), the
+others when the browser is idle. A tab press or a known path changes what is shown and the address, and loads nothing.
+
+`overlay.ts` makes every open dialog, menu and picker one history entry, so Back closes what is on top before it leaves the page.
+No other code needs to know: it watches the DOM.
+
+## Moving to a new version
+
+```mermaid
+flowchart TB
+    socket["socket 'ready' carries the server's version"] --> found
+    head["HEAD of the page's own script:<br/>every 10 min and when shown"] -->|"new ETag or 404"| found["A newer version is there"]
+    old["API answers update_required"] --> must["must reload"]
+    found --> busy{"Would a reload lose anything?<br/>files, an edit, a filled field, a key on screen"}
+    busy -->|"no, and the tab is hidden or just shown"| reload["Reload"]
+    busy -->|"otherwise"| bar["Bar: Reload / Later"]
+    must --> bar2["Bar with Reload only"]
+```
+
+A tab that reloaded by itself in the last five minutes does not do it again.
+
+## Talking to the apps
+
+The same pages run inside the two apps and speak JSON strings with a version number over an object the app puts on Gom's own
+pages only.
+
+| Bridge | Object | Page sends | App sends |
+|---|---|---|---|
+| Android (`app.ts`) | `gomApp` | hello, enable or disable notifications, clear, viewing, theme colours, call, share ready or done | hello with what it can do, FCM id, keyboard picture, a share |
+| Linux (`desktop.ts`) | `gomDesktop` | hello, notify, unread, clear, settings, call state, sound off | hello and settings, open a chat, call action, sound label |
+
+Neither side assumes the other is current: an unknown message is ignored, and a capability that was not announced is not offered.
+An Android app older than the server serves gets an update screen (`appupdate.tsx`).
+
 ## Service worker
 
-`wwwroot/sw.js` keeps static files (network first), shows the "no connection" page when a page cannot be fetched, and shows
-notifications. It never touches `/api` or the socket and never stores a page, so no message is kept by it.
+`wwwroot/sw.js` never touches `/api` or the socket and never stores a page, so no message is kept by it.
+
+- **Navigation.** Waits 8 s; a failure or a 502, 503, 504 or 530 is retried once after 400 ms, then `offline.html`. A browser's
+  prefetch is left alone.
+- **Static files** (`js`, `css`, `fonts`, `icons`, `stickers`, `patterns`): network first; a stored copy is used when the network
+  fails, hangs for 3 s or answers "away".
+- **Push.** Always shows something (a browser may revoke the permission otherwise). One notification per conversation, handled in
+  arrival order, so a recall cannot be overtaken. It marks the message delivered, shows nothing audible for the chat in front, and
+  for an encrypted chat loads `notice.js` and tries for 5 s to open the words with the keys this browser holds.
+- **Tap.** An open window is focused and asked to show the place itself, so a call or a half-sent file is not lost.
 
 ## Linux app
 
