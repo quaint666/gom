@@ -150,6 +150,8 @@ class SendingTest {
         send()
         screen.await("Will try again")
         screen.onNode(hasContentDescription("Back")).performClick()
+        // The tabs are away while the keyboard is up (UX-44), and a slow machine takes a moment to put it down.
+        screen.await("Settings")
         screen.onNode(hasText("Settings") and hasClickAction()).performClick()
 
         // Settings draws after the tap on its tab; a slow machine is not there yet.
