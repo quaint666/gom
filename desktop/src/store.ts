@@ -21,3 +21,23 @@ export function writeConfig(file: string, config: Config): void {
   writeFileSync(temporary, serializeConfig(config), { mode: 0o600 });
   renameSync(temporary, file);
 }
+
+/** What `/api/client` said last, as it came, kept with the server it came from; anything else in the file reads as nothing. */
+export function factsMemory(file: string, server: string): { read(): unknown; write(said: unknown): void } {
+  return {
+    read() {
+      try {
+        const kept = JSON.parse(readFileSync(file, 'utf8')) as { server?: unknown; said?: unknown } | null;
+        return kept?.server === server ? kept.said : null;
+      } catch { return null; }
+    },
+    // A disk that is full or read-only costs the next start a wait, and nothing else.
+    write(said) {
+      try {
+        mkdirSync(dirname(file), { recursive: true });
+        writeFileSync(`${file}.tmp`, JSON.stringify({ server, said }), { mode: 0o600 });
+        renameSync(`${file}.tmp`, file);
+      } catch { /* not kept */ }
+    },
+  };
+}
