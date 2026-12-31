@@ -1,18 +1,14 @@
 # Architecture
 
-How Gom fits together, drawn as C4 diagrams (context, containers, components) with sequence diagrams for the five things
+How Gom fits together, drawn as C4 diagrams (context, containers, components) with sequence diagrams for the six things
 that matter most, and the reason behind each choice, in this project's own situation: a chat for family and friends, run by
 one person on one server, with a few dozen people and a goal of 1,000 to 5,000 connections as a learning challenge.
 
-Every arrow was checked against the code on 2026-12-01 (release 1.7.2, plus #275 and #276), and what changed up to #339 was
-read against the code again on 2026-12-04; the file that shows it is named beside it. For 3.0.0 (2026-12-10) the text about the browser (7.11),
-the migrations (7.21) and the database's own rules (7.22) was written again; the arrows of the diagrams were **not** checked again
-since 2026-12-04 **[not re-verified]**. On 2026-12-17 the text about the offline pages, the sockets' stop, the Linux app, the Android app's offline screen and App Links, and the CI jobs was brought up to date from the code and `docs/decisions.md` (the Android diagram gained the offline screen; the others were not redrawn). The reasons come from `docs/decisions.md` and `docs/voice-calls.md`, or from H, who said them in a session
+For 4.1.0 (2026-12-31) every diagram's steps and numbers were read against the code again, stale statements were corrected, and
+the components of the server and the Android app were redrawn. The file that shows each is named beside it. The reasons come from `docs/decisions.md` and `docs/voice-calls.md`, or from H, who said them in a session
 (marked). Where no reason was ever written down, the text says **why: not recorded** and does not make one up. The
 diagrams are Mermaid, which GitHub draws; the text beside each says the same in words.
 
-For 4.1.0 (2026-12-31) statements that had gone stale were corrected against the code, and the diagrams of the server's and the
-Android app's components were redrawn. The other diagrams' arrows were not traced again **[not re-verified]**.
 The schema, the addresses and the code layout are in [`reference/`](reference/): [database](reference/database.md),
 [API](reference/api.md), [server](reference/backend.md) and [pages](reference/frontend.md), [Android app](reference/android.md),
 [CI and releases](reference/ci.md); the Linux app has [its own document](desktop.md).
@@ -137,9 +133,9 @@ flowchart TB
 ## 3. The server's components
 
 ```mermaid
-flowchart TB
+flowchart LR
     subgraph server ["Server [Container: src/Gom.Web, ASP.NET Core 10]"]
-        direction TB
+        direction LR
         pagesc["<b>Pages and assets</b><br/>[Component: Pages.cs, Assets.cs]<br/>One HTML shell per route,<br/>fingerprinted scripts and styles,<br/>the page version"]:::component
         auth["<b>Auth</b><br/>[Component: Auth/]<br/>Sign-up, sign-in, sessions, two-step,<br/>invites, reset, account deletion,<br/>Origin check, security headers"]:::component
         social["<b>Social</b><br/>[Component: Social/]<br/>Friends, blocks, conversations,<br/>groups, threads, audio rooms,<br/>reports"]:::component
@@ -162,6 +158,11 @@ flowchart TB
     messages -->|"may this be sealed here?"| keys
     calls -->|"call frames"| live
     calls -->|"ring and stop"| push
+    social -->|"friend requests, talk in a room"| push
+    social -->|"rooms: relay logins, signal frames"| calls
+    auth -->|"account notices"| live
+    auth -->|"notices, join requests, contact messages"| push
+    jobs -->|"lists changed"| live
     uploads -->|"bytes"| files
     jobs -->|"deletes files"| files
     push -->|"pushes"| pushext
@@ -821,6 +822,7 @@ sequenceDiagram
     B->>S: GET /api/calls/{id} (carries the offer)
     B->>S: POST /api/calls/relay, then POST /api/calls/{id}/accept {answer}
     S->>A: socket frame: accepted {answer}
+    S->>B: the callee's other devices: answered elsewhere (socket, FCM)
     A-->>B: audio, WebRTC (direct, or through TURN)
     loop every 30 s
         A->>S: POST /api/calls/{id}/alive
@@ -930,7 +932,8 @@ taken is said on screen until acknowledged.
 ### 5.6 Joining an audio room
 
 A group's rooms have no media server: everyone inside connects to everyone else, which is why a room has a small fixed limit. The
-server keeps who is in which room in memory, passes offers and answers on, and says who is sharing a screen.
+server keeps who is in which room in the database (`room_parties`), passes offers and answers on without keeping them, and says
+who is sharing a screen.
 
 ```mermaid
 sequenceDiagram
@@ -939,13 +942,13 @@ sequenceDiagram
     participant S as Server (Rooms)
     participant I as Each person inside
     N->>S: POST /api/rooms/{id}/join
-    S->>S: member? room not full? not in a call? (leaves any other room)
+    S->>S: member? not in a call? room not full? (leaves any other room)
     S-->>N: who is inside, ICE servers
     S->>I: the group's rooms changed
     loop for each person inside
-        N->>S: POST /api/rooms/{id}/signal {to, offer}
+        N->>S: POST /api/rooms/{id}/signal {to, type: offer, sdp}
         S->>I: socket frame: signal
-        I->>S: POST /api/rooms/{id}/signal {to, answer}
+        I->>S: POST /api/rooms/{id}/signal {to, type: answer, sdp}
         S->>N: socket frame: signal
         N-->>I: audio, WebRTC (direct, or through TURN)
     end

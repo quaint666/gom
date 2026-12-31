@@ -76,6 +76,19 @@ device, the 10th and 20th wrong tries in a row hold every try for an hour and th
 the person in is counted apart from strangers (`Auth/DeviceCookie.cs`), so someone guessing does not lock the owner of the
 account out. The count is taken before the password is checked, so tries sent together cannot all get in.
 
+```mermaid
+flowchart TB
+    r([POST /api/session]) --> d[is this browser known to the person?] --> g{allowed to try now?}
+    g -->|no| held([429 or 403])
+    g -->|yes, counted| v[check the password<br/>a bounded number of slots]
+    v -->|wrong, locked or no such ID| no([401 invalid_credentials])
+    v -->|right| t{two-step on?}
+    t -->|no code sent| ask([401 code_required, try not counted])
+    t -->|wrong code| bad([401 invalid_code])
+    t -->|off, or code taken| s[hold the person's row:<br/>password and two-step unchanged?<br/>add the session]
+    s --> after[end the session this browser held,<br/>tell older sessions, remember the browser, set the cookie]
+```
+
 **Passwords** need 15 characters, or 10 with two-step, at most 128, not in the embedded list of common ones and not made of
 the Gom ID. The rules apply when a password is set, never at sign-in. **Codes** are TOTP (30-second steps, one step of
 drift, never taken twice) or a single 23-character backup code that is replaced when used.
@@ -134,6 +147,21 @@ only; the app asks for the words with its session. Calls ring on their own queue
 one ring that FCM asks to be retried.
 
 ## Uploads
+
+```mermaid
+flowchart TB
+    u([upload]) --> may{member, may write,<br/>within the pace and the day?}
+    may -->|no| refuse([refused before the body is read])
+    may -->|yes| enc{encrypted chat?}
+    enc -->|yes| sealed[kept unread, written to disk as it arrives]
+    enc -->|no| mp4{starts as an MP4?}
+    mp4 -->|yes| video[written to disk, location blanked in place]
+    mp4 -->|no| kind{what do the bytes say?}
+    kind -->|moving picture| moving[every frame checked,<br/>metadata blocks cut]
+    kind -->|still picture| still[re-encoded as WebP, with a small one]
+    kind -->|other video| stays([422 location_stays])
+    kind -->|anything else| file[kept as sent, served as a download<br/>sound may play]
+```
 
 A picture is decoded, turned upright, scaled and **re-encoded as WebP**, so no original metadata survives. Moving pictures
 keep their bytes with the metadata blocks cut out; MP4 location and time boxes are blanked in place; a file whose location
