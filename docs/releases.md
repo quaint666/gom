@@ -101,6 +101,8 @@ encryption switched on it checks what is listed here instead of expecting that b
 Fixes. On Android, a swipe that starts sideways scrolls the chat list instead of sticking, the tabs at the foot leave while
 the keyboard is up, and the stickers of a pack being edited fill the row (#861). The Linux app shows moving profile pictures
 in lists and headers again: the server answers it at once, so installed 4.0.0 apps are mended by the deploy (#862).
+The "+" to add a friend or make a group moves from Contacts to the chat list (#865). The list column has even margins and the
+header clock lines up (#864).
 
 ### 4.0.0 (30 December 2026)
 

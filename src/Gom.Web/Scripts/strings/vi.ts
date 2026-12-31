@@ -1236,6 +1236,8 @@ export const vi = {
         'Android: thanh mục ở cuối màn hình được ẩn đi khi bạn đang gõ.',
         'Android: nhãn dán trong gói đang sửa được xếp đầy hàng, và không còn bị nút xóa che mất.',
         'Ứng dụng Linux: ảnh đại diện động đã hiện lại trong danh sách và ở đầu cuộc trò chuyện.',
+        'Nút "+" để thêm bạn hoặc tạo nhóm giờ nằm cạnh ô tìm kiếm ở danh sách trò chuyện.',
+        'Căn chỉnh gọn hơn: tên, lề danh sách và đồng hồ tin nhắn tự xóa.',
       ] },
       { version: '4.0.0', items: [
         'Tin nhắn mới trong trò chuyện riêng và nhóm giờ được mã hóa đầu cuối. Kênh thông báo và tên nhóm, chủ đề, phòng thì không.',
