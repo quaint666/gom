@@ -100,6 +100,13 @@ function KeyGate({ encryption, api, go, done }: { encryption: Encryption; api: A
     // Someone still waiting to be let in gets the chat page's own waiting screen.
     if ((me.data.standing ?? 'member') !== 'member') { done(); return; }
     setWho(me.data);
+    const kept = await encryption.store.load(me.data.id).catch(() => null);
+    // Keys that are whole here draw the chats now; the server's answer about them is met behind the chats (E2E-124).
+    if (kept !== null && kept.aside !== true && kept.pending === undefined && kept.next === undefined) {
+      done();
+      void confirmHeld(me.data.id, loading);
+      return;
+    }
     let keys;
     try { keys = await loading; } catch { setState({ kind: 'failed', failure: null }); return; }
     const found = await keys.keyState(deps(), me.data.id);
@@ -112,6 +119,19 @@ function KeyGate({ encryption, api, go, done }: { encryption: Encryption; api: A
     else setState({ kind: 'failed', failure: found });
   }
   useOnce(() => void check());
+
+  /** Behind chats already drawn: Chats is loaded anew only where the server's answer does not bear them out. */
+  async function confirmHeld(userId: string, loading: ReturnType<Encryption['load']>): Promise<void> {
+    const keys = await loading.catch(() => null);
+    if (keys === null) return;
+    // A device this sign-in had to add could not use its keys until now: the chats drawn before are loaded again.
+    let added = false;
+    const found = await keys.keyState({ store: encryption.store, api: { ...api, joinDevice: (id, body) => { added = true; return api.joinDevice(id, body); } } }, userId);
+    // No answer, or a browser that would not say: the chats stay as they are.
+    if (typeof found !== 'string' || found === 'unavailable') return;
+    if (found === 'ready') keepPutOff(userId, false);
+    if (found !== 'ready' || added) encryption.open();
+  }
 
   /** Into Chats without the keys, with the way back to the question. */
   function goOnWithout(userId: string): void {
