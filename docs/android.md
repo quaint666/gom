@@ -54,6 +54,30 @@ Without it every build still works; only the upload fails. `--artifact-dir <dir>
 
 Closed testing gets the same release without a second upload (Play refuses a version code twice): after the upload to internal testing, `./gradlew promoteProdReleaseArtifact --from-track internal --promote-track alpha` promotes that release to the closed track `alpha` (Gradle Play Publisher). The build machine's `gom-build <tag> publish` runs both. The task is listed by `gradlew tasks --all` on the build machine **[verified: the homelab session, 2026-12-06]**. **[Not verified: that the service account's testing-track right covers a promote to `alpha`; the first scripted run is the test.]** A refused promote prints Play's error and a warning, and the upload still counts as done (exit 0).
 
+## Baseline Profile
+
+A list of the classes and methods the app uses when it starts and a chat is read. It is packed into each release, and Android
+compiles those ahead of time, so the first starts and scrolls after an install or update are not slowed by compiling them. On a
+Galaxy A34 (median of 24 cold starts) it took a start from 230 ms to 210 ms, and the slowest 1% of a chat's frames from 27 ms to
+19 ms (2026-12-31). An emulator shows no difference.
+
+It is kept in `app/src/main/generated/baselineProfiles/` and no build writes it by itself. Write it again when the screens a person
+meets first have changed much. `:baselineprofile` drives an app on an emulator through `Journey.kt` against a server **with made-up
+people only**, one of whom has a chat:
+
+```
+./gradlew :app:generateBaselineProfile -x :baselineprofile:collectProdNonMinifiedReleaseBaselineProfile \
+  -Pgom.staging.baseUrl=https://<test server> \
+  -Pandroid.testInstrumentationRunnerArguments.gomId=<id> \
+  -Pandroid.testInstrumentationRunnerArguments.password=<password> \
+  -Pandroid.testInstrumentationRunnerArguments.chat=<the chat's name in the list> \
+  -Pandroid.testInstrumentationRunnerArguments.line=<a message in it>
+```
+
+The excluded task is the same journey for the `prod` build; the profile is one for both. A test server with a certificate of its
+own needs that certificate trusted by the build being recorded, in an overlay for the `stagingNonMinifiedRelease` source set that is
+never committed. `StartupBenchmark` times a cold start without and with the profile; only a real phone's numbers count.
+
 ## The update from the web-view app
 
 4.0.0 takes the web-view app's place under the same id and signing key, so installs from Play update in place. The person stays

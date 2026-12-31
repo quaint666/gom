@@ -30,3 +30,5 @@ include(":calls")
 include(":shares")
 // What the app is: its screens, requests, encryption and what the phone keeps.
 include(":core")
+// Drives the app on an emulator to write its Baseline Profile, and times its start (docs/android.md). Nothing of it ships.
+include(":baselineprofile")
