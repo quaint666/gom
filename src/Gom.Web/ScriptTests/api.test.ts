@@ -340,6 +340,7 @@ describe('who is signed in, asked as a page starts', () => {
     expect(asked(fetchFn)).toBe(1);
   });
 
+  // no requirement: how soon a page is drawn; an answer shared at the start must not outlive what could change it
   it.each([
     ['something was changed', async (api: ReturnType<typeof createApi>) => { await api.signOut(); }, 200],
     ['a few seconds have passed', async () => { vi.setSystemTime(Date.now() + 3000); }, 200],
