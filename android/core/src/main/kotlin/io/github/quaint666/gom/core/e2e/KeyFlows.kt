@@ -4,13 +4,30 @@ import io.github.quaint666.gom.core.Answer
 import io.github.quaint666.gom.core.Failure
 import io.github.quaint666.gom.core.carriesRecoveryKey
 import io.github.quaint666.gom.shared.Lists
+import java.security.MessageDigest
 import java.util.Base64
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
 import org.json.JSONException
 import org.json.JSONObject
 
 private const val KEY_BYTES = 32
-private val LINK_CODE = Regex(
-    "^${Regex.escape(Lists.LINK_CODE_PREFIX)} ([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}) ([A-Za-z0-9_-]{43})$")
+private const val STAMP_BYTES = 32
+
+private fun codeForm(prefix: String) =
+    Regex("^${Regex.escape(prefix)} ([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}) ([A-Za-z0-9_-]{43})$")
+
+private val LINK_CODE = codeForm(Lists.LINK_CODE_PREFIX)
+private val SHOWN_CODE = codeForm(Lists.LINK_SHOWN_PREFIX)
+
+/** A code's request and its 32 bytes, or null when it is not of this [form]. */
+private fun parseCode(form: Regex, code: String): Pair<String, ByteArray>? {
+    val (id, text) = form.matchEntire(code)?.destructured ?: return null
+    return try { id to Base64.getUrlDecoder().decode(text) } catch (_: IllegalArgumentException) { null }
+}
+
+/** Whether [code] is one a computer with the keys shows. */
+fun isShownCode(code: String) = parseCode(SHOWN_CODE, code) != null
 
 /** How this phone stands with its person's keys. */
 sealed interface KeyState {
@@ -63,8 +80,12 @@ interface LinkCrypto {
     fun open(secretKey: ByteArray, info: ByteArray, sealed: ByteArray): ByteArray?
 }
 
-/** A code this phone shows, waiting to be given the keys (E2E-28). */
-class LinkWait(val id: String, val code: String, val seconds: Long, internal val secretKey: ByteArray) {
+/** What binds the two stamps of a scanned computer's code: its secret, and the public key this phone made for it. */
+internal class Stamps(val secret: ByteArray, val publicKey: ByteArray)
+
+/** A request this phone waits on, to be given the keys: of the code it shows (E2E-28), or of one it scanned (E2E-123). */
+class LinkWait internal constructor(val id: String, val code: String, val seconds: Long, internal val secretKey: ByteArray,
+    internal val stamps: Stamps? = null) {
     /** Handed out once by the server, so kept until it is taken in or refused. */
     internal var held: OpenedKeys? = null
 }
@@ -77,6 +98,16 @@ sealed interface Scanned {
     /** Not a Gom linking code: the camera goes on looking. */
     data object Other : Scanned
     class Failed(val failure: Failure) : Scanned
+}
+
+/** What came of asking a computer whose code was scanned. */
+sealed interface LinkAsked {
+    class Sent(val waiting: LinkWait) : LinkAsked
+    /** Not such a code: the camera goes on looking. */
+    data object Other : LinkAsked
+    /** The code has run out, or another device scanned it first. */
+    data object Gone : LinkAsked
+    class Failed(val failure: Failure) : LinkAsked
 }
 
 sealed interface Received {
@@ -191,6 +222,20 @@ class KeyFlows(private val devices: DeviceKeys, private val crypto: DeviceCrypto
         return LinkWait(id, code, json.optLong("seconds"), secretKey)
     }
 
+    /**
+     * A scanned computer's code: sends it this phone's public key, stamped with the code's secret, which goes nowhere (E2E-121).
+     * [take] then accepts only keys stamped with it too.
+     */
+    fun ask(userId: String, code: String): LinkAsked {
+        val (id, secret) = parseCode(SHOWN_CODE, code) ?: return LinkAsked.Other
+        val (publicKey, secretKey) = link.pair(random(KEY_BYTES))
+        val ask = publicKey + stamp(secret, Lists.LINK_ASK_LABEL, userId, id, publicKey)
+        val answer = send("PUT", "/api/keys/link/$id/ask", JSONObject().put("ask", encode(ask)).toString())
+        if (answer.error == "link_gone") return LinkAsked.Gone
+        if (!answer.ok) return LinkAsked.Failed(Failure.of(answer))
+        return LinkAsked.Sent(LinkWait(id, code, 0, secretKey, Stamps(secret, publicKey)))
+    }
+
     /** Whether the other device has answered; what it sealed is taken only if it is this person's (E2E-22). */
     fun take(userId: String, waiting: LinkWait): Received {
         if (waiting.held == null) {
@@ -198,7 +243,8 @@ class KeyFlows(private val devices: DeviceKeys, private val crypto: DeviceCrypto
             if (answer.error == "link_gone") return Received.Gone
             val json = json(answer) ?: return Received.Failed(lastFailure)
             val sealed = (json.opt("sealed") as? String)?.let(::decode) ?: return Received.Waiting
-            val plain = link.open(waiting.secretKey, linkInfo(userId, waiting.id), sealed)
+            val ours = vouched(userId, waiting, sealed) ?: return Received.Mismatch
+            val plain = link.open(waiting.secretKey, linkInfo(userId, waiting.id), ours)
             if (plain == null || plain.size != 2 * KEY_BYTES) return Received.Mismatch
             waiting.held = OpenedKeys(plain.copyOf(KEY_BYTES), plain.copyOfRange(KEY_BYTES, plain.size))
         }
@@ -215,9 +261,7 @@ class KeyFlows(private val devices: DeviceKeys, private val crypto: DeviceCrypto
 
     /** What a scanned code asks for, on a device with the keys. */
     fun scanned(code: String): Scanned {
-        val found = LINK_CODE.matchEntire(code) ?: return Scanned.Other
-        val (id, key) = found.destructured
-        val publicKey = try { Base64.getUrlDecoder().decode(key) } catch (_: IllegalArgumentException) { return Scanned.Other }
+        val (id, publicKey) = parseCode(LINK_CODE, code) ?: return Scanned.Other
         val json = json(send("GET", "/api/keys/link/$id/device", null)) ?: return Scanned.Failed(lastFailure)
         return Scanned.Found(Offer(id, json.optString("device"), publicKey))
     }
@@ -231,6 +275,23 @@ class KeyFlows(private val devices: DeviceKeys, private val crypto: DeviceCrypto
         val sealed = link.seal(offer.publicKey, linkInfo(userId, offer.id), kept.accountSecret + kept.backupKey)
         val answer = send("PUT", "/api/keys/link/${offer.id}", JSONObject().put("sealed", encode(sealed)).toString())
         return if (answer.ok) KeyDone.Done else KeyDone.Failed(Failure.of(answer))
+    }
+
+    /** The sealed keys in an answer; for a scanned code, null unless stamped with its secret (E2E-123). */
+    private fun vouched(userId: String, waiting: LinkWait, answer: ByteArray): ByteArray? {
+        val stamps = waiting.stamps ?: return answer
+        if (answer.size <= STAMP_BYTES) return null
+        val sealed = answer.copyOf(answer.size - STAMP_BYTES)
+        val expected = stamp(stamps.secret, Lists.LINK_ANSWER_LABEL, userId, waiting.id, stamps.publicKey, sealed)
+        return if (MessageDigest.isEqual(expected, answer.copyOfRange(sealed.size, answer.size))) sealed else null
+    }
+
+    /** HMAC-SHA256 with a code's secret over a label, the person, the request and the parts (the web's `link/stamp.ts`). */
+    private fun stamp(secret: ByteArray, label: String, userId: String, id: String, vararg parts: ByteArray): ByteArray {
+        val mac = Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(secret, "HmacSHA256")) }
+        mac.update("$label\n$userId\n$id\n".encodeToByteArray())
+        parts.forEach(mac::update)
+        return mac.doFinal()
     }
 
     private fun adopt(userId: String, opened: OpenedKeys): KeyDone {

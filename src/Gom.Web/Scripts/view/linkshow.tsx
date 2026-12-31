@@ -1,6 +1,7 @@
 /** The new device's screen while it waits to be given the keys: the code, and what became of it (docs/encryption.md §5). */
 import { useEffect, useState } from 'preact/hooks';
 import type { Api, Failure } from '../api.js';
+import { isComputer } from '../computer.js';
 import type { Encryption } from '../keys-gate.js';
 import { LINK_POLL_MS } from '../link/code.js';
 import type { Receiving } from '../link/receive.js';
@@ -53,7 +54,7 @@ export function ShowCode({ encryption, api, userId, done }: { encryption: Encryp
 
   return (
     <>
-      <div><h1>{say.link.showTitle}</h1><p class="lead">{say.link.showNote}</p></div>
+      <div><h1>{say.link.showTitle}</h1><p class="lead">{say.link.showNote}</p>{isComputer() ? <p class="lead">{say.link.showComputer}</p> : null}</div>
       <ErrorBox failure={error} />
       {state.kind === 'loading' ? <p class="hint" role="status">{say.common.loading}</p>
       : state.kind === 'code' ? <><QrCode cells={state.link.cells} label={say.link.codeLabel} code={state.link.code} /><p class="hint center" role="status">{say.link.waiting}</p></>

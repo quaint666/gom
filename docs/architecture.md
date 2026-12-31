@@ -862,6 +862,8 @@ The recovery key, the backup key and the private keys never leave the browser. A
 byte, as sealing a second time would differ. `api.ts` holds back any password field that holds a recovery key as Gom writes it.
 
 **Linking by QR code** (the other way to get the keys; `encryption.md` §5). `link.js` (HPKE and QR libraries) is loaded only for it.
+A computer only shows a code and a phone or tablet scans (`computer.ts`), so who shows it depends on who has the keys. When the new
+device shows it:
 
 ```mermaid
 sequenceDiagram
@@ -877,6 +879,26 @@ sequenceDiagram
     N->>S: GET /api/keys/link/{id}, every 2 s: the sealed keys, once
     N->>N: open, check against the account key and backup the server holds
     N->>S: PUT /api/keys/devices/{id} (certificate)
+```
+
+When the computer with the keys shows it, both directions of the exchange are stamped with the code's secret (`link/stamp.ts`,
+`KeyFlows.kt`), which the server never sees:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant K as Computer with the keys
+    participant S as Server
+    participant N as New phone
+    K->>S: POST /api/keys/link
+    K->>K: code = request id + one-time secret
+    K-->>N: shown on screen, scanned by camera
+    N->>S: PUT /api/keys/link/{id}/ask (one-time public key, stamped)
+    K->>S: GET /api/keys/link/{id}/ask, every 2 s: the ask and the phone's name
+    K->>K: check the stamp, then the person confirms
+    K->>S: PUT /api/keys/link/{id} (keys sealed to that public key, stamped)
+    N->>S: GET /api/keys/link/{id}, every 2 s: the sealed keys, once
+    N->>N: check the stamp, open, check as above
 ```
 
 Requests are held in memory (`Keys/LinkRequests.cs`): one per session, 2 minutes, one answer. A restart drops them. The camera is

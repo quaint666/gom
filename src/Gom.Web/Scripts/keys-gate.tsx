@@ -8,6 +8,7 @@ import type { Api, Failure, User } from './api.js';
 import type * as Keys from './keys/index.js';
 import type * as Link from './link/index.js';
 import type { Replacement } from './e2e/replace.js';
+import { isComputer } from './computer.js';
 import { isRecoveryKeyAsWritten } from './keys/recovery.js';
 import type { KeyStore } from './keys/store.js';
 import { say } from './say.js';
@@ -16,6 +17,7 @@ import { UnsentAsk } from './view/unsent.js';
 import { useBusy, useOnce } from './view/hooks.js';
 import { mountView } from './view/mount.js';
 import { ShowCode } from './view/linkshow.js';
+import { ScanForKeys } from './view/scanforkeys.js';
 import { NewRecoveryKey } from './view/recovery.js';
 import { Brand, ErrorBox, Gate } from './view/ui.js';
 
@@ -69,6 +71,8 @@ type State =
   | { kind: 'enter' }
   /** Showing the code a device with the keys scans (docs/encryption.md §5). */
   | { kind: 'show' }
+  /** A phone or tablet scanning the code a computer with the keys shows. */
+  | { kind: 'scan' }
   /** A key the person saved was not taken: said until they acknowledge it (E2E-24). */
   | { kind: 'unused' }
   /** Starting over: the password first; once there is a key to save, `password` holds it for the send. */
@@ -77,6 +81,7 @@ type State =
 function KeyGate({ encryption, api, go, done }: { encryption: Encryption; api: Api; go: (path: string) => void; done: (keysMissing?: () => void) => void }) {
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [who, setWho] = useState<User | null>(null);
+  const [computer] = useState(isComputer);
   const [typed, setTyped] = useState('');
   const [wrong, setWrong] = useState(false);
   const [notPassword, setNotPassword] = useState(false);
@@ -225,6 +230,8 @@ function KeyGate({ encryption, api, go, done }: { encryption: Encryption; api: A
       : state.kind === 'show' ? <>
         <ShowCode encryption={encryption} api={api} userId={who!.id} done={() => { keepPutOff(who!.id, false); done(); }} />
         <button class="btn secondary" type="button" data-show-back="" onClick={() => setState({ kind: 'enter' })}>{say.common.back}</button>{leave}</>
+      : state.kind === 'scan' ? <>
+        <ScanForKeys encryption={encryption} api={api} userId={who!.id} done={() => { keepPutOff(who!.id, false); done(); }} cancel={() => setState({ kind: 'enter' })} />{leave}</>
       : state.kind === 'unused' ? <>
         <div class="alert" role="alert"><div>{say.keys.unused}</div></div>
         <button class="btn" type="button" data-understood="" disabled={action.busy} onClick={() => void acknowledge()}>{say.keys.understood}</button>{leave}</>
@@ -241,6 +248,7 @@ function KeyGate({ encryption, api, go, done }: { encryption: Encryption; api: A
             <p class="hint">{say.keys.enterHint}</p></div>
           <button class="btn" type="submit" disabled={action.busy}>{say.keys.open}</button>
         </form>
+        {computer ? null : <button class="btn secondary" type="button" data-scan-code="" onClick={() => { setError(null); setState({ kind: 'scan' }); }}>{say.link.scanComputer}</button>}
         <button class="btn secondary" type="button" data-from-device="" onClick={() => { setError(null); setState({ kind: 'show' }); }}>{say.link.get}</button>
         <button class="btn secondary" type="button" data-later="" onClick={() => goOnWithout(who!.id)}>{say.keys.later}</button>
         <button class="btn secondary" type="button" data-lost="" onClick={() => void lost()}>{say.keys.lost}</button>{leave}</>

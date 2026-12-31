@@ -111,35 +111,64 @@ Changed on 2026-12-23 (H) from signing in by QR code: **the code hands over keys
 password (and the two-step code) as it does today, then gets its keys from a device that has them, with nothing to type. The typed
 recovery key stays as the other way. Offered only with encryption on.
 
+**A computer only shows codes; phones and tablets scan (H, 2026-12-31).** A computer is one used mainly with a mouse, the Linux
+app included: holding a computer up to another device's screen is the awkward way round. So there are two directions, by which
+side has the keys. Between two computers there is no scanning, only the recovery key.
+
+| Who has the keys | Who shows the code | The code holds |
+|---|---|---|
+| a phone or tablet | the new device (a computer, or another phone) | the request and the new device's public key (`GOM LINK 1`) |
+| a computer | that computer | the request and a one-time secret (`GOM LINK 2`) |
+
 | Approach | A scanned code gives | Note |
 |---|---|---|
 | **Keys only (chosen)** | the account's keys, to a device already signed in to it | a code sent by someone else gives them nothing unless they already have the password |
 | Sign in and keys (the 2026-12-05 design) | a session and the keys | nothing to type at all, but talking someone into one scan and their password takes the account |
 | Keys only, with check digits typed across (as Matrix) | the same as the first | guards against a server swapping the key, which it cannot here (below) |
 
+### The new device shows the code
+
 1. The new device, signed in and without keys, makes a one-time key pair and asks the server for a request: one use, 2 minutes, tied
    to its session.
 2. It shows a code holding the request's id and the public key. The public key is **only** in the code, never sent to the server, so
    the server cannot answer in the phone's place or seal keys of its own to it **[inferred]**. The code is not a web address, so
    another camera app can do nothing with it.
-3. On a device with keys, Settings › Encryption scans it, shows the new device's name and a plain warning, and asks to confirm. No
-   password: whoever holds the other end has already signed in with it. Scanning is reached only from there, never from a link. A
-   device with no camera (or with it refused, or an Android app from before this) says to make a new recovery key and type it on the
-   new device (H, 2026-12-24).
+3. On a phone or tablet with keys, Settings › Encryption scans it, shows the new device's name and a plain warning, and asks to
+   confirm. No password: whoever holds the other end has already signed in with it. Scanning is reached only from inside Gom
+   (Settings, or the screen asking for the recovery key), never from a link. A device with no camera (or with it refused, or an
+   Android app from before this) says to make a new recovery key and type it on the new device (H, 2026-12-24).
 4. That device sends the account key and backup key sealed to the scanned key with HPKE (RFC 9180, as Matrix does), bound to the
    person and the request. The server passes it only to the session that made the request, and only from a session of the same person.
 5. The new device opens it, checks the keys against the account key and backup the server holds, makes its own device key and
    certifies it, as after typing the recovery key.
 
+### The computer with the keys shows the code
+
+The public key now travels through the server, so a secret that does not is what stops the server answering with a key of its own.
+
+1. The computer (Settings › Encryption) asks for a request as above, makes a 32-byte one-time secret and shows a code holding the
+   request's id and the secret. The secret is **only** in the code and is never sent.
+2. The new phone or tablet, signed in and without keys, scans it (from the screen asking for the recovery key, or Settings ›
+   Encryption), makes a one-time key pair and sends its public key and a stamp: HMAC-SHA256 with the secret over
+   `gom/link/ask/v1`, the person, the request and the public key. The server takes one such scanner, a session of the same person
+   other than the one that showed the code.
+3. The computer checks the stamp. A wrong one is refused and nothing is sent. Otherwise it shows the new device's name and a
+   warning, and waits for the person to confirm.
+4. It seals the two keys to that public key (the same HPKE) and adds a second stamp over `gom/link/answer/v1`, the person, the
+   request, the public key and the sealed bytes. The server hands this only to the scanner, once.
+5. The phone checks the stamp before opening anything, then does step 5 above.
+
 **The key pair is X25519,** from a library that does not need Web Crypto's X25519 (section 8's browser floor): `@hpke/dhkem-x25519`
 with `@hpke/core` 1.10.1 (HKDF-SHA-256, AES-256-GCM), never `@hpke/core`'s own class of the same name, which uses Web Crypto's. Codes
-are drawn and read by `qr` 0.7.2. The code's words are `GOM LINK 1`, the request's id and the public key; the sealed keys are bound
-to the person and the request (HPKE `info`). A
+are drawn and read by `qr` 0.7.2. A code's words are `GOM LINK 1` or `GOM LINK 2`, the request's id and 32 bytes; the sealed keys are
+bound to the person and the request (HPKE `info`). A
 post-quantum key does not fit a code a phone can read; the new device's public key never reaches the server, so recorded traffic
 lacks what a quantum computer would need **[inferred]**.
 
 **What it cannot stop:** someone who already has a person's password, and talks them into scanning a code, gets their keys and so
-their history. Gom cannot prove the two devices are in one room. The new-sign-in notice is the backstop.
+their history: by getting them to scan a code, or to send a picture of the code their computer shows and then confirm the device
+it names. Gom cannot prove the two devices are in one room. The new-sign-in notice is the backstop. A server that serves changed
+page code can read the secret too, as it could the keys (section 2).
 
 **New-sign-in notice.** After any new sign-in, encryption on or off, the person's devices that were signed in before it say so until
 answered, with a notification where they are on. "It was me" clears it everywhere; "Not me" ends the new session and leads to

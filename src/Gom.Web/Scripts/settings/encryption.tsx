@@ -2,11 +2,13 @@
 import { useRef, useState } from 'preact/hooks';
 import type { Failure, User } from '../api.js';
 import type { NewKey } from '../keys/flow.js';
+import { isComputer } from '../computer.js';
 import { askForKeys } from '../keys-gate.js';
 import { isRecoveryKeyAsWritten } from '../keys/recovery.js';
 import { say } from '../say.js';
 import { useOnce } from '../view/hooks.js';
 import { NewRecoveryKey } from '../view/recovery.js';
+import { ScanForKeys } from '../view/scanforkeys.js';
 import { ErrorBox } from '../view/ui.js';
 import { useSettings } from './context.js';
 import { LinkDevice } from './linkdevice.js';
@@ -21,6 +23,9 @@ export function EncryptionPart({ u }: { u: User }) {
   const [password, setPassword] = useState('');
   const [next, setNext] = useState<NewKey<[password: string]> | null>(null);
   const [status, setStatus] = useState('');
+  const [computer] = useState(isComputer);
+  /** A phone or tablet without the keys, scanning a computer's code for them. */
+  const [scanning, setScanning] = useState(false);
   const [error, setError] = useState<Failure | null>(null);
   const [notPassword, setNotPassword] = useState(false);
   /** Whether this device holds the keys; a person may have put the question off (E2E-23). */
@@ -96,6 +101,14 @@ export function EncryptionPart({ u }: { u: User }) {
       </div>
     );
   }
+  if (scanning) {
+    // With the keys here, Chats is loaded anew, as after the recovery key.
+    return (
+      <div class="tinted">
+        <ScanForKeys encryption={encryption} api={api} userId={u.id} done={() => askForKeys(encryption, u.id)} cancel={() => setScanning(false)} />
+      </div>
+    );
+  }
   return (
     <div class="tinted">
       <ErrorBox failure={error} />
@@ -108,6 +121,7 @@ export function EncryptionPart({ u }: { u: User }) {
         <div class="card">
           <p class="hint">{say.keys.noneOnDevice}</p>
           <button class="btn" type="button" data-enter-key="" onClick={() => askForKeys(encryption, u.id)}>{say.keys.enterNow}</button>
+          {computer ? null : <button class="btn secondary" type="button" data-scan-code="" onClick={() => setScanning(true)}>{say.link.scanComputer}</button>}
         </div>)}
       {since === undefined ? null : since === null ? <p class="hint">{say.keys.notYet}</p> : <>
         {here ? <LinkDevice u={u} /> : null}

@@ -332,6 +332,10 @@ export interface Api {
   /** For the device that scanned: what the one asking is called. */
   linkDevice(id: string): Promise<Result<{ device: string }>>;
   answerLink(id: string, sealed: string): Promise<Result<void>>;
+  /** For the new device, having scanned a computer's code: its stamped public key. */
+  askLink(id: string, ask: string): Promise<Result<void>>;
+  /** For the computer that showed the code: who scanned it, null while nobody has. */
+  askedLink(id: string): Promise<Result<{ ask: string | null; device: string | null }>>;
   peekInvite(token: string): Promise<Result<{ invitedBy: string }>>;
   /** The new account; `group`: the group the invite put them in, if any. */
   join(token: string, body: JoinBody): Promise<Result<User & { group?: string | null }>>;
@@ -753,6 +757,8 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     takeLink: (id) => call('GET', `/api/keys/link/${enc(id)}`),
     linkDevice: (id) => call('GET', `/api/keys/link/${enc(id)}/device`),
     answerLink: (id, sealed) => call('PUT', `/api/keys/link/${enc(id)}`, { sealed }),
+    askLink: (id, ask) => call('PUT', `/api/keys/link/${enc(id)}/ask`, { ask }),
+    askedLink: (id) => call('GET', `/api/keys/link/${enc(id)}/ask`),
     peekInvite: (token) => linked('GET', '/api/join', token),
     join: (token, body) => linked('POST', '/api/join', token, body),
     peekReset: (token) => linked('GET', '/api/reset', token),
