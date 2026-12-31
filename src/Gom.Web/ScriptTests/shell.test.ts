@@ -111,6 +111,12 @@ describe('shell: Chats, Contacts and Settings are one page', () => {
     expect(shell.open('/sign-in')).toBe(false);
     expect(shell.open('/help')).toBe(false);
   });
+
+  it('CON-13: opens Contacts inside the page for one who came from the chat list to add a friend, the address saying so', () => {
+    expect(shell.open('/friends?add')).toBe(true);
+    expect(visible()).toEqual(['contacts']);
+    expect(location.search).toBe('?add');
+  });
 });
 
 describe('shell: how a change of place looks', () => {

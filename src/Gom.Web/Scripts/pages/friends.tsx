@@ -22,19 +22,34 @@ export function mountFriends(root: HTMLElement, api: Api, go: (path: string) => 
   mountView(root, <Friends root={root} api={api} go={go} origin={origin} />);
 }
 
+/** Whether the address asks for the add-friend form, as the chat list's "+" does (CON-13); it is then Contacts' own address again. */
+function askedToAdd(): boolean {
+  if (location.pathname !== '/friends' || !new URLSearchParams(location.search).has('add')) return false;
+  history.replaceState(history.state, '', location.pathname);
+  return true;
+}
+
 function Friends({ root, api, go, origin }: { root: HTMLElement; api: Api; go: (path: string) => void; origin: string }) {
   const [ctx] = useState<FriendsContext>(() => {
     const store = createStore();
+    // There from the first drawing for one who came to add a friend.
+    if (askedToAdd()) store.detail.value = { kind: 'add' };
     return { api, go, origin, store, do: createActions(api, go, origin, store) };
   });
   const { store } = ctx;
+  const comeToAdd = () => { if (askedToAdd()) ctx.do.open({ kind: 'add' }); };
   useOnce(() => { void ctx.do.start(); });
   useLayoutEffect(() => {
     const again = () => { store.error.value = null; void (store.user.value === null ? ctx.do.start() : ctx.do.reload()); };
     root.addEventListener(SHOWN, again);
     return () => root.removeEventListener(SHOWN, again);
   }, []);
-  useLayoutEffect(() => { addEventListener('popstate', ctx.do.popped); return () => removeEventListener('popstate', ctx.do.popped); }, []);
+  useLayoutEffect(() => {
+    // Kept while the person is elsewhere, the page is told of the address by this as well as of the back button.
+    const moved = () => { ctx.do.popped(); comeToAdd(); };
+    addEventListener('popstate', moved);
+    return () => removeEventListener('popstate', moved);
+  }, []);
   const detail = store.detail.value;
   const now = store.nowFriends.value;
   return (
@@ -44,7 +59,7 @@ function Friends({ root, api, go, origin }: { root: HTMLElement; api: Api; go: (
         <MenuColumn />
         <Pane />
       </div>
-      <FriendMenu /><GroupMenu /><PlusMenu /><Sure /><RequestCard />
+      <FriendMenu /><GroupMenu /><Sure /><RequestCard />
       {now === null ? null : (
         <div class="toast" role="status" data-now-friends=""><span>{say.friends.nowFriends(now.displayName)}</span>
           <button class="btn small" type="button" data-message-now="" onClick={() => void ctx.do.message(now.gomId)}>{say.chat.message}</button></div>)}
@@ -89,20 +104,6 @@ function GroupMenu() {
         : <MenuItem attr="mute-group" icon={icons.bellOff()} label={say.common.mute} run={choose(() => void d.act(c.id, () => api.setMute(c.id, true)))} />}
       <MenuItem attr="leave-group" icon={icons.signOut()} label={say.common.leaveGroup} danger
         run={choose(() => { store.leaving.value = c; })} />
-    </RowMenu>
-  );
-}
-
-/** The "+" menu: one icon over the list, two ways in. */
-function PlusMenu() {
-  const { store, go, do: d } = useFriends();
-  const m = store.plusMenu.value;
-  if (m === null) return null;
-  const close = () => { store.plusMenu.value = null; document.querySelector<HTMLElement>('[data-plus]')?.focus(); };
-  return (
-    <RowMenu label={say.friends.plus} at={m.at} onClose={close}>
-      <MenuItem attr="add-friend" icon={icons.userPlus()} label={say.friends.addFriend} run={() => { store.plusMenu.value = null; d.open({ kind: 'add' }); }} />
-      <MenuItem attr="new-group" icon={icons.users()} label={say.friends.newGroup} run={() => go('/groups/new')} />
     </RowMenu>
   );
 }

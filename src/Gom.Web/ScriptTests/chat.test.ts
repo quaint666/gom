@@ -131,6 +131,33 @@ describe('chat: the list', () => {
     }
   });
 
+  const listPlus = () => root.querySelector<HTMLButtonElement>('button[data-list-plus]');
+  const offered = () => [...root.querySelectorAll('[data-row-actions] [role="menuitem"]')].map((b) => text(b));
+
+  it('CON-13: has one "+" beside the search, whose menu offers both ways and goes to each', async () => {
+    const h = start({ chats: [chat(C1, 'Minh')] });
+    await flush();
+    expect(root.querySelectorAll('button[data-list-plus]')).toHaveLength(1);
+    expect(listPlus()!.closest('.list-find')!.querySelector('input[name="filter"]')).not.toBeNull();
+
+    listPlus()!.click(); await flush();
+    expect(offered()).toEqual(['Thêm bạn', 'Nhóm mới']);
+    root.querySelector<HTMLButtonElement>('[data-row-actions] [data-add-friend]')!.click(); await flush();
+    expect(h.go).toHaveBeenLastCalledWith('/friends?add');
+
+    listPlus()!.click(); await flush();
+    root.querySelector<HTMLButtonElement>('[data-row-actions] [data-new-group]')!.click(); await flush();
+    expect(h.go).toHaveBeenLastCalledWith('/groups/new');
+    expect(offered()).toEqual([]);
+  });
+
+  it('CON-13: has the "+" when there is no conversation too', async () => {
+    start();
+    await flush();
+    listPlus()!.click(); await flush();
+    expect(offered()).toEqual(['Thêm bạn', 'Nhóm mới']);
+  });
+
   it('CON-8: always has links to friends and settings', async () => {
     start();
     await flush();

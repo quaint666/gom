@@ -82,10 +82,9 @@ class TappedScreensTest {
 
     // Requirement: GRP-1
     @Test
-    fun a_new_group_can_be_begun_from_contacts() {
+    fun a_new_group_can_be_begun_from_the_chat_list() {
         open()
 
-        choose("Contacts")
         screen.waitUntil(10_000) { screen.onAllNodes(hasContentDescription("Add")).fetchSemanticsNodes().isNotEmpty() }
         screen.onNodeWithContentDescription("Add").performSemanticsAction(SemanticsActions.OnClick)
         choose("New group")

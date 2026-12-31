@@ -331,7 +331,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 
 ## CON — Contacts
 
-- CON-1  Contacts MUST be one page with two tabs (Bạn bè, Nhóm), a search above the list that matches a friend by name or Gom ID and a group by name, ignoring accents and capitals, and one "+" with two ways in: add a friend, make a group. A signed-out visitor MUST be sent to sign-in and back. (D 2026-11-24, D 2026-11-27)
+- CON-1  Contacts MUST be one page with two tabs (Bạn bè, Nhóm), a search above the list that matches a friend by name or Gom ID and a group by name, ignoring accents and capitals. A signed-out visitor MUST be sent to sign-in and back. (D 2026-11-24, D 2026-11-27)
 - CON-2  [on: web, android] Each tab MUST open with "Gần đây" (the five talked with last, newest first, by their conversation's last message; a friend never written to is not in it) and then "Tất cả" (everyone A to Z, "Đ" under D, anything else under "#" last). With five or fewer there MUST be no "Gần đây", and a search MUST show only what matches, A to Z. (D 2026-11-24, D 2026-11-27)
 - CON-3  A friend MUST open on the right on a computer and as a page of its own on a phone (one entry of the history, so Back returns to the list), showing wallpaper, picture, name, ID and "Giới thiệu", with "Nhắn tin" and "Gọi", and apart from them "Xóa bạn" and "Chặn", each asking first. It MUST close when the person stops being a friend. The open friend MUST be marked in the list, the pane titled for what it holds, and the actions there even when the card cannot be loaded. It MUST NOT list groups in common. (D 2026-11-25, D 2026-12-09, H 2026-12-18) [assumed: shape taken from the page's tests, H to confirm]
 - CON-4  A row's menu MUST open from its "⋯", from a right-click (computer), or from a finger held 500 ms (on the web by a timer or the browser's own long press, whichever comes first, and only one menu). A friend's menu MUST offer "Nhắn tin", "Tạo nhóm với", "Xóa bạn" and "Chặn"; a group's "Nhắn tin", "Thông tin nhóm", mute or unmute (until turned back on) and "Rời nhóm". (D 2026-11-27, D 2026-11-29)
@@ -343,6 +343,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - CON-10  [on: web, android] A person's name or picture MUST open their card: cover, picture, what they say, their ID and "Nhắn tin" for a friend, accept for a request of theirs, the groups you share; never unfriend for someone who is not a friend; block for a friend, a request of theirs, or someone you share a conversation with (FRD-14), and unblock for someone you blocked. (H 2026-12-18, 2026-12-24)
 - CON-11  [on: android] The person's friend link MUST be copyable and offered to Android's share sheet. (H 2026-12-26)
 - CON-12  [on: android] Contacts and an open person card MUST follow a change made elsewhere (a request, an unfriending, a new group) without losing the place or what was typed. (H 2026-12-26)
+- CON-13 [on: web, android] The chat list MUST have one "+" beside its search, with two ways in: add a friend, make a group; it MUST be there when there is no conversation too, and Contacts MUST have none. (H 2026-12-31)
 
 ## MED — Pictures, files, stickers, emoji, video and sound
 

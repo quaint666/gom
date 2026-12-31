@@ -86,7 +86,7 @@ sealed interface ListShown {
 @Composable
 fun ChatListScreen(state: ChatList.State, shown: ListShown, typed: TextFieldState, context: RowContext, scroll: LazyListState,
     refreshing: Boolean, refresh: () -> Unit, filter: (Boolean) -> Unit, start: (Person) -> Unit, note: String?, retry: () -> Unit,
-    addFriend: () -> Unit) {
+    addFriend: () -> Unit, plus: () -> Unit) {
     val words = LocalWords.current
     val look = LocalLook.current
     Column(Modifier.fillMaxSize().background(look.colour(look.pair.surface))) {
@@ -96,10 +96,12 @@ fun ChatListScreen(state: ChatList.State, shown: ListShown, typed: TextFieldStat
         }
         if (state.offline) Offline(words.chat.offline, retry)
         val chats = state.chats
-        if (!chats.isNullOrEmpty()) {
-            SearchBox(typed, inset = 14.dp, hint = words.common.search, gap = 12.dp)
-            if (shown !is ListShown.Search) UnreadFilter(shown == ListShown.Unread, filter)
+        // The "+" stands at the end of the search, and alone where there is nothing to search yet.
+        Row(Modifier.fillMaxWidth().padding(end = 14.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+            if (!chats.isNullOrEmpty()) Box(Modifier.weight(1f)) { SearchBox(typed, inset = 14.dp, hint = words.common.search, gap = 12.dp) }
+            PlusButton(plus)
         }
+        if (!chats.isNullOrEmpty() && shown !is ListShown.Search) UnreadFilter(shown == ListShown.Unread, filter)
         Column(Modifier.padding(horizontal = 12.dp)) { ErrorBox(note ?: state.failure?.let { words.say(it) }) }
         PullDown(refreshing, refresh, words.common.retry, Modifier.weight(1f).fillMaxWidth()) {
             val said = words.chat

@@ -2,7 +2,6 @@ import { Fragment } from 'preact';
 import type { Conversation, Person } from '../api.js';
 import * as icons from '../view/icons.js';
 import { limits } from '../limits.js';
-import { menuPoint } from '../menu.js';
 import { fold, matches } from '../search.js';
 import { say } from '../say.js';
 import { Segmented, TabBar, AppBar, ErrorBox } from '../view/ui.js';
@@ -90,7 +89,7 @@ const Who = ({ p, extra }: { p: Person; extra?: string }) => <div class="t"><b>{
 const SmallButton = ({ label, attr, run }: { label: string; attr: string; run: () => void }) =>
   <button class="btn secondary small" type="button" data-action={attr} onClick={run}>{label}</button>;
 
-/** The left column: search and "+", the two tabs, the requests row, the list, and what is waiting or blocked. */
+/** The left column: search, the two tabs, the requests row, the list, and what is waiting or blocked. */
 export function MenuColumn() {
   const { store, do: d, api } = useFriends();
   const tab = store.tab.value;
@@ -107,8 +106,6 @@ export function MenuColumn() {
               <div class="searchfield input">{icons.search()}
                 <input type="search" name="find" aria-label={find} placeholder={find} autocomplete="off" maxLength={limits().nameChars}
                   value={store.query.value} onInput={(e) => { store.query.value = e.currentTarget.value; }} /></div>
-              <button class="ib plus" type="button" data-plus="" aria-label={say.friends.plus} aria-haspopup="menu" aria-expanded={store.plusMenu.value === null ? 'false' : 'true'}
-                onClick={(e) => { store.menu.value = null; store.groupMenu.value = null; store.plusMenu.value = { at: menuPoint(e) }; }}>{icons.plus()}</button>
             </div>
             <Segmented name="contacts-tab" label={say.common.contacts} value={tab} options={[['friends', say.friends.friendsTab], ['groups', say.friends.groupsTab]] as const}
               onChange={(v) => { store.tab.value = v; store.menu.value = null; store.groupMenu.value = null; store.leaving.value = null; }} />
