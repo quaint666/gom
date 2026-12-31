@@ -202,7 +202,7 @@ public class AnimatedPictureTests(AppFixture app) : IClassFixture<AppFixture>
         var id = await SetAvatar(cookie, gif);
 
         using var client = app.Factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions { HandleCookies = false, AllowAutoRedirect = false, BaseAddress = new Uri(AppFixture.Origin) });
-        using var ask = new HttpRequestMessage(Get, $"/api/avatars/{id}?moving=1") { Headers = { { "Cookie", $"{Gom.Web.Auth.SessionCookie.Name}={cookie}" }, { "X-Test-Ip", "10.9.9.8" }, { "Gom-Linux-Version", "4.0.0" } } };
+        using var ask = new HttpRequestMessage(Get, $"/api/avatars/{id}?moving=1") { Headers = { { "Cookie", $"{Gom.Web.Auth.SessionCookie.Name}={cookie}" }, { "X-Test-Ip", "10.9.9.9" }, { "Gom-Linux-Version", "4.0.0" } } };
         using var answer = await client.SendAsync(ask, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
