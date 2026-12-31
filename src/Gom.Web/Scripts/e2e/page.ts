@@ -51,7 +51,7 @@ export interface Encrypted {
 }
 
 export async function open(api: Api, store: KeyStore & ChatBoxes, hooks: Hooks): Promise<Encrypted> {
-  const me = await api.me();
+  const me = await api.me(true);
   let session: Session | null = null;
   let groups: Groups | undefined;
   if (me.ok && !hooks.locked) {
