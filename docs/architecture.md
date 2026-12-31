@@ -22,7 +22,7 @@ is for; dark blue is a person, blue the system or a container, light blue a comp
 C4 syntax is marked experimental, and in a test on 2026-12-01 it crossed lines and printed labels over each other, so it is not
 used. The journeys are Mermaid sequence diagrams.
 
-Contents: 1 The system, 2 The containers, 3 The server's components, 4 The Android app's components, 5 Five journeys,
+Contents: 1 The system, 2 The containers, 3 The server's components, 4 The Android app's components, 5 Six journeys,
 6 Where it runs, 7 Why this and not that, 8 What this design does not give.
 
 ## 1. The system
@@ -604,7 +604,7 @@ check has no exemption for it (`tests/Gom.Tests/AppRequestTests.cs`). The public
 are in a web view with no bridge, where the help page also knows the app by its user agent, and `?lang=vi|en` on the privacy, terms, account-deletion, help and what's new pages names the
 person's language there (`say.ts`); a choice made on the page itself takes the name out of the address again.
 
-## 5. Five journeys
+## 5. Six journeys
 
 ### 5.1 Sending a message
 
@@ -926,6 +926,36 @@ The question for the recovery key can be put off (a flag in `localStorage`; Chat
 longer matches are marked aside, not deleted, until new ones are in place; only a removed device wipes them, and a browser keeps one
 person's keys. A start-over names the account key it replaces, so of two only one wins, and a key the person saved that was not
 taken is said on screen until acknowledged.
+
+### 5.6 Joining an audio room
+
+A group's rooms have no media server: everyone inside connects to everyone else, which is why a room has a small fixed limit. The
+server keeps who is in which room in memory, passes offers and answers on, and says who is sharing a screen.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant N as Newcomer
+    participant S as Server (Rooms)
+    participant I as Each person inside
+    N->>S: POST /api/rooms/{id}/join
+    S->>S: member? room not full? not in a call? (leaves any other room)
+    S-->>N: who is inside, ICE servers
+    S->>I: the group's rooms changed
+    loop for each person inside
+        N->>S: POST /api/rooms/{id}/signal {to, offer}
+        S->>I: socket frame: signal
+        I->>S: POST /api/rooms/{id}/signal {to, answer}
+        S->>N: socket frame: signal
+        N-->>I: audio, WebRTC (direct, or through TURN)
+    end
+    N->>S: POST /api/rooms/{id}/alive, while inside
+    N->>S: POST /api/rooms/{id}/leave
+```
+
+Where either of two people has blocked the other, the server passes on only the relay addresses of their offers and answers, so
+neither learns the other's, whatever a page does; only the one who blocked is told who it is. The first person in writes a line in
+the group's chat, which notifies the others unless the room was announced shortly before. Where: `Social/RoomEndpoints.cs`, `Social/Rooms.cs`, `Scripts/rooms/`, `android/calls/`.
 
 ## 6. Where it runs
 

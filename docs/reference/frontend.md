@@ -89,6 +89,58 @@ flowchart LR
 what is shown, and events that arrive while history is loading are kept and laid over the answer. A pending message is
 matched to its stored one by sender and `clientId`.
 
+## Calls and audio rooms
+
+`calls/call.tsx` (`createCalls`) is one call at a time; `calls/video.ts` and `calls/screen.ts` own the camera and the screen halves.
+`rooms/room.tsx` and `rooms/share.ts` are audio rooms. Both take every browser API as a dependency, so tests run them without WebRTC.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Outgoing: start
+    [*] --> Incoming: incoming frame
+    Outgoing --> Connecting: accepted frame
+    Incoming --> Connecting: Answer
+    Connecting --> Active: connected
+    Active --> Active: down: the caller restarts ICE after 2 s, then every 5 s
+    Connecting --> Ended: not connected in 30 s
+    Active --> Ended: hang up, or down for 60 s
+    Incoming --> Ended: decline, answered elsewhere
+    Outgoing --> Ended: busy, declined, no answer
+    Ended --> [*]: closes after 2.5 s (a problem stays until closed)
+```
+
+- **Set-up.** The video slot and the screen slot are in the first offer, empty, so a camera or a shared screen goes on and off
+  without a new offer. An offer or answer waits up to 3 s for its addresses. A lost reply to starting a call is retried with the same
+  `clientId`; two people calling at once get one call.
+- **Mid-call.** Only the caller offers again, so the two never offer at once; a restart's offer with no answer for 15 s is remade.
+  Relay logins are renewed 10 minutes before they run out.
+- **Sharing.** The server holds whose turn it is; nothing is sent until it agrees. Computer sound is mixed into the voice track
+  (`mix.ts`) at a higher bitrate. A phone watches but does not share.
+- **Around it.** The browser rings or not by a per-device choice (`here.ts`); the screen is kept awake while there is a picture;
+  a computer can float the call (Document Picture-in-Picture).
+
+A room is a mesh: everyone connects to everyone, the newcomer offers, and the server only passes offers and answers on.
+
+```mermaid
+sequenceDiagram
+    participant N as Newcomer
+    participant S as Server
+    participant A as Someone inside
+    N->>S: POST join
+    S-->>N: who is inside, ICE servers
+    N->>S: offer for A (relayed only, if either side blocked the other)
+    S->>A: signal frame
+    A->>S: answer
+    S->>N: signal frame
+    N-->>A: audio
+    loop while inside
+        N->>S: alive
+    end
+```
+
+A connection not up 8 s after its offer, or found down later, is offered again. An offer with a new certificate fingerprint means
+that person came in again, and replaces their connection. A shared screen's upload is divided by the number watching.
+
 ## Encryption in the browser
 
 The design and its formats are in [`../encryption.md`](../encryption.md); this is where the code is. Nothing here is loaded unless
