@@ -29,7 +29,9 @@ internal fun Tick(sentence: String, ticked: Boolean, picture: (@Composable () ->
     val shape = RoundedCornerShape(5.dp)
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(value = ticked, role = Role.Checkbox, onValueChange = set).padding(vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        // Beside a picture the words stand level with it; a long sentence alone starts level with the box.
+        verticalAlignment = if (picture == null) Alignment.Top else Alignment.CenterVertically,
     ) {
         Box(
             Modifier.size(22.dp).clip(shape).background(look.colour(if (ticked) look.pair.btn else look.pair.surface))
