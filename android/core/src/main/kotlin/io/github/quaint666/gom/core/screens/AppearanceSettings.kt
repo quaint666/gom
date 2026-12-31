@@ -100,6 +100,7 @@ internal fun patternName(words: Words, code: String?): String = with(words.setti
         "blossom" -> blossom
         "dao" -> dao
         "rice" -> rice
+        "lixi" -> lixi
         else -> plain
     }
 }

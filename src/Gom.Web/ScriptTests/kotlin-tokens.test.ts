@@ -59,7 +59,7 @@ describe('the lists', () => {
 
   it('writes the pairs, the backgrounds and the dark depth as the pages have them', () => {
     expect(kotlin).toContain('val palettes: List<String> = "ngoc la troi man nghe son".split(" ")');
-    expect(kotlin).toContain('val patterns: List<String> = "plain men tiles terrazzo chanh nonla banhchung drum lotus blossom dao rice".split(" ")');
+    expect(kotlin).toContain('val patterns: List<String> = "plain men tiles terrazzo chanh nonla banhchung drum lotus blossom dao rice lixi".split(" ")');
     expect(kotlin).toContain('const val LIFT_DEFAULT = 72');
     expect(kotlin).toContain('const val LIFT_MIN = 40');
     expect(kotlin).toContain('const val LIFT_MAX = 100');

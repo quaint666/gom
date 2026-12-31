@@ -42,7 +42,9 @@ address stays the server's `https` origin, so cookies, the `Origin` header, the 
   cookies and upload progress. A page whose process died is loaded again in a new window.
 - **The server's facts.** Each page's shell is filled from `GET /api/client` (limits, operator, source address, release). Encryption is
   on in the app whatever the server says, so a server with encryption off cannot be used by it; the terms' version is that of the words
-  bundled.
+  bundled. The answer is kept (`server-facts.json`, for that server only), and the first page of a start is drawn from it without
+  waiting; the server is asked alongside, and one that does not answer brings up the "cannot connect" page once that page has loaded.
+  So a setting changed on the server reaches the first page one start late.
 - **An install from before** had the server's service worker: the app removes it and its cached files at start and keeps cookies, stored
   data and keys.
 - **Old apps.** An app keeps working until the server raises its lowest Linux release (`AppReleases.LowestLinuxServed`); it then shows
