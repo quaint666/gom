@@ -11,11 +11,13 @@ const files: Record<string, string> = { '/js/main.js': 'app code', '/css/gom.css
 
 type Command = { method: string; params: any };
 
-async function installed({ client = () => new Response(JSON.stringify({ limits: { attachments: 10 }, release: '4.0.0' })) as Response | Promise<Response>, refuses = '' } = {}) {
+async function installed({ client = () => new Response(JSON.stringify({ limits: { attachments: 10 }, release: '4.0.0' })) as Response | Promise<Response>, refuses = '', kept = null as unknown } = {}) {
   const commands: Command[] = [];
   const order: string[] = [];
   const lines: string[] = [];
   const onLost = vi.fn();
+  const onAway = vi.fn();
+  const memory = { said: kept, read: () => memory.said, write: vi.fn((said: unknown) => { memory.said = said; }) };
   const dbg = Object.assign(new EventEmitter(), {
     attach: (version: string) => { order.push(`attach ${version}`); },
     sendCommand: async (method: string, params: any = {}) => {
@@ -29,7 +31,7 @@ async function installed({ client = () => new Response(JSON.stringify({ limits: 
   const win = { webContents: { debugger: dbg }, isDestroyed: () => destroyed, loadURL: async (url: string) => { order.push(`load ${url}`); } };
   const fetch = vi.fn(async (_url: string, _init: RequestInit) => client());
   await installPages(win as never, {
-    server: SERVER, bundle: { files: new Set(Object.keys(files)), terms: '2026-01-01', read: (path) => Buffer.from(files[path]!) }, fetch, log: (line) => lines.push(line), onLost,
+    server: SERVER, bundle: { files: new Set(Object.keys(files)), terms: '2026-01-01', read: (path) => Buffer.from(files[path]!) }, fetch, log: (line) => lines.push(line), onLost, onAway, memory,
   });
   const setUp = commands.splice(0);
   /** Asks for an address as the window would, and gives what Chromium is told. */
@@ -42,7 +44,7 @@ async function installed({ client = () => new Response(JSON.stringify({ limits: 
   }
   const body = (command: Command) => Buffer.from(command.params.body, 'base64').toString();
   const header = (command: Command, name: string) => command.params.responseHeaders.find((h: { name: string }) => h.name === name)?.value as string | undefined;
-  return { ask, body, header, setUp, order, lines, onLost, fetch, dbg, destroy: () => { destroyed = true; } };
+  return { ask, body, header, setUp, order, lines, onLost, onAway, memory, fetch, dbg, destroy: () => { destroyed = true; } };
 }
 const refused = [{ method: 'Fetch.failRequest', params: { requestId: 'r1', errorReason: 'BlockedByClient' } }];
 
@@ -162,5 +164,38 @@ describe('the second lock, at its edges', () => {
 
   it('PLT-47: a download outside /api is not taken for one', () => {
     expect(answer('/evil.html', 'mainFrame', 200, { 'content-disposition': ['attachment'] })).toEqual({ cancel: true });
+  });
+});
+
+describe('the server’s settings, kept from the last start', () => {
+  const said = (attachments: number) => ({ limits: { attachments }, release: '4.0.0' });
+  const answers = (attachments: number) => () => new Response(JSON.stringify(said(attachments)));
+  const page = async (app: Awaited<ReturnType<typeof installed>>) => app.body((await app.ask(`${SERVER}/`, 'Document'))[0]!);
+
+  it('PLT-60: the first page is drawn from them without waiting for the server', async () => {
+    const app = await installed({ kept: said(3), client: () => new Promise<Response>(() => undefined) });
+    expect(await page(app)).toContain('&quot;attachments&quot;:3');
+  });
+
+  it('PLT-60: what the server says now is kept for the next start, and drawn from the second page on', async () => {
+    const app = await installed({ kept: said(3), client: answers(7) });
+    expect(await page(app)).toContain('&quot;attachments&quot;:3');
+    await vi.waitFor(() => expect(app.memory.said).toEqual(said(7)));
+    expect(await page(app)).toContain('&quot;attachments&quot;:7');
+  });
+
+  it('PLT-60: with nothing kept, or what cannot be read, the first page waits for the server and keeps what it says', async () => {
+    for (const kept of [null, { nonsense: true }]) {
+      const app = await installed({ kept, client: answers(5) });
+      expect(await page(app)).toContain('&quot;attachments&quot;:5');
+      expect(app.memory.said).toEqual(said(5));
+    }
+  });
+
+  it('PLT-20: a server that does not answer is still said, after a first page drawn from what was kept', async () => {
+    const app = await installed({ kept: said(3), client: () => Promise.reject(new TypeError('refused')) });
+    await page(app);
+    await vi.waitFor(() => expect(app.onAway).toHaveBeenCalledWith(503));
+    expect(app.memory.said).toEqual(said(3));
   });
 });

@@ -555,6 +555,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - PLT-57  [on: android] On opening, the app MUST NOT ask the server for the same thing twice. (H 2026-12-27)
 - PLT-58  [on: server] The site MUST tell Android that its app may use the logins saved for the site, so that the phone's password manager can offer the app a password or recovery key saved from the site's pages. (H 2026-12-28)
 - PLT-59  [on: android] The app MUST name its server's site as the one whose saved logins are its own, from the build's settings. (H 2026-12-28)
+- PLT-60  [on: desktop] The Linux app MUST draw the first page of a start from the server settings it kept from the last one, without waiting for the server, and keep the new ones for the next; a server that does not answer MUST still bring up the app's own page (PLT-20). (H 2026-12-31)
 - PLT-51  [on: android] A share MUST show the conversations the person can write in, newest first and searchable, hidden ones left out; choosing one opens it with the words and files; cancel MUST delete the copies. (H 2026-12-26)
 - PLT-52  [on: android] The choice of conversation MUST survive the screen turning, and reopening the app from recent apps MUST NOT take an old share again. (H 2026-12-26)
 - PLT-53  [on: android] The app MUST offer recent chats as Android shortcuts and share targets, never a hidden one or one with hidden words, and MUST remove them when the chat goes or the person signs out. (H 2026-12-26)

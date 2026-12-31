@@ -76,6 +76,10 @@ export interface PagesDeps {
   log(line: string): void;
   /** Interception stopped while the window is there: it must not be used again. */
   onLost(): void;
+  /** What `/api/client` said last for this server, as it came; `read` gives null when there is none. */
+  memory: { read(): unknown; write(said: unknown): void };
+  /** The server did not answer for a page that was already drawn from memory. */
+  onAway(status: number): void;
 }
 
 interface Paused {
@@ -103,13 +107,28 @@ export async function installPages(win: BrowserWindow, deps: PagesDeps): Promise
   const plain = (requestId: string, status: number, words: string) => fulfill(requestId, status, 'text/plain; charset=utf-8', words);
   const fail = (requestId: string, errorReason: 'BlockedByClient' | 'Failed') => dbg.sendCommand('Fetch.failRequest', { requestId, errorReason });
 
-  /** Asked for each page, so a changed setting on the server shows at the next one. A status when there are none. */
+  /** The first page of a window is drawn from what was kept, so that nothing waits for the server before it (PLT-60). */
+  let first = true;
+
+  /** Asked for each page, so a changed setting on the server shows at the next one, and kept. A status when there are none. */
   async function facts(): Promise<Facts | number> {
     try {
       const answer = await deps.fetch(`${server}/api/client`, { credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(FACTS_TIMEOUT_MS) });
       if (!answer.ok) return answer.status;
-      return parseFacts(await answer.json()) ?? 502;
+      const said: unknown = await answer.json();
+      const read = parseFacts(said);
+      if (read === null) return 502;
+      deps.memory.write(said);
+      return read;
     } catch { return 503; }
+  }
+
+  async function settings(): Promise<Facts | number> {
+    const remembered = first ? parseFacts(deps.memory.read()) : null;
+    first = false;
+    if (remembered === null) return facts();
+    void facts().then((now) => { if (typeof now === 'number') deps.onAway(now); });
+    return remembered;
   }
 
   async function paused(event: Paused): Promise<void> {
@@ -135,7 +154,7 @@ export async function installPages(win: BrowserWindow, deps: PagesDeps): Promise
       case 'refuse': deps.log(`refused: ${decision.why}`); await fail(requestId, 'BlockedByClient'); return;
       case 'missing': await plain(requestId, 404, 'not in this app'); return;
       case 'page': {
-        const said = await facts();
+        const said = await settings();
         // The server's own "away" answers bring up the app's "cannot connect" page (`recovery.ts`).
         if (typeof said === 'number') { await plain(requestId, said, 'the server did not answer'); return; }
         await fulfill(requestId, 200, 'text/html; charset=utf-8', renderShell(bundle.read(SHELL).toString('utf8'), decision.page, said, bundle.terms));
