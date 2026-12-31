@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -326,6 +327,58 @@ class KeyScreensTest {
         screen.await("The camera cannot be used. Change the recovery key below, then type the new one on the other device.")
         screen.words("Open Android’s settings").assertExists()
         gone("Point the camera at the code on the other device.")
+    }
+
+    private val shownCode = "GOM LINK 2 $LINK_ID " + "A".repeat(43)
+
+    // Requirement: E2E-21
+    @Test
+    fun a_phone_without_keys_scans_a_computers_code_and_waits_for_it_to_be_confirmed() {
+        serverHolds(PhoneDeviceCrypto.publicKey(accountSecret))
+        server.route("PUT /api/keys/link/$LINK_ID/ask", 204)
+        server.route("GET /api/keys/link/$LINK_ID", 200, """{"sealed":null}""")
+        var looking = false
+        screen.setContent {
+            Look {
+                CompositionLocalProvider(LocalScanner provides { found, _ ->
+                    DisposableEffect(Unit) {
+                        looking = true
+                        onDispose { looking = false }
+                    }
+                    LaunchedEffect(Unit) { found(shownCode) }
+                }) { KeyGate(gom, Me("u1", "minh_tam", "Minh Tâm"), signOut = { null }, signedOut = {}) {} }
+            }
+        }
+        screen.await("Enter your recovery key")
+
+        screen.tap("Scan the code on your computer")
+
+        screen.await("On the computer, check the device name and confirm sending the keys.")
+        val ask = JSONObject(server.sent("PUT /api/keys/link/$LINK_ID/ask").single()).getString("ask")
+        assertEquals(64, Base64.getDecoder().decode(ask).size)
+        screen.runOnIdle { assertTrue(!looking) }
+    }
+
+    // Requirement: E2E-29, E2E-117
+    @Test
+    fun settings_on_a_phone_without_keys_offers_the_scan_and_says_what_to_do_without_a_camera() {
+        val backup = sealBackup(ByteArray(40) { 4 }, "u1", ByteArray(32) { 2 }, accountSecret)
+        server.route("GET /api/keys", 200, JSONObject().put("accountKey", encode(PhoneDeviceCrypto.publicKey(accountSecret)))
+            .put("backup", JSONObject().put("wrappedKey", encode(backup.wrappedKey)).put("data", encode(backup.data)).put("version", 1)
+                .put("updatedAt", "2026-12-20T03:00:00+00:00")).put("device", "unknown").toString())
+        screen.setContent {
+            Look {
+                CompositionLocalProvider(LocalScanner provides { _, failed -> LaunchedEffect(Unit) { failed() } }) {
+                    EncryptionPart(gom, Me("u1", "minh_tam", "Minh Tâm")) {}
+                }
+            }
+        }
+        screen.await("Scan the code on your computer")
+
+        screen.tap("Scan the code on your computer")
+
+        screen.await("The camera cannot be used. On the device that has the keys, change the recovery key (Settings › Encryption), then type the new one here.")
+        screen.words("Open Android’s settings").assertExists()
     }
 
     private fun nothingToCarry() {

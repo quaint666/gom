@@ -30,12 +30,14 @@ import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import io.github.quaint666.gom.core.Failure
+import io.github.quaint666.gom.core.e2e.LinkAsked
 import io.github.quaint666.gom.core.e2e.KeyDone
 import io.github.quaint666.gom.core.e2e.KeyFlows
 import io.github.quaint666.gom.core.e2e.LinkWait
 import io.github.quaint666.gom.core.e2e.Offer
 import io.github.quaint666.gom.core.e2e.Received
 import io.github.quaint666.gom.core.e2e.Scanned
+import io.github.quaint666.gom.core.e2e.isShownCode
 import io.github.quaint666.gom.shared.Lists
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -121,6 +123,91 @@ internal fun ShowCodeContent(flows: KeyFlows, userId: String, done: () -> Unit) 
     }
 }
 
+/** Refused for good, Android asks for the camera no more: only its settings can allow it (E2E-117). */
+@Composable
+private fun CameraSettingsButton() {
+    val context = LocalContext.current
+    Button(LocalWords.current.app.phoneSettings, secondary = true) {
+        context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
+    }
+}
+
+private sealed interface Asking {
+    data object Scanning : Asking
+    data object Sending : Asking
+    class Waiting(val waiting: LinkWait) : Asking
+    class Ended(val said: String? = null, val camera: Boolean = false) : Asking
+}
+
+/**
+ * A phone without keys scans the code a computer shows, asks for them, and once given them calls [done] (E2E-123). The camera is
+ * on only while looking (E2E-21).
+ */
+@Composable
+internal fun ScanForKeysContent(flows: KeyFlows, userId: String, done: () -> Unit, back: () -> Unit) {
+    val words = LocalWords.current
+    val scope = rememberCoroutineScope()
+    val scanner = LocalScanner.current
+    var asking by remember { mutableStateOf<Asking>(Asking.Scanning) }
+    var failure by remember { mutableStateOf<Failure?>(null) }
+
+    val now = asking
+    if (now is Asking.Waiting) LaunchedEffect(now) {
+        // Until the server says the request is gone, which it does after its 2 minutes.
+        while (true) {
+            delay(Lists.LINK_POLL_MS)
+            when (val answer = withKeys(Received.Failed(Failure("unknown"))) { flows.take(userId, now.waiting) }) {
+                Received.Done -> {
+                    done()
+                    return@LaunchedEffect
+                }
+                Received.Gone -> {
+                    asking = Asking.Ended(words.link.expired)
+                    return@LaunchedEffect
+                }
+                Received.Mismatch -> {
+                    asking = Asking.Ended(words.link.mismatch)
+                    return@LaunchedEffect
+                }
+                Received.Waiting -> failure = null
+                is Received.Failed -> failure = answer.failure
+            }
+        }
+    }
+
+    ErrorBox(failure?.let { words.sayKeys(it) })
+    when (now) {
+        Asking.Scanning -> {
+            scanner({ code ->
+                // The camera reads on until the screen has changed: the first such code only.
+                if (asking == Asking.Scanning && isShownCode(code)) {
+                    asking = Asking.Sending
+                    scope.launch {
+                        asking = when (val asked = withKeys(LinkAsked.Failed(Failure("unknown"))) { flows.ask(userId, code) }) {
+                            is LinkAsked.Sent -> Asking.Waiting(asked.waiting)
+                            LinkAsked.Gone -> Asking.Ended(words.errors.linkGone)
+                            LinkAsked.Other -> Asking.Scanning
+                            is LinkAsked.Failed -> Asking.Ended(words.sayKeys(asked.failure))
+                        }
+                    }
+                }
+            }, { asking = Asking.Ended(words.link.noCameraNew, camera = true) })
+            Hint(words.link.aim)
+        }
+        Asking.Sending -> Hint(words.common.loading, centred = true)
+        is Asking.Waiting -> Hint(words.link.confirmThere, centred = true)
+        is Asking.Ended -> {
+            now.said?.let { ErrorBox(it) }
+            if (now.camera) CameraSettingsButton()
+            Button(words.link.scanAgain) {
+                failure = null
+                asking = Asking.Scanning
+            }
+        }
+    }
+    Button(words.common.back, secondary = true, act = back)
+}
+
 private sealed interface Linking {
     class Idle(val said: String? = null, val wrong: Boolean = false, val camera: Boolean = false) : Linking
     data object Scanning : Linking
@@ -134,7 +221,6 @@ private sealed interface Linking {
 @Composable
 internal fun LinkDeviceCard(flows: KeyFlows, userId: String) {
     val words = LocalWords.current
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val scanner = LocalScanner.current
     var linking by remember { mutableStateOf<Linking>(Linking.Idle()) }
@@ -145,10 +231,7 @@ internal fun LinkDeviceCard(flows: KeyFlows, userId: String) {
         is Linking.Idle -> {
             Hint(words.link.addNote)
             now.said?.let { if (now.wrong) ErrorBox(it) else Hint(it) }
-            // Refused for good, Android asks no more: only its settings can allow the camera (E2E-117).
-            if (now.camera) Button(words.app.phoneSettings, secondary = true) {
-                context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
-            }
+            if (now.camera) CameraSettingsButton()
             Button(words.link.scan, secondary = true) { linking = Linking.Scanning }
         }
         Linking.Scanning -> {
