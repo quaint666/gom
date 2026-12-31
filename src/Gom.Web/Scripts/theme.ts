@@ -54,7 +54,7 @@ export function syncThemeColor(root: HTMLElement = document.documentElement): vo
 export const PALETTE_STORAGE_KEY = PALETTE_KEY;
 
 /** The backgrounds behind the messages, in the order Settings shows them; "plain" has none. The codes are Chat/Appearance.cs's. */
-export const PATTERNS = ['plain', 'men', 'tiles', 'terrazzo', 'chanh', 'nonla', 'banhchung', 'drum', 'lotus', 'blossom', 'dao', 'rice'] as const;
+export const PATTERNS = ['plain', 'men', 'tiles', 'terrazzo', 'chanh', 'nonla', 'banhchung', 'drum', 'lotus', 'blossom', 'dao', 'rice', 'lixi'] as const;
 export type Pattern = typeof PATTERNS[number];
 export const isPattern = (value: unknown): value is Pattern => typeof value === 'string' && (PATTERNS as readonly string[]).includes(value);
 

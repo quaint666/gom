@@ -4758,7 +4758,7 @@ describe('chat: the desktop shell (info panel)', () => {
     expect(panel().querySelector('[data-look-preview]')!.getAttribute('data-palette')).toBe('troi');
     panel().querySelector<HTMLButtonElement>('[data-look-tab="pattern"]')!.click();
     await flush();
-    expect(panel().querySelectorAll('[data-look-patterns] input')).toHaveLength(13);   // each person's own, then twelve
+    expect(panel().querySelectorAll('[data-look-patterns] input')).toHaveLength(14);   // each person's own, then thirteen
     const nonla = panel().querySelector<HTMLInputElement>('[data-look-patterns] input[value="nonla"]')!;
     nonla.checked = true; nonla.dispatchEvent(new Event('change'));
     panel().querySelector<HTMLButtonElement>('[data-look-save]')!.click();

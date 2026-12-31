@@ -14,6 +14,7 @@
 .backdrop[data-pattern="blossom"] { --pattern: url("/patterns/blossom.svg?v=2"); }
 .backdrop[data-pattern="dao"] { --pattern: url("/patterns/dao.svg"); }
 .backdrop[data-pattern="rice"] { --pattern: url("/patterns/rice.svg?v=4"); }
+.backdrop[data-pattern="lixi"] { --pattern: url("/patterns/lixi.svg"); }
 /* The floors repeat densely, so they are drawn fainter. */
 .backdrop:is([data-pattern="men"], [data-pattern="tiles"], [data-pattern="chanh"])::before { opacity: .7; }
 /* On pure black the pattern stays faint, so an OLED screen keeps most of its pixels off. */
