@@ -51,7 +51,7 @@ async function wordsFile(source, file) {
 const allWords = () => Promise.all([wordsFile('Scripts/legal/gatewords.ts', TERMS_WORDS), wordsFile('Scripts/legal/pagedata.ts', PAGE_WORDS)]);
 
 const bundle = (watching) => ({
-  entryPoints: { main: watching ? 'Scripts/dev.ts' : 'Scripts/main.ts', video: 'Scripts/video.ts', keys: 'Scripts/keys/index.ts', e2e: 'Scripts/e2e/page.ts', link: 'Scripts/link/index.ts', legal: 'Scripts/legal/index.ts' }, bundle: true, format: 'esm', target: 'es2022', jsx: 'automatic', jsxImportSource: 'preact', sourcemap: true, minify: !watching,
+  entryPoints: { main: watching ? 'Scripts/dev.ts' : 'Scripts/main.ts', video: 'Scripts/video.ts', keys: 'Scripts/keys/index.ts', e2e: 'Scripts/e2e/page.ts', link: 'Scripts/link/index.ts', legal: 'Scripts/legal/index.ts' }, bundle: true, format: 'esm', target: 'es2022', jsx: 'automatic', jsxImportSource: 'preact', sourcemap: watching, minify: !watching,
   outdir: 'wwwroot/js',
 });
 
