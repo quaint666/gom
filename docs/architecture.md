@@ -835,6 +835,9 @@ Where: `Chat/CallEndpoints.cs`, `CallRecords.cs`, `CallRelay.cs`, `CallSweeper.c
 Only where encryption is switched on. Before the chat page loads, `Scripts/keys-gate.tsx` asks what this browser holds; the crypto
 and IndexedDB are in `Scripts/keys/`, built as `keys.js`.
 
+Where this browser's keys are whole, the chat page loads first and the questions below run behind it; an answer that does not bear
+them out, or a device that had to be joined, loads Chats anew (E2E-124).
+
 ```mermaid
 sequenceDiagram
     autonumber
