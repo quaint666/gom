@@ -1,17 +1,27 @@
-# What to try on 3.4.0
+# What to try by hand
 
 Things the tests cannot show. Write down what fails, with the time, the device and the browser; each bug goes into the next patch release.
 The Android parts need the app updated from Google Play first, and the invite link needs the production server's two `AppLinks__` settings
 (`docs/configuration.md`).
 
-## New in 3.4.0
+## New in 4.1.0
+
+1. **Linking, the computer showing the code:** Settings › Encryption › "Hiện mã", scanned by a phone's browser and by the
+   Android app (done once on staging with the app, 2026-12-31). Also with a tablet that has a mouse, which may be taken for a
+   computer and offered no scan.
+2. **Linking, the other way round:** a phone with the keys scanning a new phone's code.
+3. **An encrypted start** on a device that already has its keys: the chats come at once. After replacing the keys on another
+   device, the old one shows the key screen instead.
+4. **iPhone:** scanning a computer's code in Safari.
+
+## Still open from 3.4.0
 
 1. **Server away.** Stop the app (or the tunnel) for a minute with a page open: one bar says so with "Thử lại", and a page loaded fresh shows the
    "no connection" screen, which tries again by itself and returns to Gom within about a minute of it coming back. Do it in a browser, the
    Android app and the Linux app. A first visit in a browser that has never loaded Gom shows Cloudflare's page: expected.
 2. **Device offline.** Turn the network off: the screen says it is your network, and in the web a message you send waits and goes once (also
    after you close the tab and open it again).
-3. **Invite link in the Android app.** Tap `https://<your server>/join/<token>` in a chat app: it should open Gom, not a chooser. If it opens the
+3. **Invite link in the Android app.** Tap an invite link (`https://<your server>/join/#…`) in a chat app: it should open Gom, not a chooser. If it opens the
    browser, check Settings › Apps › Gom › Open by default, and the server's `/.well-known/assetlinks.json`.
 4. **The Linux app.** Install the deb or rpm from the release; paste an invite on the first screen (it should land on the join page); a call to a
    hidden window shows an alert with Answer and Decline; the tray has Mute and Hang up; a key bound to `gom-desktop --toggle-mute` mutes.

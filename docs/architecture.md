@@ -1,6 +1,6 @@
 # Architecture
 
-How Gom fits together, drawn as C4 diagrams (context, containers, components) with sequence diagrams for the four things
+How Gom fits together, drawn as C4 diagrams (context, containers, components) with sequence diagrams for the five things
 that matter most, and the reason behind each choice, in this project's own situation: a chat for family and friends, run by
 one person on one server, with a few dozen people and a goal of 1,000 to 5,000 connections as a learning challenge.
 
@@ -11,12 +11,16 @@ since 2026-12-04 **[not re-verified]**. On 2026-12-17 the text about the offline
 (marked). Where no reason was ever written down, the text says **why: not recorded** and does not make one up. The
 diagrams are Mermaid, which GitHub draws; the text beside each says the same in words.
 
+For 4.1.0 (2026-12-31) statements that had gone stale were corrected against the code; the diagrams were not redrawn **[not re-verified]**.
+The schema, the addresses and the code layout are in [`reference/`](reference/): [database](reference/database.md),
+[API](reference/api.md), [server](reference/backend.md) and [pages](reference/frontend.md).
+
 The C4 levels are drawn as Mermaid flowcharts in C4's notation (each box says its name, its kind and technology, and what it
 is for; dark blue is a person, blue the system or a container, light blue a component, grey an outside system). Mermaid's own
 C4 syntax is marked experimental, and in a test on 2026-12-01 it crossed lines and printed labels over each other, so it is not
 used. The journeys are Mermaid sequence diagrams.
 
-Contents: 1 The system, 2 The containers, 3 The server's components, 4 The Android app's components, 5 Four journeys,
+Contents: 1 The system, 2 The containers, 3 The server's components, 4 The Android app's components, 5 Five journeys,
 6 Where it runs, 7 Why this and not that, 8 What this design does not give.
 
 ## 1. The system
@@ -25,16 +29,16 @@ Contents: 1 The system, 2 The containers, 3 The server's components, 4 The Andro
 flowchart TB
     member["<b>Member</b><br/>[Person]<br/>Family or friend with an account,<br/>on the web, in the Android app<br/>or in the Linux app"]:::person
     owner["<b>Owner</b><br/>[Person]<br/>The one person who runs this Gom:<br/>invites, approves requests, trims storage"]:::person
-    gom["<b>Gom</b><br/>[Software system]<br/>A small chat: messages, groups, pictures,<br/>files, voice messages, voice calls"]:::system
+    gom["<b>Gom</b><br/>[Software system]<br/>A small chat: messages, groups, pictures,<br/>files, voice and video calls,<br/>audio rooms, encrypted chats"]:::system
     webpush["<b>Browser push services</b><br/>[External system]<br/>Google, Mozilla, Apple and Microsoft:<br/>deliver Web Push to browsers"]:::ext
     fcm["<b>Firebase Cloud Messaging</b><br/>[External system]<br/>Wakes the Android app,<br/>carries ids, never words"]:::ext
-    turn["<b>Cloudflare Realtime TURN</b><br/>[External system]<br/>Relays call audio when two phones<br/>cannot reach each other"]:::ext
+    turn["<b>Cloudflare Realtime TURN</b><br/>[External system]<br/>Relays calls and rooms when two devices<br/>cannot reach each other"]:::ext
     member -->|"Chats and calls<br/>HTTPS, WebSocket"| gom
     owner -->|"Administers<br/>HTTPS"| gom
     gom -->|"Sends encrypted pushes<br/>HTTPS"| webpush
     gom -->|"Sends data-only pushes<br/>HTTPS"| fcm
     gom -->|"Issues and revokes relay logins<br/>HTTPS"| turn
-    member -.->|"Call audio, only when relayed<br/>WebRTC"| turn
+    member -.->|"Calls and rooms, only when relayed<br/>WebRTC"| turn
     classDef person fill:#08427b,stroke:#052e56,color:#fff
     classDef system fill:#1168bd,stroke:#0b4884,color:#fff
     classDef ext fill:#999,stroke:#6b6b6b,color:#fff
@@ -53,7 +57,7 @@ still hands each device the address of Cloudflare's STUN server (`Turn__Stun` na
   gave it, and only to addresses at known push services (`Push/PushOptions.cs`, `Hosts`).
 - **Firebase Cloud Messaging** wakes the Android app, for messages and for a ringing call. What it carries is ids; the app
   fetches the words itself, so Google never sees a name or a message (decision of 2026-11-26, message pushes).
-- **Cloudflare Realtime TURN** relays call audio only when two phones cannot connect directly. The server's part is asking
+- **Cloudflare Realtime TURN** relays a call's or a room's sound and pictures only when two devices cannot connect directly. The server's part is asking
   Cloudflare for a short login and revoking it (`Chat/Turn.cs`); the audio never passes through Gom's server.
 
 ## 2. The containers
@@ -76,7 +80,7 @@ flowchart TB
     member -->|"Uses in a browser"| pages
     member -->|"Uses on Android"| app
     member -->|"Uses on Linux"| desktop
-    desktop -->|"Loads in its window"| pages
+    desktop -->|"Carries and shows"| pages
     app -->|"REST and WebSocket<br/>HTTPS, wss"| server
     pages -->|"REST and WebSocket<br/>HTTPS, wss"| server
     app -->|"Call steps, notification words<br/>HTTPS, and a socket during a call"| server
@@ -95,14 +99,16 @@ flowchart TB
 
 - **Server** (`src/Gom.Web`) is a single ASP.NET Core process: Kestrel, the REST API under `/api`, one WebSocket at `/ws`, the
   pages, and the background jobs. It holds no state that matters in memory: the database is the truth and live delivery is a
-  convenience. The few things it keeps in memory are chosen (the call set-up data, the open sockets, the rate-limit buckets).
+  convenience. The few things it keeps in memory are chosen (the call set-up data, the open sockets, the rate-limit buckets, the
+  linking requests; `reference/backend.md` lists them all).
 - **PostgreSQL** keeps everything except file bytes. Messages are rows plus an ordered event stream per conversation
   (`Data/GomDbContext.cs`: `Messages`, `Events`, and the rest).
 - **The uploads folder** keeps the bytes of pictures, files, videos, sounds, avatars, covers and stickers, named by random ids. It is
   reached only through `IBlobStore` (`Uploads/IBlobStore.cs`, `Uploads/DiskBlobStore.cs`). It must be backed up with the
   database: a message row names its files by id (`docs/operations.md`).
-- **Pages** are what a browser runs: one shell HTML per route with its page name and limits filled in, and one script bundle
-  for all of them, plus a video converter that a page loads only when a video is picked (`Pages.cs`, `Assets.cs`,
+- **Pages** are what a browser runs: one shell HTML per route with its page name and limits filled in, one script bundle
+  for all of them, and further bundles loaded only when needed (encrypted chats, keys, linking, reporting, and a video converter,
+  loaded when a video is picked) (`Pages.cs`, `Assets.cs`,
   `Scripts/main.ts`, `build.mjs`). The converter also copies a video it cannot convert into a clean MP4 and draws an AVIF, HEIC or
   TIFF again as JPEG (`Scripts/video.ts`); its workers come from a file of their own (`video-worker.js`), as the content policy
   runs none from `blob:` (the Linux app does not run this one, so a transparent video is copied there, not converted). A HEIC the
@@ -140,7 +146,7 @@ flowchart TB
         uploads["<b>Uploads</b><br/>[Component: Uploads/]<br/>Upload, picture and video handling,<br/>avatars, covers, trims, the blob store"]:::component
         push["<b>Notifications</b><br/>[Component: Push/]<br/>A bounded queue, the sender for<br/>Web Push and FCM, the call pusher"]:::component
         calls["<b>Calls</b><br/>[Component: Chat/Call*.cs, Chat/Turn.cs]<br/>Call steps, set-up data in memory,<br/>relay logins, the sweeper"]:::component
-        jobs["<b>Background jobs</b><br/>[Component: the janitors]<br/>Unused uploads, leftover files, closed groups,<br/>disappearing and contact messages, silent calls"]:::component
+        jobs["<b>Background jobs</b><br/>[Component: the janitors]<br/>Unused uploads, leftover files, closed groups,<br/>disappearing and contact messages,<br/>old reports and welcomes, silent calls"]:::component
     end
     db[("<b>PostgreSQL</b><br/>[Container]")]:::container
     files[("<b>Uploads folder</b><br/>[Container]")]:::container
@@ -249,7 +255,7 @@ What each part is for, and the file that shows it:
   request path. Section 5.3 follows one.
 - **Encryption's keys** (`Keys/`, off unless `Encryption__Enabled`; `encryption.md`). Its tables: `account_keys` (the public half
   of each person's account key), `devices` (each browser or app that holds the keys, its certificate and its session) and
-  `key_backups` (what a new device needs, sealed on the person's own devices; the server cannot open it). `content_keys` holds each chat's content keys as add-only sealed rows per person, generation, chat and key number (`ContentKeyEndpoints.cs`); `retired_account_keys` and `devices.retired_at` keep what a start-over or a replacement replaced, so old signatures can still be checked. `ReplaceEndpoints.cs` replaces a person's keys and password for a lost or stolen device in one transaction (`encryption.md` §6); the page's side is `Scripts/e2e/replace.ts`. `chat_keys` and `key_steps` hold each chat's MLS steps in one order (`ChatKeyEndpoints.cs`). A step names the key packages it could not use (`unusable`), which the server drops. With encryption on the server takes only ciphertext in a one-to-one chat (`messages.ciphertext`, `key_number`, `device_id`, `signature`), only sealed edits (each the next `messages.revision`), only sealed reactions (`sealed_reactions`, deleted with their message by the database, so the version before can still trim), and only files sealed on the sender's device (`attachments.sealed`, `Uploads/SealedUploads.cs`, section 7.25); `EncryptionSwitchStartup` keeps the setting on once one is stored. A group has keys the same way (`chat_keys.people` is who the last step lists, `renew` that someone has come or gone since, `conversation_members.joined_key` the number from which a member is given steps; `encryption.md` §7); once it has them it takes none of these readable either, reactions included (`ChatKeyEndpoints.Encrypted`), and one without keys is as before. On the page `Scripts/e2e/` (its own file, `e2e.js`, with the MLS library) seals and opens (files by `blob.ts`, their keys and names by `box.ts`, inside the message); `devices.key_package` and `key_steps.welcome` let a device be added while it is away. `account_keys.encryption_key` (certified by the account key) and the add-only `key_handovers` carry earlier keys to a friend who set up later (`HandoverEndpoints.cs`, `Scripts/e2e/handover.ts`); a group's are in `group_handovers`, one row for each device that handed, `FormerMembers.cs` gives the public keys of those who left, and `WelcomeCleaner.cs` deletes welcomes after 83 days; a step may start a stuck chat's keys again (`key_steps.restart`, `encryption.md` §7). A group's keys on a device are `Scripts/e2e/group.ts`, with its signed member list in `list.ts` and Gom's checks of every change in `rules.ts` (`encryption.md` §4); `groups.ts` is what the chat page sees of it, and `groupviews.tsx` draws into elements the page leaves to it (`Scripts/chat/sealed.ts`), with `e2e.js`'s own copy of Preact. The safety number and the verified mark are the session's (`Scripts/e2e/safety.ts`), drawn by `Scripts/chat/safety.tsx`. `kept_pins` holds the pins and marks each person's devices share, sealed under the backup key (`PinEndpoints.cs`, `Scripts/e2e/pins.ts`). Search in an encrypted chat is `Scripts/e2e/search.ts`, over the ordinary history requests. The server checks sizes and
+  `key_backups` (what a new device needs, sealed on the person's own devices; the server cannot open it). `content_keys` holds each chat's content keys as add-only sealed rows per person, generation, chat and key number (`ContentKeyEndpoints.cs`); `retired_account_keys` and `devices.retired_at` keep what a start-over or a replacement replaced, so old signatures can still be checked. `ReplaceEndpoints.cs` replaces a person's keys and password for a lost or stolen device in one transaction (`encryption.md` §6); the page's side is `Scripts/e2e/replace.ts`. `chat_keys` and `key_steps` hold each chat's MLS steps in one order (`ChatKeyEndpoints.cs`). A step names the key packages it could not use (`unusable`), which the server drops. With encryption on the server takes only ciphertext in a one-to-one chat (`messages.ciphertext`, `key_number`, `device_id`, `signature`), only sealed edits (each the next `messages.revision`), only sealed reactions (`sealed_reactions`, deleted with their message by the database, so the version before can still trim), and only files sealed on the sender's device (`attachments.sealed`, `Uploads/SealedUploads.cs`, section 7.25); `EncryptionSwitchStartup` keeps the setting on once one is stored. A group has keys the same way (`chat_keys.people` is who the last step lists, `renew` that someone has come or gone since, `conversation_members.joined_key` the number from which a member is given steps; `encryption.md` §7); once it has them it takes none of these readable either, reactions included (`ChatKeyEndpoints.Encrypted`), and one without keys is as before. On the page `Scripts/e2e/` (its own file, `e2e.js`, with the MLS library) seals and opens (files by `blob.ts`, their keys and names by `box.ts`, inside the message); `devices.key_package` and `key_steps.welcome` let a device be added while it is away. `account_keys.encryption_key` (certified by the account key) and the add-only `key_handovers` carry earlier keys to a friend who set up later (`HandoverEndpoints.cs`, `Scripts/e2e/handover.ts`); a group's are in `group_handovers`, one row for each device that handed, `FormerMembers.cs` gives the public keys of those who left, and `WelcomeCleaner.cs` deletes welcomes after 83 days; a step may start a stuck chat's keys again (`key_steps.restart`, `encryption.md` §7). A group's keys on a device are `Scripts/e2e/group.ts`, with its signed member list in `list.ts` and Gom's checks of every change in `rules.ts` (`encryption.md` §4); `groups.ts` is what the chat page sees of it, and `groupviews.tsx` draws into elements the page leaves to it (`Scripts/chat/sealed.ts`), with `e2e.js`'s own copy of Preact. The safety number and the verified mark are the session's (`Scripts/e2e/safety.ts`), drawn by `Scripts/chat/safety.tsx`. `Keys/DeviceLinkEndpoints.cs` passes sealed keys between a person's devices when one is linked by QR code (section 5.5). `kept_pins` holds the pins and marks each person's devices share, sealed under the backup key (`PinEndpoints.cs`, `Scripts/e2e/pins.ts`). Search in an encrypted chat is `Scripts/e2e/search.ts`, over the ordinary history requests. The server checks sizes and
   whose they are, never signatures. Every write holds the person's lock and looks at the session again. Ending a session removes its
   device; deleting an account removes all three, except that someone with encrypted messages stored keeps the public halves, retired
   (E2E-19). With it on, what is said in one-to-one chats and in groups that have keys is encrypted, edits and reactions too; the
@@ -265,7 +271,7 @@ What each part is for, and the file that shows it:
   files over a day old that no database row names (none when they are more than 20 and more than half of all); `DisappearingJanitor` deletes due
   messages every 30 seconds; `EndedJanitor` deletes, at start and hourly, sessions, links, account notices, known devices and
 sign-in counts that are over; `ConsistencyJanitor` checks at start and daily what no database rule can, and only says in the
-log what is wrong; `ContactJanitor` ages out contact messages; `CallSweeper` (run by `CallJanitor`) ends calls that
+log what is wrong; `ContactJanitor`, `ReportJanitor` and `WelcomeJanitor` age out contact messages, reports and MLS welcomes, hourly; `CallSweeper` (run by `CallJanitor`) ends calls that
   rang out or went silent; `TurnRevoker` takes relay logins back; `GroupPurger` takes a closed group's messages, files and row
   out (a disband, a leader leaving alone, the owner deleting an empty group: the request only marks the group closed, with
   `conversations.closed_at`, and answers; the purge runs at once in the background and again at start and every five minutes,
@@ -403,7 +409,7 @@ has no Ed25519 of its own before API 33.
 
 **Recovery keys and linking in the app** (`e2e/KeyFlows.kt`, `screens/KeyGate.kt`, `screens/EncryptionSettings.kt`). With
 encryption on, a gate stands before the chats as the web's does; Settings › Encryption links a device, checks the recovery key and
-makes a new one. A new key lives in the app's memory only. It can be copied or saved in the phone's password manager with Android's
+makes a new one; a phone also scans the code a computer shows. A new key lives in the app's memory only. It can be copied or saved in the phone's password manager with Android's
 Credential Manager (`screens/PasswordManager.kt`), under the web's name for it, and a phone without keys can take it from there. Linking is sealed with HPKE in `android/mls/`, its code drawn and read
 with ZXing, the camera run with camera2.
 
@@ -588,7 +594,7 @@ check has no exemption for it (`tests/Gom.Tests/AppRequestTests.cs`). The public
 are in a web view with no bridge, where the help page also knows the app by its user agent, and `?lang=vi|en` on the privacy, terms, account-deletion, help and what's new pages names the
 person's language there (`say.ts`); a choice made on the page itself takes the name out of the address again.
 
-## 5. Four journeys
+## 5. Five journeys
 
 ### 5.1 Sending a message
 
@@ -901,9 +907,10 @@ sequenceDiagram
     N->>N: check the stamp, open, check as above
 ```
 
-Requests are held in memory (`Keys/LinkRequests.cs`): one per session, 2 minutes, one answer. A restart drops them. The camera is
-reached only from Settings › Encryption (`settings/linkdevice.tsx`, `link/camera.ts`), is read in the page four times a second and
-stops once a code is read or the picture is off screen. The Android app reads a code with its own camera screen.
+Requests are held in memory (`Keys/LinkRequests.cs`): one per session, 2 minutes, one answer. A restart drops them. In a browser the camera is
+reached only from Settings › Encryption and, on a phone or tablet, from the screen that asks for the recovery key
+(`view/scanner.tsx`, `link/camera.ts`); it is read in the page four times a second and stops once a code is read or the picture is
+off screen. The Android app reads a code with its own camera screen.
 
 The question for the recovery key can be put off (a flag in `localStorage`; Chats then carries a bar back to it). Keys the server no
 longer matches are marked aside, not deleted, until new ones are in place; only a removed device wipes them, and a browser keeps one
@@ -961,7 +968,7 @@ flowchart LR
   runs its Kotlin tests on an emulator with 16 KB pages and checks the alignment; `shared` writes the shared Kotlin, then lints, tests
   and compiles it; `desktop` type-checks and tests the Linux app under a virtual
   display, builds its deb and rpm, installs each in clean Debian, Ubuntu and Fedora containers and the AUR package in Arch, and attaches them to a
-  published release; `codeql` scans. Dependabot proposes updates weekly. A pull request cannot merge into `main` until the
+  published release; `repo` publishes the Linux package repository after the owner approves it; `codeql` scans. Dependabot proposes updates weekly. A pull request cannot merge into `main` until the
   `test` job of `tests` passes.
 - **The upgrade check** (`.github/upgrade-test.sh`, OPS-10): on one throwaway database, the production version's bundle and site,
   with some data; this build's bundle and site, writing and deleting; then the production bundle and site again, which read,
@@ -984,7 +991,7 @@ flowchart LR
 Each item says what was chosen, what it was chosen over where that is known, the reason, and what it costs in this project.
 
 ### 7.1 Raw WebSockets, not SignalR
-Chosen: ASP.NET Core with raw WebSockets (`Chat/Live/`, about 580 lines). Why (decision of 2026-11-24, and H): raw control over
+Chosen: ASP.NET Core with raw WebSockets (`Chat/Live/`, about 700 lines). Why (decision of 2026-11-24, and H): raw control over
 the socket and understanding the protocol, which was part of the goal; same stack as Peekbox. Costs: the queue, the writer, the
 heartbeat, the close codes and the catch-up are written here and maintained here.
 
@@ -1134,8 +1141,8 @@ notes say only that it does not.
 A rollback starts the previous image on the newer database: migrations are not undone. So a change the previous version cannot
 live with is split, adding first and removing a release later (OPS-10; `docs/decisions.md`, 2026-12-23).
 
-Since 3.0.0 the migrations are one, `Initial` (the 61 earlier ones squashed, with the `gom_unaccent` function and the search index
-written by hand at its end), so a new database is built in one step and a reader does not wade through 61. Why now: before the
+In 3.0.0 the migrations up to then became one, `Initial` (the 61 earlier ones squashed, with the `gom_unaccent` function and the search index
+written by hand at its end), so a new database started from one step and a reader did not wade through 61; each change since has added its own migration. Why now: before the
 major release, with the schema checked identical to the old chain's (`docs/decisions.md`, 2026-12-10). A database already at the last
 old migration keeps its tables and has its history replaced by one row, by a script run once by hand (`docs/releases.md`, 3.0.0).
 
@@ -1159,9 +1166,9 @@ outage, with nothing of Gom's loaded yet, still shows Cloudflare's own page (sec
 
 ### 7.24 The Linux app is Electron, got from the release or built
 Chosen (H, 2026-12-15): Electron, not Tauri (WebKitGTK has no `RTCPeerConnection`, so no calls), as a deb and an rpm attached to each GitHub
-release, the AUR package built from the deb, and a build from source for anything else. Why: the complaint was a browser's memory on weak
+release, an Arch package built from the deb, and a build from source for anything else. Why: the complaint was a browser's memory on weak
 computers, and the app is the same pages in one window. An `apt` and `dnf` repository on GitHub Pages, signed with a key kept as a secret of an Actions environment that asks the owner (H, 2026-12-17), brings updates through the system's own
-update (`docs/desktop.md`); the AUR upload waits for AUR registration to reopen. Costs: about 97 MB a
+update (`docs/desktop.md`); Arch is served by a pacman repository of Gom's own, and Gom is not on the AUR (H, 2026-12-30). Costs: about 97 MB a
 package and 288 MB installed (`docs/desktop.md`).
 
 The app carries the pages (H, 2026-12-23, built 2026-12-26) and answers the server origin's requests for them through the DevTools
@@ -1188,8 +1195,9 @@ moving picture's own lower limit is the sender's to keep.
   ringing call. There is no failover.
 - **Delivery guarantees for notifications.** They are best effort and are never retried (7.15). Messages themselves are
   guaranteed by the database and the cursor.
-- **Calls beyond two people, or iPhone calls with the app closed.** One-to-one voice and video, with screen sharing. Sharing a phone's screen into a
-  room is designed and not built (`threads-and-rooms.md`).
+- **Big calls, or iPhone calls with the app closed.** A call is one-to-one, voice or video with screen sharing; a group talks in
+  audio rooms of at most six, peer to peer, with one shared screen (`threads-and-rooms.md`). A browser takes calls only while a
+  page is open.
 - **Notifications on a phone without Google Play services** (7.14).
 - **Secrets at rest beyond the basics.** The two-step key is sealed (AES-256-GCM, `TwoStepKeys.cs`); of the backup code only a
   SHA-256 is kept (`BackupCode.cs`). The keys and how to replace each are in `configuration.md`.
