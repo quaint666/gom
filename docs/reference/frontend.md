@@ -91,23 +91,123 @@ matched to its stored one by sender and `clientId`.
 
 ## Encryption in the browser
 
-| Folder | Holds |
+The design and its formats are in [`../encryption.md`](../encryption.md); this is where the code is. Nothing here is loaded unless
+the server has encryption switched on.
+
+```mermaid
+flowchart TB
+    page["The chat page<br/>(works with readable messages)"]
+    subgraph e2ejs ["e2e.js"]
+        wrap["page.ts<br/>wraps the API and live events"]
+        session["session.ts<br/>one device's chats: seal, open, catch up"]
+        sync["chat.ts, group.ts, restart.ts<br/>MLS steps of a chat's keys"]
+        rules["trust.ts, rules.ts, list.ts<br/>whose a device is, what a step may do"]
+        mls["mls.ts (ts-mls)"]
+        content["envelope.ts, box.ts, blob.ts, reaction.ts"]
+        media["pictures.ts, mp4.ts, strip.ts, files.ts"]
+        history["handing.ts, handover.ts, former.ts, pins.ts"]
+    end
+    store[("IndexedDB gom-keys<br/>identity, group state,<br/>content keys, pins")]
+    api["api.ts"]
+
+    page --> wrap
+    wrap --> session
+    wrap --> media
+    session --> sync --> mls
+    sync --> rules
+    session --> content
+    session --> history
+    session --> store
+    session --> api
+```
+
+| Module | Holds |
 |---|---|
-| `keys/` | identity, recovery key, backup, the key store (IndexedDB) |
+| `keys/` | identity, recovery key, backup, the key store |
 | `keys-gate.tsx` | the screens before the chats; a device with whole keys draws the chats first and checks behind them |
-| `e2e/` | sealing and opening messages and files, MLS group state, trust and safety numbers, search on the device |
-| `link/` | the two directions of QR linking, sealing (HPKE) and stamps (HMAC) |
+| `e2e/page.ts` | what the page sees: seals on send, edit, react, upload, forward and report; opens history, events, previews, pins, media |
+| `e2e/session.ts` | one device: key package (renewed weekly), account encryption key, backup of content keys, sender checks |
+| `e2e/chat.ts`, `group.ts` | bringing the device to the newest keys of a one-to-one chat or a group |
+| `e2e/rules.ts`, `list.ts` | Gom's checks of every commit and offered group; the group's signed member list |
+| `e2e/trust.ts`, `pins.ts`, `safety.ts` | pinned account keys, verified marks that follow the person, safety numbers |
+| `e2e/opening.ts`, `notice.ts` | opening one message with what is already held, shared with the service worker (no MLS there) |
+| `e2e/replace.ts` | replacing keys after a lost device: gather every key, seal again, one request |
+| `e2e/search.ts` | searching an encrypted chat by reading history back on the device |
+| `link/` | QR linking |
 
-`e2e/page.ts` wraps `api` and the live handlers, so the chat page works with readable messages and does not know which
-chats are encrypted. It seals on the way out (send, edit, react, upload, forward, report) and opens on the way in
-(history, events, list previews, pins, media, search, which for an encrypted chat reads history back and matches on the
-device). It decides whether a chat is sealed from what this device has seen as well as from the server, so a server cannot
-turn an encrypted chat readable by relabelling it. Live events are opened one at a time, so their order holds. What a sender put in a message is treated as untrusted input: only known fields are read
-(`e2e/envelope.ts`).
+### Bringing a device up to date
 
-Where encryption is on, the content security policy still allows only Gom's own script. That is the limit of what a web
-page can promise: whoever serves the page can change it (`docs/encryption.md`). The Linux app carries its own pages and so
-does not depend on that.
+`syncChat` and `syncGroup` run one at a time per chat across tabs (`navigator.locks`) and try at most four times when another
+device's step wins.
+
+```mermaid
+flowchart TB
+    start(["seal or open needs keys"]) --> read["Read the chat's keys: steps since<br/>what this device holds, and its people"]
+    read --> meet{"Every account key<br/>as pinned?"}
+    meet -->|"a verified one changed"| blocked(["blocked: wait for approval"])
+    meet -->|"yes, or newly pinned"| apply["Apply each commit, checking it"]
+    apply --> inGroup{"Still in the group<br/>and able to follow?"}
+    inGroup -->|"no"| come["Join by the welcome, or add itself<br/>by an external commit, or create the group"]
+    come --> read
+    inGroup -->|"yes"| need{"Devices to remove or add,<br/>list changed, or keys old?"}
+    need -->|"yes"| step["Publish a step; keep it only<br/>once the server has taken it"]
+    step --> ready(["ready: key number and content key"])
+    need -->|"no"| ready
+    apply -->|"a check fails"| refused(["refused: nothing kept, nothing sealed"])
+```
+
+A group step adds at most 25 devices (`MAX_ADDS`). An answer that did not come judges nothing and is retried; only a check that
+fails refuses. A chat that stays refused can be started again (`restart.ts`): a new group whose numbers continue from the old one.
+
+### Opening a message
+
+```mermaid
+flowchart LR
+    m["sealed message"] --> dev["Sender's device key:<br/>certified under a pinned account key"]
+    dev --> key["Content key for its number:<br/>kept, else backup, else handed over,<br/>else catch up"]
+    key --> sig["Verify the signature,<br/>derive the message key, decrypt"]
+    sig --> rev["Refuse an older revision<br/>than one already seen"]
+    rev --> files["Open the file list;<br/>fetch, check and decrypt files on demand"]
+```
+
+A key handed over by another member is only a claim: it is kept once it opens something of its number. A message signed by a
+device that only the server vouches for is shown marked as unchecked. The page decides that a chat is sealed from what this device
+has seen as well as from the server, so relabelling a chat cannot make it send readable words. Live events are opened one at a
+time, so their order holds. What a sender put inside a message is untrusted input: only known fields are read, file names are
+cleaned, and only listed picture, sound and video types are ever given to the browser.
+
+### Files
+
+The browser does what the server does to readable uploads, before sealing: a still picture is redrawn through a canvas, a moving one
+and an MP4 have their metadata removed byte for byte as the server's code does it (shared test vectors), and a video whose location
+cannot be removed is not sent. Each blob is AES-256-GCM in 64 KiB chunks under its own key; the keys travel inside the signed
+message.
+
+### Linking a second device
+
+```mermaid
+sequenceDiagram
+    participant H as Device with the keys
+    participant S as Server
+    participant N as New device
+    alt The new device shows the code (GOM LINK 1)
+        N->>S: open a link request
+        N-->>H: QR: request id and the new device's public key
+        H->>S: which device asked
+        H->>S: keys sealed to that public key (HPKE), after the person confirms
+    else The device with the keys shows it (GOM LINK 2)
+        H->>S: open a link request
+        H-->>N: QR: request id and a one-time secret
+        N->>S: its public key, stamped with the secret
+        H->>S: read it, check the stamp
+        H->>S: sealed keys, stamped, after the person confirms
+    end
+    N->>S: take the answer (handed out once)
+    N->>N: check it matches the account key and opens the backup
+    N->>S: join as a device
+```
+
+The server sees neither the secret nor the keys, and a new device keeps nothing that does not match what the account already holds.
 
 ## Views and styles
 
