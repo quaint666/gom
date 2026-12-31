@@ -67,6 +67,8 @@ button.item { inline-size: 100%; border-block: 0; border-inline-end: 0; backgrou
 .row:has(.item.active) .row-more { background: var(--tint); }
 /* What stands above the list keeps the same room for a scrollbar as the list does, so their edges line up where one takes room. */
 .list-tools { flex: none; overflow: hidden; scrollbar-gutter: stable; }
+/* The room is kept at both sides, so that what a column holds stands in its middle. */
+.list-tools, .list-pane .items, .settings-menu .page { scrollbar-gutter: stable both-edges; }
 .list-filter { padding: 8px 12px 0; }
 .pv .draft { color: var(--err-text); font-weight: 600; }
 .pin-mark { display: grid; place-items: center; color: var(--muted); flex: none; }

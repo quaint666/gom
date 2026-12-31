@@ -28,8 +28,8 @@
 .warn-note .i { flex: none; inline-size: 20px; block-size: 20px; margin-block-start: 1px; color: var(--link); }
 .info-setting .i { inline-size: 16px; block-size: 16px; }
 /* In the thread's header while it is on: a small clock (its name says how long). */
-.th-timer { display: inline-grid; place-items: center; color: var(--muted); }
-.th-timer .i { inline-size: 18px; block-size: 18px; }
+/* The box and the icon of the buttons it stands among, so that the row is evenly spaced. */
+.th-timer { display: inline-grid; place-items: center; inline-size: 44px; block-size: 44px; flex: none; color: var(--muted); }
 .info h3 { margin: 4px 0 0; font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
 .info-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .info-person { display: flex; align-items: center; gap: 10px; min-block-size: 40px; }
