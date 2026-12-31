@@ -1,12 +1,12 @@
 package io.github.quaint666.gom.core.screens
 
-import android.accessibilityservice.AccessibilityServiceInfo
-import android.view.accessibility.AccessibilityWindowInfo
+import android.view.View
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -25,7 +25,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
-import androidx.test.platform.app.InstrumentationRegistry
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -39,6 +41,7 @@ import org.junit.Test
 
 /** The height of a 1080x2340 phone, less its bars. */
 private val SHORT_PHONE = 760.dp
+private val KEYBOARD = 320.dp
 
 class SignInTest {
     @get:Rule val screen = createComposeRule()
@@ -418,27 +421,38 @@ class SignInTest {
         screen.field("Gom ID").assertDoesNotExist()
     }
 
-    /** Whether the phone's keyboard is on screen, asked of Android itself. */
-    private fun keyboardUp() = InstrumentationRegistry.getInstrumentation().uiAutomation.windows
-        .any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+    /**
+     * Tells the screen a keyboard is up, as Android would. The real one is not waited for: an emulator brings it up late or not
+     * at all, and its height differs from one to the next.
+     */
+    private fun raiseKeyboard(view: View) = screen.runOnIdle {
+        val height = (KEYBOARD.value * view.resources.displayMetrics.density).toInt()
+        val insets = WindowInsetsCompat.Builder(checkNotNull(ViewCompat.getRootWindowInsets(view)))
+            .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, height))
+            .setVisible(WindowInsetsCompat.Type.ime(), true).build()
+        ViewCompat.dispatchApplyWindowInsets(view, insets)
+    }
 
     // Requirement: UX-48
     @Test
     fun the_button_that_signs_in_stays_in_view_while_the_keyboard_is_up() {
-        InstrumentationRegistry.getInstrumentation().uiAutomation.serviceInfo =
-            InstrumentationRegistry.getInstrumentation().uiAutomation.serviceInfo.apply { flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS }
         // A shorter phone than the test's, with a refusal on screen, which takes room too: what hid the button on a real one.
         answers(401, """{"error":"invalid_credentials"}""")
         val gom = phone.gom()
-        screen.setContent { Box(Modifier.height(SHORT_PHONE)) { GomScreens(gom, browse = {}, update = {}) } }
+        lateinit var view: View
+        screen.setContent {
+            view = LocalView.current
+            Box(Modifier.height(SHORT_PHONE)) { GomScreens(gom, browse = {}, update = {}) }
+        }
         type()
         screen.onNode(hasText("Sign in") and hasClickAction()).performScrollTo().performClick()
         screen.await("Wrong Gom ID or password. Please try again.")
-        screen.field("Password").performScrollTo().performClick()
 
-        screen.waitUntil(10_000) { keyboardUp() }
+        raiseKeyboard(view)
         screen.waitForIdle()
 
-        screen.onNode(hasText("Sign in") and hasClickAction()).assertIsDisplayed()
+        // All of it: a sliver left at the edge still counts as displayed.
+        val button = screen.onNode(hasText("Sign in") and hasClickAction()).fetchSemanticsNode()
+        assertEquals(button.size.height.toFloat(), button.boundsInRoot.height, 1f)
     }
 }
