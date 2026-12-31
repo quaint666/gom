@@ -294,7 +294,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - UX-44  [on: android] While the keyboard is up, the tabs at the foot MUST be hidden. (H 2026-12-31)
 - UX-45  [on: android] The sticker pack editor's tiles MUST share the width of their row, with no tile's room left empty before a new row begins. (H 2026-12-31)
 - UX-46  [on: android] In a list of people to pick from, each name MUST stand level with the middle of its row. (H 2026-12-31)
-- UX-47  [on: web] On a wide window, the chat list MUST start with its title bar, ending where the chat's header ends. (proposed 2026-12-31)
+- UX-47  [on: web] On a wide window, the chat list MUST start with its title bar, ending where the chat's header ends. (H 2026-12-31)
 - UX-31 [no test: a colour, compared with the page by eye] A conversation's information MUST stand on the same colour in the Android app as on a phone-width page. (H 2026-12-29)
 - UX-32 [on: android] A sheet MUST cover the whole screen, the tabs at the foot included, wherever it is opened from. (H 2026-12-29)
 - UX-34 [on: android] A card or question shown over a screen MUST have what the web page has on a phone: the same title and ✕, and the same actions in the same order and arrangement. (H 2026-12-29)
