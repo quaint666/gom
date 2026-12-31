@@ -1,5 +1,11 @@
 package io.github.quaint666.gom.core.screens
 
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.view.accessibility.AccessibilityWindowInfo
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -15,19 +21,24 @@ import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
+import androidx.test.platform.app.InstrumentationRegistry
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import org.json.JSONObject
 import org.junit.After
-import androidx.compose.runtime.CompositionLocalProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+
+/** The height of a 1080x2340 phone, less its bars. */
+private val SHORT_PHONE = 760.dp
 
 class SignInTest {
     @get:Rule val screen = createComposeRule()
@@ -405,5 +416,29 @@ class SignInTest {
 
         screen.await("Update Gom")
         screen.field("Gom ID").assertDoesNotExist()
+    }
+
+    /** Whether the phone's keyboard is on screen, asked of Android itself. */
+    private fun keyboardUp() = InstrumentationRegistry.getInstrumentation().uiAutomation.windows
+        .any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+
+    // Requirement: UX-48
+    @Test
+    fun the_button_that_signs_in_stays_in_view_while_the_keyboard_is_up() {
+        InstrumentationRegistry.getInstrumentation().uiAutomation.serviceInfo =
+            InstrumentationRegistry.getInstrumentation().uiAutomation.serviceInfo.apply { flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS }
+        // A shorter phone than the test's, with a refusal on screen, which takes room too: what hid the button on a real one.
+        answers(401, """{"error":"invalid_credentials"}""")
+        val gom = phone.gom()
+        screen.setContent { Box(Modifier.height(SHORT_PHONE)) { GomScreens(gom, browse = {}, update = {}) } }
+        type()
+        screen.onNode(hasText("Sign in") and hasClickAction()).performScrollTo().performClick()
+        screen.await("Wrong Gom ID or password. Please try again.")
+        screen.field("Password").performScrollTo().performClick()
+
+        screen.waitUntil(10_000) { keyboardUp() }
+        screen.waitForIdle()
+
+        screen.onNode(hasText("Sign in") and hasClickAction()).assertIsDisplayed()
     }
 }

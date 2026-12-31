@@ -663,3 +663,4 @@ One line each: the decision, then the reason.
 - 2026-12-30 (H): a sixth colour pair, Son, the lacquer red of Tết, chosen from five reds seen on the app; it needs no change to delete buttons, which are outlined until the last question and solid red only there.
 - 2026-12-31 (H): the Linux app keeps refusing every redirect from `/api`, so to it (by `Gom-Linux-Version`) the server answers a moving profile picture at once instead of sending it on to the large one; this also mends installed 4.0.0 apps.
 - 2026-12-31: The "+" (add a friend, make a group) is beside the chat list's search and no longer on Contacts (CON-13), because the chat list is the main screen.
+- 2026-12-31 (H): a thirteenth chat background, `lixi` ("Bao lì xì", "Lucky money"): an envelope with a coin on its front, drawn and placed as the other motifs are.

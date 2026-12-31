@@ -359,6 +359,8 @@ async function mountChats(into: HTMLElement, keysMissing?: () => void): Promise<
 }
 
 const mountHome = (el: HTMLElement): void => {
+  // Chats wait for this file (mountChats): fetched now, while the keys are being checked. A failure is met there.
+  if (encryption !== undefined) void import(document.body.dataset['e2eScript']!).catch(() => undefined);
   gateChats(el, encryption, api, go, (into, keysMissing) => void mountChats(into, keysMissing));
   // Pull the list down on a phone to fetch it again (PLT-24). Only the chat page's own question decides (not a focused field: the search box
   // being filled in is no reason to refuse a pull the person asked for).
