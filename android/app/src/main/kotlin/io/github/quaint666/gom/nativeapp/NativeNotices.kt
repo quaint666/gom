@@ -69,6 +69,11 @@ class NativeNotices(private val context: Context, private val gom: () -> Gom) : 
     override fun openSettings() = context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
         .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 
+    override fun bubblesOff(): Boolean = !context.getSystemService(NotificationManager::class.java).areBubblesEnabled()
+
+    override fun openBubbleSettings() = context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_BUBBLE_SETTINGS)
+        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+
     override fun id(): String? = Registration.fid(context)
 
     override fun register(done: (String?) -> Unit) = Registration.register(context, done)

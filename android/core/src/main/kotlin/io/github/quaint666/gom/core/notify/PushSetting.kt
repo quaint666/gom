@@ -39,8 +39,9 @@ sealed interface PushCard {
     /** Android blocks them and none are set up: words, a way to Android's settings, no switch (NOT-15, 21). */
     data object Blocked : PushCard
 
-    /** The switch and the level; [blocked] and [channelOff] are said under it (NOT-21). */
-    data class Switch(val on: Boolean, val level: String, val blocked: Boolean, val channelOff: Boolean) : PushCard
+    /** The switch and the level; [blocked] and [channelOff] are said under it (NOT-21), and [bubblesOff] (NOT-30). */
+    data class Switch(val on: Boolean, val level: String, val blocked: Boolean, val channelOff: Boolean,
+        val bubblesOff: Boolean = false) : PushCard
 }
 
 /** What has to happen before notifications can be turned on. */
@@ -57,7 +58,7 @@ class PushSetting(private val phone: PhoneNotices, private val timers: Timers, p
         if (!phone.service) return PushCard.Unavailable(noService = true)
         val blocked = !phone.allowed() && !phone.canAsk()
         if (blocked && !server.on) return PushCard.Blocked
-        return PushCard.Switch(server.on, server.level, blocked, phone.channelOff())
+        return PushCard.Switch(server.on, server.level, blocked, phone.channelOff(), phone.bubblesOff())
     }
 
     /**

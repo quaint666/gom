@@ -22,6 +22,8 @@ class PushSettingTest {
         override fun canAsk() = question
         override fun asked() { questions++ }
         override fun channelOff() = false
+        override fun bubblesOff() = false
+        override fun openBubbleSettings() = Unit
         override fun openSettings() = Unit
         override fun id() = address
         override fun register(done: (String?) -> Unit) { if (answers) done(address) }

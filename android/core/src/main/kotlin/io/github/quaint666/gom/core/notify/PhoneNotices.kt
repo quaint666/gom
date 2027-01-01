@@ -24,6 +24,12 @@ interface PhoneNotices {
 
     fun openSettings()
 
+    /** Whether the phone's own switch for bubbles is off (NOT-30). */
+    fun bubblesOff(): Boolean
+
+    /** Android's settings for bubbles. */
+    fun openBubbleSettings()
+
     /** This phone's push address, once registered. */
     fun id(): String?
 
@@ -57,6 +63,8 @@ object NoNotices : PhoneNotices {
     override fun asked() = Unit
     override fun channelOff() = false
     override fun openSettings() = Unit
+    override fun bubblesOff() = false
+    override fun openBubbleSettings() = Unit
     override fun id(): String? = null
     override fun register(done: (String?) -> Unit) = done(null)
     override fun unregister() = Unit
