@@ -36,8 +36,9 @@ class OpenThread(private val gom: Gom, val chat: String, me: String, was: Reads 
         private set
     /** What you wrote here that the server does not have yet. */
     var pending by mutableStateOf(emptyList<ThreadMessage>())
-    /** A group's members. */
-    var members by mutableStateOf(emptyList<Member>())
+    /** A group's members: what was last heard from the start, so that each sender has their picture at once (UX-21). */
+    @Suppress("UNCHECKED_CAST")
+    var members by mutableStateOf(gom.seen.pages["members/$home"] as List<Member>? ?: emptyList())
         private set
     /** How often the server has said that this chat's keys changed. */
     var keyNews by mutableIntStateOf(0)
@@ -71,7 +72,11 @@ class OpenThread(private val gom: Gom, val chat: String, me: String, was: Reads 
     }
 
     fun loadMembers() {
-        GroupsApi(gom.http).members(home)?.let { members = it }
+        GroupsApi(gom.http).members(home)?.let {
+            members = it
+            // The chat's information keeps them under the same name.
+            gom.seen.pages["members/$home"] = it
+        }
     }
 
     /** Takes off the typing line whoever was not heard of again by [now]. */
