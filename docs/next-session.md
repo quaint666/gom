@@ -1,15 +1,13 @@
 # Next session: where things stand and what comes next
 
-Last checked 2026-12-31 (the release being made; older parts of this file 2026-12-24). `VERSION` says 4.1.0; the newest published on GitHub is 4.0.1, until
-4.1.0 is published (section 0).
+Last checked 2027-01-01 (older parts of this file 2026-12-24). 4.1.0 is released: `VERSION`, the newest GitHub release and
+production agree **[verified: tag, release list, `PROD_TAG`]**.
 What each release brought is in `docs/releases.md`, and the reasons are in `docs/decisions.md`. This file is only the present: where things stand, what is next, what is limited and what nobody
 has seen yet. Claims are marked **[verified]** (seen in the code or real output), **[stated]** (someone said so; who is given), or **[inferred]** (reasoned, not tried).
 
-## 0. The release being made, 4.1.0 (H, 2026-12-31)
+## 0. 4.1.0, released (H, 2026-12-31)
 
-All of it is on `main`, and staging follows `main`. Encryption is on in production and staging **[stated by H, 2026-12-31]**.
-
-**Left, the owner's, in order:** production; the tag and the GitHub release; Google Play; approving the `repo` workflow run.
+Encryption is on in production and staging **[stated by H, 2026-12-31]**.
 
 **Seen on H's phone** **[stated by H, 2026-12-31]**: the staging app scanning a computer's code in a browser, the keys sent and
 the messages readable.
@@ -18,8 +16,6 @@ the messages readable.
 scan), what the Linux app gains from kept server settings, and iPhone.
 
 **Next:**
-- **Windows, 4.2.0** (H, 2026-12-31): through the Microsoft Store.
-- **Android slowness a friend and H saw that fades after some minutes:** not reproduced.
 - **The client audit** (`docs/test-audit.md`) and the server audit's gaps.
 - **A test that fails on the build VM's emulator only:** `KeyScreensTest`, the new key copied as a secret (the clipboard reads
   back empty).
