@@ -1246,6 +1246,11 @@ export const vi = {
     version: (version: string): string => `Bản ${version}`,
     latest: (version: string): string => `Mới nhất: v${version}`,
     releases: [
+      { version: '4.1.1', items: [
+        'Android: vào lại nhóm là thấy ngay ảnh của người gửi, không còn hiện chữ cái trước.',
+        'Nhãn dán và ảnh quá lớn giờ được báo đúng là quá lớn.',
+        'Gửi quá nhiều lời mời kết bạn liên tiếp thì Gom sẽ bảo đợi một chút.',
+      ] },
       { version: '4.1.0', items: [
         'Thêm thiết bị mới dễ hơn: trên máy tính, Gom hiện mã QR (Cài đặt › Mã hóa), rồi bạn quét bằng điện thoại.',
         'Mở Gom nhanh hơn.',
