@@ -17,9 +17,13 @@ scan), what the Linux app gains from kept server settings, and iPhone.
 
 **Next:**
 - **The client audit** (`docs/test-audit.md`) and the server audit's gaps.
-- **A test that fails on the build VM's emulator only:** `KeyScreensTest`, the new key copied as a secret (the clipboard reads
-  back empty).
-- **A low Dependabot alert:** `tar`, used only to build the Linux app.
+- **`KeyScreensTest`, the new key copied as a secret,** failed on the build VM's emulator (the clipboard read back empty). On
+  2027-01-01 the class passed on the Gradle-managed emulator there **[verified]**; the setup it failed in was not tried again.
+
+**Measured, the Linux app's kept server settings** (PLT-60, 2027-01-01): starting signed out, the sign-in form came sooner by
+181 ms with 100 ms added to every request and by 391 ms with 300 ms added; with none added there was no difference (medians of
+7 starts: 859 ms kept, 836 ms not). On the laptop, a headless window, a local server **[verified]**. Not tried: signed in, or a
+real network.
 
 ## 1. Where things stand
 
