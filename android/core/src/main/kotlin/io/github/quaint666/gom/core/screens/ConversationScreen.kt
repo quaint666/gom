@@ -786,7 +786,9 @@ private fun Messages(rows: List<ThreadRow>, context: RowsContext, chat: Conversa
         front = true
         onPauseOrDispose { front = false }
     }
-    LaunchedEffect(front, atEnd, newest, placed) { if (front && atEnd && placed && newest > 0) read(newest) }
+    // Nor with another window over this one, a bubble's for one.
+    val onTop = LocalOnTop.current
+    LaunchedEffect(front, onTop, atEnd, newest, placed) { if (front && onTop && atEnd && placed && newest > 0) read(newest) }
 
     // Once the message that mentions you is in view, there is nothing left to point to (MSG-26).
     val mentionKey = shown.firstOrNull { it is ThreadRow.Said && it.message.id == mention }?.key

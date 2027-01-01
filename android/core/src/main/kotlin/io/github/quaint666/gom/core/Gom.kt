@@ -22,6 +22,7 @@ import io.github.quaint666.gom.core.e2e.beginsKeys
 import io.github.quaint666.gom.core.e2e.orSealedBy
 import io.github.quaint666.gom.core.notify.NoNotices
 import io.github.quaint666.gom.core.notify.PhoneNotices
+import io.github.quaint666.gom.core.notify.Watching
 import io.github.quaint666.gom.core.screens.KeyScreens
 import io.github.quaint666.gom.core.send.Tray
 import io.github.quaint666.gom.core.send.prepareMedia
@@ -89,6 +90,8 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
 
     /** The phone's notifications, as the app around the screens has them. */
     var notices: PhoneNotices = NoNotices
+    /** The chat on screen, told to [notices] (NOT-9). */
+    val watching = Watching { notices.viewing(it) }
     /** The phone's calls, likewise. */
     var calls: PhoneCalls = NoCalls
     /** The phone's audio rooms, likewise. */

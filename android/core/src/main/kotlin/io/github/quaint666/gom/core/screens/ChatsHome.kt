@@ -531,10 +531,7 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
         tappedDone()
     }
     // Looked at only while the app is in front (PLT-9, NOT-9).
-    LifecycleResumeEffect(open) {
-        gom.notices.viewing(open)
-        onPauseOrDispose { gom.notices.viewing(null) }
-    }
+    Watches(gom, open)
 
     DisposableEffect(chats) {
         list.listen { state = it }

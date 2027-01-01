@@ -1,5 +1,9 @@
 package io.github.quaint666.gom.core.screens
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.performTouchInput
@@ -67,13 +71,13 @@ class ConversationTest {
     fun stop() = phone.close()
 
     /** The list with one chat of [last] events, [unread] of them new, then that chat opened. */
-    private fun open(last: Long, unread: Int = 0) {
+    private fun open(last: Long, unread: Int = 0, onTop: () -> Boolean = { true }) {
         server.route("GET /api/conversations", 200, list(chat("c", "Lan") {
             put("lastSeq", last).put("lastReadSeq", last - unread).put("unread", unread).put("deliveredSeq", last)
             last(said("the last one"))
         }))
         val gom = phone.gom()
-        screen.setContent { GomScreens(gom, browse = {}, update = {}) }
+        screen.setContent { CompositionLocalProvider(LocalOnTop provides onTop()) { GomScreens(gom, browse = {}, update = {}) } }
         screen.await("the last one")
         screen.onNode(hasText("Lan") and hasClickAction()).performClick()
     }
@@ -250,6 +254,24 @@ class ConversationTest {
         screen.waitUntil(10_000) { server.sent("POST /api/conversations/c/read").isNotEmpty() }
 
         assertEquals("""{"seq":40}""", server.sent("POST /api/conversations/c/read").first())
+    }
+
+    // Requirement: DLV-10, MSG-20
+    @Test
+    fun a_message_arriving_behind_another_window_is_not_read() {
+        server.route(MESSAGES, 200, history(*messages(1L..3L)))
+        var onTop by mutableStateOf(true)
+        open(last = 3) { onTop }
+        screen.await("message 3")
+        onTop = false
+        screen.waitForIdle()
+
+        push(4, message(4, "while covered"))
+        screen.await("while covered")
+        assertTrue(server.sent("POST /api/conversations/c/read").none { """"seq":4""" in it })
+
+        onTop = true
+        screen.waitUntil(10_000) { server.sent("POST /api/conversations/c/read").any { """"seq":4""" in it } }
     }
 
     // Requirement: MSG-10

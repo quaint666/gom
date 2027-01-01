@@ -1,5 +1,9 @@
 package io.github.quaint666.gom.core.screens
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.CompositionLocalProvider
 import android.animation.ValueAnimator
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -85,10 +89,10 @@ class ThreadExtrasTest {
     @After
     fun stop() = phone.close()
 
-    private fun start(before: (Gom) -> Unit = {}) {
+    private fun start(onTop: () -> Boolean = { true }, before: (Gom) -> Unit = {}) {
         val gom = phone.gom()
         before(gom)
-        screen.setContent { GomScreens(gom, browse = {}, update = {}) }
+        screen.setContent { CompositionLocalProvider(LocalOnTop provides onTop()) { GomScreens(gom, browse = {}, update = {}) } }
         screen.await("the last one")
     }
 
@@ -134,6 +138,22 @@ class ThreadExtrasTest {
 
         press("Back")
         screen.waitUntil(10_000) { notices.looking == null }
+    }
+
+    // Requirement: NOT-9
+    @Test
+    fun a_chat_behind_another_window_is_not_the_one_looked_at() {
+        val notices = Notices()
+        server.route("GET /api/conversations/c/messages", 200, history(message(1, "hello")))
+        var onTop by mutableStateOf(true)
+        start({ onTop }) { it.notices = notices }
+        screen.onNode(hasText("Lan") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+        screen.waitUntil(10_000) { notices.looking == "c" }
+
+        onTop = false
+        screen.waitUntil(10_000) { notices.looking == null }
+        onTop = true
+        screen.waitUntil(10_000) { notices.looking == "c" }
     }
 
     // Requirement: MSG-16, MSG-49
