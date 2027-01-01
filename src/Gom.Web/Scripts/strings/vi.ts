@@ -265,6 +265,7 @@ export const vi = {
     emptyMessage: 'Hãy nhập nội dung tin nhắn.',
     invalidMessage: 'Tin nhắn có ký tự không hợp lệ.',
     tooManyMessages: 'Bạn gửi quá nhanh. Hãy đợi một chút rồi gửi lại.',
+    tooManyFriendRequests: 'Bạn vừa gửi nhiều lời mời kết bạn. Hãy đợi một phút rồi thử lại.',
     clientIdReused: 'Không gửi được tin nhắn này. Hãy thử lại.',
     noMembers: 'Hãy chọn ít nhất một người bạn để lập nhóm.',
     groupTooBig: 'Nhóm đã đủ số thành viên tối đa.',

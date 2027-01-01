@@ -9,6 +9,10 @@ public sealed class ChatOptions
     public int SendBurst { get; set; } = 20;
     /// <summary>After the burst, how many more per second.</summary>
     public double SendPerSecond { get; set; } = 2;
+    /// <summary>How many friend requests one person may make in a quick burst (FRD-19).</summary>
+    public int FriendRequestBurst { get; set; } = 10;
+    /// <summary>After the burst, one more friend request each this many seconds.</summary>
+    public int SecondsBetweenFriendRequests { get; set; } = 60;
     /// <summary>The most people in one group, the creator included.</summary>
     public int MaxGroupMembers { get; set; } = 50;
     /// <summary>The most open threads in one group (THR-14); closed ones do not count.</summary>

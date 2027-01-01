@@ -71,6 +71,11 @@ builder.Services.Configure<ChatOptions>(builder.Configuration.GetSection("Chat")
 builder.Services.AddSingleton<ConnectionRegistry>();
 builder.Services.AddSingleton<LiveDelivery>();
 builder.Services.AddSingleton<FriendNotices>();
+builder.Services.AddSingleton(sp =>
+{
+    var o = sp.GetRequiredService<IOptions<ChatOptions>>().Value;
+    return new Gom.Web.Social.FriendLimiter(new SendLimiter(sp.GetRequiredService<TimeProvider>(), o.FriendRequestBurst, 1.0 / Math.Max(1, o.SecondsBetweenFriendRequests)));
+});
 builder.Services.AddSingleton<SendLimiter>(sp =>
 {
     var o = sp.GetRequiredService<IOptions<ChatOptions>>().Value;

@@ -261,6 +261,7 @@ export const en: Strings = {
     emptyMessage: 'Please type a message.',
     invalidMessage: 'This message has characters that cannot be sent.',
     tooManyMessages: 'You are sending too fast. Please wait a moment.',
+    tooManyFriendRequests: 'You have sent several friend requests. Wait a minute, then try again.',
     clientIdReused: 'This message could not be sent. Please try again.',
     noMembers: 'Please choose at least one friend for the group.',
     groupTooBig: 'This group is full.',
