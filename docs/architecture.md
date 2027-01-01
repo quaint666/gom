@@ -395,6 +395,11 @@ answered `app_update_required`, `GomHttp` sends only `GET /api/client` and the s
 `UpdateScreen` in place of everything: Compose without Material, its words (`:shared`) in the account's language (ACC-14) and its
 colours in the account's pair.
 
+The socket, the chat list and what waits to be sent belong to the person, not to a screen (`screens/PersonChats.kt`, taken from
+`Gom`): every window that shows chats shares one, so nothing is sent from two queues, and the socket stops when the last window
+leaves the front. Which chat is on screen is told by the window on top (`notify/Watching.kt`, `screens/OnTop.kt`), since a
+window with another over it is not paused.
+
 **Sharing and shortcuts** (`core/share/`, `screens/SharePicker.kt`). Reading another app's "Share" and holding its
 copies is `android/shares/`. The app copies into its no-backup folder and asks which chat in
 place of whatever is open. The chat chosen gets the words in its field and the files in its tray; nothing is sent. A
