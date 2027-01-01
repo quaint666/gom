@@ -332,6 +332,10 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - NOT-24  [on: android] A reply from a notification that cannot go out MUST wait as any unsent message (MSG-7) and go when the app is next in front; the notification MUST say it is not sent. (H 2026-12-26)
 - NOT-25  [on: android] Reply MUST work from a locked phone without unlocking it, and MUST NOT be offered on a notification that hides the message's words. (H 2026-12-26)
 - NOT-26  [on: web] A tap on the owner's notification of a contact message MUST open the contact messages. (H 2026-12-30)
+- NOT-27  [on: android] With notifications at "words", a person MUST be able to turn a chat into a bubble with the button Android puts on its notification, and later messages in that chat MUST bubble. The bubble MUST show that chat's messages and message field; calls, chat information and everything else MUST open the full app. (H 2027-01-01)
+- NOT-28  [on: android] A hidden chat, or one whose words are hidden, MUST NOT bubble, and hiding it MUST remove its bubble. (H 2027-01-01)
+- NOT-29  [on: android] Reading a bubbled chat, here or elsewhere, MUST silently keep its notification instead of closing it, until the person dismisses the bubble. This is an exception to NOT-9, NOT-17 and NOT-19. (H 2027-01-01)
+- NOT-30  [on: android] While the phone has bubbles turned off, notification settings MUST say so, with a button to Android's settings. (H 2027-01-01)
 
 ## CON — Contacts
 
