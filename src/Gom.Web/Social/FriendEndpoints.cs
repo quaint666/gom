@@ -6,6 +6,9 @@ using Npgsql;
 
 namespace Gom.Web.Social;
 
+/// <summary>How fast one person may make friend requests, by Gom ID and from a group alike.</summary>
+public sealed record FriendLimiter(Chat.SendLimiter Requests);
+
 /// <summary>Friend requests, the friend list, and blocking. People are named by their exact Gom ID, never searched.</summary>
 public static class FriendEndpoints
 {
@@ -61,19 +64,19 @@ public static class FriendEndpoints
         });
     }
 
-    private static async Task<IResult> Ask(AskRequest request, HttpContext http, GomDbContext db, TimeProvider clock, FriendNotices notices, CancellationToken ct)
+    private static async Task<IResult> Ask(AskRequest request, HttpContext http, GomDbContext db, TimeProvider clock, FriendNotices notices, FriendLimiter limiter, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
         var other = await FindMember(db, request.GomId, ct);
         if (other is null) return Error(StatusCodes.Status404NotFound, "user_not_found");
-        return await AskAsync(db, clock, notices, me, http.User.FindFirst(GomClaims.DisplayName)!.Value, other.Value, ct);
+        return await AskAsync(db, clock, notices, limiter, me, http.User.FindFirst(GomClaims.DisplayName)!.Value, other.Value, ct);
     }
 
     /// <summary>
     /// Asks one person to be friends. Shared by "ask by Gom ID" and "ask a member of a group you are both in". The person asked is told
     /// (open pages at once, every device by push), unless they blocked you: they must not see a request, and you must not learn why.
     /// </summary>
-    internal static async Task<IResult> AskAsync(GomDbContext db, TimeProvider clock, FriendNotices notices, Guid me, string myName, Guid other, CancellationToken ct)
+    internal static async Task<IResult> AskAsync(GomDbContext db, TimeProvider clock, FriendNotices notices, FriendLimiter limiter, Guid me, string myName, Guid other, CancellationToken ct)
     {
         if (other == me) return Error(StatusCodes.Status400BadRequest, "cannot_add_self");
 
@@ -83,6 +86,7 @@ public static class FriendEndpoints
 
         var (low, high) = Friendship.Order(me, other);
         // Two people asking each other at once: one insert loses the race, then sees the other's request and accepts it.
+        var counted = false;
         for (var attempt = 0; attempt < 2; attempt++)
         {
             var existing = await db.Friendships.AsNoTracking().SingleOrDefaultAsync(f => f.UserLow == low && f.UserHigh == high, ct);
@@ -103,6 +107,9 @@ public static class FriendEndpoints
                 return Results.Ok(new { status = "friends" });
             }
 
+            // Only a new request counts: answering theirs, or asking again while one waits, tells nobody anything new.
+            if (!counted && limiter.Requests.TryTake(me) is not null) return Error(StatusCodes.Status429TooManyRequests, "too_many_friend_requests");
+            counted = true;
             db.Friendships.Add(new Friendship { UserLow = low, UserHigh = high, RequestedBy = me, Status = FriendStatus.Pending, CreatedAt = clock.GetUtcNow() });
             try
             {

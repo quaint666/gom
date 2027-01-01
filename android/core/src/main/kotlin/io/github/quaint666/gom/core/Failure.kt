@@ -69,6 +69,7 @@ fun Words.say(failure: Failure, limits: Map<String, Any> = emptyMap()): String =
     "message_too_long" -> errors.messageTooLong(limits.number("messageChars").toString())
     "invalid_message" -> errors.invalidMessage
     "too_many_messages" -> errors.tooManyMessages
+    "too_many_friend_requests" -> errors.tooManyFriendRequests
     "invalid_reply" -> errors.invalidReply
     "invalid_sticker" -> errors.invalidSticker
     "pin_limit" -> errors.pinLimit(limits.number("pins"))

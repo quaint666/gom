@@ -670,3 +670,4 @@ One line each: the decision, then the reason.
 - 2026-12-31 (H): a device whose kept keys are whole draws the chats before the server has answered about them, and loads Chats anew if the answer does not bear them out, so a start does not wait on that question (E2E-124).
 - 2026-12-31 (H): the main script's limit is 215,000 bytes: linking by a computer's code took it past 210,000.
 - 2027-01-01 (H): CI fails a build that allows a new value in a column that already had a `CHECK` list, as the version production runs may not read it (OPS-10); every stored enum has such a list.
+- 2027-01-01 (H): friend requests are limited per person (FRD-19), as FRD-18 only stops repeats to one person (security review L1).

@@ -90,7 +90,7 @@ An invite or reset secret travels after `#` in the link, so no server or proxy l
 | Method and path | What it does (all members) |
 |---|---|
 | `GET /api/friends` | Friends and requests both ways. |
-| `POST /api/friends/requests` | Ask by exact Gom ID. People are never searchable. |
+| `POST /api/friends/requests` | Ask by exact Gom ID. People are never searchable. New requests are limited per person, here and from a group: `429 too_many_friend_requests`. |
 | `POST /api/friends/requests/{gomId}/accept`, `DELETE …/{gomId}` | Accept; decline or withdraw. |
 | `DELETE /api/friends/{gomId}` | Unfriend. |
 | `GET /api/blocks`, `POST`, `DELETE /api/blocks/{gomId}`, `/api/blocks/by-id/{userId}` | Blocking. |

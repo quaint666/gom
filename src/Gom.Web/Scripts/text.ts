@@ -69,6 +69,7 @@ export function errorText(failure: Failure): string {
     case 'message_too_long': return say.errors.messageTooLong(number(l.messageChars));
     case 'invalid_message': return say.errors.invalidMessage;
     case 'too_many_messages': return say.errors.tooManyMessages;
+    case 'too_many_friend_requests': return say.errors.tooManyFriendRequests;
     case 'client_id_reused': case 'invalid_client_id': case 'invalid_seq': return say.errors.clientIdReused;
     case 'invalid_title': return say.errors.invalidTitle(l.nameChars);
     case 'no_members': return say.errors.noMembers;

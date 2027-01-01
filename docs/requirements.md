@@ -103,6 +103,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - FRD-16  A person MUST get no notification from someone they blocked, a mention included. That person's messages in a shared group MUST stay visible, and the question before blocking MUST say both. (H 2026-12-24)
 - FRD-17  [on: server] After a block, neither person MUST be shown how far the other has read. (H 2026-12-30)
 - FRD-18  [on: server, web, android] A friend request withdrawn and made again MUST NOT notify the person again within an hour. (H 2026-12-30)
+- FRD-19  One person's friend requests MUST be limited to 10 at once, then one a minute, by Gom ID or from a group alike; one over the limit is refused and nobody is told. (H 2027-01-01)
 
 ## GRP — Groups
 
