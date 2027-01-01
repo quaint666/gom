@@ -84,3 +84,16 @@ test, a code comment or a decision in this repository records it; **[judgement]*
     held it (bbb63f1), and shared code had to be moved out of the endpoint files (f464ca2) **[verified: git history]**. Before
     adding to a long file, ask what the new thing owns and give that its own part; before writing a block a second time, make it
     one function or component **[judgement]**.
+19. **A rollback puts the code back, not the data.** Whatever one release stores, the one before it must be able to read. Our CI
+    ran the old build on the new build's database, but wrote only what someone had listed, so a release that added threads, a
+    kind the old build does not know (`docs/decisions.md`, 2026-12-28), had nothing in CI to stop it **[verified: read from
+    `upgrade-test.sh`]**. So:
+    - Teach reading a new value in one release and write it in the next.
+    - Decide at the start what a build does with a value it does not know. Ignoring suits something cosmetic; refuse loudly
+      where it controls access or money **[judgement]**.
+    - Declare the allowed values where a machine can read them (a `CHECK` list, a schema file) and have CI compare them with
+      the previous release's. Sample data only covers what someone remembered.
+    - A list of values covers only values. For columns and tables, have CI check that everything the old schema had is still
+      there with the same type, and that an added column may be left out on insert. For stored JSON, only add fields, and pin
+      the shape in a test. For encrypted or binary formats, write a version number inside and have a reader refuse one it does
+      not know **[judgement]**.
