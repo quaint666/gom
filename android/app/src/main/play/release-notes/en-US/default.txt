@@ -1,1 +1,1 @@
-Your computer can now show a QR code for your phone to scan. Starts faster, scrolls smoothly on the backgrounds that stuttered, new Lucky money background, and the keyboard no longer covers the sign-in button.
+Pictures of who sent a message now show at once when you go back into a group.

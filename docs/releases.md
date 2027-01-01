@@ -101,6 +101,12 @@ notice, and fail when they read one. Roll forward instead.
 
 ## What's new
 
+### 4.1.1 (1 January 2027)
+
+Fixes. On Android, senders' pictures are there on going back into a group (#887). A sticker or profile picture a proxy refuses
+for its size reads as too large (#886). Friend requests are limited per person (#885). CI now fails a build that stores a name
+the version in production may not read (#882).
+
 ### 4.1.0 (31 December 2026)
 
 A computer now only shows a linking code and a phone scans it, the other way round from before (#875). Starting is faster:

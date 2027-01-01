@@ -1231,6 +1231,11 @@ export const en: Strings = {
     version: (version: string): string => `Version ${version}`,
     latest: (version: string): string => `Latest: v${version}`,
     releases: [
+      { version: '4.1.1', items: [
+        'Android: pictures of who sent a message are there at once when you go back into a group, instead of initials first.',
+        'A sticker or picture that is too large is now said to be too large.',
+        'Sending many friend requests in a row now asks you to wait a moment.',
+      ] },
       { version: '4.1.0', items: [
         'Adding a new device is easier: your computer shows a QR code (Settings › Encryption) and your phone scans it.',
         'Gom opens faster.',
