@@ -79,8 +79,20 @@ class NativeNotices(private val context: Context, private val gom: () -> Gom) : 
 
     override fun connected(list: String) = Notices.catchUp(context, list)
 
+    override fun shut(chats: Set<String>) {
+        Notices.shut(context, chats)
+        forgetChats { it in chats }
+    }
+
+    /** Android keeps settings of its own for a chat that was made a bubble, under the chat's name: they go too (ACC-41). */
+    private fun forgetChats(which: (String) -> Boolean) {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        manager.notificationChannels.filter { it.conversationId?.let(which) == true }.forEach { manager.deleteNotificationChannel(it.id) }
+    }
+
     override fun wipe() {
         NotificationManagerCompat.from(context).cancelAll()
+        forgetChats { true }
         unregister()
         prefs().edit { clear() }
     }

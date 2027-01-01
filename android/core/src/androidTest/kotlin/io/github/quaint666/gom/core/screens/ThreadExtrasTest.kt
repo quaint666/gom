@@ -70,6 +70,9 @@ class ThreadExtrasTest {
         override fun unregister() = Unit
         override fun level(level: String) = Unit
         override fun viewing(chat: String?) { looking = chat }
+        /** The chats last said to have no bubble. */
+        @Volatile var shut: Set<String> = emptySet()
+        override fun shut(chats: Set<String>) { shut = chats }
         override fun connected(list: String) = Unit
         override fun wipe() = Unit
     }
@@ -154,6 +157,15 @@ class ThreadExtrasTest {
         screen.waitUntil(10_000) { notices.looking == null }
         onTop = true
         screen.waitUntil(10_000) { notices.looking == "c" }
+    }
+
+    // Requirement: NOT-28
+    @Test
+    fun a_hidden_chat_is_said_to_have_no_bubble() {
+        val notices = Notices()
+        start { it.notices = notices }
+
+        screen.waitUntil(10_000) { notices.shut == setOf("h") }
     }
 
     // Requirement: MSG-16, MSG-49

@@ -28,6 +28,7 @@ class PushSettingTest {
         override fun unregister() { forgotten++ }
         override fun level(level: String) { levels.add(level) }
         override fun viewing(chat: String?) = Unit
+        override fun shut(chats: Set<String>) = Unit
         override fun connected(list: String) = Unit
         override fun wipe() = Unit
     }

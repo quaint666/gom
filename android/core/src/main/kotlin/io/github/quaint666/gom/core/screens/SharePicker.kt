@@ -46,6 +46,7 @@ import io.github.quaint666.gom.core.share.HandOver
 import io.github.quaint666.gom.core.share.handOver
 import io.github.quaint666.gom.core.share.joined
 import io.github.quaint666.gom.core.share.shareTargets
+import io.github.quaint666.gom.core.share.bubbles
 import io.github.quaint666.gom.core.share.shortcutsOf
 import io.github.quaint666.gom.core.share.someNeedKeys
 import kotlinx.coroutines.Dispatchers
@@ -69,6 +70,7 @@ internal fun ChatShortcuts(gom: Gom, me: Me, chats: List<Conversation>?) {
             val targets = shareTargets(chats, me.owner, gom.kept::isSealed, readableWords(gom, chats), gom.seals(me))
             // A list that arrives while the person signs out brings nothing back (ACC-41).
             if (gom.account.signedIn) {
+                gom.notices.shut(chats.filterNot(::bubbles).map { it.id }.toSet())
                 gom.shortcuts.show(shortcutsOf(chats, targets) { if (it.announcements) announcements else it.title.orEmpty() })
             }
         }

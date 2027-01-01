@@ -206,8 +206,13 @@ object Notices {
         else cancel(context, conversation)
     }
 
-    /** Takes these chats' notifications down, bubbles and all: chats that may have none (NOT-28). */
-    fun shut(context: Context, conversations: Set<String>) = conversations.forEach { cancel(context, it) }
+    /** Takes down the notification of each of these chats that could be a bubble, and its bubble with it (NOT-28). */
+    fun shut(context: Context, conversations: Set<String>) {
+        for (conversation in conversations) {
+            val shown = active(context, conversation)?.notification ?: continue
+            if (NotificationCompat.getBubbleMetadata(shown) != null) cancel(context, conversation)
+        }
+    }
 
     private fun cancel(context: Context, conversation: String) = NotificationManagerCompat.from(context).cancel(conversation, ID)
 
