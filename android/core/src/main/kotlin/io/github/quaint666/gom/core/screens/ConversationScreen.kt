@@ -287,10 +287,11 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
         val memberSafety = open.theirs(gom, chat)
         withContext(Dispatchers.IO) {
             open.thread.restore(reached)
+            // Beside the messages, not after them: a sender's picture waits for this one.
+            if (chat.group) launch { open.loadMembers() }
             open.thread.load(chat.lastSeq)
             open.loadReads()
             open.loadPins()
-            if (chat.group) open.loadMembers()
             // For the chat's information, so that its rows are there when it opens.
             if (chat.thread == null) {
                 safetyPart.load()
