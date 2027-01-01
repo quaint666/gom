@@ -80,6 +80,15 @@
             </intent-filter>
         </activity>
 
+        <!-- One chat in a bubble (NOT-27): Android opens it only if it may be resized and embedded. -->
+        <activity
+            android:name=".BubbleActivity"
+            android:allowEmbedded="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode"
+            android:exported="false"
+            android:resizeableActivity="true"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- The web-view app's main screen by name (PLT-55): a notification it posted opens this, and the icon a person put on
              their home screen stays, since a launcher knows an icon by this name. So the launcher entry is here and only here. -->
         <activity-alias
