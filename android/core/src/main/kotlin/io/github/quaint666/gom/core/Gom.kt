@@ -24,6 +24,7 @@ import io.github.quaint666.gom.core.notify.NoNotices
 import io.github.quaint666.gom.core.notify.PhoneNotices
 import io.github.quaint666.gom.core.notify.Watching
 import io.github.quaint666.gom.core.screens.KeyScreens
+import io.github.quaint666.gom.core.screens.PersonChats
 import io.github.quaint666.gom.core.send.Tray
 import io.github.quaint666.gom.core.send.prepareMedia
 import io.github.quaint666.gom.core.send.preparePicture
@@ -88,6 +89,32 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
     /** What the recovery-key screens hold while the app runs, and never on the disk (E2E-114). */
     val keyScreens = KeyScreens()
 
+    private var person: PersonChats? = null
+    private var holders = 0
+
+    /** [me]'s chats, shared by every window that shows them; [give] them back when a window goes. */
+    @Synchronized
+    internal fun take(me: Me): PersonChats {
+        val held = person?.takeIf { it.owner == me.id } ?: PersonChats(this, me).also {
+            person?.close()
+            person = it
+            holders = 0
+        }
+        holders++
+        return held
+    }
+
+    @Synchronized
+    internal fun give(chats: PersonChats) {
+        if (chats === person && --holders == 0) closeChats()
+    }
+
+    @Synchronized
+    private fun closeChats() {
+        person?.close()
+        person = null
+    }
+
     /** The phone's notifications, as the app around the screens has them. */
     var notices: PhoneNotices = NoNotices
     /** The chat on screen, told to [notices] (NOT-9). */
@@ -136,6 +163,7 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
         }
         // With the rest of what the person had here go their keys (E2E-15).
         account.onWiped = {
+            closeChats()
             pictures.forget()
             attachments.forget()
             tray.clear()

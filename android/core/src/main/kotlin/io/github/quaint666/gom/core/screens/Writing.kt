@@ -95,6 +95,12 @@ class Writing(text: String = "", reply: Quote? = null, editing: String? = null, 
 
     companion object {
         /** Every chat's, kept while the app is, also when Android ends it (MSG-67). */
+        /** [SAVER] for the drafts every window shares: what was saved goes back where there is nothing newer. */
+        fun keptIn(all: MutableMap<String, Writing>): Saver<MutableMap<String, Writing>, ArrayList<ArrayList<String?>>> = Saver(
+            save = { with(SAVER) { save(all) } },
+            restore = { saved -> all.also { SAVER.restore(saved)?.forEach { (chat, writing) -> it.putIfAbsent(chat, writing) } } },
+        )
+
         val SAVER: Saver<MutableMap<String, Writing>, ArrayList<ArrayList<String?>>> = Saver(
             save = { all -> ArrayList(all.map { (chat, writing) -> writing.saved(chat) }) },
             restore = { saved ->
