@@ -27,7 +27,7 @@ import io.github.quaint666.gom.core.notify.pushServer
 import io.github.quaint666.gom.core.notify.sealedNotice
 import io.github.quaint666.gom.core.number
 import io.github.quaint666.gom.core.share.ChatShortcut
-import io.github.quaint666.gom.core.share.bubbles
+import io.github.quaint666.gom.core.share.mayBubble
 import io.github.quaint666.gom.core.wordsFor
 import io.github.quaint666.gom.notices.R
 import io.github.quaint666.gom.shared.Colours
@@ -121,7 +121,7 @@ class NativeNotices(private val context: Context, private val gom: () -> Gom) : 
     // The chat as the phone last kept it says whether it may be one; Android wants a shortcut for it, and a window to open.
     override fun bubble(context: Context, conversation: String, notice: Notice): Bubble? {
         val phone = gom()
-        if (!Push.isId(conversation) || !bubbles(phone.keptRow(conversation))) return null
+        if (!Push.isId(conversation) || !mayBubble(phone.keptRows(), conversation)) return null
         phone.shortcuts.ensure(ChatShortcut(conversation, notice.title, share = false))
         val window = Intent(context, BubbleActivity::class.java).setAction(Intent.ACTION_VIEW)
             .setData((phone.origin + "/c/$conversation").toUri())

@@ -45,6 +45,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -334,7 +335,8 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     val held = if (state.gone) emptySet() else drawn?.let { all ->
         (all + open.pending).filterNot { it.deleted }.flatMap { m -> m.attachments.mapNotNull { it.sealed?.id } }.toSet()
     }
-    LaunchedEffect(held) { held?.let(gom.attachments::keepSealed) }
+    val view = LocalView.current
+    LaunchedEffect(held) { held?.let { gom.attachments.keepSealed(view, it) } }
     val failed = open.pending.count { it.state == SendState.FAILED }
     // Read here: what is launched cannot read the words.
     val title = titleOf(chat)

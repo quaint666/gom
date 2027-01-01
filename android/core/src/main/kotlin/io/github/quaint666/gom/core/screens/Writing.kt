@@ -59,8 +59,15 @@ class Writing(text: String = "", reply: Quote? = null, editing: String? = null, 
         if (editing != null) cancelEdit() else reply = null
     }
 
+    private var gone = false
+
+    /** Nothing has been typed, chosen or sent here. */
+    val untouched: Boolean
+        get() = !gone && draft.text.isEmpty() && reply == null && editing == null && !draft.undoState.canUndo
+
     /** The words have gone, with what they answered. */
     fun sent() {
+        gone = true
         draft.setTextAndPlaceCursorAtEnd("")
         reply = null
         mentions = emptySet()
@@ -94,11 +101,15 @@ class Writing(text: String = "", reply: Quote? = null, editing: String? = null, 
         reply?.senderId, reply?.senderName, reply?.snippet, reply?.attachment, reply?.sticker?.toString(), mentions.joinToString(","))
 
     companion object {
-        /** Every chat's, kept while the app is, also when Android ends it (MSG-67). */
-        /** [SAVER] for the drafts every window shares: what was saved goes back where there is nothing newer. */
+        /**
+         * [SAVER] for the drafts every window shares, kept while the app is, also when Android ends it (MSG-67): what was saved
+         * goes back where nothing has been typed or sent since.
+         */
         fun keptIn(all: MutableMap<String, Writing>): Saver<MutableMap<String, Writing>, ArrayList<ArrayList<String?>>> = Saver(
             save = { with(SAVER) { save(all) } },
-            restore = { saved -> all.also { SAVER.restore(saved)?.forEach { (chat, writing) -> it.putIfAbsent(chat, writing) } } },
+            restore = { saved ->
+                all.also { SAVER.restore(saved)?.forEach { (chat, writing) -> if (it[chat]?.untouched != false) it[chat] = writing } }
+            },
         )
 
         val SAVER: Saver<MutableMap<String, Writing>, ArrayList<ArrayList<String?>>> = Saver(

@@ -12,10 +12,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
 import io.github.quaint666.gom.core.Gom
@@ -23,7 +25,7 @@ import io.github.quaint666.gom.core.Me
 import io.github.quaint666.gom.core.chats.ThreadsApi
 import io.github.quaint666.gom.core.chats.find
 import io.github.quaint666.gom.core.live.watchNetwork
-import io.github.quaint666.gom.core.share.bubbles
+import io.github.quaint666.gom.core.share.mayBubble
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -36,17 +38,23 @@ import kotlinx.coroutines.withContext
 fun BubbleScreen(gom: Gom, chat: String, full: (String) -> Unit, back: () -> Unit, gone: () -> Unit) {
     val appearance = remember(gom) { Appearance(gom.kept) }
     var me by remember { mutableStateOf<Me?>(null) }
+    /** The sign-in this window was opened under. */
+    var opened by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(gom) {
         me = withContext(Dispatchers.IO) {
             gom.carryOver()
+            opened = gom.account.session
             gom.account.keptMe()
         }
         // Signed out, there is nothing of anyone's to show (ACC-36).
         if (me == null) gone() else appearance.reload()
     }
-    // A sign-out while the bubble was closed.
+    // Signed out, or in again, while the bubble was closed: what is drawn is of the sign-in before (ACC-36).
     LifecycleResumeEffect(me) {
-        if (me != null && !gom.account.signedIn) gone()
+        if (me != null && gom.account.session != opened) {
+            me = null
+            gone()
+        }
         onPauseOrDispose { }
     }
     CompositionLocalProvider(LocalAppearance provides appearance) { GomLook(appearance.language, appearance.palette, appearance.shade) {
@@ -65,6 +73,9 @@ private fun BubbleChat(gom: Gom, me: Me, id: String, full: (String) -> Unit, bac
     val chats = remember(me.id) { gom.take(me) }
     DisposableEffect(chats) { onDispose { gom.give(chats) } }
     val window = remember { Any() }
+    val view = LocalView.current
+    DisposableEffect(view) { onDispose { gom.attachments.release(view) } }
+    val writings = rememberSaveable(saver = Writing.keptIn(chats.writings)) { chats.writings }
     val state = chats.state
     val app = LocalContext.current.applicationContext
     LifecycleStartEffect(chats) {
@@ -85,8 +96,12 @@ private fun BubbleChat(gom: Gom, me: Me, id: String, full: (String) -> Unit, bac
     }
     // Left, removed from, or hidden: nothing of it is shown, once the list has been asked for (NOT-28).
     val missing = chats.settled && state.chats != null && found == null && (of == null || threads.asked(of))
-    val shut = missing || (found != null && !bubbles(found))
-    LaunchedEffect(shut, state.ended) { if (shut || state.ended) gone() }
+    val shut = missing || (found != null && !mayBubble(state.chats.orEmpty(), id))
+    LaunchedEffect(shut, state.ended) {
+        // A sign-in the person ended elsewhere takes what the phone holds with it, as in the whole app (ACC-31).
+        if (state.ended) withContext(Dispatchers.IO) { gom.account.state() }
+        if (shut || state.ended) gone()
+    }
     LaunchedEffect(state) {
         withContext(Dispatchers.IO) {
             chats.reread()
@@ -113,7 +128,7 @@ private fun BubbleChat(gom: Gom, me: Me, id: String, full: (String) -> Unit, bac
     CompositionLocalProvider(LocalLarge provides { whole() }, LocalNotice provides { notice = it }) {
         Box(Modifier.fillMaxSize()) {
             ConversationScreen(gom, me, found, shown, chats.readable, chats.reporting, lasting(state.offline), now,
-                chats.writings.getOrPut(found.id) { Writing() }, back = back, retry = chats::retry, discard = chats::discard,
+                writings.getOrPut(found.id) { Writing() }, back = back, retry = chats::retry, discard = chats::discard,
                 reconnect = chats::reconnect, sticker = { code, reply -> chats.sendSticker(found.id, code, reply) }, info = whole,
                 myStickers = { whole() }, person = { whole() }, report = { whole() },
                 forwards = Forwards(state.chats.orEmpty(), chats::forward, chats::takesReadable),

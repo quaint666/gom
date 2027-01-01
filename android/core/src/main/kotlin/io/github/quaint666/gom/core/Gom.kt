@@ -95,7 +95,8 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
     /** [me]'s chats, shared by every window that shows them; [give] them back when a window goes. */
     @Synchronized
     internal fun take(me: Me): PersonChats {
-        val held = person?.takeIf { it.owner == me.id } ?: PersonChats(this, me).also {
+        // One whose sign-in the server ended stays ended: a new sign-in gets its own.
+        val held = person?.takeIf { it.owner == me.id && !it.list.state.ended } ?: PersonChats(this, me).also {
             person?.close()
             person = it
             holders = 0
@@ -134,10 +135,13 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
     }
 
     /** The chat's row as the phone last kept the list, for what runs with no screen. */
-    fun keptRow(chat: String): Conversation? {
-        val list = account.keptMe()?.let { chats.keptList(it.id) } ?: return null
-        val rows = try { JSONArray(list) } catch (_: JSONException) { return null }
-        return (0 until rows.length()).mapNotNull { at -> rows.optJSONObject(at)?.let(Conversation::of) }.find(chat)
+    fun keptRow(chat: String): Conversation? = keptRows().find(chat)
+
+    /** The list as the phone last kept it; empty where it has none. */
+    fun keptRows(): List<Conversation> {
+        val list = account.keptMe()?.let { chats.keptList(it.id) } ?: return emptyList()
+        val rows = try { JSONArray(list) } catch (_: JSONException) { return emptyList() }
+        return (0 until rows.length()).mapNotNull { at -> rows.optJSONObject(at)?.let(Conversation::of) }
     }
 
     /** Whether what [me] sends to [chat] now makes a group's keys (E2E-107). */
