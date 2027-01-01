@@ -94,6 +94,11 @@ The upgrade test skips only the signing-in step, only while `PROD_TAG` names thi
 encryption switched on it checks what is listed here instead of expecting that build to read encrypted messages
 (`.github/upgrade-encryption-test.sh`).
 
+## Versions before 4.0.0 cannot be put back once threads or rooms are used
+
+Accepted (OPS-10, `docs/decisions.md`, 2026-12-28): 3.7.0 and older do not know the `thread` conversation kind or the `talk`
+notice, and fail when they read one. Roll forward instead.
+
 ## What's new
 
 ### 4.1.0 (31 December 2026)

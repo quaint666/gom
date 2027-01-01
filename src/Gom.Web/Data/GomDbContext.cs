@@ -495,7 +495,7 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
 
         b.Entity<ModerationAction>(e =>
         {
-            e.ToTable("moderation_actions");
+            e.ToTable("moderation_actions", t => t.HasCheckConstraint("ck_moderation_actions_kind", "kind IN ('removed', 'reported')"));
             e.Property(x => x.Kind).HasConversion(Named<ModerationKind>()).HasMaxLength(20);
             e.HasIndex(x => new { x.ActorId, x.At });
             e.HasIndex(x => x.At);
@@ -503,7 +503,7 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
 
         b.Entity<Report>(e =>
         {
-            e.ToTable("reports");
+            e.ToTable("reports", t => t.HasCheckConstraint("ck_reports_kind", "kind IN ('message', 'person', 'group')"));
             e.Property(x => x.Kind).HasConversion(Named<ReportKind>()).HasMaxLength(10);
             e.Property(x => x.Note).HasMaxLength(Social.Reports.NoteMaxChars * 8);
             e.HasIndex(x => new { x.ReporterId, x.MessageId }).IsUnique().HasFilter("message_id IS NOT NULL");

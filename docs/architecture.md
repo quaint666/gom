@@ -1184,6 +1184,10 @@ notes say only that it does not.
 A rollback starts the previous image on the newer database: migrations are not undone. So a change the previous version cannot
 live with is split, adding first and removing a release later (OPS-10; `docs/decisions.md`, 2026-12-23).
 
+Anything a release stores, the release before it must read. A new stored name takes two releases: the first reads it, the
+second allows it in the column's `CHECK` list and writes it. CI compares those lists with production's
+(`.github/stored-names-test.sh`) and stops at the second; accept it there after checking that production is the first.
+
 In 3.0.0 the migrations up to then became one, `Initial` (the 61 earlier ones squashed, with the `gom_unaccent` function and the search index
 written by hand at its end), so a new database started from one step and a reader did not wade through 61; each change since has added its own migration. Why now: before the
 major release, with the schema checked identical to the old chain's (`docs/decisions.md`, 2026-12-10). A database already at the last

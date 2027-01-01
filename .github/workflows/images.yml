@@ -158,6 +158,12 @@ jobs:
       - name: Scan the image for known vulnerabilities
         run: .github/scan.sh "$APP_IMAGE:$TAG"
 
+      - name: The version production runs can read every name this build can store
+        env:
+          PROD_TAG: ${{ vars.PROD_TAG }}
+          PROD_APP_DIGEST: ${{ vars.PROD_APP_DIGEST }}
+        run: .github/stored-names-test.sh
+
       - name: The version production runs keeps working on this build's database
         env:
           PROD_TAG: ${{ vars.PROD_TAG }}
@@ -220,6 +226,12 @@ jobs:
           docker pull --quiet "$APP_IMAGE:$TAG"
           . .github/ci-app.sh
           start_postgres
+
+      - name: The version production runs can read every name that build can store
+        env:
+          PROD_TAG: ${{ vars.PROD_TAG }}
+          PROD_APP_DIGEST: ${{ vars.PROD_APP_DIGEST }}
+        run: .github/stored-names-test.sh
 
       - name: The version production runs keeps working on that build's database
         env:

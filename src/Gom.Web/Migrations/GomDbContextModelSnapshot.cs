@@ -1600,7 +1600,10 @@ namespace Gom.Web.Migrations
                     b.HasIndex("ActorId", "At")
                         .HasDatabaseName("ix_moderation_actions_actor_id_at");
 
-                    b.ToTable("moderation_actions", (string)null);
+                    b.ToTable("moderation_actions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_moderation_actions_kind", "kind IN ('removed', 'reported')");
+                        });
                 });
 
             modelBuilder.Entity("Gom.Web.Data.OneTimeLink", b =>
@@ -1807,7 +1810,10 @@ namespace Gom.Web.Migrations
                         .HasDatabaseName("ix_reports_reporter_id_message_id")
                         .HasFilter("message_id IS NOT NULL");
 
-                    b.ToTable("reports", (string)null);
+                    b.ToTable("reports", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_reports_kind", "kind IN ('message', 'person', 'group')");
+                        });
                 });
 
             modelBuilder.Entity("Gom.Web.Data.RetiredAccountKey", b =>
