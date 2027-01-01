@@ -939,6 +939,7 @@ async function failure(response: Response): Promise<Failure> {
     code !== undefined && SERVER_CODES.has(code) ? (code as ErrorCode) :
     response.status === 401 ? 'unauthorized' :
     response.status === 403 ? 'forbidden' :
+    response.status === 413 ? 'too_large' :
     response.status >= 500 ? 'server' : 'unknown';
 
   // To the pages it is "unauthorized" like any session that is over.

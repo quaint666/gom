@@ -200,6 +200,12 @@ describe('api: voice calls', () => {
     } finally { spy.mockRestore(); }
   });
 
+  it('UX-17: a proxy\'s plain 413 reads as too large on a picture too, not only on a file', async () => {
+    const api = createApi(async () => new Response('<html>413 Request Entity Too Large</html>', { status: 413 }));
+    const refused = await api.addSticker('p1', new Blob(['x']));
+    expect(refused).toMatchObject({ ok: false, status: 413, error: 'too_large' });
+  });
+
   it('UX-17: says in words why a call could not be made', () => {
     expect(errorText({ ok: false, status: 409, error: 'cannot_take_calls' })).toBe('Người này đang không mở Gom nên chưa nhận được cuộc gọi. Hãy thử lại sau.');
     expect(errorText({ ok: false, status: 409, error: 'in_call' })).toBe('Bạn đang trong một cuộc gọi khác.');
