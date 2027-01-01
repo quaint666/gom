@@ -9,6 +9,7 @@ namespace Gom.Tests;
 /// </summary>
 public class StoredNamesTests(TestDatabase database) : IClassFixture<TestDatabase>
 {
+    // no requirement: a guard for the CI check that compares these lists (.github/stored-names-test.sh)
     [Fact]
     public async Task Every_stored_enum_has_a_list_of_its_names_in_the_database()
     {
