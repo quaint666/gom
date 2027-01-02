@@ -43,7 +43,7 @@ import org.junit.Test
 private const val FACTS = """{"release":"4.0.0","reactions":["👍"],""" +
     """"limits":{"encryption":true,"quoteChars":100,"messageChars":4000,"reportNoteChars":500}}"""
 private const val PIN = "PUT /api/keys/pins/p-c"
-private const val INTO_G = "POST /api/conversations/g/messages"
+private const val INTO_A = "POST /api/conversations/a/messages"
 
 private fun encode(bytes: ByteArray) = Base64.getEncoder().encodeToString(bytes)
 
@@ -154,14 +154,16 @@ class SealedScreensTest {
         screen.words("Verified").assertDoesNotExist()
     }
 
-    private fun forwardToTheGroup() {
-        server.route("GET /api/keys/chats/g", 200, """{"number":0}""")
-        server.route(INTO_G, 200, message(1, "x", from = "u1").put("conversationId", "g").toString())
-        open(phone.gom(), chat("g", "Hoa", "group"))
+    // The announcements are the one readable chat left, and only the owner writes there.
+    private fun forwardToTheAnnouncements() {
+        server.forget("GET /api/me")
+        server.route("GET /api/me", 200, JSONObject(ME).put("isOwner", true).toString())
+        server.route(INTO_A, 200, message(1, "x", from = "u1").put("conversationId", "a").toString())
+        open(phone.gom(), chat("a", "Gom", "announce"))
         screen.onNode(hasContentDescription("their words", substring = true)).performSemanticsAction(SemanticsActions.OnLongClick)
         screen.tap("Forward")
-        screen.await("Hoa")
-        screen.onNode(hasText("Hoa") and hasClickAction()).performClickAction()
+        screen.await("Notice board")
+        screen.onNode(hasText("Notice board") and hasClickAction()).performClickAction()
         screen.await("Forward (1)")
         screen.onNode(hasText("Forward (1)") and hasClickAction()).performClickAction()
         screen.await("Forward out of encryption?")
@@ -170,25 +172,25 @@ class SealedScreensTest {
     // Requirement: E2E-76
     @Test
     fun words_leaving_an_encrypted_chat_are_warned_about_by_name_and_cancel_sends_nothing() {
-        forwardToTheGroup()
-        screen.onNode(hasText("Hoa", substring = true) and hasText("the server will be able to read", substring = true)).assertExists()
-        assertEquals(emptyList<String>(), server.sent(INTO_G))
+        forwardToTheAnnouncements()
+        screen.onNode(hasText("Notice board", substring = true) and hasText("the server will be able to read", substring = true)).assertExists()
+        assertEquals(emptyList<String>(), server.sent(INTO_A))
 
         screen.onAllNodes(hasText("Cancel") and hasClickAction()).onLast().performClickAction()
 
         screen.waitUntil(10_000) { screen.onAllNodes(hasText("Forward out of encryption?")).fetchSemanticsNodes().isEmpty() }
-        assertEquals(emptyList<String>(), server.sent(INTO_G))
+        assertEquals(emptyList<String>(), server.sent(INTO_A))
     }
 
     // Requirement: E2E-76
     @Test
     fun once_agreed_the_words_go() {
-        forwardToTheGroup()
+        forwardToTheAnnouncements()
 
         screen.onNode(hasText("Forward") and hasClickAction()).performClickAction()
 
-        screen.waitUntil(10_000) { server.sent(INTO_G).isNotEmpty() }
-        assertEquals("their words", JSONObject(server.sent(INTO_G).single()).getString("body"))
+        screen.waitUntil(10_000) { server.sent(INTO_A).isNotEmpty() }
+        assertEquals("their words", JSONObject(server.sent(INTO_A).single()).getString("body"))
     }
 
     @Composable
