@@ -1246,6 +1246,11 @@ export const vi = {
     version: (version: string): string => `Bản ${version}`,
     latest: (version: string): string => `Mới nhất: v${version}`,
     releases: [
+      { version: '4.2.0', items: [
+        'Android: giữ một cuộc trò chuyện thành bong bóng nổi trên các ứng dụng khác. Bấm nút bong bóng trên thông báo tin nhắn của cuộc trò chuyện đó.',
+        'Bong bóng hiện khi thông báo được đặt để hiện nội dung tin nhắn. Cuộc trò chuyện bị ẩn hoặc ẩn nội dung thì không có bong bóng.',
+        'Một số điện thoại tắt sẵn bong bóng. Khi đó phần cài đặt thông báo của Gom sẽ báo và có nút mở cài đặt của điện thoại.',
+      ] },
       { version: '4.1.1', items: [
         'Android: vào lại nhóm là thấy ngay ảnh của người gửi, không còn hiện chữ cái trước.',
         'Nhãn dán và ảnh quá lớn giờ được báo đúng là quá lớn.',

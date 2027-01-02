@@ -1231,6 +1231,11 @@ export const en: Strings = {
     version: (version: string): string => `Version ${version}`,
     latest: (version: string): string => `Latest: v${version}`,
     releases: [
+      { version: '4.2.0', items: [
+        'Android: keep a chat as a bubble floating over other apps. Tap the bubble button on that chat’s message notification.',
+        'Bubbles work when notifications are set to show the message. Hidden chats, and chats with their words hidden, have none.',
+        'Some phones have bubbles switched off. Gom’s notification settings then say so, with a button to the phone’s settings.',
+      ] },
       { version: '4.1.1', items: [
         'Android: pictures of who sent a message are there at once when you go back into a group, instead of initials first.',
         'A sticker or picture that is too large is now said to be too large.',

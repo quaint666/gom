@@ -1,11 +1,24 @@
 # Next session: where things stand and what comes next
 
-Last checked 2027-01-01 (older parts of this file 2026-12-24). 4.1.0 is released: `VERSION`, the newest GitHub release and
-production agree **[verified: tag, release list, `PROD_TAG`]**.
+Last checked 2027-01-02 (older parts of this file 2026-12-24). 4.2.0 is the release being made; 4.1.1 is the one before it.
 What each release brought is in `docs/releases.md`, and the reasons are in `docs/decisions.md`. This file is only the present: where things stand, what is next, what is limited and what nobody
 has seen yet. Claims are marked **[verified]** (seen in the code or real output), **[stated]** (someone said so; who is given), or **[inferred]** (reasoned, not tried).
 
-## 0. 4.1.0, released (H, 2026-12-31)
+## 0. 4.2.0, Android chat bubbles (2027-01-02)
+
+**Seen on H's phone** (the staging app, One UI): opening a bubble from the notification, new messages in it, sending words and a
+picture, a thread's bubble, reading in the app, hiding a chat, and the bubbles-off button **[verified]**; Back, the chat's
+picture, voice messages, reading on the web and signing out **[stated by H, 2027-01-02]**.
+
+**Not seen:** another maker's phone, or a tablet.
+
+**Open:**
+- `DoorsTest`, the terms screen's "Back", failed on the build VM on an unchanged `main` and passes in CI **[verified]**: the tap
+  does not wait for the next screen **[inferred]**.
+- On the web, the first two sends into a thread just started failed once ("a key or device is not confirmed"); the third went
+  **[verified, once; not looked into]**.
+
+## 4.1.0 (H, 2026-12-31)
 
 Encryption is on in production and staging **[stated by H, 2026-12-31]**.
 
