@@ -76,6 +76,17 @@ fun Words.say(failure: Failure, limits: Map<String, Any> = emptyMap()): String =
     "invalid_palette" -> errors.invalidPalette
     "invalid_crop" -> errors.invalidCrop
     "animated_cover" -> errors.animatedCover
+    "invalid_name" -> errors.threadName(limits.number("nameChars"))
+    "invalid_root" -> errors.threadRoot
+    "not_on_a_thread" -> errors.notOnAThread
+    "thread_closed" -> errors.threadClosed
+    "too_many_threads" -> errors.tooManyThreads
+    "not_editable" -> errors.notEditable
+    "not_your_message" -> errors.notYourMessage
+    "revision_taken" -> errors.revisionTaken
+    "invalid_reaction" -> errors.invalidReaction
+    "invalid_attachment" -> errors.invalidAttachment
+    "too_many_attachments" -> errors.tooManyAttachments(limits.number("attachments"))
     else -> errors.other
 }
 

@@ -33,7 +33,7 @@ the version a rollback puts back can read them. Back up the database and the upl
   is every readable edit, of an older message as well.
 - Each person is shown the recovery-key screen on opening Chats and cannot get past it until it is done.
 - A notification of an encrypted message carries no words from the server: the client opens them itself. The native Android
-  app offers Reply on it in a one-to-one chat only, and the web-view app not at all.
+  app offers Reply on it, and the web-view app not at all.
 - Messages sent before stay as they were, readable by the server.
 
 **It is one-way.** Once an encrypted message is stored, the app does not start with the setting off (the log says "turning

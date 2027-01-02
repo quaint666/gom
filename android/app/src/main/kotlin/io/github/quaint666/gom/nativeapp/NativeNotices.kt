@@ -139,7 +139,8 @@ class NativeNotices(private val context: Context, private val gom: () -> Gom) : 
     override fun colour(context: Context): Int =
         Colours.pairs.getValue(Lists.palettes.first()).btn.colour(isDark = false, pureBlack = false, lift = Lists.LIFT_DEFAULT)
 
-    // The server has no words of an encrypted message and marks it "no reply": this phone opens it, and then both may be had.
+    // The server has no words of an encrypted message and marks it "no reply": this phone opens it, and then both may be had, in a
+    // one-to-one chat and a group alike (E2E-53).
     override fun opened(push: Push.Message, notice: Notice): Notice {
         if (!notice.noReply) return notice
         val seq = notice.seq ?: return notice
@@ -154,9 +155,9 @@ class NativeNotices(private val context: Context, private val gom: () -> Gom) : 
         } ?: return notice
         val words = if (found.sticker) wordsFor(me.language, context.resources.configuration.locales[0]).chat.sentSticker else found.words
         // Files alone: the server's line says what kind came.
-        if (words.isEmpty()) return notice.copy(noReply = !found.direct)
+        if (words.isEmpty()) return notice.copy(noReply = false)
         val body = if (notice.title == notice.sender) words else "${notice.sender}: $words"
-        return notice.copy(body = body, text = words, noReply = !found.direct)
+        return notice.copy(body = body, text = words, noReply = false)
     }
 
     private fun heldLevel(): String? = prefs().getString(LEVEL, null) ?: serverLevel()

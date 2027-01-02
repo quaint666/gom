@@ -55,6 +55,21 @@ describe('unsent messages when a step goes wrong', () => {
     expect(second.outbox.items).toEqual([]);
   });
 
+  it('MSG-7: a send that met a newer step of the chat\'s keys waits and goes again, and is not said to have failed', async () => {
+    const send = vi.fn().mockResolvedValueOnce(fail('keys_stale', 409)).mockImplementation(async (_c: string, clientId: string, body: string) => ok(mine(body, clientId)));
+    const h = open(root, { api: { send } });
+    await flush();
+    await say(root, 'chào');
+    expect(root.querySelector('button[data-retry]')).toBeNull();
+
+    h.handlers().state(true);
+    await flush();
+
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send.mock.calls[1]![1]).toBe(send.mock.calls[0]![1]);
+    expect(stored(h)).toEqual([]);
+  });
+
   it('DLV-9: a second tab adds its message beside the first tab\'s, not in its place', async () => {
     const h = open(root, { api: { send: down() } });
     await flush();
