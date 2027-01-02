@@ -113,3 +113,19 @@ fun lineIds(before: List<String>, lines: Int, added: String): List<String> =
 fun afterFailedReply(words: String, note: String, addLine: (String) -> Boolean, restore: () -> Unit) {
     if (!addLine("$words ($note)")) restore()
 }
+
+/**
+ * The conversations with nothing unread in [list], the server's answer: theirs are the notifications to close (NOT-17). The list
+ * leaves threads out, so a group's are among them only once none the person follows is unread. Not the list: none.
+ */
+fun readChats(list: String): List<String> = try {
+    val chats = org.json.JSONArray(list)
+    (0 until chats.length()).flatMap { i ->
+        val chat = chats.getJSONObject(i)
+        val threads = chat.optJSONArray("threads")?.takeIf { chat.optInt("threadUnread", -1) == 0 }
+        listOfNotNull(chat.getString("id").takeIf { chat.getInt("unread") == 0 }) +
+            (0 until (threads?.length() ?: 0)).map { threads!!.getString(it) }
+    }
+} catch (_: org.json.JSONException) {
+    emptyList()
+}

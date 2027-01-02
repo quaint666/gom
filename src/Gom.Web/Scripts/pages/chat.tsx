@@ -1054,7 +1054,11 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     state.chats = result.data.map((c) => followed(named(c)));
     receipts.listed(state.chats);
     // Read on another device while this one was away: its notification may still be up here.
-    for (const c of state.chats) if (c.unread === 0) deps.clearNotifications?.(c.id, true);
+    for (const c of state.chats) {
+      if (c.unread === 0) deps.clearNotifications?.(c.id, true);
+      // The list leaves threads out: a group's are known read only once none the person follows is unread.
+      if (c.threadUnread === 0) for (const thread of c.threads ?? []) deps.clearNotifications?.(thread, true);
+    }
     if (!first) announceMissed(before);
     state.error = null;
     // Removed from the chat being recorded in.
@@ -1082,8 +1086,23 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   function catchUp(id: string): void {
     const t = threadOf(id);
     syncFrom(id, t.cursor);
+    void prune(id);
     void receipts.fetch(id);
     void refreshPins(id);
+  }
+
+  /** Takes away what the server no longer gives of the newest page: a message deleted, trimmed or run out while this page was away
+   * says so to nobody who was not listening, and what a sync brings only adds. */
+  async function prune(id: string): Promise<void> {
+    const result = await api.history(id);
+    const t = threads.get(id);
+    if (!result.ok || t === undefined || !t.loaded) return;
+    const { messages, hasMore, lastSeq } = result.data;
+    const there = new Set(messages.map((m) => m.id));
+    const from = hasMore ? Math.min(...messages.map((m) => m.seq)) : 0;
+    // One that came since this answer was made stays.
+    const gone = t.messages.filter((m) => m.seq >= from && m.seq <= lastSeq && !there.has(m.id));
+    for (const m of gone) drop(id, m.id);
   }
 
   function syncFrom(id: string, after: number): void {

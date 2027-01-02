@@ -45,6 +45,9 @@ interface ChatStore : Copies {
     /** Takes a chat's numbered events. */
     fun apply(chat: String, events: List<JSONObject>)
 
+    /** The owner trimmed [chat]: its kept messages go, to be asked for again (MSG-65). What waits to be sent stays. */
+    fun trimmed(chat: String)
+
     /** A message the person deleted for themself. */
     fun remove(chat: String, message: String)
 
@@ -340,6 +343,12 @@ class LocalCopies(context: Context, name: String = "chats.db",
             db.delete("messages", "chat = ? AND id = ?", arrayOf(chat, message))
             unquote(db, chat, setOf(message))
         }
+        tellWhatIsLeft()
+    }
+
+    override fun trimmed(chat: String) {
+        lost = true
+        write { db -> db.delete("messages", "chat = ?", arrayOf(chat)) }
         tellWhatIsLeft()
     }
 

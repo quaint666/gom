@@ -709,6 +709,21 @@ describe('chat: live updates', () => {
     expect(root.querySelector('[data-msg="id2"] .txt')!.textContent).toHaveLength(1000);
   });
 
+  it('DLV-1, MSG-15: what was deleted for you elsewhere while this page was away goes when it connects again', async () => {
+    const history = vi.fn(async () => ok({ messages: [msg(1, 'minh', 'một'), msg(2, 'minh', 'hai')], hasMore: false, lastSeq: 2 }));
+    const h = start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh', { lastSeq: 2, lastReadSeq: 2 })], api: { history } });
+    await flush();
+    expect(root.querySelector(".msgs")!.textContent).toContain("một");
+
+    history.mockImplementation(async () => ok({ messages: [msg(2, 'minh', 'hai')], hasMore: false, lastSeq: 2 }));
+    h.handlers().state(false);
+    h.handlers().state(true);
+    await flush();
+
+    expect(root.querySelector(".msgs")!.textContent).not.toContain('một');
+    expect(root.querySelector(".msgs")!.textContent).toContain('hai');
+  });
+
   it('DLV-1: counts a repeated event only once', async () => {
     const h = start({ chats, history: {} });
     await flush();
@@ -8612,6 +8627,17 @@ describe('chat: what has reached you and what you have read', () => {
     await flush();
 
     expect(h.notes.mock.calls).toEqual([[C1, true]]);
+  });
+
+  it('NOT-17: a thread read elsewhere has its notification closed too, once none the person follows is unread', async () => {
+    const T1 = '11111111-1111-4111-8111-111111111111', T2 = '22222222-2222-4222-8222-222222222222';
+    const h = start({ chats: [
+      { ...chat(C1, 'Nhà', { lastSeq: 1, lastReadSeq: 1 }), kind: 'group', threads: [T1], threadUnread: 0 },
+      { ...chat(C2, 'Lớp', { lastSeq: 1, lastReadSeq: 1 }), kind: 'group', threads: [T2], threadUnread: 2 },
+    ] });
+    await flush();
+
+    expect(h.notes.mock.calls).toEqual([[C1, true], [T1, true], [C2, true]]);
   });
 
   it('NOT-17: connecting again closes the notification of a chat read while away', async () => {

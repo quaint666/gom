@@ -22,6 +22,7 @@ class ThreadsTest {
         override fun cursors() = held
         override fun apply(chat: String, events: List<JSONObject>) {}
         override fun remove(chat: String, message: String) {}
+        override fun trimmed(chat: String) {}
         override fun forget(chat: String) { forgotten.add(chat) }
     }
 

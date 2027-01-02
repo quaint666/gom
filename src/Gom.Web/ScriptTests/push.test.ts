@@ -281,6 +281,17 @@ describe('service worker: notifications', () => {
     expect(w.shown).toEqual([]);
   });
 
+  it('NOT-9: a message taken back in the conversation you are looking at leaves nothing on screen', async () => {
+    const looking = { url: `https://gom.test/c/${C}`, focus: async () => null, focused: true, visibilityState: 'visible' };
+    const w = worker([looking]);
+    const shows = vi.spyOn(w.registration, 'showNotification');
+
+    await w.fire('push', { data: { json: () => ({ c: C, m: C, title: 'Minh', body: 'Tin nhắn đã thu hồi', recalled: true }) } });
+
+    expect(shows).toHaveBeenCalledWith('Minh', expect.objectContaining({ silent: true, renotify: false }));
+    expect(w.shown).toEqual([]);
+  });
+
   it('NOT-9: notifies as usual when the window is behind, hidden, or on another conversation', async () => {
     const at = (url: string, focused: boolean, visibilityState: string) => ({ url, focus: async () => null, focused, visibilityState });
     for (const window of [at(`https://gom.test/c/${C}`, false, 'visible'), at(`https://gom.test/c/${C}`, true, 'hidden'), at('https://gom.test/', true, 'visible')]) {

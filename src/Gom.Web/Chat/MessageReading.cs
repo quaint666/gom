@@ -183,15 +183,22 @@ public static class MessageReading
             .ExecuteUpdateAsync(s => s.SetProperty(m => m.LastReadSeq, target), ct);
         if (moved > 0)   // only when it actually moved
         {
-            live.ReadByMe(me, id, target);
-            // Phones woken for this chat close its notification (NOT-19).
-            var apps = notified.Take(me, id, GomClaims.Session(http.User));
-            if (apps.Length > 0) push.Enqueue(new Push.PushJob(id, target, me, "", 0, 0, ReadOn: apps));
+            ReadOnOwnDevices(me, id, target, GomClaims.Session(http.User), live, notified, push);
             await live.ReadChangedAsync(db, id, me, target);
         }
         // Opening it is reading it: a "mark as unread" is done with, on every device.
         if (await db.Members.Where(m => m.ConversationId == id && m.UserId == me && m.MarkedUnread).ExecuteUpdateAsync(s => s.SetProperty(m => m.MarkedUnread, false), ct) > 0)
             live.ConversationsChanged([me]);
         return Results.NoContent();
+    }
+
+    /// <summary>After the commit that moved a person's read position: their open pages and apps are told, and phones woken for this
+    /// chat close its notification (NOT-19). <paramref name="session"/> is the one that read it, which has nothing to be told.</summary>
+    internal static void ReadOnOwnDevices(Guid me, Guid conversation, long seq, Guid session, Live.LiveDelivery live, Push.NotifiedApps notified,
+        Push.PushQueue push)
+    {
+        live.ReadByMe(me, conversation, seq);
+        var apps = notified.Take(me, conversation, session);
+        if (apps.Length > 0) push.Enqueue(new Push.PushJob(conversation, seq, me, "", 0, 0, ReadOn: apps));
     }
 }

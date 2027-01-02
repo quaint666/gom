@@ -112,6 +112,16 @@ class PushTest {
         assertEquals(true, notice?.noReply)
     }
 
+    // Requirement: NOT-17
+    @Test
+    fun a_groups_threads_are_closed_with_it_once_none_the_person_follows_is_unread() {
+        val list = """[{"id":"a","unread":0,"threads":["t1"],"threadUnread":0},{"id":"b","unread":0,"threads":["t2"],"threadUnread":2},
+            {"id":"c","unread":1},{"id":"d","unread":0}]"""
+
+        assertEquals(listOf("a", "t1", "b", "d"), readChats(list))
+        assertEquals(emptyList<String>(), readChats("not the list"))
+    }
+
     // Requirement: NOT-9
     @Test fun ids_are_checked_before_they_go_into_an_address() {
         assertTrue(Push.isId("0f8fad5b-d9cb-469f-a165-70867728950e"))

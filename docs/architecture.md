@@ -749,8 +749,9 @@ Where: `Chat/Live/SocketEndpoint.cs`, `Connection.cs`, `LiveDelivery.cs`, `Conne
 - A device says what it has received (`POST …/delivered`): an open page for what arrives or what its list shows, the service
   worker for a notification. Others see it as `delivered` frames and in the answer of `…/reads`, whatever the read receipts switch.
 - A message counts as read when its conversation is open, the window in front and the newest message on screen. The server then
-  tells the reader's own other devices (`readMine`), which drop the badge and the notification. The service worker keeps no
-  notification for the conversation on the focused window.
+  tells the reader's own other devices (`readMine`), which drop the badge and the notification; a send does the same, since
+  a reply from a notification sends no mark of its own. The service worker keeps no notification for the conversation on the
+  focused window.
 - A client that cannot keep up is closed, never waited for. The queue is bounded and each socket has its own writer, so one slow
   phone cannot hold up a send or another person's delivery.
 - Each `sync` costs a few queries, so a socket may only ask in a burst of 10 and then 2 a second; one that keeps ignoring
