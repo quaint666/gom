@@ -40,15 +40,14 @@ public static class ChatKeyEndpoints
     }
 
     /// <summary>
-    /// Whether nothing readable is taken into this chat, with encryption on: every one-to-one chat, has keys or not, and a group
-    /// once it has keys. A group without them stays readable until the pages can give every group keys.
+    /// Whether nothing readable is taken into this chat, with encryption on: every one-to-one chat and group, has keys or not
+    /// (E2E-38). The announcements stay readable.
     /// </summary>
     internal static async Task<bool> Encrypted(GomDbContext db, EncryptionOptions options, Guid conversation, CancellationToken ct)
     {
         if (!options.Enabled) return false;
         var home = await Social.Threads.HomeOf(db, conversation, ct);   // a thread has its group's keys
-        return await db.Conversations.AnyAsync(c => c.Id == home && (c.Kind == ConversationKind.Direct
-            || (c.Kind == ConversationKind.Group && db.ChatKeys.Any(k => k.ConversationId == c.Id))), ct);
+        return await db.Conversations.AnyAsync(c => c.Id == home && (c.Kind == ConversationKind.Direct || c.Kind == ConversationKind.Group), ct);
     }
 
     /// <summary>

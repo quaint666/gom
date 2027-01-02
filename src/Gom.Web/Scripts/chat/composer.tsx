@@ -32,6 +32,8 @@ export interface ComposerContext {
   openId(): string | null;
   /** An encrypted conversation: only what was sent sealed is edited there. */
   sealedOnly(conversation: string): boolean;
+  /** Only what was sent sealed can be changed there (E2E-41). */
+  sealedChanges(conversation: string): boolean;
   /** A verified person's changed key waits there: nothing is sent (E2E-59). */
   blocked(conversation: string): boolean;
   thread(conversation: string): Thread;
@@ -125,7 +127,7 @@ export function createComposer(page: Page, chat: ComposerContext) {
     if (e.key === 'ArrowUp' && !e.shiftKey && !deps.coarsePointer()) {
       const t = chat.thread(id);
       const last = t.draft === '' && t.editing === null ? [...t.messages].reverse().find((m) => !m.notice && m.sender.id === chat.me()?.id) : undefined;
-      if (last !== undefined && last.deleted !== true && !last.sticker && last.body !== '' && (!chat.sealedOnly(id) || last.sealed)) { e.preventDefault(); startEdit(last); }
+      if (last !== undefined && last.deleted !== true && !last.sticker && last.body !== '' && (!chat.sealedChanges(id) || last.sealed)) { e.preventDefault(); startEdit(last); }
       return;
     }
     // Enter sends on a keyboard; Shift+Enter is a new line; a word still being composed (Telex, VNI) must not be cut off.

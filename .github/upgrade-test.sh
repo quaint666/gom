@@ -50,7 +50,8 @@ PUSH_PRIVATE=$(sed -n 's/.*Push__PrivateKey[=: ]*//p' "$RUNNER_TEMP/vapid")
 uploads="$CI_NAME-uploads"
 docker volume rm -f "$uploads" >/dev/null
 docker run --rm --user 0 -v "$uploads:/tmp/uploads" --entrypoint chmod "$new" 777 /tmp/uploads
-server=(-v "$uploads:/tmp/uploads" -e "Push__PublicKey=$PUSH_PUBLIC" -e "Push__PrivateKey=$PUSH_PRIVATE" -e Push__Subject="$SITE")
+# It writes readable messages into a group, so encryption stays off; upgrade-encryption-test.sh covers it on.
+server=(-v "$uploads:/tmp/uploads" -e Encryption__Enabled=false -e "Push__PublicKey=$PUSH_PUBLIC" -e "Push__PrivateKey=$PUSH_PRIVATE" -e Push__Subject="$SITE")
 
 echo "== the production version: its schema and some data"
 migrate "$old" "$database" | tail -3

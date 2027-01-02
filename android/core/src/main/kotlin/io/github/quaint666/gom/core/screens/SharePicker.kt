@@ -56,7 +56,7 @@ import kotlinx.coroutines.withContext
 
 /** What says of a chat whether readable things may go into it, from the list's [chats]. */
 private fun readableWords(gom: Gom, chats: List<Conversation>) = ReadableWords(gom.kept,
-    { gom.client.kept()?.let { it.limits["encryption"] == true } }, { id -> chats.firstOrNull { it.id == id } }, { gom.http.get(it) })
+    { gom.client.kept()?.let { it.limits["encryption"] == true } }, { id -> chats.firstOrNull { it.id == id } })
 
 /** Whether this phone holds the keys to seal what goes to an encrypted chat. */
 private fun Gom.seals(me: Me): Boolean = e2e?.holds(me.id) == true
@@ -69,7 +69,7 @@ internal fun ChatShortcuts(gom: Gom, me: Me, chats: List<Conversation>?) {
     LaunchedEffect(chats, announcements) {
         if (chats == null) return@LaunchedEffect
         withContext(Dispatchers.IO) {
-            val targets = shareTargets(chats, me.owner, gom.kept::isSealed, readableWords(gom, chats), gom.seals(me))
+            val targets = shareTargets(chats, me.owner, readableWords(gom, chats), gom.seals(me))
             // A list that arrives while the person signs out brings nothing back (ACC-41).
             if (gom.account.signedIn) {
                 gom.notices.shut(bubbleless(chats))
@@ -98,8 +98,8 @@ internal fun SharePicker(gom: Gom, me: Me, chats: List<Conversation>?, writing: 
             withContext(Dispatchers.IO) {
                 val readable = readableWords(gom, all)
                 val seals = gom.seals(me)
-                needKeys = someNeedKeys(all, me.owner, gom.kept::isSealed, readable, seals)
-                shareTargets(all, me.owner, gom.kept::isSealed, readable, seals)
+                needKeys = someNeedKeys(all, me.owner, readable, seals)
+                shareTargets(all, me.owner, readable, seals)
             }
         }
     }

@@ -1,12 +1,12 @@
 namespace Gom.Web.Keys;
 
 /// <summary>
-/// The switch for end-to-end encryption while it is being built (configuration section "Encryption"; docs/encryption.md §9). Off, the
-/// key addresses are not there and pages show nothing. It goes once encryption is released, which has no switch.
+/// The settings of end-to-end encryption (configuration section "Encryption"; docs/encryption.md §9). It is on; off, the key
+/// addresses are not there and pages show nothing, which the tests of readable chats use.
 /// </summary>
 public sealed class EncryptionOptions
 {
-    public bool Enabled { get; set; }
+    public bool Enabled { get; set; } = true;
 
     /// <summary>The most devices of one person a group's keys hold (E2E-87).</summary>
     public int DevicesPerPerson { get; set; } = 5;

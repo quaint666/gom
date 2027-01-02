@@ -36,7 +36,7 @@ export function pages({ group = false } = {}) {
   const draw = async (_source: Blob, edge: number) => ({ bytes: webp(edge, 1), type: 'image/webp', width: edge, height: 1 });
   const list = (): Conversation[] => {
     const last = stored.at(-1);
-    return [...(group ? [chat('g', 'Nhóm', { kind: 'group' })] : []), chat('c', 'Kia', last === undefined ? {} : { lastMessage: { seq: last.seq, body: '', createdAt: last.createdAt, sender: last.sender, clientId: last.clientId, sealed: last.sealed! } })];
+    return [...(group ? [chat('g', 'Thông báo', { kind: 'announce' })] : []), chat('c', 'Kia', last === undefined ? {} : { lastMessage: { seq: last.seq, body: '', createdAt: last.createdAt, sender: last.sender, clientId: last.clientId, sealed: last.sealed! } })];
   };
   const page = (id: string, device: ReturnType<typeof session>) => {
     const plain = {

@@ -107,6 +107,7 @@ class E2eTest {
                 JSONObject()
             }
             path.startsWith("/api/keys/pins") && method == "GET" -> JSONObject().put("pins", pinRows)
+            path.startsWith("/api/keys/handover/") && method == "GET" -> JSONObject().put("keys", handed)
             else -> JSONObject()
         }
         return Answer(200, body.toString())
@@ -114,6 +115,9 @@ class E2eTest {
 
     /** What the person's other devices have kept of their pins. */
     private var pinRows = JSONArray()
+
+    /** What others have handed this person. */
+    private var handed = JSONArray()
 
     private val keys by lazy { PhoneKeys(File(folder.root, "e2e"), testSeal()) }
 
@@ -185,6 +189,44 @@ class E2eTest {
         assertTrue(requests > 0)
     }
 
+    // Requirement: E2E-86
+    @Test
+    fun of_the_keys_handed_for_a_number_a_message_is_opened_with_the_right_one() {
+        val cases = JSONObject(File("../../tests/vectors/decisions.json").readText()).getJSONArray("handedKeys")
+        val signer = crypto.sign(leaf("lan").publicKey)
+        for (at in 0 until cases.length()) {
+            val case = cases.getJSONObject(at)
+            // A number of its own, so that one case's key is not there for the next.
+            val number = 10L + at
+            val key = sha256("her key $number".encodeToByteArray())
+            fun row(kind: String): JSONObject {
+                val out = sealKey(crypto.hpke, accounts.getValue("me"), HandedRow("c", "me", number),
+                    if (kind == "right") key else sha256("no key".encodeToByteArray()), signer)
+                val junk = kind == "junk"
+                return JSONObject().put("from", "lan").put("device", "d-lan").put("number", number)
+                    .put("sealed", b64(if (junk) ByteArray(80) { 7 } else out.sealed))
+                    .put("signature", b64(if (junk) ByteArray(64) { 7 } else out.signature))
+            }
+            val kinds = case.getJSONArray("handed")
+            handed = JSONArray((0 until kinds.length()).map { row(kinds.getString(it)) })
+            val message = sealMessage(key, Header("c", "lan", "client-$at", "", number, 0), Content.Words("before"), signer)
+
+            val opened = phone().open("me", "c", "lan", "client-$at",
+                Envelope64(number, "d-lan", b64(message.ciphertext), b64(message.signature), null, 0))
+
+            assertEquals(case.getString("says"), if (case.getBoolean("kept")) Content.Words("before") else null, opened?.content)
+        }
+    }
+
+    // Requirement: E2E-107
+    @Test
+    fun a_group_without_keys_is_not_said_to_be_stuck_so_that_its_first_words_can_be_typed() {
+        val standing = phone().group("me", "c")?.standing
+
+        assertEquals(Standing.READY, standing)
+        assertTrue(paths.none { it.startsWith("/api/keys/chats/c/") })
+    }
+
     // Requirement: E2E-38
     @Test
     fun what_is_written_leaves_sealed_and_reads_back() {
@@ -239,7 +281,7 @@ class E2eTest {
 
     private fun changes(e2e: E2e) = Changes("me", "c", false,
         MessageActions("c") { method, path, body -> Answer(200, "{}").also { asked.add("$method $path $body") } },
-        ReadableWords(Kept(folder.newFolder()).also { it.keepSealed("c") }, { true }, { null }, { Answer(0, "") }), e2e)
+        ReadableWords(Kept(folder.newFolder()).also { it.keepSealed("c") }, { true }, { null }), e2e)
 
     private fun mine(sealed: Envelope64) = ThreadMessage("m1", 1, "client-1", "me", "Me", "", 0, envelope = sealed)
 

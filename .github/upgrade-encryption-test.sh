@@ -15,6 +15,7 @@ database=upgrade_e2e
 uploads="$CI_NAME-uploads-e2e"
 FRIEND=ci_friend
 ON=(-e Encryption__Enabled=true)
+OFF=(-e Encryption__Enabled=false)
 
 # bytes N CHAR: N bytes of CHAR as base64, a stand-in for a key or sealed words. uuid: a new one.
 bytes() { head -c "$1" /dev/zero | tr '\0' "$2" | base64 -w0; }
@@ -36,7 +37,7 @@ refuses_off() {
   local code=0 out
   docker rm -f "$CI_NAME-web" >/dev/null
   web_settings "$database"
-  out=$(timeout 60 docker run --rm --name "$CI_NAME-off" "${WEB[@]}" -v "$uploads:/tmp/uploads" "$1" 2>&1) || code=$?
+  out=$(timeout 60 docker run --rm --name "$CI_NAME-off" "${WEB[@]}" "${OFF[@]}" -v "$uploads:/tmp/uploads" "$1" 2>&1) || code=$?
   docker rm -f "$CI_NAME-off" >/dev/null 2>&1 || true
   [ "$code" -ne 0 ] && [ "$code" -ne 124 ] && grep -q 'turning encryption on is one-way' <<<"$out" \
     || { echo "with encryption off the site did not refuse to start (exit $code)" >&2; return 1; }
@@ -86,7 +87,7 @@ docker exec "$CI_NAME-pg" createdb -U gom "$database"
 
 echo "== the production version: plain data"
 migrate "$old" "$database" | tail -3
-web "$old"
+web "$old" "${OFF[@]}"
 owner_two_step
 CHANNEL=$(announcements)
 send 'announced before'
@@ -102,7 +103,7 @@ api POST "/api/conversations/$GROUP/messages" "{\"clientId\":\"$(uuid)\",\"body\
 
 echo "== this build, encryption off"
 migrate "$new" "$database" | tail -3
-web "$new"
+web "$new" "${OFF[@]}"
 plain
 refused 404 GET /api/keys   # E2E-12
 
@@ -164,7 +165,7 @@ if [ "$PROD_TAG" = "$BEFORE_ENCRYPTED_MESSAGES" ]; then
   friend api POST /api/keys/reset "{\"password\":\"$OWNER_PASSWORD\",\"replaces\":\"$(bytes 32 c)\",$(backup d),\"device\":$(device d "$(uuid)")}"
   [ "$(sql "SELECT count(*) FROM devices WHERE id IN ('$THEIRS', '$THEIRS_AGAIN')")" = 0 ]
   # It starts with the setting off, with no check.
-  web "$old"
+  web "$old" "${OFF[@]}"
   plain
 
   echo "== this build again"

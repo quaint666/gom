@@ -41,6 +41,7 @@ public class AppFixture : IAsyncLifetime
             b.UseSetting("Auth:PasswordIterations", "1000");
             b.UseSetting("Auth:AllowedOrigins:0", Origin);
             b.UseSetting("Chat:MaxGroupMembers", "5");   // small, so a test can fill a group
+            b.UseSetting("Encryption:Enabled", "false");   // readable chats; EncryptionAppFixture switches it on
             b.UseSetting("Uploads:Path", UploadsDir);
             b.UseSetting("Uploads:MaxFileBytes", "300000");     // small, so a test can go over
             b.UseSetting("Uploads:MaxImageBytes", "200000");

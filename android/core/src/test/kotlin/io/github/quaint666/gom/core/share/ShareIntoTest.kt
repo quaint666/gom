@@ -3,7 +3,6 @@ package io.github.quaint666.gom.core.share
 import io.github.quaint666.gom.ShareSource
 import io.github.quaint666.gom.SharedFile
 import io.github.quaint666.gom.Shares
-import io.github.quaint666.gom.core.Answer
 import io.github.quaint666.gom.core.Failure
 import io.github.quaint666.gom.core.Kept
 import io.github.quaint666.gom.core.chats.Conversation
@@ -25,7 +24,6 @@ class ShareIntoTest {
     @get:Rule val folder = TemporaryFolder()
 
     private var encryption: Boolean? = false
-    private var keys = Answer(200, """{"number":0}""")
 
     private fun of(row: JSONObject) = Conversation.of(row)!!
     private fun at(time: String): JSONObject.() -> Unit = { last(said("x", at = time)) }
@@ -35,14 +33,14 @@ class ShareIntoTest {
     private val added = mutableListOf<SharedFile>()
 
     private fun readable(vararg chats: Conversation) =
-        ReadableWords(kept, { encryption }, { id -> chats.firstOrNull { it.id == id } }) { keys }
+        ReadableWords(kept, { encryption }, { id -> chats.firstOrNull { it.id == id } })
 
     private fun share(words: String) {
         shares.receive(words, listOf(ShareSource("a.jpg", "image/jpeg") { ByteArrayInputStream("A".toByteArray()) }))
     }
 
     private fun targets(chats: List<Conversation>, owner: Boolean = false) =
-        shareTargets(chats, owner, kept::isSealed, readable(*chats.toTypedArray())).map { it.id }
+        shareTargets(chats, owner, readable(*chats.toTypedArray())).map { it.id }
 
     // Requirement: PLT-51
     @Test
@@ -59,13 +57,13 @@ class ShareIntoTest {
         assertEquals(listOf("a", "new", "old"), targets(chats, owner = true))
     }
 
-    // Requirement: E2E-38
+    // Requirement: E2E-38, E2E-107
     @Test
-    fun a_chat_known_to_be_encrypted_is_not_offered() {
+    fun a_phone_without_its_keys_is_offered_no_chat_that_takes_nothing_readable_a_group_without_keys_among_them() {
         encryption = true
-        kept.keepSealed("keyed")
+        val chats = listOf(of(chat("d")), of(chat("g", "Lớp", "group")), of(chat("a", "Gom", "announce")))
 
-        assertEquals(listOf("plain"), targets(listOf(of(chat("d")), of(chat("keyed", "Nhà", "group")), of(chat("plain", "Lớp", "group")))))
+        assertEquals(listOf("a"), targets(chats, owner = true))
     }
 
     // Requirement: PLT-51
@@ -75,7 +73,7 @@ class ShareIntoTest {
         kept.keepSealed("keyed")
         val chats = listOf(of(chat("d", more = at("2026-12-02T09:00:00+00:00"))), of(chat("keyed", "Nhà", "group")))
 
-        assertEquals(listOf("d", "keyed"), shareTargets(chats, false, kept::isSealed, readable(*chats.toTypedArray()), true).map { it.id })
+        assertEquals(listOf("d", "keyed"), shareTargets(chats, false, readable(*chats.toTypedArray()), true).map { it.id })
     }
 
     // Requirement: PLT-51
@@ -84,7 +82,7 @@ class ShareIntoTest {
         encryption = true
         val sealed = listOf(of(chat("d")))
         fun need(chats: List<Conversation>, seals: Boolean) =
-            someNeedKeys(chats, false, kept::isSealed, readable(*chats.toTypedArray()), seals)
+            someNeedKeys(chats, false, readable(*chats.toTypedArray()), seals)
 
         assertEquals(true, need(sealed, false))
         assertEquals(false, need(sealed, true))
@@ -106,8 +104,7 @@ class ShareIntoTest {
     // Requirement: E2E-38
     @Test
     fun nothing_goes_while_it_is_not_known_whether_a_chat_takes_readable_things() {
-        encryption = true
-        keys = Answer(0, "")
+        encryption = null
         share("bí mật")
 
         val done = handOver(shares, "g", readable(of(chat("g", "Nhà", "group"))), seals = true) { added.add(it) }
@@ -143,14 +140,13 @@ class ShareIntoTest {
 
     // Requirement: E2E-38
     @Test
-    fun nothing_of_a_share_goes_into_a_group_the_server_cannot_be_asked_about() {
+    fun nothing_of_a_share_goes_into_a_group_without_keys_from_a_phone_that_cannot_seal() {
         encryption = true
-        keys = Answer(0, "")
         share("bí mật")
 
         val done = handOver(shares, "g", readable(of(chat("g", "Nhà", "group")))) { added.add(it) }
 
-        assertEquals(HandOver.Refused(Failure("network")), done)
+        assertEquals(HandOver.Refused(Failure("chat_encrypted")), done)
         assertEquals(emptyList<SharedFile>(), added)
     }
 

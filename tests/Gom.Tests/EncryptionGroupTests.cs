@@ -16,7 +16,7 @@ public class EncryptionGroupTests(EncryptionAppFixture app) : IClassFixture<Encr
         if (error is not null) Assert.Equal(error, (await AppFixture.Json(r)).GetProperty("error").GetString());
     }
 
-    /// <summary>Three people with keys in a group, and one readable message the first wrote there.</summary>
+    /// <summary>Three people with keys in a group, and one readable message of the first from before groups took none, put in the database as it was.</summary>
     private async Task<(Keyed A, Keyed B, Guid Group, Guid Message)> Group()
     {
         var a = await Keyed.Make(app);
@@ -26,9 +26,13 @@ public class EncryptionGroupTests(EncryptionAppFixture app) : IClassFixture<Encr
         await app.Befriend(a.User, c.User);
         using var made = await app.Call(HttpMethod.Post, "/api/conversations/group", new { title = "Nhà", members = new[] { b.User.GomId, c.User.GomId } }, a.Cookie);
         var group = (await AppFixture.Json(made)).GetProperty("id").GetGuid();
-        using var sent = await Say(a, group, "trước");
-        Assert.Equal(HttpStatusCode.OK, sent.StatusCode);
-        return (a, b, group, (await AppFixture.Json(sent)).GetProperty("id").GetGuid());
+        var older = Guid.NewGuid();
+        await using var db = app.Db.NewContext();
+        var seq = await db.Conversations.Where(x => x.Id == group).Select(x => x.LastSeq).SingleAsync(Ct) + 1;
+        await db.Conversations.Where(x => x.Id == group).ExecuteUpdateAsync(x => x.SetProperty(g => g.LastSeq, seq), Ct);
+        db.Messages.Add(new Message { Id = older, ConversationId = group, Seq = seq, SenderId = a.User.Id, ClientId = Guid.NewGuid(), Body = "trước", CreatedAt = app.Clock.Now });
+        await db.SaveChangesAsync(Ct);
+        return (a, b, group, older);
     }
 
     private Task GiveKeys(Guid group, Keyed maker) => Is(maker.Step(app, group, 1, [maker.Device], people: [maker.User.Id]), HttpStatusCode.NoContent);
@@ -56,7 +60,11 @@ public class EncryptionGroupTests(EncryptionAppFixture app) : IClassFixture<Encr
     public async Task Readable_words_stickers_and_reactions_are_refused_in_a_group_that_has_keys()
     {
         var (a, b, group, older) = await Group();
-        await Is(React(b, group, older), HttpStatusCode.NoContent);
+        await using (var db = app.Db.NewContext())
+        {
+            db.Reactions.Add(new MessageReaction { MessageId = older, UserId = b.User.Id, Emoji = "👍", CreatedAt = app.Clock.Now });
+            await db.SaveChangesAsync(Ct);
+        }
         await GiveKeys(group, a);
         var before = await Numbered(group);
 
@@ -83,26 +91,29 @@ public class EncryptionGroupTests(EncryptionAppFixture app) : IClassFixture<Encr
     [Trait("Requirement", "E2E-40")]
     public async Task A_readable_file_and_a_copy_are_refused_into_a_group_that_has_keys()
     {
-        var (a, _, group, _) = await Group();
-        using var up = await Upload(a, group);
-        Assert.Equal(HttpStatusCode.Created, up.StatusCode);
-        var file = (await AppFixture.Json(up)).GetProperty("id").GetGuid();
-        await Is(app.Call(HttpMethod.Post, $"/api/conversations/{group}/messages", new { clientId = Guid.NewGuid().ToString(), attachments = new[] { file } }, a.Cookie), HttpStatusCode.OK);
+        var (a, _, group, older) = await Group();
+        var file = Guid.NewGuid();
+        await using (var db = app.Db.NewContext())
+        {
+            db.Attachments.Add(new Attachment { Id = file, ConversationId = group, UploaderId = a.User.Id, MessageId = older, Kind = AttachmentKind.File, Name = "a.txt",
+                ContentType = "application/octet-stream", Size = 1, CreatedAt = app.Clock.Now });
+            await db.SaveChangesAsync(Ct);
+        }
         await GiveKeys(group, a);
 
         await Is(Upload(a, group), HttpStatusCode.Conflict, "chat_encrypted");
         await Is(app.Call(HttpMethod.Post, $"/api/conversations/{group}/attachments/copy", new { from = file }, a.Cookie), HttpStatusCode.Conflict, "chat_encrypted");
     }
 
-    // no requirement: what a group without keys takes is what the message requirements already say; it must not change with encryption on
     [Fact]
-    public async Task A_group_without_keys_takes_readable_things_as_before()
+    [Trait("Requirement", "E2E-38")]
+    public async Task A_group_takes_nothing_readable_even_before_it_has_keys()
     {
         var (a, b, group, older) = await Group();
-        await Is(Say(a, group, "chào"), HttpStatusCode.OK);
-        await Is(Say(a, group, null, "1f600"), HttpStatusCode.OK);
-        await Is(React(b, group, older), HttpStatusCode.NoContent);
-        await Is(Edit(a, group, older), HttpStatusCode.NoContent);
-        await Is(Upload(a, group), HttpStatusCode.Created);
+        await Is(Say(a, group, "chào"), HttpStatusCode.Conflict, "chat_encrypted");
+        await Is(Say(a, group, null, "1f600"), HttpStatusCode.Conflict, "chat_encrypted");
+        await Is(React(b, group, older), HttpStatusCode.Conflict, "chat_encrypted");
+        await Is(Edit(a, group, older), HttpStatusCode.BadRequest, "not_editable");
+        await Is(Upload(a, group), HttpStatusCode.Conflict, "chat_encrypted");
     }
 }

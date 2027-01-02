@@ -92,7 +92,7 @@ export function wrap(api: Api, session: Session | null, unreadable: string, wait
   const files = createFiles({ fetch: (id, small) => api.sealedBytes(id, small) });
   /** The conversations a list has called one-to-one, ever, and all it has listed: a chat never changes kind, so a later list that
    * says otherwise is not believed. */
-  const direct = new Set<string>(), listedChats = new Set<string>();
+  const direct = new Set<string>(), grouped = new Set<string>(), listedChats = new Set<string>();
   /** The sealed messages shown, for reporting one. */
   const shown = new Map<string, ChatMessage>();
 
@@ -111,14 +111,15 @@ export function wrap(api: Api, session: Session | null, unreadable: string, wait
   }
   const sealedHere = async (conversation: string) => session !== null && await session.sealedHere(conversation);
   /**
-   * What is written here is sealed: a one-to-one chat; with this device's keys, a group, whose first send makes its keys; and any
-   * chat this device has sealed or opened a message in, whatever the server now calls it.
+   * What is written here is sealed: a one-to-one chat; a group, whose first send from a device with its person's keys makes its
+   * keys, and which a device without them cannot write to; and any chat this device has sealed or opened a message in, whatever
+   * the server now calls it.
    */
   async function isSealed(of: string): Promise<boolean | Failure> {
     const conversation = home(of);
     if (direct.has(conversation) || await sealedHere(conversation)) return true;
     const one = await isDirect(conversation);
-    if (one === true || (groups !== undefined && await groups.port.is(conversation))) return true;
+    if (one === true || grouped.has(conversation) || (groups !== undefined && await groups.port.is(conversation))) return true;
     return one;
   }
 
@@ -171,6 +172,7 @@ export function wrap(api: Api, session: Session | null, unreadable: string, wait
       listedChats.add(c.id);
       for (const t of c.threads ?? []) { homes.set(t, c.id); session?.adopt(t, c.id); }
       if (c.kind === 'direct') direct.add(c.id);
+      if (c.kind === 'group') grouped.add(c.id);
       return preview(c, c.id);
     })));
   }
@@ -223,8 +225,7 @@ export function wrap(api: Api, session: Session | null, unreadable: string, wait
     return map(await api.sendSealed(conversation, clientId, out.sealed, replyTo, files?.map((f) => f.id), mentioned), message);
   }
 
-  const hasKeys = async (conversation: string) => groups !== undefined && await groups.port.is(home(conversation)) && await groups.hasKeys(home(conversation));
-  const changes = createChanges({ api, session, isDirect, hasKeys, content, shown: (id) => shown.get(id), waits });
+  const changes = createChanges({ api, session, isSealed, content, shown: (id) => shown.get(id), waits });
   const pass = createPass({ api, isSealed, upload: (to, file, poster) => wrapped.upload(to, file, () => undefined, poster) });
 
   const wrapped: Api = {
@@ -273,13 +274,9 @@ export function wrap(api: Api, session: Session | null, unreadable: string, wait
     }),
     pins: async (conversation) => map(await api.pins(conversation), async (d) => ({ pins: await messages(d.pins) })),
     search: async (conversation, query, progress) => {
-      if (!await sealedHere(conversation)) {
-        const one = await isDirect(conversation);
-        if (groups?.chats.isSealed(home(conversation)) !== true) {
-          if (typeof one !== 'boolean') return one;
-          if (!one) return api.search(conversation, query);
-        }
-      }
+      const seals = await isSealed(conversation);
+      if (typeof seals !== 'boolean') return seals;
+      if (!seals) return api.search(conversation, query);
       // Never to the server: the words stay here (E2E-8). One that does not open is found by nothing.
       return searchOpened({
         history: api.history,
