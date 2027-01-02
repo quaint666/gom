@@ -11,6 +11,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.Person
 import androidx.core.app.RemoteInput
+import androidx.core.content.LocusIdCompat
 import androidx.core.net.toUri
 import io.github.quaint666.gom.core.Answer
 import io.github.quaint666.gom.notices.R
@@ -36,6 +37,9 @@ interface NoticeHost {
 
     /** Whether Reply may be offered for this chat: the native app asks (NOT-25). Blocks. */
     fun mayReply(conversation: String): Boolean = true
+
+    /** What lets the chat's notification be made a bubble, or null where it may not (NOT-27, 28). Blocks. */
+    fun bubble(context: Context, conversation: String, notice: Notice): Bubble? = null
 }
 
 /**
@@ -59,6 +63,8 @@ object Notices {
     private const val UNTIL = "gom.until"
     /** A notification of a message taken back or a mention added later: it stays when the chat is only read elsewhere. */
     private const val KEPT = "gom.keep"
+    /** A hushed bubble's notification: what it shows has been read. */
+    private const val READ_HERE = "gom.read"
     /** How many messages one conversation's notification keeps. */
     private const val KEEP = 8
 
@@ -147,7 +153,8 @@ object Notices {
         val style = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(shown)
         val until = untilOf(shown, style?.messages?.size ?: 1)
         val left = Expiry.shown(until, System.currentTimeMillis())
-        if (left.isEmpty()) { clear(context, conversation); return }
+        // Nothing is left to say: the notification goes, and its bubble with it.
+        if (left.isEmpty()) { cancel(context, conversation); return }
         if (style == null || left.size == until.size) return
         val lines = left.map { style.messages[it] }
         val all = Expiry.aligned(shown.extras.getStringArray(LINES)?.toList().orEmpty(), style.messages.size, "")
@@ -188,10 +195,40 @@ object Notices {
         context.getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, alarm)
     }
 
-    /** Closes a conversation's notification: it was opened, or ([read]) only read, which leaves a kept one up. */
+    /**
+     * Closes a conversation's notification: it was opened, or ([read]) only read, which leaves a kept one up. A bubbled one is
+     * hushed instead, so that the bubble stays (NOT-29).
+     */
     fun clear(context: Context, conversation: String, read: Boolean = false) {
-        if (read && active(context, conversation)?.notification?.extras?.getBoolean(KEPT) == true) return
-        NotificationManagerCompat.from(context).cancel(conversation, ID)
+        val shown = active(context, conversation)?.notification
+        if (read && shown?.extras?.getBoolean(KEPT) == true) return
+        if (shown != null && closing(shown.flags and Notification.FLAG_BUBBLE != 0) == Close.HUSH) hush(context, conversation, shown)
+        else cancel(context, conversation)
+    }
+
+    /** Takes down the notification of each of these chats that could be a bubble, and its bubble with it (NOT-28). */
+    fun shut(context: Context, conversations: Set<String>) {
+        if (conversations.isEmpty()) return
+        NotificationManagerCompat.from(context).activeNotifications
+            .filter { it.id == ID && it.tag in conversations && NotificationCompat.getBubbleMetadata(it.notification) != null }
+            .forEach { cancel(context, it.tag!!) }
+    }
+
+    private fun cancel(context: Context, conversation: String) = NotificationManagerCompat.from(context).cancel(conversation, ID)
+
+    /** Out of the shade and quiet, with its bubble left as it is. */
+    private fun hush(context: Context, conversation: String, shown: Notification) {
+        if (shown.extras.getBoolean(READ_HERE)) return
+        val bubble = NotificationCompat.getBubbleMetadata(shown)
+        val open = bubble?.intent
+        val icon = bubble?.icon
+        if (open == null || icon == null) { cancel(context, conversation); return }
+        val builder = NotificationCompat.Builder(context, shown).setBubbleMetadata(bubbleOf(open, icon, hushed = true))
+            .setSilent(true).setOnlyAlertOnce(true)
+            .addExtras(android.os.Bundle().apply { putBoolean(READ_HERE, true) })
+        val lines = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(shown)?.messages?.size ?: 1
+        runOut(context, conversation, builder, untilOf(shown, lines))
+        notify(NotificationManagerCompat.from(context), conversation, builder.build())
     }
 
     /** Read on another device: the notification goes, unless it shows something newer or is one to keep. */
@@ -261,9 +298,12 @@ object Notices {
         val now = System.currentTimeMillis()
         val shown = active(context, notice.tag)?.notification
         val own = Expiry.deadline(notice.expiresIn, now)
-        // A stack keeps what it showed (the last few, less what has run out) and takes this message at the end; [fresh] starts over.
+        // A stack keeps what it showed (the last few, less what has run out) and takes this message at the end; [fresh] starts over,
+        // as does one whose lines were read under a bubble.
+        val seen = shown?.extras?.getBoolean(READ_HERE) == true
         val before = if (!stacked || fresh || shown == null) emptyList()
-            else NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(shown)?.messages?.takeLast(KEEP - 1).orEmpty()
+            else NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(shown)?.messages
+                ?.takeLast(linesKept(seen, KEEP - 1)).orEmpty()
         var lines = emptyList<NotificationCompat.MessagingStyle.Message>()
         var ids = emptyList<String>()
         val until: List<Long>
@@ -298,6 +338,10 @@ object Notices {
             if (notice.seq != null) putLong(SEQ, notice.seq)
             if (keep) putBoolean(KEPT, true)
         })
+        if (stacked) host.bubble(context, notice.tag, notice)?.let {
+            builder.setShortcutId(it.shortcut).setLocusId(LocusIdCompat(it.shortcut))
+                .setBubbleMetadata(bubbleOf(it.open, it.icon, hushed = false))
+        }
         runOut(context, notice.tag, builder, until)
         notify(manager, notice.tag, builder.build())
     }

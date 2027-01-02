@@ -2,6 +2,7 @@ package io.github.quaint666.gom.nativeapp
 
 import android.Manifest
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -9,7 +10,9 @@ import android.os.Build
 import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.edit
+import androidx.core.graphics.drawable.IconCompat
 import androidx.core.net.toUri
+import io.github.quaint666.gom.Bubble
 import io.github.quaint666.gom.Notice
 import io.github.quaint666.gom.NoticeHost
 import io.github.quaint666.gom.NoticeReceiver
@@ -23,6 +26,8 @@ import io.github.quaint666.gom.core.notify.mayReply as replyAllowed
 import io.github.quaint666.gom.core.notify.pushServer
 import io.github.quaint666.gom.core.notify.sealedNotice
 import io.github.quaint666.gom.core.number
+import io.github.quaint666.gom.core.share.ChatShortcut
+import io.github.quaint666.gom.core.share.mayBubble
 import io.github.quaint666.gom.core.wordsFor
 import io.github.quaint666.gom.notices.R
 import io.github.quaint666.gom.shared.Colours
@@ -64,6 +69,11 @@ class NativeNotices(private val context: Context, private val gom: () -> Gom) : 
     override fun openSettings() = context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
         .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 
+    override fun bubblesOff(): Boolean = !context.getSystemService(NotificationManager::class.java).areBubblesEnabled()
+
+    override fun openBubbleSettings() = context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_BUBBLE_SETTINGS)
+        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+
     override fun id(): String? = Registration.fid(context)
 
     override fun register(done: (String?) -> Unit) = Registration.register(context, done)
@@ -79,8 +89,20 @@ class NativeNotices(private val context: Context, private val gom: () -> Gom) : 
 
     override fun connected(list: String) = Notices.catchUp(context, list)
 
+    override fun shut(chats: Set<String>) {
+        Notices.shut(context, chats)
+        forgetChats { it in chats }
+    }
+
+    /** Android keeps settings of its own for a chat that was made a bubble, under the chat's name: they go too (ACC-41). */
+    private fun forgetChats(which: (String) -> Boolean) {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        manager.notificationChannels.filter { it.conversationId?.let(which) == true }.forEach { manager.deleteNotificationChannel(it.id) }
+    }
+
     override fun wipe() {
         NotificationManagerCompat.from(context).cancelAll()
+        forgetChats { true }
         unregister()
         prefs().edit { clear() }
     }
@@ -95,6 +117,18 @@ class NativeNotices(private val context: Context, private val gom: () -> Gom) : 
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
 
     override val receiver = NoticeReceiver::class.java
+
+    // The chat as the phone last kept it says whether it may be one; Android wants a shortcut for it, and a window to open.
+    override fun bubble(context: Context, conversation: String, notice: Notice): Bubble? {
+        val phone = gom()
+        if (!Push.isId(conversation) || !mayBubble(phone.keptRows(), conversation)) return null
+        phone.shortcuts.ensure(ChatShortcut(conversation, notice.title, share = false))
+        val window = Intent(context, BubbleActivity::class.java).setAction(Intent.ACTION_VIEW)
+            .setData((phone.origin + "/c/$conversation").toUri())
+        // Android adds to a bubble's intent, so it may not be immutable; it names its own activity.
+        val open = PendingIntent.getActivity(context, 0, window, PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        return Bubble(conversation, open, IconCompat.createWithResource(context, context.applicationInfo.icon))
+    }
 
     override fun colour(context: Context): Int =
         Colours.pairs.getValue(Lists.palettes.first()).btn.colour(isDark = false, pureBlack = false, lift = Lists.LIFT_DEFAULT)

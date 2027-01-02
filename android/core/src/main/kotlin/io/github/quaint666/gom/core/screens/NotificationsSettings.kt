@@ -247,6 +247,10 @@ internal fun NotificationsPart(gom: Gom, back: () -> Unit) {
                     Hint(if (card.blocked) words.app.phoneBlocked else words.app.phoneChannelOff)
                     Button(words.app.phoneSettings, secondary = true, act = gom.notices::openSettings)
                 }
+                if (card.on && card.bubblesOff) {
+                    Hint(words.app.phoneBubblesOff)
+                    Button(words.app.phoneSettings, secondary = true, act = gom.notices::openBubbleSettings)
+                }
                 if (card.on) {
                     BasicText(words.settings.pushShows, style = style(LocalLook.current.pair.text, 14, FontWeight.SemiBold))
                     Segments(listOf("words" to words.settings.pushLevelWords, "name" to words.settings.pushLevelName,

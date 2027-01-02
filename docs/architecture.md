@@ -412,6 +412,14 @@ shortcuts, and places in its share sheet (`res/xml/shortcuts.xml`), never a hidd
 again whenever the list changes and removed at sign-out, so a chat that goes while the app is closed keeps its shortcut until
 the list is next read.
 
+**Bubbles** (`nativeapp/BubbleActivity.kt`, `core/screens/BubbleScreen.kt`, `Bubbles.kt` of `android/notices/`). A chat's notification at the
+level "words" carries a long-lived shortcut and the details of a bubble, so Android offers to keep that chat as one (NOT-27);
+never a hidden chat or one with hidden words, whose bubble goes when they are hidden (NOT-28). The bubble is a second window
+over the same `ConversationScreen`, sharing the app's one socket and queue (`PersonChats`); everything else in it opens the
+whole app. Android takes a bubble down with its notification, and drops it if the notification is posted again without the
+bubble's details, so every message post carries them, and reading a bubbled chat hides its notification instead of cancelling
+it (NOT-29). Signing out or hiding also deletes the per-chat settings Android makes, which carry the chat's name.
+
 **The owner's screens** (`core/owner/`, `core/screens/Owner*.kt`). Join requests, contact messages, invites,
 members, sticker packs, reports and storage are each a screen of the app over the same requests the pages make; none opens a
 browser. Their words are the pages' (`Scripts/strings/`, generated into `:shared`). A trim has 5 minutes to answer, other requests

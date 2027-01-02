@@ -1,11 +1,15 @@
 package io.github.quaint666.gom.core.share
 
+import android.app.Person
+import android.content.ComponentName
 import android.content.Context
+import android.content.LocusId
 import android.content.Intent
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
 import android.graphics.drawable.Icon
 import io.github.quaint666.gom.core.chats.Conversation
+import io.github.quaint666.gom.core.chats.find
 
 /** The extra a shortcut to a chat opens the app with: the chat's id. */
 const val SHORTCUT_CHAT = "chat"
@@ -17,7 +21,7 @@ private const val SHARE_CATEGORY = "io.github.quaint666.gom.category.CHAT_SHARE"
 private const val MOST = 4
 
 /** A chat as Android offers it; [share]: in the share sheet too. */
-data class ChatShortcut(val id: String, val name: String, val share: Boolean)
+data class ChatShortcut(val id: String, val name: String, val share: Boolean, val threads: List<String> = emptyList())
 
 /**
  * The chats that may be shortcuts, newest first: never a hidden one or one whose words are hidden (PLT-53), since whoever holds
@@ -25,18 +29,21 @@ data class ChatShortcut(val id: String, val name: String, val share: Boolean)
  */
 fun shortcutsOf(chats: List<Conversation>, shareable: List<Conversation>, name: (Conversation) -> String): List<ChatShortcut> {
     val targets = shareable.map { it.id }.toSet()
-    return newestFirst(chats.filter { !it.hidden && !it.wordsHidden }).map { ChatShortcut(it.id, name(it), it.id in targets) }
+    return newestFirst(chats.filter { !it.hidden && !it.wordsHidden }).map { ChatShortcut(it.id, name(it), it.id in targets, it.threads) }
 }
 
 /** Android's shortcuts, as the app uses them. */
 interface ShortcutPlace {
     /** [all] the chats that may be one; the newest of them are offered, and any other that Android still holds goes. */
     fun show(all: List<ChatShortcut>)
+    /** [chat] has a shortcut now, however old it is: a bubble hangs on one (NOT-27). */
+    fun ensure(chat: ChatShortcut)
     fun clear()
 }
 
 object NoShortcuts : ShortcutPlace {
     override fun show(all: List<ChatShortcut>) {}
+    override fun ensure(chat: ChatShortcut) {}
     override fun clear() {}
 }
 
@@ -48,23 +55,41 @@ class PhoneShortcuts(private val context: Context) : ShortcutPlace {
     @Synchronized
     override fun show(all: List<ChatShortcut>) {
         val manager = service ?: return
-        val eligible = all.map { it.id }.toSet()
+        val eligible = eligible(all)
         remove(manager, held(manager).filter { it.id !in eligible })
         val wanted = all.take(minOf(MOST, manager.maxShortcutCountPerActivity))
         if (wanted == shown) return
-        val app = context.packageManager.getLaunchIntentForPackage(context.packageName)?.component ?: return
+        val app = app() ?: return
         // A pinned one of a chat that was away and is back works again.
         manager.enableShortcuts(wanted.map { it.id })
-        val set = manager.setDynamicShortcuts(wanted.mapIndexed { rank, chat ->
-            // The flags keep the app's open screen, and what is being written there, instead of starting afresh.
-            val open = Intent(Intent.ACTION_VIEW).setComponent(app).putExtra(SHORTCUT_CHAT, chat.id)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            ShortcutInfo.Builder(context, chat.id).setShortLabel(chat.name.ifBlank { "…" }).setIntent(open).setRank(rank)
-                .setIcon(Icon.createWithResource(context, context.applicationInfo.icon))
-                .setCategories(if (chat.share) setOf(SHARE_CATEGORY) else emptySet()).setLongLived(true).build()
-        })
+        val set = manager.setDynamicShortcuts(wanted.mapIndexed { rank, chat -> shortcut(app, chat).setRank(rank).build() })
         // Android turns down a change made too often in the background: asked again with the next list.
         shown = if (set) wanted else null
+    }
+
+    @Synchronized
+    override fun ensure(chat: ChatShortcut) {
+        val manager = service ?: return
+        val app = app() ?: return
+        val there = held(manager).firstOrNull { it.id == chat.id && it.isEnabled }
+            ?.let { ChatShortcut(it.id, it.shortLabel.toString(), SHARE_CATEGORY in it.categories.orEmpty()) }
+        val wanted = ensured(there, chat.id, chat.name.ifBlank { "…" }) ?: return
+        manager.pushDynamicShortcut(shortcut(app, wanted).build())
+        // The next list puts the newest chats back in their places.
+        shown = null
+    }
+
+    private fun app() = context.packageManager.getLaunchIntentForPackage(context.packageName)?.component
+
+    private fun shortcut(app: ComponentName, chat: ChatShortcut): ShortcutInfo.Builder {
+        // The flags keep the app's open screen, and what is being written there, instead of starting afresh.
+        val open = Intent(Intent.ACTION_VIEW).setComponent(app).putExtra(SHORTCUT_CHAT, chat.id)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        return ShortcutInfo.Builder(context, chat.id).setShortLabel(chat.name.ifBlank { "…" }).setIntent(open)
+            .setIcon(Icon.createWithResource(context, context.applicationInfo.icon))
+            .setCategories(if (chat.share) setOf(SHARE_CATEGORY) else emptySet()).setLongLived(true)
+            // What makes it a conversation to Android, and so one that can bubble.
+            .setLocusId(LocusId(chat.id)).setPerson(Person.Builder().setName(chat.name.ifBlank { "…" }).setKey(chat.id).build())
     }
 
     @Synchronized
@@ -86,4 +111,29 @@ class PhoneShortcuts(private val context: Context) : ShortcutPlace {
         if (pinned.isNotEmpty()) manager.disableShortcuts(pinned)
         shown = null
     }
+}
+
+/** Whether [chat] may be a bubble: it shows the name and the words to whoever holds the phone (NOT-28). */
+fun bubbles(chat: Conversation?): Boolean = chat != null && !chat.hidden && !chat.wordsHidden
+
+/** Whether [id], a chat or a thread, may be a bubble: a thread goes by its group, which alone says what is hidden (NOT-28). */
+fun mayBubble(chats: List<Conversation>, id: String): Boolean {
+    val row = chats.find(id) ?: return false
+    return bubbles(row) && bubbles(chats.firstOrNull { it.id == row.home })
+}
+
+/** The chats and threads of [chats] that may have no bubble. */
+fun bubbleless(chats: List<Conversation>): Set<String> = chats.filterNot(::bubbles).flatMap { listOf(it.id) + it.threads }.toSet()
+
+/** The ids that may have a shortcut: the chats of [all] and their threads. */
+fun eligible(all: List<ChatShortcut>): Set<String> = all.flatMap { listOf(it.id) + it.threads }.toSet()
+
+/**
+ * What to publish so that [id] has a shortcut named [name], given the one Android [held]; null to leave it. One that is there
+ * keeps its place in the share sheet (PLT-53).
+ */
+fun ensured(held: ChatShortcut?, id: String, name: String): ChatShortcut? = when {
+    held == null -> ChatShortcut(id, name, share = false)
+    held.name == name -> null
+    else -> held.copy(name = name)
 }

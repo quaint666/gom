@@ -24,6 +24,12 @@ interface PhoneNotices {
 
     fun openSettings()
 
+    /** Whether the phone's own switch for bubbles is off (NOT-30). */
+    fun bubblesOff(): Boolean
+
+    /** Android's settings for bubbles. */
+    fun openBubbleSettings()
+
     /** This phone's push address, once registered. */
     fun id(): String?
 
@@ -41,6 +47,9 @@ interface PhoneNotices {
     /** The app is connected, and [list] is the conversations as just answered: closes what was read elsewhere. Blocks. */
     fun connected(list: String)
 
+    /** [chats] may have no bubble: any they have goes, and with it the names Android holds for them (NOT-28). */
+    fun shut(chats: Set<String>)
+
     /** Nothing of the person's stays (ACC-41). */
     fun wipe()
 }
@@ -54,11 +63,14 @@ object NoNotices : PhoneNotices {
     override fun asked() = Unit
     override fun channelOff() = false
     override fun openSettings() = Unit
+    override fun bubblesOff() = false
+    override fun openBubbleSettings() = Unit
     override fun id(): String? = null
     override fun register(done: (String?) -> Unit) = done(null)
     override fun unregister() = Unit
     override fun level(level: String) = Unit
     override fun viewing(chat: String?) = Unit
     override fun connected(list: String) = Unit
+    override fun shut(chats: Set<String>) = Unit
     override fun wipe() = Unit
 }

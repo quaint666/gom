@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
@@ -45,6 +46,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -136,7 +138,9 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     /** The groups' threads, and what a group's screen or a thread's can do with them. */
     threads: ThreadsHere = ThreadsHere(),
     /** A group's name or picture in the header opens its card (GRP-19). */
-    groupCard: () -> Unit = info, send: (String, Quote?, List<String>) -> Unit) {
+    groupCard: () -> Unit = info,
+    /** A call to the other person of a one-to-one chat; a bubble sends it to the whole app. */
+    calls: (video: Boolean) -> Unit = { gom.calls.call(chat, it) }, send: (String, Quote?, List<String>) -> Unit) {
     val words = LocalWords.current
     val scope = rememberCoroutineScope()
     var reached by rememberSaveable(chat.id) { mutableStateOf<Long?>(null) }
@@ -244,11 +248,15 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
             gom.voice.bin(me.id, chat.id)
         }
     }
-    // A sound whose message is taken back, removed or run out stops.
+    // A sound whose message is taken back, removed or run out stops, as does one left behind for another chat. A chat open in
+    // another window keeps its own.
+    val here = remember { Any() }
+    DisposableEffect(here) { onDispose { gom.sounds.release(here) } }
     LaunchedEffect(state.messages) {
-        val heard = gom.player.now()?.id ?: return@LaunchedEffect
         val all = state.messages ?: return@LaunchedEffect
-        if ((all + open.pending).none { m -> !m.deleted && m.attachments.any { it.id == heard } }) gom.player.stop()
+        val held = gom.sounds.keep(here, (all + open.pending).filterNot { it.deleted }.flatMap { m -> m.attachments.mapNotNull { it.id } }.toSet())
+        val heard = gom.player.now()?.id ?: return@LaunchedEffect
+        if (heard !in held) gom.player.stop()
     }
     fun submit(body: String) {
         val editing = writing.editing
@@ -332,7 +340,8 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     val held = if (state.gone) emptySet() else drawn?.let { all ->
         (all + open.pending).filterNot { it.deleted }.flatMap { m -> m.attachments.mapNotNull { it.sealed?.id } }.toSet()
     }
-    LaunchedEffect(held) { held?.let(gom.attachments::keepSealed) }
+    val view = LocalView.current
+    LaunchedEffect(held) { held?.let { gom.attachments.keepSealed(view, it) } }
     val failed = open.pending.count { it.state == SendState.FAILED }
     // Read here: what is launched cannot read the words.
     val title = titleOf(chat)
@@ -385,8 +394,8 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
         Column(Modifier.zIndex(-1f).fillMaxSize().background(look.colour(look.pair.bg)).safeDrawingPadding()) {
             // A press on the messages or the name puts the panel away (MED-24).
             Box(Modifier.closing(panel)) {
-                Header(chat, gom, back, info, groupCard, person, call = { gom.calls.call(chat) }.takeIf { gom.calls.offers(chat) },
-                    video = { gom.calls.call(chat, video = true) }.takeIf { gom.calls.offers(chat) }, threads = threads)
+                Header(chat, gom, back, info, groupCard, person, call = { calls(false) }.takeIf { gom.calls.offers(chat) },
+                    video = { calls(true) }.takeIf { gom.calls.offers(chat) }, threads = threads)
             }
             if (offline) Offline(words.chat.offline, reconnect)
             PinBar(open.pins, me.id, now) { open.sought = it }
@@ -405,7 +414,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
                         tick = tickOf(open, chat, me.id), retry = retry, discard = discard,
                         why = { words.saySettings(Failure(it), limits) }, asks = asks, files = files, stickers = gom.stickers,
                         pack = { panel.close(); pack = it },
-                        callBack = { video: Boolean -> gom.calls.call(chat, video) }.takeIf { gom.calls.offers(chat) },
+                        callBack = calls.takeIf { gom.calls.offers(chat) },
                         threads = { id -> if (chat.thread == null) threads.all.filter { it.rootMessageId == id } else emptyList() },
                         openThread = threads.open, join = threads.join)
                     val pending = open.pending

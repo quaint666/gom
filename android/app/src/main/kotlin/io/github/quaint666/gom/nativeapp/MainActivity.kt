@@ -1,6 +1,5 @@
 package io.github.quaint666.gom.nativeapp
 
-import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.res.Configuration
 import android.net.Uri
@@ -39,7 +38,7 @@ import kotlin.concurrent.thread
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
-private val splashThemes = mapOf(
+internal val splashThemes = mapOf(
     "ngoc" to R.style.Theme_Native_ngoc, "la" to R.style.Theme_Native_la, "troi" to R.style.Theme_Native_troi,
     "man" to R.style.Theme_Native_man, "nghe" to R.style.Theme_Native_nghe,
     "son" to R.style.Theme_Native_son,
@@ -85,7 +84,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             CompositionLocalProvider(LocalOnTop provides onTop) {
                 GomScreens(
-                    gom, browse = ::browse, update = { start(playStore(packageName)) },
+                    gom, browse = { browse(it) }, update = { start(playStore(packageName)) },
                     link = link?.let { DoorLink.of(gom.origin, it) }, linkDone = { link = null },
                     tapped = tapped, tappedDone = { tapped = null },
                 )
@@ -150,19 +149,6 @@ class MainActivity : ComponentActivity() {
         super.onSaveInstanceState(outState)
         outState.putString(LINK, link)
         outState.putString(TAPPED, tapped)
-    }
-
-    private fun browse(address: Uri) {
-        // "otpauth" opens the authenticator app (ACC-42).
-        if (address.scheme == "https" || address.scheme == "mailto" || address.scheme == "otpauth") start(Intent(Intent.ACTION_VIEW, address))
-    }
-
-    /** A phone with nothing that opens it: nothing happens. */
-    private fun start(intent: Intent) {
-        try {
-            startActivity(intent)
-        } catch (_: ActivityNotFoundException) {
-        }
     }
 
     private companion object {

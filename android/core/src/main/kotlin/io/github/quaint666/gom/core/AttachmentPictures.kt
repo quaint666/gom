@@ -78,9 +78,16 @@ class AttachmentPictures(private val http: GomHttp,
         file.sealed?.let { sealed[it.id] = it }
     }
 
-    /** Only these are still on screen: the others' keys and pictures are let go (E2E-80). */
-    fun keepSealed(ids: Set<String>) {
-        for (id in sealed.keys.filterNot { it in ids }) {
+    private val drawn = Drawn()
+
+    /** [window] now has only these on screen: what no window has any more loses its key and its pictures (E2E-80). */
+    fun keepSealed(window: Any, ids: Set<String>) = letGo(drawn.keep(window, ids))
+
+    /** [window] has gone. */
+    fun release(window: Any) = letGo(drawn.release(window))
+
+    private fun letGo(kept: Set<String>) {
+        for (id in sealed.keys.filterNot { it in kept }) {
             sealed.remove(id)
             cache.remove(id)
             movingCache.remove(id)

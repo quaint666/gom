@@ -70,6 +70,13 @@ class ThreadExtrasTest {
         override fun unregister() = Unit
         override fun level(level: String) = Unit
         override fun viewing(chat: String?) { looking = chat }
+        /** The chats last said to have no bubble. */
+        @Volatile var shut: Set<String> = emptySet()
+        override fun shut(chats: Set<String>) { shut = chats }
+        @Volatile var noBubbles = false
+        @Volatile var bubbleSettings = 0
+        override fun bubblesOff() = noBubbles
+        override fun openBubbleSettings() { bubbleSettings++ }
         override fun connected(list: String) = Unit
         override fun wipe() = Unit
     }
@@ -154,6 +161,15 @@ class ThreadExtrasTest {
         screen.waitUntil(10_000) { notices.looking == null }
         onTop = true
         screen.waitUntil(10_000) { notices.looking == "c" }
+    }
+
+    // Requirement: NOT-28
+    @Test
+    fun a_hidden_chat_is_said_to_have_no_bubble() {
+        val notices = Notices()
+        start { it.notices = notices }
+
+        screen.waitUntil(10_000) { notices.shut == setOf("h") }
     }
 
     // Requirement: MSG-16, MSG-49
@@ -319,5 +335,35 @@ class ThreadExtrasTest {
         screen.waitUntil(10_000) { screen.onAllNodes(hasText("Turn on")).fetchSemanticsNodes().isEmpty() }
         assertTrue(phone.kept.pushLater)
         assertEquals(emptyList<String>(), server.sent(PUSH))
+    }
+
+    private fun notificationSettings(notices: Notices) {
+        notices.address = "fid-1"
+        server.route("GET /api/push", 200, """{"subscribed":true,"level":"words"}""")
+        start { it.notices = notices }
+        pressText("Settings")
+        screen.await("Notifications")
+        screen.onNode(hasText("Notifications") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+        screen.await("Notifications show:")
+    }
+
+    // Requirement: NOT-30
+    @Test
+    fun a_phone_with_bubbles_off_is_told_so_with_a_way_to_its_settings() {
+        val notices = Notices().apply { noBubbles = true }
+        notificationSettings(notices)
+
+        screen.await("Chat bubbles are turned off in the phone’s settings.")
+        pressText("Open Android’s settings")
+
+        screen.runOnIdle { assertEquals(1, notices.bubbleSettings) }
+    }
+
+    // Requirement: NOT-30
+    @Test
+    fun a_phone_with_bubbles_on_is_told_nothing_of_them() {
+        notificationSettings(Notices())
+
+        screen.words("Chat bubbles are turned off in the phone’s settings.").assertDoesNotExist()
     }
 }

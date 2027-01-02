@@ -22,12 +22,15 @@ class PushSettingTest {
         override fun canAsk() = question
         override fun asked() { questions++ }
         override fun channelOff() = false
+        override fun bubblesOff() = false
+        override fun openBubbleSettings() = Unit
         override fun openSettings() = Unit
         override fun id() = address
         override fun register(done: (String?) -> Unit) { if (answers) done(address) }
         override fun unregister() { forgotten++ }
         override fun level(level: String) { levels.add(level) }
         override fun viewing(chat: String?) = Unit
+        override fun shut(chats: Set<String>) = Unit
         override fun connected(list: String) = Unit
         override fun wipe() = Unit
     }

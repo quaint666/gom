@@ -100,7 +100,7 @@ internal fun lasting(on: Boolean): Boolean {
 /** How often the times of the rows are looked at again, and a mute that has run out ends. */
 /** How long opening waits for the socket before it asks without it. */
 private const val LINE_WAIT_MS = 2_000L
-private const val CLOCK_MS = 30_000L
+internal const val CLOCK_MS = 30_000L
 
 /**
  * What a signed-in member sees: their chats, a conversation opened from them, and Settings. [ended]: the server no longer takes the sign-in, or this app.
