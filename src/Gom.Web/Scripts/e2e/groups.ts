@@ -208,11 +208,6 @@ export function createGroups(deps: {
       return await port.is(chat) ? (await named(chat))(id).name : undefined;
     },
     use(of: Session) { session = of; },
-    /** Whether this group has keys: one seen to have them is not asked about again. */
-    async hasKeys(chat: string): Promise<boolean> {
-      await ready;
-      return sealed.has(chat) || await keyed(chat) !== null;
-    },
     /** The server says who is in what has changed, a step has been made, or the line came back. */
     again(chat?: string) { if (shown !== '' && (chat === undefined || chat === shown)) later(refresh(shown)); },
     /** A member's own act of adding or approving someone lists them at once; a step that fails leaves them waiting (E2E-83). */

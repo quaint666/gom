@@ -21,7 +21,7 @@ public sealed class EncryptionAppFixture : AppFixture
     }
 }
 
-/// <summary>Encryption's keys (docs/requirements.md, E2E), switched off as it is by default.</summary>
+/// <summary>Encryption's keys (docs/requirements.md, E2E), switched off.</summary>
 public class EncryptionOffSpecTests(AppFixture app) : IClassFixture<AppFixture>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

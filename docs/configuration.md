@@ -38,7 +38,7 @@ Settings, the privacy page and the welcome page link to where the code and bug r
 
 ## Encryption
 
-`Encryption__Enabled` (`false`) turns end-to-end encryption on (`docs/encryption.md`). It is one-way once an encrypted message is stored; read `docs/operations.md`, "Switching end-to-end encryption on", first. Off, the key addresses answer 404 and pages show nothing of it.
+`Encryption__Enabled` (`true`) is end-to-end encryption (`docs/encryption.md`). It is one-way once an encrypted message is stored; read `docs/operations.md`, "Switching end-to-end encryption on", first. Off, the key addresses answer 404 and pages show nothing of it.
 
 ## Voice calls
 

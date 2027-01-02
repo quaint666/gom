@@ -178,6 +178,8 @@ internal class Session(val identity: Identity, private val keys: PhoneKeys,
         is Sync.Waiting -> if (result.why == Sync.Why.DEVICES) GroupKeys(Standing.DEVICES)
             else GroupKeys(Standing.UNLISTED, again = chatSync.restartable(chat)?.takeIf { it == Again.TRUSTING })
         is Sync.Blocked -> GroupKeys(Standing.BLOCKED, blocked = result.people)
+        // The first thing sent makes them, so the message field stays open.
+        Sync.Unkeyed -> GroupKeys(Standing.READY)
         Sync.Refused -> GroupKeys(Standing.STUCK, again = chatSync.restartable(chat))
         Sync.NoAnswer -> null
     }
@@ -264,7 +266,7 @@ internal class Session(val identity: Identity, private val keys: PhoneKeys,
         when (val result = sync(home(chat), make = make)) {
         is Sync.Ready -> sealWith(result)
         Sync.NoAnswer -> Sealing.Refused("network")
-        is Sync.Blocked, is Sync.Waiting, Sync.Refused -> Sealing.Refused("chat_blocked")
+        is Sync.Blocked, is Sync.Waiting, Sync.Refused, Sync.Unkeyed -> Sealing.Refused("chat_blocked")
     }
 
     /** Whether something can be sealed for [chat] now: what is [Sealing.Done] carries nothing. */
@@ -286,7 +288,7 @@ internal class Session(val identity: Identity, private val keys: PhoneKeys,
     }
 
     /** This person's reaction to a message, under the newest keys (E2E-78); [Sealing.Done.ciphertext] is the sealed emoji. */
-    fun sealReaction(chat: String, messageId: String, emoji: String): Sealing = newest(chat) { ready ->
+    fun sealReaction(chat: String, messageId: String, emoji: String): Sealing = newest(chat, make = true) { ready ->
         val sealed = sealReaction(ready.key, ReactionHeader(chat, messageId, userId, ready.number), emoji,
             crypto.sign(identity.deviceSecret))
         Sealing.Done(ready.number, base64(sealed.sealed), base64(sealed.signature))

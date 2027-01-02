@@ -323,9 +323,9 @@ and refuses an edit of a message sent readable. A reaction is 44 sealed bytes, w
 person's readable one. Both are refused under old keys as a message is. A report opens with the stored revision. Someone who signed
 a message, a reaction, a key step or a handover leaves their public keys behind, retired, when their account is deleted.
 
-**Groups (server, 2026-12-26).** A group counts as encrypted once it has keys; until then it stays readable, so it is not left unable to
-write. From then the server refuses there readable words, stickers, reactions (taking one away is
-still allowed), edits, readable files and copies.
+**Groups (server, 2027-01-02).** A group takes nothing readable, with keys or not, as a one-to-one chat: the server refuses
+there readable words, stickers, reactions (taking one away is still allowed), edits, readable files and copies. Its keys are made by
+the first send from a device with its person's keys; until a person's device has theirs, it cannot write there (E2E-107).
 
 **A group's keys on the server (2026-12-26).** A step says who it is for (`people`); the server cannot read
 the signed list inside the group, so it holds what the step's maker says. It takes a group's step only from a member the step before
@@ -342,7 +342,7 @@ mentions and "@all" travel beside it, and its notification offers no Reply.
 **A group's keys on a device (web, 2026-12-26).** `Scripts/e2e/group.ts` brings a device up to a group's keys, and `groups.ts`
 with `groupviews.tsx` is what the page shows of it. A group gets its keys with the first thing sent there from a device that has
 its person's keys, never by being opened; from then the server takes nothing readable in it (section 7). A device without them
-writes there as before until then.
+cannot write there (E2E-107).
 
 - **The member list** (`list.ts`) is group context extension `0xF0A0` (private use). Data: `0x01`, base (u32), count (u16), then for
   each person by ascending id: id (16 bytes, its hex digits in order), key length (1 byte, 0 or 32), account key, first key number
@@ -366,8 +366,7 @@ writes there as before until then.
   who is not a friend. In the thread: where encryption starts, who the first keys were made for, who added whom, and a changed
   key. A step older than 7 days (`Encryption__KeyRefreshDays`) is replaced before sealing, one-to-one too. A group gone from the
   person's list, which the server answers as not theirs, has its keys deleted from the device.
-- Edits, reactions, forwarding and stickers work in a group with keys as in a one-to-one chat. In a group without keys an edit or a
-  reaction stays readable and makes none; a file passed on there is sealed, as anything sent there is.
+- Edits, reactions, forwarding and stickers work in a group as in a one-to-one chat; nothing goes there readably.
 - **Earlier keys** (`handing.ts`). After a sync a device hands each listed person what they lack, from their first number in the
   list, only under the account key the list holds and never to one that replaced another. A handed key is kept only once it opens
   a message or reaction of its number, and every one handed for that number is tried; one from a person who has left is not taken.

@@ -99,7 +99,7 @@ describe('the page of an encrypted chat', () => {
   });
 
   it('E2E-38: files sealed for an encrypted chat are never sent to one that is not', async () => {
-    const plain = { conversations: async () => ok([chat('g', 'Nhóm', { kind: 'group' })]), send: vi.fn(), sendSealed: vi.fn() };
+    const plain = { conversations: async () => ok([chat('g', 'Thông báo', { kind: 'announce' })]), send: vi.fn(), sendSealed: vi.fn() };
     const device = { seal: vi.fn(), sealedHere: async () => false };
     const page = wrap(plain as unknown as Api, device as never, UNREADABLE);
     expect(await page.api.sendFiles('g', 'k1', 'a', [photo])).toMatchObject({ ok: false, error: 'chat_encrypted' });

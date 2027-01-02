@@ -30,6 +30,21 @@ const type = async (root: HTMLElement, words: string) => {
 beforeEach(() => { localStorage.clear(); vi.stubGlobal('matchMedia', () => ({ matches: true })); });
 
 describe('a group’s keys on the chat page', () => {
+  it('E2E-41: an old readable message in a group offers no Edit, by the menu or by the up arrow, keys or not', async () => {
+    const root = document.createElement('div');
+    document.body.replaceChildren(root);
+    startChat(root, { path: `/c/${C1}`, chats: [{ ...chat(C1, 'Nhà'), kind: 'group' }], history: { [C1]: [msg(1, 'mom', 'của tôi')] }, encrypted: true, api: { groupMembers: vi.fn(async () => ok([])) } });
+    await flush();
+    root.querySelector<HTMLButtonElement>('.msgs [data-msg] button[data-menu]')!.click();
+    await flush();
+    expect(root.querySelector('button[data-recall], button[data-reply]')).not.toBeNull();   // the menu of my own message is open
+    expect(root.querySelector('button[data-edit]')).toBeNull();
+    const field = root.querySelector<HTMLTextAreaElement>('textarea[name="message"]')!;
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    await flush();
+    expect(field.value).toBe('');
+  });
+
   it('E2E-90: draws what is said of the keys before the message it belongs to, and after the newest', async () => {
     const { root, sealedChats } = start();
     await flush();

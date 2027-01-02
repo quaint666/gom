@@ -190,7 +190,7 @@ class GroupSyncTest {
     fun asking_about_a_group_without_keys_makes_none() {
         server.number = 0
 
-        assertEquals(Sync.Refused, sync())
+        assertEquals(Sync.Unkeyed, sync())
         assertTrue(server.sent.isEmpty())
     }
 
