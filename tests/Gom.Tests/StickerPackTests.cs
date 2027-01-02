@@ -430,4 +430,14 @@ public class StickerPackTests(AppFixture app) : IClassFixture<AppFixture>
         using var again = await SendSticker(cg, chat, code);
         Assert.Equal("invalid_sticker", Error(await AppFixture.Json(again)));
     }
+
+    // no requirement: the limit itself is not too large
+    [Fact]
+    public async Task A_sticker_of_exactly_the_most_bytes_is_judged_by_what_it_is_not_by_its_size()
+    {
+        var (_, ca) = await app.Member();
+        var pack = await NewPack(ca);
+        using var r = await Add(ca, pack, new byte[StickerPacks.MaxBytes]);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, r.StatusCode);
+    }
 }
