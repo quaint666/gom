@@ -121,4 +121,20 @@ public class EncryptionHandoverTests(EncryptionAppFixture app) : IClassFixture<E
         await using var db = app.Db.NewContext();
         Assert.Empty(await db.KeyHandovers.Where(k => k.UserId == b.User.Id).ToListAsync(TestContext.Current.CancellationToken));
     }
+
+    [Fact]
+    [Trait("Requirement", "E2E-56")]
+    public async Task What_the_backup_held_under_keys_since_started_over_is_lacking_again()
+    {
+        var (a, b, chat) = await ReadyToHand();
+        await Is(app.Call(HttpMethod.Post, "/api/keys/content", new { accountKey = B64(32, 1), keys = new[] { new { conversation = chat, number = 1, @sealed = B64(60, 3) } } }, b.Cookie),
+            HttpStatusCode.NoContent);
+        Assert.Empty(await Lacks(a, chat, b));
+        await Is(app.Call(HttpMethod.Post, "/api/keys/reset", new
+        {
+            password = AppFixture.Password, replaces = B64(32, 1), accountKey = B64(32, 5), wrappedKey = B64(60, 5), data = B64(40, 5),
+            device = new { id = Guid.NewGuid(), publicKey = B64(32, 5), certificate = B64(64, 5) },
+        }, b.Cookie), HttpStatusCode.NoContent);
+        Assert.Equal(new[] { 1 }, await Lacks(a, chat, b));
+    }
 }

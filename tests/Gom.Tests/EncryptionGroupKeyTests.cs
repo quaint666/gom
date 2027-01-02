@@ -1,3 +1,4 @@
+using Gom.Web.Data;
 using System.Net;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
@@ -402,6 +403,96 @@ public class EncryptionGroupKeyTests(EncryptionAppFixture app) : IClassFixture<E
         await app.PurgeClosedGroups();
         await using var db = app.Db.NewContext();
         Assert.False(await db.ChatKeys.AnyAsync(c => c.ConversationId == t.Chat, Ct));
+    }
+
+    [Fact]
+    [Trait("Requirement", "E2E-37")]
+    public async Task A_device_retired_while_in_the_keys_puts_them_out_of_date()
+    {
+        var t = await Keys();
+        await Is(app.Call(HttpMethod.Put, $"/api/keys/devices/{Guid.NewGuid()}", new { accountKey = Keyed.B64(32, 1), publicKey = Keyed.B64(32, 2), certificate = Keyed.B64(64, 2) }, t.B.Cookie),
+            HttpStatusCode.NoContent);
+        Assert.True(Stale(await t.A.ChatKeys(app, t.Chat)));
+    }
+
+    [Fact]
+    [Trait("Requirement", "E2E-85")]
+    public async Task Keys_stay_out_of_date_while_someone_gone_is_still_on_the_list()
+    {
+        var t = await Keys();
+        await Is(app.Call(HttpMethod.Delete, $"/api/conversations/{t.Chat}/members/me", cookie: t.C.Cookie), HttpStatusCode.NoContent);
+        var second = await t.B.Another(app);
+        // No device of the one gone is in this step, so only the list says they were there.
+        await Is(second.Step(app, t.Chat, 2, [t.A.Device, t.B.Device, second.Device], 2, people: t.People), HttpStatusCode.NoContent);
+        Assert.True(Stale(await t.A.ChatKeys(app, t.Chat)));
+    }
+
+    [Theory]
+    [Trait("Requirement", "E2E-37")]
+    [InlineData("removed")]
+    [InlineData("retired")]
+    public async Task A_device_no_longer_in_use_leaves_a_one_to_one_chats_keys_in_date(string how)
+    {
+        var (a, b, chat) = await Keyed.Pair(app);
+        var second = await b.Another(app);
+        await Publish(second);
+        await Is(a.Step(app, chat, 1, [a.Device, b.Device]), HttpStatusCode.NoContent);
+        Assert.True(Stale(await a.ChatKeys(app, chat)));
+        await Is(how == "removed"
+            ? app.Call(HttpMethod.Delete, "/api/session", cookie: second.Cookie)
+            : app.Call(HttpMethod.Put, $"/api/keys/devices/{Guid.NewGuid()}", new { accountKey = Keyed.B64(32, 1), publicKey = Keyed.B64(32, 3), certificate = Keyed.B64(64, 3) }, second.Cookie),
+            HttpStatusCode.NoContent);
+        Assert.False(Stale(await a.ChatKeys(app, chat)));
+    }
+
+    // no requirement: a new start from before someone joined is not theirs to follow
+    [Fact]
+    public async Task One_who_joined_after_a_new_start_is_not_told_of_it()
+    {
+        var t = await Keys();
+        await Is(app.Call(HttpMethod.Put, $"/api/keys/chats/{t.Chat}/steps/2",
+            new { suite = 7, restart = true, groupInfo = Keyed.B64(80, 2), devices = new[] { t.A.Device }, people = t.People }, t.A.Cookie), HttpStatusCode.NoContent);
+        var d = await Friend(t);
+        await Add(t, d);
+        Assert.Equal(JsonValueKind.Null, (await d.ChatKeys(app, t.Chat)).GetProperty("restart").ValueKind);
+        Assert.Equal(2, (await t.B.ChatKeys(app, t.Chat)).GetProperty("restart").GetProperty("number").GetInt32());
+    }
+
+    // no requirement: who is added, and the welcome for them, come together and are among the step's own devices
+    [Fact]
+    public async Task A_step_that_adds_without_a_welcome_welcomes_nobody_or_adds_a_device_it_does_not_hold_is_refused()
+    {
+        var t = await Keys();
+        var second = await t.B.Another(app);
+        Task<HttpResponseMessage> Step(Guid[] devices, Guid[]? added, string? welcome) => app.Call(HttpMethod.Put, $"/api/keys/chats/{t.Chat}/steps/2",
+            new { suite = 7, commit = Keyed.B64(50, 2), groupInfo = Keyed.B64(80, 2), devices, people = t.People, added, welcome }, t.A.Cookie);
+
+        await Is(Step([.. t.Devices, second.Device], [second.Device], null), HttpStatusCode.BadRequest, "invalid_key_data");
+        await Is(Step(t.Devices, null, Keyed.B64(70, 9)), HttpStatusCode.BadRequest, "invalid_key_data");
+        await Is(Step(t.Devices, [second.Device], Keyed.B64(70, 9)), HttpStatusCode.BadRequest, "invalid_key_data");
+        Assert.Equal(1, (await t.A.ChatKeys(app, t.Chat)).GetProperty("number").GetInt32());
+    }
+
+    // no requirement: the other devices learn of a step at once rather than at their next read
+    [Fact]
+    public async Task A_step_is_told_to_the_members_open_pages()
+    {
+        var t = await Group();
+        var client = app.Factory.Server.CreateWebSocketClient();
+        client.ConfigureRequest = r => { r.Headers["Cookie"] = $"__Host-gom={t.B.Cookie}"; r.Headers["Origin"] = AppFixture.Origin; };
+        using var ws = await client.ConnectAsync(new Uri("ws://localhost/ws"), Ct);
+        var buffer = new byte[65536];
+        async Task<JsonElement> Next()
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var r = await ws.ReceiveAsync(buffer, cts.Token);
+            return JsonDocument.Parse(buffer.AsMemory(0, r.Count)).RootElement.Clone();
+        }
+        Assert.Equal("ready", (await Next()).GetProperty("t").GetString());
+        await Is(t.A.Step(app, t.Chat, 1, t.Devices, people: t.People), HttpStatusCode.NoContent);
+        JsonElement frame;
+        do frame = await Next(); while (frame.GetProperty("t").GetString() != "keys");
+        Assert.Equal(t.Chat, frame.GetProperty("c").GetGuid());
     }
 }
 

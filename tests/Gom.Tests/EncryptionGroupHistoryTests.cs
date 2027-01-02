@@ -338,4 +338,23 @@ public class EncryptionGroupHistoryTests(EncryptionAppFixture app) : IClassFixtu
         Assert.Equal(JsonValueKind.Null, keys.GetProperty("welcome").ValueKind);
         Assert.Equal(2, keys.GetProperty("steps").GetArrayLength());
     }
+
+    [Fact]
+    [Trait("Requirement", "E2E-36")]
+    public async Task Only_the_devices_that_signed_something_still_to_be_seen_are_given_of_one_who_left()
+    {
+        var t = await Group();
+        var second = await t.B.Another(app);
+        await Say(t.B, t.Chat, 1);
+        await Is(Leave(t, t.B), HttpStatusCode.NoContent);
+        Assert.Equal(new[] { t.B.Device }, (await Former(t.A, t.Chat))[t.B.User.Id]);
+
+        // Deleted for oneself, it is no longer there to check.
+        await using (var db = app.Db.NewContext())
+        {
+            var upTo = await db.Conversations.Where(c => c.Id == t.Chat).Select(c => c.LastSeq).SingleAsync(Ct);
+            await Is(app.Call(HttpMethod.Post, $"/api/conversations/{t.Chat}/clear", new { upTo }, t.A.Cookie), HttpStatusCode.NoContent);
+        }
+        Assert.Empty(await Former(t.A, t.Chat));
+    }
 }

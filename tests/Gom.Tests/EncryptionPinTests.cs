@@ -73,4 +73,23 @@ public class EncryptionPinTests(EncryptionAppFixture app) : IClassFixture<Encryp
         await using var db = app.Db.NewContext();
         Assert.False(await db.KeptPins.AnyAsync(k => k.UserId == a.User.Id, TestContext.Current.CancellationToken));
     }
+
+    // no requirement: only a device with keys adds a row, and everyone being in the announcement channel makes nobody known
+    [Fact]
+    public async Task A_row_is_refused_from_a_session_with_no_device_and_about_someone_met_only_in_the_announcements()
+    {
+        var (a, b, _) = await Pair(app);
+        var stranger = await Make(app);
+        await using (var db = app.Db.NewContext())
+        {
+            var channel = new Conversation { Id = Guid.NewGuid(), Kind = ConversationKind.Announce, CreatedBy = a.User.Id, CreatedAt = app.Clock.Now };
+            db.Conversations.Add(channel);
+            db.Members.AddRange(new ConversationMember { ConversationId = channel.Id, UserId = a.User.Id, JoinedAt = app.Clock.Now },
+                new ConversationMember { ConversationId = channel.Id, UserId = stranger.User.Id, JoinedAt = app.Clock.Now });
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+        await Is(Keep(a, stranger.User.Id), HttpStatusCode.NotFound);
+        var bare = a with { Cookie = await app.SignIn(a.User.GomId) };
+        await Is(Keep(bare, b.User.Id), HttpStatusCode.Conflict, "no_keys");
+    }
 }
