@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
@@ -247,11 +248,15 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
             gom.voice.bin(me.id, chat.id)
         }
     }
-    // A sound whose message is taken back, removed or run out stops.
+    // A sound whose message is taken back, removed or run out stops, as does one left behind for another chat. A chat open in
+    // another window keeps its own.
+    val here = remember { Any() }
+    DisposableEffect(here) { onDispose { gom.sounds.release(here) } }
     LaunchedEffect(state.messages) {
-        val heard = gom.player.now()?.id ?: return@LaunchedEffect
         val all = state.messages ?: return@LaunchedEffect
-        if ((all + open.pending).none { m -> !m.deleted && m.attachments.any { it.id == heard } }) gom.player.stop()
+        val held = gom.sounds.keep(here, (all + open.pending).filterNot { it.deleted }.flatMap { m -> m.attachments.mapNotNull { it.id } }.toSet())
+        val heard = gom.player.now()?.id ?: return@LaunchedEffect
+        if (heard !in held) gom.player.stop()
     }
     fun submit(body: String) {
         val editing = writing.editing

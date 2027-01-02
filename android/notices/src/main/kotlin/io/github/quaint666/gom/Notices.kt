@@ -208,10 +208,10 @@ object Notices {
 
     /** Takes down the notification of each of these chats that could be a bubble, and its bubble with it (NOT-28). */
     fun shut(context: Context, conversations: Set<String>) {
-        for (conversation in conversations) {
-            val shown = active(context, conversation)?.notification ?: continue
-            if (NotificationCompat.getBubbleMetadata(shown) != null) cancel(context, conversation)
-        }
+        if (conversations.isEmpty()) return
+        NotificationManagerCompat.from(context).activeNotifications
+            .filter { it.id == ID && it.tag in conversations && NotificationCompat.getBubbleMetadata(it.notification) != null }
+            .forEach { cancel(context, it.tag!!) }
     }
 
     private fun cancel(context: Context, conversation: String) = NotificationManagerCompat.from(context).cancel(conversation, ID)

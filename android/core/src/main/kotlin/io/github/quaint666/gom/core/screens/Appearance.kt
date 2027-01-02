@@ -48,6 +48,8 @@ class Appearance(private val kept: Kept) {
     fun reload() {
         language = kept.language
         palette = kept.palette
+        pattern = kept.pattern
+        shade = Shade(kept.scheme, kept.black, kept.lift ?: Lists.LIFT_DEFAULT)
     }
 }
 

@@ -59,6 +59,8 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
     private val videos = VideoMaker(AndroidVideoCodec())
     val tray = Tray(http, File(kept.folder, "tray"), videos)
     val player = Player()
+    /** The sounds each open conversation has: one playing stops once none of them has it. */
+    val sounds = Drawn()
     val stickers = StickerArt(http, File(kept.folder, "stickers"))
     val recents = Recents(File(kept.folder, "recents.json"))
     val voice = Voice(File(kept.folder, "voice"), Lists.VOICE_RATE, Lists.VOICE_SECONDS)

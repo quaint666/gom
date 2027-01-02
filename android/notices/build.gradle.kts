@@ -11,6 +11,21 @@ android {
 
     defaultConfig {
         minSdk = libs.versions.minSdk.get().toInt()
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    // What Android itself does with a notification, on an emulator Gradle makes (as `core/`'s): `./gradlew :notices:phoneDebugAndroidTest`.
+    testOptions {
+        managedDevices {
+            localDevices {
+                create("phone") {
+                    device = "Pixel 2"
+                    sdkVersion = 36
+                    systemImageSource = "google_apis"
+                    testedAbi = "x86_64"
+                }
+            }
+        }
     }
 
     compileOptions {
@@ -36,4 +51,6 @@ dependencies {
     implementation(libs.androidx.core)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
+    androidTestImplementation(libs.junit)
+    androidTestImplementation(libs.androidx.test.runner)
 }

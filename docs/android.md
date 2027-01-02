@@ -20,7 +20,7 @@ gom.prod.firebase.senderId=…
 
 and the same with `gom.staging.`. Then `cd android && ./gradlew assembleStagingDebug` builds `app/build/outputs/apk/staging/debug/app-staging-debug.apk`. `./gradlew lintProdDebug testProdDebugUnitTest :calls:testDebugUnitTest` is what CI runs (with a placeholder address and no Firebase values).
 
-`./gradlew lintProdDebug testProdDebugUnitTest :calls:testDebugUnitTest` checks the app on this machine, `:core:lintDebug :core:testDebugUnitTest` the screens' logic, and `./gradlew :core:phoneDebugAndroidTest` runs what needs a phone (Android Keystore, the screens) on an emulator Gradle makes. `sh app/check-apk.sh` after `assembleStagingDebug` checks what only the APK shows.
+`./gradlew lintProdDebug testProdDebugUnitTest :calls:testDebugUnitTest` checks the app on this machine, `:core:lintDebug :core:testDebugUnitTest` the screens' logic, and `./gradlew :core:phoneDebugAndroidTest` runs what needs a phone (Android Keystore, the screens) on an emulator Gradle makes; `:notices:phoneDebugAndroidTest` does the same for what Android holds of a bubbled chat's notification. `sh app/check-apk.sh` after `assembleStagingDebug` checks what only the APK shows.
 
 **The MLS library** (`mls/`) is Rust. `./gradlew :mls:assembleRelease :mls:pages16kDebugAndroidTest` builds it and tests it on an emulator with 16 KB pages, `mls/check-16k.sh` then checks the alignment, and `cargo test` in `mls/rust/` runs its rules without Android.
 

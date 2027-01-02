@@ -49,6 +49,11 @@ fun BubbleScreen(gom: Gom, chat: String, full: (String) -> Unit, back: () -> Uni
         // Signed out, there is nothing of anyone's to show (ACC-36).
         if (me == null) gone() else appearance.reload()
     }
+    // The colours, the dark and the language are the app's as they are now, whatever they were when this was opened (SET-4).
+    LifecycleResumeEffect(appearance) {
+        appearance.reload()
+        onPauseOrDispose { }
+    }
     // Signed out, or in again, while the bubble was closed: what is drawn is of the sign-in before (ACC-36).
     LifecycleResumeEffect(me) {
         if (me != null && gom.account.session != opened) {
@@ -115,7 +120,8 @@ private fun BubbleChat(gom: Gom, me: Me, id: String, full: (String) -> Unit, bac
             delay(CLOCK_MS)
         }
     }
-    if (found == null || shut) return
+    // A thread is drawn once how far it was read is known, or known not to be had: it opens at what is new (MSG-41).
+    if (found == null || shut || (found.thread != null && !threads.asked(found.home))) return
     Watches(gom, found.id)
     val shown = remember(chats, found.id) { chats.show(window, found.id) }
     DisposableEffect(shown) { onDispose { chats.hide(window, shown) } }

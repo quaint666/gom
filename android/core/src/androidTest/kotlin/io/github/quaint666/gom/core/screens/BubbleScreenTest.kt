@@ -1,5 +1,19 @@
 package io.github.quaint666.gom.core.screens
 
+import org.json.JSONObject
+import org.json.JSONArray
+import okhttp3.WebSocketListener
+import okhttp3.WebSocket
+import okhttp3.Response
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.LinkedBlockingQueue
+import io.github.quaint666.gom.core.thread.event
+import io.github.quaint666.gom.core.sound.Speaker
+import io.github.quaint666.gom.core.Gom
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import org.junit.Assert.assertTrue
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -37,6 +51,7 @@ class BubbleScreenTest {
     private val server get() = phone.server
     private val opened = mutableListOf<String>()
     @Volatile private var gone = false
+    private val sockets = LinkedBlockingQueue<WebSocket>()
 
     @Before
     fun signedIn() {
@@ -50,7 +65,12 @@ class BubbleScreenTest {
         server.route("GET /api/conversations/c/messages", 200, history(message(1, "in the bubble")))
         server.route("POST /api/conversations/c/read", 204)
         server.route("POST /api/conversations/c/delivered", 204)
-        server.connects()
+        server.socket(object : WebSocketListener() {
+            override fun onOpen(webSocket: WebSocket, response: Response) {
+                sockets.add(webSocket)
+                webSocket.send("""{"t":"ready","v":null}""")
+            }
+        })
     }
 
     @After
@@ -70,11 +90,11 @@ class BubbleScreenTest {
 
     private val window by lazy { Window() }
 
-    private fun start(restored: StateRestorationTester? = null) {
+    private fun start(restored: StateRestorationTester? = null, chat: String = "c") {
         val gom = phone.gom()
         val content: @Composable () -> Unit = {
             CompositionLocalProvider(LocalLifecycleOwner provides window) {
-                BubbleScreen(gom, "c", full = { opened += it }, back = {}, gone = { gone = true })
+                BubbleScreen(gom, chat, full = { opened += it }, back = {}, gone = { gone = true })
             }
         }
         if (restored != null) restored.setContent(content) else screen.setContent(content)
@@ -190,5 +210,97 @@ class BubbleScreenTest {
         restored.emulateSavedInstanceStateRestore()
 
         screen.await("half a thought")
+    }
+
+    // Requirement: MSG-41
+    @Test
+    fun a_threads_bubble_opens_knowing_what_is_new_in_it() {
+        server.route("GET /api/conversations", 200, list(chat("g", "Family", "group") {
+            put("threads", JSONArray().put("t"))
+            last(said("the last one"))
+        }))
+        server.route("GET /api/conversations/g/threads", 200,
+            """{"threads":[{"id":"t","name":"Dinner","startedBy":"u2","lastSeq":3,"lastReadSeq":1,"unread":2,"replies":3}]}""")
+        server.route("GET /api/conversations/g/members", 200, "[]")
+        server.route("GET /api/conversations/t/messages", 200, history(message(1, "rice"), message(2, "fish"), message(3, "soup")))
+
+        start(chat = "t")
+
+        screen.await("2 new messages")
+    }
+
+    // Requirement: SET-4
+    @Test
+    fun a_bubble_that_comes_back_is_in_the_language_chosen_meanwhile() {
+        list()
+        start()
+        screen.await("in the bubble")
+
+        screen.runOnUiThread { window.life.currentState = Lifecycle.State.STARTED }
+        phone.kept.language = "vi"
+        screen.runOnUiThread { window.life.currentState = Lifecycle.State.RESUMED }
+
+        screen.waitUntil(10_000) { there("Quay lại") }
+    }
+
+    /** Two chats, each in a window of its own, sharing one app as the whole app and a bubble do. */
+    private fun twoWindows(first: String, second: String): Gom {
+        server.route("GET /api/conversations", 200, list(chat("c", "Lan") { last(said("one")) }, chat("d", "Hoa") { last(said("two")) }))
+        server.route("GET /api/conversations/d/messages", 200, history(message(1, "in the other window")))
+        server.route("POST /api/conversations/d/read", 204)
+        server.route("POST /api/conversations/d/delivered", 204)
+        val gom = phone.gom()
+        screen.setContent {
+            Column {
+                for (id in listOf(first, second)) {
+                    Box(Modifier.weight(1f)) { BubbleScreen(gom, id, full = {}, back = {}, gone = {}) }
+                }
+            }
+        }
+        return gom
+    }
+
+    // Requirement: MSG-67
+    @Test
+    fun what_is_typed_in_one_window_is_there_in_the_other_of_the_same_chat() {
+        twoWindows("c", "c")
+        screen.waitUntil(10_000) { screen.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size == 2 }
+
+        screen.onAllNodes(hasSetTextAction())[0].performTextInput("half a thought")
+
+        screen.waitUntil(10_000) { screen.onAllNodes(hasText("half a thought")).fetchSemanticsNodes().size == 2 }
+    }
+
+    // Requirement: MED-36
+    @Test
+    fun a_voice_message_goes_on_playing_when_another_windows_chat_moves() {
+        val voice = JSONObject().put("id", "v1").put("kind", "file").put("name", "v.wav").put("size", 2048).put("audio", true)
+        server.forget("GET /api/conversations/c/messages")
+        server.route("GET /api/conversations/c/messages", 200,
+            history(message(1, "in the bubble") { put("attachments", JSONArray(listOf(voice))) }))
+        val gom = twoWindows("c", "d")
+        gom.player.speaker = { Silent() }
+        screen.await("in the bubble")
+        screen.await("in the other window")
+        screen.waitForIdle()
+        assertTrue(gom.player.toggle("v1") { byteArrayOf(1) })
+        assertEquals("v1", gom.player.now()?.id)
+
+        checkNotNull(sockets.poll(10, TimeUnit.SECONDS)).send(
+            JSONObject(event(2, message(2, "moved"))).put("c", "d").toString())
+        screen.await("moved")
+        screen.waitForIdle()
+
+        assertEquals("v1", gom.player.now()?.id)
+    }
+
+    private class Silent : Speaker {
+        override fun load(sound: ByteArray, ended: () -> Unit, interrupted: () -> Unit) = true
+        override fun play(speed: Float) = true
+        override fun pause() = Unit
+        override fun seek(ms: Int) = Unit
+        override val position = 0
+        override val length = 1000
+        override fun release() = Unit
     }
 }

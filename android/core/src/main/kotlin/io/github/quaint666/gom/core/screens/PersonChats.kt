@@ -109,7 +109,6 @@ internal class PersonChats(private val gom: Gom, me: Me) : AutoCloseable {
     /** Every open conversation reads the phone's copy again. */
     fun reread() = threads.values.forEach { it.thread.reread() }
 
-    /** A conversation as it is opened: read afresh each time. */
     /** How far the others had each chat when it was last open, so that "seen" does not arrive after the messages. */
     private val wasRead = HashMap<String, Reads>()
 
@@ -137,6 +136,7 @@ internal class PersonChats(private val gom: Gom, me: Me) : AutoCloseable {
     var threadNews by mutableIntStateOf(0)
         private set
 
+    /** A conversation as it is opened: read afresh each time. */
     private fun open(chat: String): OpenThread = OpenThread(gom, chat, owner, wasRead[chat] ?: Reads(),
         list.state.chats?.find(chat)?.home ?: chat, shutIn(chat)).also {
         it.pending = outbox.pending(chat)
