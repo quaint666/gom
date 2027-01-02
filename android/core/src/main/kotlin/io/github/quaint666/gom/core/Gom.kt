@@ -205,7 +205,7 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
             val app = context.applicationContext
             gom.tray.kick = { scheduleUploads(app) }
             gom.stickers.bundled = { code -> app.assets.open("stickers/$code.webp") }
-            gom.shortcuts = PhoneShortcuts(app)
+            gom.shortcuts = PhoneShortcuts(app) { gom.pictures.sharp(it) }
             gom.player.speaker = { AndroidSpeaker(app) }
             gom.voice.mic = AndroidMic(app, Lists.VOICE_RATE)
             val networks = app.getSystemService(ConnectivityManager::class.java)

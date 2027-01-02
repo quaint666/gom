@@ -28,6 +28,9 @@ class Pictures(private val http: GomHttp, private val kept: MediaKept? = null) {
         }
     }
 
+    /** The picture large enough for an icon, the still one; else the small one. */
+    fun sharp(id: String): android.graphics.Bitmap? = large(id, cover = false, moves = false)?.let { decode(it.bytes) } ?: load(id)
+
     /** What was fetched from [path] before, from the phone, else the server's answer, which is then kept (MED-45). */
     private fun fetched(name: String, path: String): Fetched? {
         kept?.get(name)?.let { held -> return Fetched(held.bytes.use { it.readBytes() }, held.said) }

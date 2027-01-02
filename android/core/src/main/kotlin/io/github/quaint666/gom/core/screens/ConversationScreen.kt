@@ -140,7 +140,8 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     /** A group's name or picture in the header opens its card (GRP-19). */
     groupCard: () -> Unit = info,
     /** A call to the other person of a one-to-one chat; a bubble sends it to the whole app. */
-    calls: (video: Boolean) -> Unit = { gom.calls.call(chat, it) }, send: (String, Quote?, List<String>) -> Unit) {
+    calls: (video: Boolean) -> Unit = { gom.calls.call(chat, it) }, backToAndroid: Boolean = false,
+    send: (String, Quote?, List<String>) -> Unit) {
     val words = LocalWords.current
     val scope = rememberCoroutineScope()
     var reached by rememberSaveable(chat.id) { mutableStateOf<Long?>(null) }
@@ -155,7 +156,8 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     // What was read when it was opened: the divider stays where it was while the chat is read.
     val lastRead by rememberSaveable(chat.id) { mutableLongStateOf(chat.lastReadSeq) }
     val unread by rememberSaveable(chat.id) { mutableStateOf(chat.unread) }
-    BackHandler(onBack = back)
+    // In a bubble the system's own Back is what closes it: taken here, nothing could (NOT-27).
+    BackHandler(enabled = !backToAndroid, onBack = back)
     var searching by rememberSaveable(chat.id) { mutableStateOf(false) }
     LaunchedEffect(open.seeking) {
         if (open.seeking) {

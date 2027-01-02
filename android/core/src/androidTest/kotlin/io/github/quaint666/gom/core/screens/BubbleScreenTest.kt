@@ -22,11 +22,13 @@ import androidx.lifecycle.Lifecycle
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
+import androidx.activity.ComponentActivity
+import androidx.activity.addCallback
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import io.github.quaint666.gom.core.chats.chat
@@ -46,7 +48,7 @@ private const val FACTS = """{"release":"4.0.0","limits":{"encryption":false,"me
 
 /** The one chat a bubble shows. */
 class BubbleScreenTest {
-    @get:Rule val screen = createComposeRule()
+    @get:Rule val screen = createAndroidComposeRule<ComponentActivity>()
     private val phone = Phone()
     private val server get() = phone.server
     private val opened = mutableListOf<String>()
@@ -90,13 +92,18 @@ class BubbleScreenTest {
 
     private val window by lazy { Window() }
 
+    /** Android's Back as it reaches the window under everything drawn: what would go on to Android, which closes the bubble. */
+    private var leftToAndroid = 0
+
     private fun start(restored: StateRestorationTester? = null, chat: String = "c") {
         val gom = phone.gom()
         val content: @Composable () -> Unit = {
             CompositionLocalProvider(LocalLifecycleOwner provides window) {
-                BubbleScreen(gom, chat, full = { opened += it }, back = {}, gone = { gone = true })
+                BubbleScreen(gom, chat, full = { opened += it }, gone = { gone = true })
             }
         }
+        // Added before anything is drawn, so whatever the screen takes of Back comes first.
+        screen.runOnUiThread { screen.activity.onBackPressedDispatcher.addCallback { leftToAndroid++ } }
         if (restored != null) restored.setContent(content) else screen.setContent(content)
         screen.runOnUiThread { window.life.currentState = Lifecycle.State.RESUMED }
     }
@@ -143,6 +150,30 @@ class BubbleScreenTest {
         press("Conversation info")
 
         screen.runOnIdle { assertEquals(listOf("/c/c"), opened) }
+    }
+
+    // Requirement: NOT-27
+    @Test
+    fun back_in_a_bubble_is_left_to_android_to_close_it() {
+        list()
+        start()
+        screen.await("in the bubble")
+
+        screen.runOnUiThread { screen.activity.onBackPressedDispatcher.onBackPressed() }
+
+        screen.runOnIdle { assertEquals(1, leftToAndroid) }
+    }
+
+    // Requirement: NOT-27
+    @Test
+    fun the_arrow_at_the_top_closes_the_bubble_as_back_does() {
+        list()
+        start()
+        screen.await("in the bubble")
+
+        press("Back")
+
+        screen.runOnIdle { assertEquals(1, leftToAndroid) }
     }
 
     // Requirement: NOT-28
@@ -253,7 +284,7 @@ class BubbleScreenTest {
         screen.setContent {
             Column {
                 for (id in listOf(first, second)) {
-                    Box(Modifier.weight(1f)) { BubbleScreen(gom, id, full = {}, back = {}, gone = {}) }
+                    Box(Modifier.weight(1f)) { BubbleScreen(gom, id, full = {}, gone = {}) }
                 }
             }
         }

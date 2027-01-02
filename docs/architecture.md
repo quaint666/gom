@@ -416,7 +416,8 @@ the list is next read.
 level "words" carries a long-lived shortcut and the details of a bubble, so Android offers to keep that chat as one (NOT-27);
 never a hidden chat or one with hidden words, whose bubble goes when they are hidden (NOT-28). The bubble is a second window
 over the same `ConversationScreen`, sharing the app's one socket and queue (`PersonChats`); everything else in it opens the
-whole app. Android takes a bubble down with its notification, and drops it if the notification is posted again without the
+whole app. Back is left to Android there, which closes the bubble; the app cannot do that itself. The shortcut's icon is what
+Android draws the bubble with, so it is drawn from the chat's picture, or its initials (`core/share/ChatFace.kt`). Android takes a bubble down with its notification, and drops it if the notification is posted again without the
 bubble's details, so every message post carries them, and reading a bubbled chat hides its notification instead of cancelling
 it (NOT-29). Signing out or hiding also deletes the per-chat settings Android makes, which carry the chat's name.
 
