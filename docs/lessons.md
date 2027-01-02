@@ -15,9 +15,9 @@ test, a code comment or a decision in this repository records it; **[judgement]*
    a refusal to start without the key, and a coordinated key rollout (#290) **[verified]**.
 4. **Load-test at the real memory limit.** PostgreSQL ran out of memory at 256 MB in a 10-million-message test, so staging and
    production run 512 MB **[verified: decisions]**.
-5. **Name every response.** 42 answers are anonymous objects, which no tool can turn into a type, so the page's types are written by
-   hand. Use named records, and declare each endpoint's response (`Produces<T>()`), so a client can be generated or checked
-   **[verified: counted 2026-12-02]**.
+5. **Name every response.** Many answers are anonymous objects (about 90 places) and no endpoint declares its response, so the
+   page's types are written by hand. Use named records and `Produces<T>()` from the start, so a client can be generated or
+   checked **[verified: counted 2027-01-02]**.
 
 ## Browser and TypeScript
 
@@ -26,8 +26,8 @@ test, a code comment or a decision in this repository records it; **[judgement]*
    **[verified]**.
 7. **`strict` TypeScript, `tsc` in CI and tests from the first commit.** That, not the language, is most of the safety a typed server
    language gives **[judgement]**.
-8. **Few runtime dependencies.** The pages ship two (`lit-html`, `mediabunny`); upgrades and supply-chain risk stay small
-   **[verified: `package.json`]**.
+8. **Count what each runtime dependency buys.** The pages shipped two until encryption; they now ship ten, most of them for
+   cryptography, pictures and video, which should not be written by hand **[verified: `package.json`, 2027-01-02]**.
 9. **Browser media APIs set the product's limits.** Converting video in the page is why a video must fit 45 MB; the browser's own
    recorder makes audio with no seekable length, so voice is WAV, about ten times the size **[verified: next-session.md]**. Converting
    on the server would remove both limits and cost its memory; decide that on purpose.
@@ -97,3 +97,11 @@ test, a code comment or a decision in this repository records it; **[judgement]*
       there with the same type, and that an added column may be left out on insert. For stored JSON, only add fields, and pin
       the shape in a test. For encrypted or binary formats, write a version number inside and have a reader refuse one it does
       not know **[judgement]**.
+20. **Settle early only what is expensive to change.** Use cases cannot all be known on day one. Ask of each choice: if we change
+    our mind in a year, is it one file, or every table, client and test? Who may read the words, which clients there will be and
+    what an old version must still understand are the second kind. Gom added encryption to a working chat, and its readable
+    mode and the tests that send readable words stayed beside it **[verified]**. Write each such choice with what would change
+    it, and keep every other choice cheap to undo **[judgement]**.
+21. **A rule that two clients follow is written once, or tested by shared cases.** The web and the Android app each have about
+    4,200 lines of encryption logic, on two different MLS libraries. Share expected results as data from the second client's
+    first day, for decisions (may this be sent readable?) as well as byte formats **[judgement; the rest verified]**.
