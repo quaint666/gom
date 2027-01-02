@@ -245,13 +245,7 @@ object Notices {
 
     /** The same from [list], the conversations as the server just answered them. */
     fun catchUp(context: Context, list: String) {
-        try {
-            val chats = org.json.JSONArray(list)
-            for (i in 0 until chats.length()) {
-                val chat = chats.getJSONObject(i)
-                if (chat.getInt("unread") == 0) clear(context, chat.getString("id"), read = true)
-            }
-        } catch (_: org.json.JSONException) { /* not the list: nothing is closed */ }
+        readChats(list).forEach { clear(context, it, read = true) }
     }
 
     /** A call nobody answered here (a `call-end` push said "missed" or "busy"): worded by the server, a tap opening the chat. */
