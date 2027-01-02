@@ -27,6 +27,8 @@ import io.github.quaint666.gom.core.notify.pushServer
 import io.github.quaint666.gom.core.notify.sealedNotice
 import io.github.quaint666.gom.core.number
 import io.github.quaint666.gom.core.share.ChatShortcut
+import io.github.quaint666.gom.core.chats.find
+import io.github.quaint666.gom.core.share.faceOf
 import io.github.quaint666.gom.core.share.mayBubble
 import io.github.quaint666.gom.core.wordsFor
 import io.github.quaint666.gom.notices.R
@@ -121,13 +123,17 @@ class NativeNotices(private val context: Context, private val gom: () -> Gom) : 
     // The chat as the phone last kept it says whether it may be one; Android wants a shortcut for it, and a window to open.
     override fun bubble(context: Context, conversation: String, notice: Notice): Bubble? {
         val phone = gom()
-        if (!Push.isId(conversation) || !mayBubble(phone.keptRows(), conversation)) return null
-        phone.shortcuts.ensure(ChatShortcut(conversation, notice.title, share = false))
+        val rows = phone.keptRows()
+        if (!Push.isId(conversation) || !mayBubble(rows, conversation)) return null
+        // A thread is found as its group's row, and so has its group's picture.
+        val face = rows.find(conversation)?.let { faceOf(it, phone.kept, context) }
+        val drawn = phone.shortcuts.ensure(ChatShortcut(conversation, notice.title, share = false, face = face))
         val window = Intent(context, BubbleActivity::class.java).setAction(Intent.ACTION_VIEW)
             .setData((phone.origin + "/c/$conversation").toUri())
         // Android adds to a bubble's intent, so it may not be immutable; it names its own activity.
         val open = PendingIntent.getActivity(context, 0, window, PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        return Bubble(conversation, open, IconCompat.createWithResource(context, context.applicationInfo.icon))
+        return Bubble(conversation, open,
+            drawn?.let(IconCompat::createWithAdaptiveBitmap) ?: IconCompat.createWithResource(context, context.applicationInfo.icon))
     }
 
     override fun colour(context: Context): Int =

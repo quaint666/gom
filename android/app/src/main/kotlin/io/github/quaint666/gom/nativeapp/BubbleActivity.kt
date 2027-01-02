@@ -33,8 +33,7 @@ class BubbleActivity : ComponentActivity() {
         setContent {
             // A link leaves the bubble for the app that opens it.
             CompositionLocalProvider(LocalOnTop provides onTop, LocalBrowse provides { browse(it, Intent.FLAG_ACTIVITY_NEW_TASK) }) {
-                BubbleScreen(gom, chat, full = { start(Notices.host.open(this, it)) }, back = { moveTaskToBack(true) },
-                    gone = { finish() })
+                BubbleScreen(gom, chat, full = { start(Notices.host.open(this, it)) }, gone = { finish() })
             }
         }
     }

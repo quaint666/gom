@@ -1,5 +1,6 @@
 package io.github.quaint666.gom.core.screens
 
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,10 +33,10 @@ import kotlinx.coroutines.withContext
 
 /**
  * The one chat of a bubble (NOT-27): its messages and message field. [full] opens anything else in the whole app, at a path on
- * Gom; [back] puts the bubble away; [gone]: there is no longer a chat to show here.
+ * Gom; [gone]: there is no longer a chat to show here.
  */
 @Composable
-fun BubbleScreen(gom: Gom, chat: String, full: (String) -> Unit, back: () -> Unit, gone: () -> Unit) {
+fun BubbleScreen(gom: Gom, chat: String, full: (String) -> Unit, gone: () -> Unit) {
     val appearance = remember(gom) { Appearance(gom.kept) }
     var me by remember { mutableStateOf<Me?>(null) }
     /** The sign-in this window was opened under. */
@@ -67,13 +68,14 @@ fun BubbleScreen(gom: Gom, chat: String, full: (String) -> Unit, back: () -> Uni
         Box(Modifier.fillMaxSize().background(look.colour(look.pair.bg)).statusBarFilled().emptyPressClosesKeyboard(),
             propagateMinConstraints = true) {
             val person = me ?: return@Box
-            KeyGate(gom, person, gom.account::signOut, gone) { BubbleChat(gom, person, chat, full, back, gone) }
+            KeyGate(gom, person, gom.account::signOut, gone) { BubbleChat(gom, person, chat, full, gone) }
         }
     } }
 }
 
 @Composable
-private fun BubbleChat(gom: Gom, me: Me, id: String, full: (String) -> Unit, back: () -> Unit, gone: () -> Unit) {
+private fun BubbleChat(gom: Gom, me: Me, id: String, full: (String) -> Unit, gone: () -> Unit) {
+    val backs = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     val words = LocalWords.current
     val chats = remember(me.id) { gom.take(me) }
     DisposableEffect(chats) { onDispose { gom.give(chats) } }
@@ -134,7 +136,7 @@ private fun BubbleChat(gom: Gom, me: Me, id: String, full: (String) -> Unit, bac
     CompositionLocalProvider(LocalLarge provides { whole() }, LocalNotice provides { notice = it }) {
         Box(Modifier.fillMaxSize()) {
             ConversationScreen(gom, me, found, shown, chats.readable, chats.reporting, lasting(state.offline), now,
-                writings.getOrPut(found.id) { Writing() }, back = back, retry = chats::retry, discard = chats::discard,
+                writings.getOrPut(found.id) { Writing() }, back = { backs?.onBackPressed() }, backToAndroid = true, retry = chats::retry, discard = chats::discard,
                 reconnect = chats::reconnect, sticker = { code, reply -> chats.sendSticker(found.id, code, reply) }, info = whole,
                 myStickers = { whole() }, person = { whole() }, report = { whole() },
                 forwards = Forwards(state.chats.orEmpty(), chats::forward, chats::takesReadable),

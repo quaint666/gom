@@ -1,5 +1,8 @@
 package io.github.quaint666.gom.core.chats
 
+import io.github.quaint666.gom.shared.Colours
+import io.github.quaint666.gom.shared.PairColours
+import io.github.quaint666.gom.shared.Tone
 import io.github.quaint666.gom.shared.Words
 import java.text.BreakIterator
 import java.time.Instant
@@ -36,6 +39,16 @@ fun avatarTone(name: String): Int {
     var sum = 0L
     name.trim().lowercase(VIETNAMESE).codePoints().forEach { sum = (sum * 31 + it) % 100_003 }
     return (sum % AVATAR_TONES).toInt() + 1
+}
+
+/** The colours a name's initials are drawn in: the fill, then the letters. */
+fun initialsTones(name: String, pair: PairColours): Pair<Tone, Tone> = when (avatarTone(name)) {
+    1 -> pair.tint to pair.tintText
+    2 -> Colours.av2Bg to Colours.av2Ink
+    3 -> Colours.av3Bg to Colours.av3Ink
+    4 -> Colours.av4Bg to Colours.av4Ink
+    5 -> Colours.av5Bg to Colours.av5Ink
+    else -> Colours.av6Bg to Colours.av6Ink
 }
 
 /** A row's time: the clock today, then "Yesterday", then the date, with its year when it is another. */

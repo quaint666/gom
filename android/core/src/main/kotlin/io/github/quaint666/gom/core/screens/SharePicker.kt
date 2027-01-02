@@ -47,6 +47,7 @@ import io.github.quaint666.gom.core.share.handOver
 import io.github.quaint666.gom.core.share.joined
 import io.github.quaint666.gom.core.share.shareTargets
 import io.github.quaint666.gom.core.share.bubbleless
+import io.github.quaint666.gom.core.share.faceOf
 import io.github.quaint666.gom.core.share.shortcutsOf
 import io.github.quaint666.gom.core.share.someNeedKeys
 import kotlinx.coroutines.Dispatchers
@@ -64,6 +65,7 @@ private fun Gom.seals(me: Me): Boolean = e2e?.holds(me.id) == true
 @Composable
 internal fun ChatShortcuts(gom: Gom, me: Me, chats: List<Conversation>?) {
     val announcements = LocalWords.current.chat.announcements
+    val context = LocalContext.current.applicationContext
     LaunchedEffect(chats, announcements) {
         if (chats == null) return@LaunchedEffect
         withContext(Dispatchers.IO) {
@@ -71,7 +73,7 @@ internal fun ChatShortcuts(gom: Gom, me: Me, chats: List<Conversation>?) {
             // A list that arrives while the person signs out brings nothing back (ACC-41).
             if (gom.account.signedIn) {
                 gom.notices.shut(bubbleless(chats))
-                gom.shortcuts.show(shortcutsOf(chats, targets) { if (it.announcements) announcements else it.title.orEmpty() })
+                gom.shortcuts.show(shortcutsOf(chats, targets, { faceOf(it, gom.kept, context) }) { if (it.announcements) announcements else it.title.orEmpty() })
             }
         }
     }

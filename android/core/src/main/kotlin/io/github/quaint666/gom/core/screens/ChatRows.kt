@@ -55,7 +55,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import io.github.quaint666.gom.core.Pictures
 import io.github.quaint666.gom.core.chats.Conversation
 import io.github.quaint666.gom.core.chats.Person
-import io.github.quaint666.gom.core.chats.avatarTone
+import io.github.quaint666.gom.core.chats.initialsTones
 import io.github.quaint666.gom.core.chats.initials
 import io.github.quaint666.gom.core.chats.listTime
 import io.github.quaint666.gom.core.chats.missedBy
@@ -117,14 +117,7 @@ fun Avatar(chat: Conversation, pictures: Pictures, size: Dp, onSurface: Boolean 
 fun Avatar(name: String, id: String?, pictures: Pictures, size: Dp, onSurface: Boolean = false,
     megaphone: Boolean = false, shape: Shape = CircleShape) {
     val look = LocalLook.current
-    val (fill, ink) = if (megaphone || onSurface) look.pair.surface to look.pair.tintText else when (avatarTone(name)) {
-        1 -> look.pair.tint to look.pair.tintText
-        2 -> Colours.av2Bg to Colours.av2Ink
-        3 -> Colours.av3Bg to Colours.av3Ink
-        4 -> Colours.av4Bg to Colours.av4Ink
-        5 -> Colours.av5Bg to Colours.av5Ink
-        else -> Colours.av6Bg to Colours.av6Ink
-    }
+    val (fill, ink) = if (megaphone || onSurface) look.pair.surface to look.pair.tintText else initialsTones(name, look.pair)
     // A moving one moves, unless the phone asks for less motion (MED-13).
     val moves = ValueAnimator.areAnimatorsEnabled()
     val picture by produceState(id?.let { pictures.heldFace(it, moves) }, id, moves) {
