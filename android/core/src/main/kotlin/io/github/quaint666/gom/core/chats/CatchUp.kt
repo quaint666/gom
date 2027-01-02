@@ -33,7 +33,7 @@ class CatchUp(private val store: ChatStore, private val timers: Timers, private 
         val held = store.cursors()[chat] ?: return
         val number = event.number("seq") ?: return
         if (number <= held + 1) {
-            store.apply(chat, listOf(event))
+            take(chat, listOf(event))
         } else {
             wanted.add(chat)
             next()
@@ -44,7 +44,7 @@ class CatchUp(private val store: ChatStore, private val timers: Timers, private 
     @Synchronized
     fun events(chat: String, events: JSONArray, hasMore: Boolean) {
         val page = events.items().filterIsInstance<JSONObject>()
-        if (chat in store.cursors()) store.apply(chat, page)
+        if (chat in store.cursors()) take(chat, page)
         if (asked == chat) asked = null
         if (hasMore && page.isNotEmpty()) wanted.add(chat) else wanted.remove(chat)
         next()
@@ -70,6 +70,12 @@ class CatchUp(private val store: ChatStore, private val timers: Timers, private 
         }
     }
 
+    /** A trim's notice says that what is held may be gone: it all goes before the notice is kept. */
+    private fun take(chat: String, events: List<JSONObject>) {
+        if (events.any(::trims)) store.trimmed(chat)
+        store.apply(chat, events)
+    }
+
     private fun next() {
         if (asked != null) return
         val chat = wanted.firstOrNull() ?: return
@@ -83,3 +89,7 @@ class CatchUp(private val store: ChatStore, private val timers: Timers, private 
         send(JSONObject().put("t", "sync").put("c", chat).put("after", after).toString())
     }
 }
+
+/** Whether [event] is the notice that the owner trimmed its chat (OWN-4). */
+fun trims(event: JSONObject): Boolean = event.text("kind") == "created" &&
+    event.optJSONObject("message")?.optJSONObject("notice")?.text("type").let { it == "messagesTrimmed" || it == "filesTrimmed" }

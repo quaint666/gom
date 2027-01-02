@@ -13,6 +13,8 @@ class ChatListLiveTest {
         val held = mutableMapOf<String, Long>()
         val taken = mutableListOf<Long>()
         val forgotten = mutableListOf<String>()
+        val trimmed = mutableListOf<String>()
+        override fun trimmed(chat: String) { trimmed.add("$chat after ${taken.size}") }
         override fun belongTo(user: String) {}
         override fun wipe() {}
         override fun keepList(user: String, json: String) {}
@@ -64,6 +66,22 @@ class ChatListLiveTest {
         event("a", 2, from = "me")
         assertEquals(listOf("a", "b"), order())
         assertEquals(0, row("a").unread)
+    }
+
+    // Requirement: MSG-65, MSG-66
+    @Test
+    fun a_trim_notice_takes_the_phones_copies_of_that_chat_before_it_is_kept() {
+        store.held["a"] = 4
+        chats.refresh()
+
+        event("a", 5)
+        event("a", 6, more = { put("notice", JSONObject().put("type", "messagesTrimmed")) })
+        chats.frame(JSONObject().put("t", "events").put("c", "a").put("hasMore", false).put("events", org.json.JSONArray()
+            .put(JSONObject().put("seq", 7).put("kind", "created").put("message", JSONObject().put("id", "m7").put("seq", 7)
+                .put("notice", JSONObject().put("type", "filesTrimmed"))))).toString())
+
+        assertEquals(listOf("a after 1", "a after 2"), store.trimmed)
+        assertEquals(listOf(5L, 6L, 7L), store.taken)
     }
 
     // Requirement: MSG-10, MSG-61

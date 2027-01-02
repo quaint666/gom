@@ -45,6 +45,20 @@ class LocalCopiesTest {
         assertFalse(onDisk("dinner at seven"))
     }
 
+    // Requirement: MSG-66
+    @Test
+    fun a_trim_takes_the_kept_messages_and_leaves_what_waits_to_be_sent() {
+        copies.apply("c", listOf(event(1, "created", "m1", "secretwordsone")))
+        copies.hold("c", "k1", JSONObject().put("clientId", "k1").put("body", "still to go"))
+
+        copies.trimmed("c")
+
+        assertEquals(emptyList<String>(), bodies())
+        assertEquals(1L, copies.cursor("c"))
+        assertEquals(1, copies.outbox().size)
+        assertFalse(onDisk("secretwordsone"))
+    }
+
     @Test
     fun messages_are_found_again_after_a_restart_oldest_first_and_never_twice() {
         copies.apply("c", listOf(event(2, "created", "m2", "second"), event(1, "created", "m1", "first")))

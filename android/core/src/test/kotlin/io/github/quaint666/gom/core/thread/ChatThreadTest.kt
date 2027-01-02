@@ -27,6 +27,7 @@ class ChatThreadTest {
         override fun messages(chat: String, from: Long) = held.tailMap(from).values.toList()
         override fun startOf(chat: String, count: Int, below: Long) = held.headMap(below).keys.toList().takeLast(count).firstOrNull()
         override fun remove(chat: String, message: String) {}
+        override fun trimmed(chat: String) {}
         override fun forget(chat: String) { forgotten = true; held.clear() }
     }
 
