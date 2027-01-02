@@ -11,6 +11,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +31,7 @@ import io.github.quaint666.gom.core.Gom
 import io.github.quaint666.gom.core.notify.tappedPath
 import io.github.quaint666.gom.core.playStore
 import io.github.quaint666.gom.core.screens.GomScreens
+import io.github.quaint666.gom.core.screens.LocalOnTop
 import io.github.quaint666.gom.core.share.SHORTCUT_CHAT
 import io.github.quaint666.gom.isShare
 import io.github.quaint666.gom.sentBy
@@ -52,6 +54,9 @@ class MainActivity : ComponentActivity() {
 
     /** The window is the small floating one: only the screen being watched is drawn in it (THR-29). */
     private var floating by mutableStateOf(false)
+
+    /** Whether this window is the one on top: not while a bubble is open over it. */
+    private var onTop by mutableStateOf(true)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // The window before the first screen is drawn is in the chosen colour too (SET-17).
@@ -78,17 +83,24 @@ class MainActivity : ComponentActivity() {
                 }
         }
         setContent {
-            GomScreens(
-                gom, browse = ::browse, update = { start(playStore(packageName)) },
-                link = link?.let { DoorLink.of(gom.origin, it) }, linkDone = { link = null },
-                tapped = tapped, tappedDone = { tapped = null },
-            )
+            CompositionLocalProvider(LocalOnTop provides onTop) {
+                GomScreens(
+                    gom, browse = ::browse, update = { start(playStore(packageName)) },
+                    link = link?.let { DoorLink.of(gom.origin, it) }, linkDone = { link = null },
+                    tapped = tapped, tappedDone = { tapped = null },
+                )
+            }
             // Over the screens, which stay as they are under it.
             if (floating) {
                 val room by RoomService.view.collectAsState()
                 room?.screen?.let { RoomScreenPicture(it, Modifier.fillMaxSize().background(Color.Black)) }
             }
         }
+    }
+
+    override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
+        super.onTopResumedActivityChanged(isTopResumedActivity)
+        onTop = isTopResumedActivity
     }
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
