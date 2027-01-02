@@ -67,6 +67,7 @@ public class FailureTests(AppFixture app) : IClassFixture<AppFixture>
             Assert.Equal("no-store", r.Headers.CacheControl?.ToString());
             var body = await AppFixture.Json(r);
             Assert.Equal("server", body.GetProperty("error").GetString());
+            Assert.Equal(["error", "requestId"], body.EnumerateObject().Select(p => p.Name));   // nothing of the fault itself
             var number = body.GetProperty("requestId").GetString();
             Assert.False(string.IsNullOrEmpty(number));
             var mine = capture.Failures.Where(f => f.Contains(number!)).ToArray();

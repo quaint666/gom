@@ -148,4 +148,55 @@ public class StorageTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.True(await db.Conversations.AnyAsync(c => c.Id == group, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(2, await db.Members.CountAsync(m => m.ConversationId == group, cancellationToken: TestContext.Current.CancellationToken));
     }
+
+    // no requirement: a message taken back is not counted among those said
+    [Fact]
+    public async Task A_message_taken_back_is_not_counted()
+    {
+        var (a, ca) = await app.Member(); var (b, _) = await app.Member();
+        await app.Befriend(a, b);
+        var group = await Group(ca, "Đếm", b.GomId);
+        using var sent = await app.Call(Post, $"/api/conversations/{group}/messages", new { clientId = Guid.NewGuid(), body = "x" }, ca);
+        var id = (await AppFixture.Json(sent)).GetProperty("id").GetGuid();
+        var said = Long(GroupRow(await Storage(), group), "messages");
+        using (var back = await app.Call(Delete, $"/api/conversations/{group}/messages/{id}", cookie: ca)) Assert.Equal(HttpStatusCode.NoContent, back.StatusCode);
+        Assert.Equal(said - 1, Long(GroupRow(await Storage(), group), "messages"));
+    }
+
+    // no requirement: a disbanded group's picture goes with it
+    [Fact]
+    public async Task A_deleted_groups_picture_is_taken_off_the_disk()
+    {
+        var (a, ca) = await app.Member(); var (b, _) = await app.Member();
+        await app.Befriend(a, b);
+        var group = await Group(ca, "Có ảnh", b.GomId);
+        using (var set = await app.CallBytes(HttpMethod.Put, $"/api/conversations/{group}/avatar", TestImages.Jpeg(300, 300), ca, "image/jpeg")) Assert.True(set.IsSuccessStatusCode, set.StatusCode.ToString());
+        Guid picture;
+        await using (var db = app.Db.NewContext()) picture = (await db.Conversations.Where(c => c.Id == group).Select(c => c.AvatarId).SingleAsync(TestContext.Current.CancellationToken))!.Value;
+        var path = Path.Combine(app.UploadsDir, picture.ToString()[..2], picture.ToString());
+        Assert.True(File.Exists(path));
+        using (var left = await app.Call(Delete, $"/api/conversations/{group}", cookie: ca)) Assert.True(left.IsSuccessStatusCode, left.StatusCode.ToString());
+        await app.PurgeClosedGroups();
+        Assert.False(File.Exists(path));
+    }
+
+    // no requirement: the owner's parts want both, being the owner and two-step sign-in
+    [Fact]
+    public async Task The_owners_parts_are_refused_to_the_owner_without_two_step_and_to_a_member_with_it()
+    {
+        var (member, theirs) = await app.Member();
+        await app.TurnOnTwoStep(member);
+        using (var r = await app.Call(Get, "/api/owner/storage", cookie: theirs)) Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode);
+
+        var (owner, cookie) = await app.Owner();
+        await using var db = app.Db.NewContext();
+        var key = await db.Users.Where(u => u.Id == owner.Id).Select(u => u.TwoStepKey).SingleAsync(TestContext.Current.CancellationToken);
+        await db.Users.Where(u => u.Id == owner.Id).ExecuteUpdateAsync(x => x.SetProperty(u => u.TwoStepKey, (byte[]?)null), TestContext.Current.CancellationToken);
+        try
+        {
+            using var r = await app.Call(Get, "/api/owner/storage", cookie: cookie);
+            Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode);
+        }
+        finally { await db.Users.Where(u => u.Id == owner.Id).ExecuteUpdateAsync(x => x.SetProperty(u => u.TwoStepKey, key), TestContext.Current.CancellationToken); }
+    }
 }

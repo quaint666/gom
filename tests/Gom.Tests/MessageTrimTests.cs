@@ -253,4 +253,29 @@ public class MessageTrimTests(AppFixture app) : IClassFixture<AppFixture>
         await using var db = app.Db.NewContext();
         Assert.False(await db.Conversations.AnyAsync(c => c.Id == s.Group, cancellationToken: TestContext.Current.CancellationToken));
     }
+
+    // no requirement: announcements go only when the owner says so
+    [Fact]
+    public async Task A_trim_of_everything_leaves_the_announcements_unless_asked()
+    {
+        var (_, owner) = await app.Owner();
+        Guid channel;
+        await using (var db = app.Db.NewContext())
+        {
+            await Gom.Web.Chat.Announcements.EnsureAsync(db, app.Clock, default);
+            channel = await db.Conversations.Where(c => c.Kind == ConversationKind.Announce).Select(c => c.Id).SingleAsync(TestContext.Current.CancellationToken);
+        }
+        var news = await Say(channel, owner, "thông báo cũ");
+        var picture = await Upload(channel, owner);
+        await Say(channel, owner, "ảnh", files: picture);
+        app.Clock.Advance(TimeSpan.FromDays(2));
+        var before = app.Clock.Now.AddDays(-1);
+
+        using (var files = await app.Call(Post, "/api/owner/trim/files", new { before, kind = "all", where = "all", confirm = "Delete" }, owner)) Assert.Equal(HttpStatusCode.OK, files.StatusCode);
+        using (var words = await Trim(Rule(before))) Assert.Equal(HttpStatusCode.OK, words.StatusCode);
+
+        await using var after = app.Db.NewContext();
+        Assert.True(await after.Messages.AnyAsync(m => m.Id == news, TestContext.Current.CancellationToken));
+        Assert.Null(await after.Attachments.Where(a => a.Id == picture).Select(a => a.RemovedAt).SingleAsync(TestContext.Current.CancellationToken));
+    }
 }

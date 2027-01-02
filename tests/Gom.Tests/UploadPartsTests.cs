@@ -597,3 +597,32 @@ public class ImagePlanTests
     public void A_picture_of_exactly_the_most_pixels_is_taken() =>
         Assert.Null(ImageProcessor.Plan(TestImages.PlainPng(1000, 1000), new UploadOptions { MaxPixels = 1_000_000 }).Problem);
 }
+
+public class AssetTests
+{
+    // no requirement: a list left by an older build is ignored rather than served for a year
+    [Fact]
+    public void A_listed_copy_whose_contents_are_not_the_files_is_not_used()
+    {
+        var dir = Directory.CreateTempSubdirectory("gom-assets-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(dir, "a.js"), "new");
+            var name = Gom.Web.Assets.Named("/a.js", Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData("new"u8))[..10]);
+            File.WriteAllText(Path.Combine(dir, name[1..]), "old");
+            File.WriteAllText(Path.Combine(dir, "assets.json"), $"{{\"/a.js\":\"{name}\"}}");
+            using var files = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(dir);
+            Assert.Empty(Gom.Web.Assets.Load(files, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    // no requirement: only scripts and styles are named by their contents
+    [Theory]
+    [InlineData("main.0123456789.js", true)]
+    [InlineData("gom.0123456789.css", true)]
+    [InlineData("photo.0123456789.png", false)]
+    [InlineData("main.js", false)]
+    public void Only_a_script_or_style_named_by_its_contents_may_be_kept_for_a_year(string name, bool expected) =>
+        Assert.Equal(expected, Gom.Web.Assets.IsFingerprinted(name));
+}

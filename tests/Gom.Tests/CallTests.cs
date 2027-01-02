@@ -1187,4 +1187,60 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
         using (await app.Call(Delete, "/api/session", cookie: cb)) { }
         using (var r = await Start(ca, chat)) Assert.Equal("cannot_take_calls", await ErrorOf(r));
     }
+
+    [Fact]
+    [Trait("Requirement", "CAL-28")]
+    public async Task An_offer_of_40000_characters_is_taken_and_one_more_or_an_odd_character_is_not()
+    {
+        var p = await Friends();
+        using (var over = await Start(p.CA, p.Chat, sdp: Offer + new string('a', 40_001 - Offer.Length))) Assert.Equal("invalid_sdp", await ErrorOf(over));
+        using (var odd = await Start(p.CA, p.Chat, sdp: Offer + "a=x:\u0001\r\n")) Assert.Equal("invalid_sdp", await ErrorOf(odd));
+        using var exact = await Start(p.CA, p.Chat, sdp: Offer + new string('a', 40_000 - Offer.Length));
+        Assert.Equal(HttpStatusCode.OK, exact.StatusCode);
+    }
+
+    // no requirement: only the two devices in a call keep it alive
+    [Fact]
+    public async Task A_device_that_is_not_in_the_call_cannot_say_it_is_alive()
+    {
+        var p = await Friends();
+        var id = await Answered(p);
+        var other = await app.SignIn(p.A.GomId, userAgent: "Laptop");
+        using var r = await app.Call(Post, $"/api/calls/{id}/alive", cookie: other);
+        Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode);
+    }
+
+    // no requirement: the ring time itself is over, not only past
+    [Fact]
+    public async Task The_sweep_ends_a_ring_at_45_seconds_exactly()
+    {
+        var p = await Friends();
+        var id = await Ringing(p);
+        app.Clock.Advance(TimeSpan.FromSeconds(45));
+        await Sweep();
+        Assert.Equal("ended", (await Read(id, p.CA)).GetProperty("state").GetString());
+    }
+
+    // no requirement: a ring that could only arrive after it is over is not sent
+    [Fact]
+    public async Task A_ring_whose_time_has_passed_is_not_sent_to_the_app()
+    {
+        var p = await Friends();
+        var id = await Ringing(p);
+        await app.Fcm.Next(p.AppB);
+        var before = app.Fcm.To(p.AppB).Count();
+        await app.Factory.Services.GetRequiredService<CallPusher>().DeliverAsync(new CallPush(id, p.B.Id, true, app.Clock.Now), CancellationToken.None);
+        Assert.Equal(before, app.Fcm.To(p.AppB).Count());
+    }
+
+    // no requirement: the answering device signing out ends the call too
+    [Fact]
+    public async Task A_call_ends_when_the_device_that_answered_is_signed_out()
+    {
+        var p = await Friends();
+        var id = await Answered(p);
+        using (var r = await app.Call(Delete, "/api/session", cookie: p.CB)) Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
+        await Sweep();
+        Assert.Equal("ended", (await Read(id, p.CA)).GetProperty("state").GetString());
+    }
 }

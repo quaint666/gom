@@ -338,4 +338,21 @@ public class NoticeTests(CallFixture app) : IClassFixture<CallFixture>
         using (var r = await app.Call(HttpMethod.Post, $"/api/calls/{call}/decline", null, p.CB)) Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await Notice(p.CB, $"call={call}")).Status);   // declined: not missed
     }
+
+    // no requirement: a call is told to the person called and nobody else
+    [Fact]
+    public async Task Someone_elses_call_is_not_theirs_to_be_told_of()
+    {
+        var p = await Pair();
+        await app.App(p.CA, "words");
+        await app.App(p.CB, "words");
+        const string offer = "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n";
+        using var started = await app.Call(HttpMethod.Post, "/api/calls", new { conversationId = p.Chat, clientId = Guid.NewGuid(), sdp = offer, v = Gom.Web.Chat.CallEndpoints.ProtocolVersion }, p.CA);
+        var id = (await AppFixture.Json(started)).GetProperty("id").GetGuid();
+        var (_, stranger) = await app.Member();
+        await app.App(stranger, "words");
+
+        Assert.Equal(HttpStatusCode.OK, (await Notice(p.CB, $"call={id}")).Status);
+        Assert.Equal(HttpStatusCode.NotFound, (await Notice(stranger, $"call={id}")).Status);
+    }
 }

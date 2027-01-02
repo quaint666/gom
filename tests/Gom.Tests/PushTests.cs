@@ -295,8 +295,14 @@ public class PushTests(PushFixture app) : IClassFixture<PushFixture>
     }
 
     /// <summary>Runs the sender for one message and waits for it, so a test can say "nothing was sent" without waiting on a clock.</summary>
-    private Task Deliver(Guid chat, long seq, Gom.Web.Data.User from) =>
-        app.Factory.Services.GetRequiredService<PushSender>().DeliverAsync(new PushJob(chat, seq, from.Id, from.DisplayName, 0, 0), CancellationToken.None);
+    private Task Deliver(Guid chat, long seq, Gom.Web.Data.User from, Guid message = default) =>
+        app.Factory.Services.GetRequiredService<PushSender>().DeliverAsync(new PushJob(chat, seq, from.Id, from.DisplayName, 0, 0, MessageId: message), CancellationToken.None);
+
+    private async Task<Guid> IdOf(Guid chat, long seq)
+    {
+        await using var db = app.Db.NewContext();
+        return await db.Messages.Where(m => m.ConversationId == chat && m.Seq == seq).Select(m => m.Id).SingleAsync();
+    }
 
     private async Task Db(Func<GomDbContext, Task> change)
     {
@@ -915,6 +921,55 @@ public class PushTests(PushFixture app) : IClassFixture<PushFixture>
         using (var r = await app.Call(HttpMethod.Put, "/api/me/language", new { language = "en" }, p.CA)) Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
         await Deliver(p.Chat, await Say(p.CB, p.Chat), p.B);
         Assert.Equal("New message", phone.Read(app.Push.To(phone.Endpoint)[0].Body).GetProperty("body").GetString());
+    }
+
+    // no requirement: a notification held back is not sent for a message taken back meanwhile
+    [Fact]
+    public async Task A_message_taken_back_while_its_notification_waits_is_not_told_as_new()
+    {
+        var p = await Pair();
+        using var phone = new FakeBrowser();
+        await Subscribe(p.CB, phone, "words");
+        var client = app.Factory.Server.CreateWebSocketClient();
+        client.ConfigureRequest = r => { r.Headers["Cookie"] = $"__Host-gom={p.CB}"; r.Headers["Origin"] = AppFixture.Origin; };
+        using var open = await client.ConnectAsync(new Uri("ws://localhost/ws"), CancellationToken.None);
+        var gate = new TaskCompletionSource();
+        app.Hold.Gate = gate;
+        try
+        {
+            var seq = await Say(p.CA, p.Chat, "lỡ tay");
+            var id = await IdOf(p.Chat, seq);
+            var job = Deliver(p.Chat, seq, p.A, id);
+            await Db(async db => await db.Messages.Where(m => m.Id == id).ExecuteUpdateAsync(s => s.SetProperty(m => m.DeletedAt, (DateTimeOffset?)app.Clock.Now)));
+            gate.SetResult();
+            await job;
+        }
+        finally { app.Hold.Gate = null; gate.TrySetResult(); }
+        Assert.Empty(app.Push.To(phone.Endpoint));
+    }
+
+    // no requirement: read somewhere while it waited, a notification is not sent (the same rule as the apps')
+    [Fact]
+    public async Task A_message_read_while_its_notification_waits_is_not_pushed_to_the_browser()
+    {
+        var p = await Pair();
+        using var phone = new FakeBrowser();
+        await Subscribe(p.CB, phone, "words");
+        var client = app.Factory.Server.CreateWebSocketClient();
+        client.ConfigureRequest = r => { r.Headers["Cookie"] = $"__Host-gom={p.CB}"; r.Headers["Origin"] = AppFixture.Origin; };
+        using var open = await client.ConnectAsync(new Uri("ws://localhost/ws"), CancellationToken.None);
+        var gate = new TaskCompletionSource();
+        app.Hold.Gate = gate;
+        try
+        {
+            var seq = await Say(p.CA, p.Chat);
+            var job = Deliver(p.Chat, seq, p.A, await IdOf(p.Chat, seq));
+            using (var read = await app.Call(HttpMethod.Post, $"/api/conversations/{p.Chat}/read", new { seq }, p.CB)) Assert.Equal(HttpStatusCode.NoContent, read.StatusCode);
+            gate.SetResult();
+            await job;
+        }
+        finally { app.Hold.Gate = null; gate.TrySetResult(); }
+        Assert.Empty(app.Push.To(phone.Endpoint));
     }
 }
 
