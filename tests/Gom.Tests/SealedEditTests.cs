@@ -288,4 +288,14 @@ public class SealedEditTests(EncryptionAppFixture app) : IClassFixture<Encryptio
         var (a, _, _) = await Keyed.Pair(app);
         Assert.Equal((false, false), await Deleted(a));
     }
+
+    [Fact]
+    [Trait("Requirement", "FRD-8")]
+    public async Task After_an_unfriend_a_sealed_message_cannot_be_edited()
+    {
+        var (a, b, chat) = await Encrypted();
+        var message = await Send(a, chat);
+        await Is(app.Call(HttpMethod.Delete, $"/api/friends/{a.User.GomId}", cookie: b.Cookie), HttpStatusCode.NoContent);
+        await Is(Edit(a, chat, message, 1), HttpStatusCode.Forbidden, "not_friends");
+    }
 }

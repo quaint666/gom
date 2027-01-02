@@ -200,4 +200,16 @@ public class MentionTests(AppFixture app) : IClassFixture<AppFixture>
         await Edit("không ai nữa", g.B.Id, g.C.Id);
         Assert.Empty(Mentioned(Now(await History(g.CA, g.Chat))));
     }
+
+    [Fact]
+    [Trait("Requirement", "MSG-23")]
+    public async Task Someone_who_is_in_another_group_but_not_this_one_is_not_mentioned()
+    {
+        var (a, ca, _, _, _, _, chat) = await Group();
+        var (d, _) = await app.Member();
+        await app.Befriend(a, d);
+        using (var other = await app.Call(Post, "/api/conversations/group", new { title = "Khác", members = new[] { d.GomId } }, ca))
+            Assert.Equal(HttpStatusCode.OK, other.StatusCode);
+        Assert.Empty(Mentioned(await Send(ca, chat, $"chào @{d.DisplayName}", d.Id)));
+    }
 }
