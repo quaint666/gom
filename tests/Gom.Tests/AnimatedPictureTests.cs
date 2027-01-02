@@ -306,4 +306,19 @@ public class AnimatedPictureTests(AppFixture app) : IClassFixture<AppFixture>
 
         Assert.NotNull(result.Still);
     }
+
+    // no requirement: the limit itself is still taken
+    [Fact]
+    public async Task A_moving_picture_of_exactly_its_limit_is_kept()
+    {
+        var (cookie, chat) = await Chat();
+        var gif = Gif(4, 3, 10);
+        using var exact = app.Factory.WithWebHostBuilder(b => b.UseSetting("Uploads:MaxAnimatedBytes", gif.Length.ToString()));
+        using var client = exact.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false, BaseAddress = new Uri(AppFixture.Origin) });
+        var request = new HttpRequestMessage(Post, $"/api/conversations/{chat}/attachments?name=a.gif") { Content = new ByteArrayContent(gif) };
+        request.Headers.Add("Cookie", $"{Gom.Web.Auth.SessionCookie.Name}={cookie}");
+        request.Headers.Add("Origin", AppFixture.Origin);
+        using var r = await client.SendAsync(request, TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.Created, r.StatusCode);
+    }
 }

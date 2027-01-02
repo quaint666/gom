@@ -503,4 +503,23 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.InRange(name.EnumerateRunes().Count(), 100, 120);
         Assert.EndsWith(type == ".jpg" ? ".webp" : type, name);
     }
+
+    // no requirement: a trimmed file is gone even while its bytes are still on the disk
+    [Fact]
+    public async Task A_file_marked_as_trimmed_is_not_served_though_its_bytes_remain()
+    {
+        var (a, ca) = await app.Member(); var (b, _) = await app.Member();
+        await app.Befriend(a, b);
+        var chat = await app.OpenChat(ca, b.GomId);
+        using var up = await app.CallBytes(HttpMethod.Post, $"/api/conversations/{chat}/attachments?name=a.txt", [1, 2, 3], ca);
+        var id = (await AppFixture.Json(up)).GetProperty("id").GetGuid();
+        using (var before = await app.Call(HttpMethod.Get, $"/api/attachments/{id}", cookie: ca)) Assert.Equal(HttpStatusCode.OK, before.StatusCode);
+        await using (var db = app.Db.NewContext())
+        {
+            (await db.Attachments.FindAsync([id], TestContext.Current.CancellationToken))!.RemovedAt = app.Clock.Now;
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+        using var after = await app.Call(HttpMethod.Get, $"/api/attachments/{id}", cookie: ca);
+        Assert.Equal(HttpStatusCode.NotFound, after.StatusCode);
+    }
 }

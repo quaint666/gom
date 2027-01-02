@@ -434,4 +434,19 @@ public class VideoTests(AppFixture app) : IClassFixture<AppFixture>
         var json = await Uploaded(chat, cookie, Encoding.ASCII.GetBytes(words), "notes.txt");
         Assert.Equal("file", json.GetProperty("kind").GetString());
     }
+
+    // no requirement: the limit itself is still taken
+    [Fact]
+    public async Task A_video_of_exactly_its_limit_is_kept()
+    {
+        var (cookie, chat, _) = await Chat();
+        var mp4 = Mp4(filler: 4000);
+        using var exact = app.Factory.WithWebHostBuilder(b => b.UseSetting("Uploads:MaxVideoBytes", mp4.Length.ToString()));
+        using var client = exact.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false, BaseAddress = new Uri(AppFixture.Origin) });
+        var request = new HttpRequestMessage(Post, $"/api/conversations/{chat}/attachments?name=a.mp4") { Content = new ByteArrayContent(mp4) };
+        request.Headers.Add("Cookie", $"{Gom.Web.Auth.SessionCookie.Name}={cookie}");
+        request.Headers.Add("Origin", AppFixture.Origin);
+        using var r = await client.SendAsync(request, TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.Created, r.StatusCode);
+    }
 }

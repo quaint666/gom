@@ -87,6 +87,18 @@ public class BlobStoreTests : IDisposable
     {
         Assert.Throws<ArgumentException>(() => new DiskBlobStore(" "));
     }
+
+    // no requirement: a stream is cut off past its limit, whatever size it said it was
+    [Fact]
+    public async Task A_stream_of_exactly_the_limit_is_kept_and_one_byte_more_leaves_nothing()
+    {
+        var store = Store(); var ct = TestContext.Current.CancellationToken;
+        Assert.Equal(10L, await store.WriteStreamAsync(Guid.NewGuid().ToString(), new byte[4], new MemoryStream(new byte[6]), 10, ct));
+        var over = Guid.NewGuid().ToString();
+        Assert.Null(await store.WriteStreamAsync(over, new byte[4], new MemoryStream(new byte[7]), 10, ct));
+        Assert.Null(store.OpenRead(over));
+        Assert.Single(Directory.EnumerateFiles(_dir, "*", SearchOption.AllDirectories));
+    }
 }
 
 public class FileNameTests
@@ -132,6 +144,14 @@ public class FileNameTests
     [InlineData("a.b.png", "a.b.webp")]
     [InlineData(".png", ".png.webp")]
     public void A_picture_is_named_for_what_it_is_now(string clean, string expected) => Assert.Equal(expected, FileNames.AsWebp(clean));
+
+    [Fact]
+    [Trait("Requirement", "MED-3")]
+    public void A_name_of_120_is_kept_whole_and_one_of_121_is_cut_to_120()
+    {
+        Assert.Equal(new string('a', 120), FileNames.Clean(new string('a', 120)));
+        Assert.Equal(new string('a', 120), FileNames.Clean(new string('a', 121)));
+    }
 }
 
 public class ImageProcessorTests
@@ -476,6 +496,20 @@ public class MemoryGateTests
         Assert.InRange(peak, 1, 100);
         Assert.Equal(0, gate.Used);
     }
+
+    [Fact]
+    [Trait("Requirement", "MED-4")]
+    public async Task One_giving_up_lets_the_next_in_line_in_at_once_if_it_fits()
+    {
+        var gate = new MemoryGate(100);
+        using var holding = await gate.EnterAsync(50, Short);
+        var big = gate.EnterAsync(90, TimeSpan.FromMilliseconds(200));
+        var small = gate.EnterAsync(40, TimeSpan.FromSeconds(10));
+        Assert.Null(await big);
+        var served = await Task.WhenAny(small, Task.Delay(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
+        Assert.Same(small, served);
+        Assert.Equal(90, gate.Used);
+    }
 }
 
 public class ImagePlanTests
@@ -557,4 +591,9 @@ public class ImagePlanTests
         var broken = TestImages.Jpeg(3200, 2400); Array.Resize(ref broken, broken.Length / 3);
         Assert.NotNull(ImageProcessor.Process(broken, O).Problem);
     }
+
+    [Fact]
+    [Trait("Requirement", "MED-4")]
+    public void A_picture_of_exactly_the_most_pixels_is_taken() =>
+        Assert.Null(ImageProcessor.Plan(TestImages.PlainPng(1000, 1000), new UploadOptions { MaxPixels = 1_000_000 }).Problem);
 }
