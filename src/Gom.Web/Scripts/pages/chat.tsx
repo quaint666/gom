@@ -1052,7 +1052,11 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     state.chats = result.data.map((c) => followed(named(c)));
     receipts.listed(state.chats);
     // Read on another device while this one was away: its notification may still be up here.
-    for (const c of state.chats) if (c.unread === 0) deps.clearNotifications?.(c.id, true);
+    for (const c of state.chats) {
+      if (c.unread === 0) deps.clearNotifications?.(c.id, true);
+      // The list leaves threads out: a group's are known read only once none the person follows is unread.
+      if (c.threadUnread === 0) for (const thread of c.threads ?? []) deps.clearNotifications?.(thread, true);
+    }
     if (!first) announceMissed(before);
     state.error = null;
     // Removed from the chat being recorded in.

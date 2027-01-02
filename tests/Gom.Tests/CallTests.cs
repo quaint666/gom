@@ -1006,6 +1006,27 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
         Assert.Equal(["message", "read", "message", "message"], app.Fcm.To(p.AppB).Select(s => s.Data["t"]));
     }
 
+    [Fact]
+    [Trait("Requirement", "NOT-19")]
+    [Trait("Requirement", "DLV-10")]
+    public async Task Replying_reads_the_chat_for_the_persons_other_devices_too()
+    {
+        var p = await Friends();
+        var laptop = await app.SignIn(p.B.GomId, userAgent: "Laptop");
+        await Said(p.CA, p.Chat);
+        await app.Fcm.Next(p.AppB);
+        using var phonePage = await app.Page(p.CB);
+
+        // The reply is the only thing that says B has seen it: no separate mark as read follows.
+        var reply = await Said(laptop, p.Chat);
+
+        JsonElement frame;
+        do frame = await CallFixture.Next(phonePage); while (frame.GetProperty("t").GetString() != "readMine");
+        Assert.Equal(reply, frame.GetProperty("seq").GetInt64());
+        var told = await app.Fcm.Next(p.AppB, already: 1);
+        Assert.Equal(new Dictionary<string, string> { ["t"] = "read", ["c"] = p.Chat.ToString(), ["s"] = reply.ToString() }, told.Data);
+    }
+
     private async Task<long> Said(string cookie, Guid chat)
     {
         using var r = await app.Call(Post, $"/api/conversations/{chat}/messages", new { clientId = Guid.NewGuid(), body = "xin chào" }, cookie);

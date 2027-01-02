@@ -8614,6 +8614,17 @@ describe('chat: what has reached you and what you have read', () => {
     expect(h.notes.mock.calls).toEqual([[C1, true]]);
   });
 
+  it('NOT-17: a thread read elsewhere has its notification closed too, once none the person follows is unread', async () => {
+    const T1 = '11111111-1111-4111-8111-111111111111', T2 = '22222222-2222-4222-8222-222222222222';
+    const h = start({ chats: [
+      { ...chat(C1, 'Nhà', { lastSeq: 1, lastReadSeq: 1 }), kind: 'group', threads: [T1], threadUnread: 0 },
+      { ...chat(C2, 'Lớp', { lastSeq: 1, lastReadSeq: 1 }), kind: 'group', threads: [T2], threadUnread: 2 },
+    ] });
+    await flush();
+
+    expect(h.notes.mock.calls).toEqual([[C1, true], [T1, true], [C2, true]]);
+  });
+
   it('NOT-17: connecting again closes the notification of a chat read while away', async () => {
     const chats = vi.fn(async () => ok([chat(C1, 'Minh', { lastSeq: 3, lastReadSeq: 1, unread: 2 })]));
     const h = start({ api: { conversations: chats } });

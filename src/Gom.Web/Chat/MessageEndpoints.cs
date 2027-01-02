@@ -55,7 +55,7 @@ public static class MessageEndpoints
     // ---- sending
 
     private static async Task<IResult> Send(Guid id, SendRequest request, HttpContext http, GomDbContext db, TimeProvider clock,
-        SendLimiter limiter, LiveDelivery live, Push.PushQueue push, IOptions<ChatOptions> options, IOptions<UploadOptions> uploads, IOptions<Keys.EncryptionOptions> encryption, CancellationToken ct)
+        SendLimiter limiter, LiveDelivery live, Push.PushQueue push, Push.NotifiedApps notified, IOptions<ChatOptions> options, IOptions<UploadOptions> uploads, IOptions<Keys.EncryptionOptions> encryption, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
         var access = await Access.Of(db, id, me, ct);
@@ -120,6 +120,7 @@ public static class MessageEndpoints
             : await Mentions.Resolve(db, id, kind, me, body, request.Mentions, ct);
         var now = clock.GetUtcNow();
         Message message;
+        var read = 0;
         // One transaction: take the next number, store the message and its event, move the sender's read position. Then commit.
         // The UPDATE locks the conversation row, so two sends queue up and the numbers follow the commit order.
         await using (var tx = await db.Database.BeginTransactionAsync(ct))
@@ -176,7 +177,7 @@ public static class MessageEndpoints
                 if (taken == 0) { await tx.RollbackAsync(ct); return Error(StatusCodes.Status400BadRequest, "invalid_attachment"); }
             }
 
-            await db.Members.Where(m => m.ConversationId == id && m.UserId == me && (m.LastReadSeq < seq || m.MarkedUnread))
+            read = await db.Members.Where(m => m.ConversationId == id && m.UserId == me && (m.LastReadSeq < seq || m.MarkedUnread))
                 .ExecuteUpdateAsync(s => s.SetProperty(m => m.LastReadSeq, m => m.LastReadSeq < seq ? seq : m.LastReadSeq).SetProperty(m => m.MarkedUnread, false), ct);
             await tx.CommitAsync(ct);
         }
@@ -186,6 +187,8 @@ public static class MessageEndpoints
         var dto = MessageDto.From(message, sender, reply, null, (await MessageAttachments.For(db, [message.Id], ct)).GetValueOrDefault(message.Id));
         await live.PublishAsync(db, dto.Seq, "created", dto with { Reply = await Replies.ForDelivery(db, message, ct) }, parentSeq);
         await live.ReadChangedAsync(db, id, me, dto.Seq);   // writing something means you have read what came before it
+        // Also where that is all that says so: a reply from a notification sends no mark of its own.
+        if (read > 0) MessageReading.ReadOnOwnDevices(me, id, dto.Seq, GomClaims.Session(http.User), live, notified, push);
         push.Enqueue(Push.PushJob.From(message, dto.Sender.DisplayName, dto.Attachments));
         return Results.Ok(dto);
     }

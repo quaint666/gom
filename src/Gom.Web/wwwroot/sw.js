@@ -133,6 +133,12 @@ self.addEventListener('push', (event) => {
     // A message was taken back. Its notification, if still shown, now says so, without a sound. A newer notification of the
     // conversation stays as it is (shown again, unchanged and silent, since every push must show something); with none, the quiet line.
     event.waitUntil(inTurn(tag, async () => {
+      // Taken back in front of you: shown as every push must be, and closed at once.
+      if (await lookingAt(conversation)) {
+        await self.registration.showNotification(title, { body, tag, renotify: false, silent: true, icon: ICON, data });
+        for (const n of await self.registration.getNotifications({ tag })) n.close();
+        return;
+      }
       const shown = (await self.registration.getNotifications({ tag }))[0];
       if (shown && shown.data?.m !== message) {
         return self.registration.showNotification(shown.title, { body: shown.body, tag, renotify: false, silent: true, icon: ICON, data: shown.data });
@@ -151,8 +157,7 @@ self.addEventListener('push', (event) => {
   event.waitUntil(inTurn(tag, async () => {
     // The conversation on the screen in front of you needs no notification. Every push must still show something (Safari takes the
     // permission away otherwise), so it is shown without a sound and closed at once.
-    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    const looking = conversation !== '' && windows.some((w) => w.focused && w.visibilityState === 'visible' && new URL(w.url).pathname === `/c/${conversation}`);
+    const looking = await lookingAt(conversation);
     const words = sealed && !looking
       // A group's also says what stands before the words: who wrote, and whether this person is named.
       ? await opened({ conversation, seq: note.s, message, chars: sealed.chars, sticker: String(sealed.sticker),
@@ -165,6 +170,12 @@ self.addEventListener('push', (event) => {
     await delivered;
   }));
 });
+
+// Whether that conversation is on the screen in front of the person.
+async function lookingAt(conversation) {
+  const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  return conversation !== '' && windows.some((w) => w.focused && w.visibilityState === 'visible' && new URL(w.url).pathname === `/c/${conversation}`);
+}
 
 // Asks an open window to show the place itself (`Scripts/taps.ts`); false when it cannot, or says nothing for a second.
 function shownByPage(client, path) {
