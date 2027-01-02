@@ -365,4 +365,36 @@ public class EncryptionReplaceTests(EncryptionAppFixture app) : IClassFixture<En
             (row.GetProperty("conversation").GetGuid(), row.GetProperty("number").GetInt32(), row.GetProperty("from").GetGuid(), row.GetProperty("device").GetGuid(), page.GetProperty("more").GetBoolean()));
         Assert.Empty(Rows(await Get("/api/keys/handover", b.Cookie)));
     }
+
+    // no requirement: exactly one page is not said to have another
+    [Fact]
+    public async Task Exactly_500_content_keys_are_one_page_with_no_more()
+    {
+        var (a, _, chat) = await Pair(app);
+        await using (var db = app.Db.NewContext())
+        {
+            db.ContentKeys.AddRange(Enumerable.Range(1, 500).Select(number => new ContentKey { UserId = a.User.Id, Generation = 1, ConversationId = chat, Number = number, Sealed = new byte[60] }));
+            await db.SaveChangesAsync(Ct);
+        }
+        var page = await Get("/api/keys/content", a.Cookie);
+        Assert.Equal((500, false), (page.GetProperty("keys").GetArrayLength(), page.GetProperty("more").GetBoolean()));
+    }
+
+    [Fact]
+    [Trait("Requirement", "E2E-67")]
+    public async Task A_key_handed_in_a_group_since_left_is_still_sealed_again()
+    {
+        var a = await Make(app);
+        var b = await Make(app);
+        await app.Befriend(b.User, a.User);
+        using var made = await app.Call(HttpMethod.Post, "/api/conversations/group", new { title = "Nhà", members = new[] { a.User.GomId } }, b.Cookie);
+        var group = (await AppFixture.Json(made)).GetProperty("id").GetGuid();
+        await Is(b.Step(app, group, 1, [b.Device, a.Device], people: [b.User.Id, a.User.Id]), HttpStatusCode.NoContent);
+        await Is(app.Call(HttpMethod.Put, "/api/keys/encryption", new { accountKey = B64(32, 1), publicKey = B64(32, 7), certificate = B64(64, 7) }, a.Cookie), HttpStatusCode.NoContent);
+        await Is(app.Call(HttpMethod.Post, $"/api/keys/handover/{group}",
+            new { to = a.User.Id, accountKey = B64(32, 1), keys = new[] { new { number = 1, @sealed = B64(80, 8), signature = B64(64, 9) } } }, b.Cookie), HttpStatusCode.NoContent);
+        await Is(app.Call(HttpMethod.Delete, $"/api/conversations/{group}/members/me", cookie: a.Cookie), HttpStatusCode.NoContent);
+
+        await Replaced(a, Body(Guid.NewGuid(), keys: [Row(group, 1)]));
+    }
 }

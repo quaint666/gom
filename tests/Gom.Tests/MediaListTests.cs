@@ -161,4 +161,30 @@ public class MediaListTests(AppFixture app) : IClassFixture<AppFixture>
         using var anonymous = await app.Call(Get, $"/api/conversations/{t.Chat}/media?kind=image");
         Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
     }
+
+    // no requirement: how far back one jump of the viewer loads
+    [Fact]
+    public async Task A_jump_takes_1000_messages_with_pictures_in_one_answer_and_no_more()
+    {
+        var t = await NewTeam();
+        var files = new List<Guid>();
+        await using (var db = app.Db.NewContext())
+        {
+            for (var seq = 1; seq <= 1001; seq++)
+            {
+                Guid message = Guid.NewGuid(), file = Guid.NewGuid();
+                db.Messages.Add(new Message { Id = message, ConversationId = t.Chat, Seq = 1000 + seq, SenderId = t.A.Id, ClientId = Guid.NewGuid(), Body = "x", CreatedAt = app.Clock.Now });
+                db.Attachments.Add(new Attachment { Id = file, ConversationId = t.Chat, UploaderId = t.A.Id, MessageId = message, Kind = AttachmentKind.File, Name = "x.bin", ContentType = "application/octet-stream", Size = 1, CreatedAt = app.Clock.Now });
+                files.Add(file);
+            }
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+        async Task<int> JumpTo(Guid file)
+        {
+            using var r = await app.Call(Get, $"/api/conversations/{t.Chat}/media?kind=file&to={file}", cookie: t.CA);
+            return (await AppFixture.Json(r)).GetProperty("items").GetArrayLength();
+        }
+        Assert.Equal(1000, await JumpTo(files[1]));
+        Assert.Equal(24, await JumpTo(files[0]));
+    }
 }

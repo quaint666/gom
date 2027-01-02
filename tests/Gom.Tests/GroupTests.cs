@@ -499,4 +499,16 @@ public class GroupTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal("pending", (await AppFixture.Json(response)).GetProperty("status").GetString());
         Assert.Equal("none", Find(await Members(k.CC, id), k.B).GetProperty("request").GetString());   // nothing was stored
     }
+
+    // no requirement: a leader with even one other member hands over before leaving
+    [Fact]
+    public async Task A_leader_with_one_other_member_cannot_just_leave()
+    {
+        var k = await NewCrowd();
+        var chat = await MakeGroup(k, k.B.GomId);
+        using var r = await app.Call(Delete, $"/api/conversations/{chat}/members/me", cookie: k.CA);
+        Assert.Equal(HttpStatusCode.Conflict, r.StatusCode);
+        Assert.Equal("leader_must_hand_over", await ErrorOf(r));
+        Assert.Equal(2, (await MemberIds(chat)).Length);
+    }
 }

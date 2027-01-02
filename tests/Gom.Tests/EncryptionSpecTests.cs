@@ -640,4 +640,54 @@ public class EncryptionSpecTests(EncryptionAppFixture app) : IClassFixture<Encry
             await db.Users.Where(u => u.Id == user.Id).ExecuteUpdateAsync(x => x.SetProperty(u => u.RequestedAt, (DateTimeOffset?)app.Clock.Now), Ct);
         await Expect(HttpStatusCode.Forbidden, "pending_approval", HttpMethod.Put, "/api/keys", Setup(Guid.NewGuid()), cookie);
     }
+
+    // no requirement: a session has one request at a time, so an old code stops working
+    [Fact]
+    public async Task A_new_linking_request_takes_the_place_of_the_sessions_last_one()
+    {
+        var (_, holder, asker, first) = await Asking();
+        using var r = await app.Call(HttpMethod.Post, "/api/keys/link", cookie: asker);
+        var second = (await AppFixture.Json(r)).GetProperty("id").GetGuid();
+        await Gone(HttpMethod.Put, $"/api/keys/link/{first}", holder, Sealed());
+        await Expect(HttpStatusCode.NoContent, null, HttpMethod.Put, $"/api/keys/link/{second}", Sealed(), holder);
+    }
+
+    // no requirement: the one showing a code is not offered its own name to send keys to
+    [Fact]
+    public async Task The_session_that_asks_cannot_read_its_own_request_as_another_device()
+    {
+        var (_, _, asker, link) = await Asking();
+        await Gone(HttpMethod.Get, $"/api/keys/link/{link}/device", asker);
+    }
+
+    // no requirement: a session that has ended is nobody to send keys to
+    [Fact]
+    public async Task One_signed_out_since_asking_is_not_offered_to_send_keys_to()
+    {
+        var (_, holder, asker, link) = await Asking();
+        await Expect(HttpStatusCode.NoContent, null, HttpMethod.Delete, "/api/session", null!, asker);
+        await Gone(HttpMethod.Get, $"/api/keys/link/{link}/device", holder);
+    }
+
+    // no requirement: a session that has ended is nobody to send keys to
+    [Fact]
+    public async Task A_scanner_signed_out_since_scanning_is_no_longer_offered()
+    {
+        var (holder, scanner, link) = await Scanned();
+        await Expect(HttpStatusCode.NoContent, null, HttpMethod.Delete, "/api/session", null!, scanner);
+        await Gone(HttpMethod.Get, $"/api/keys/link/{link}/ask", holder);
+    }
+
+    // no requirement: a setup sent again must not bring back a device that another has since taken the place of
+    [Fact]
+    public async Task A_setup_sent_again_for_a_device_since_replaced_is_refused()
+    {
+        var (_, cookie) = await app.Member();
+        var device = Guid.NewGuid();
+        var setup = Setup(device);
+        await Expect(HttpStatusCode.NoContent, null, HttpMethod.Put, "/api/keys", setup, cookie);
+        await Expect(HttpStatusCode.NoContent, null, HttpMethod.Put, $"/api/keys/devices/{Guid.NewGuid()}",
+            new { accountKey = B64(32, 1), publicKey = B64(32, 2), certificate = B64(64, 2) }, cookie);
+        await Expect(HttpStatusCode.Conflict, "keys_changed", HttpMethod.Put, "/api/keys", setup, cookie);
+    }
 }

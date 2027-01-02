@@ -251,4 +251,15 @@ public class FileTrimTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal(0, Long(await AppFixture.Json(again), "conversations"));
         Assert.Single(Notices(await History(s.Group, s.CA)), n => n.GetProperty("notice").GetProperty("type").GetString() == "filesTrimmed");
     }
+
+    // no requirement: a group that is gone is no place to trim
+    [Fact]
+    public async Task A_disbanded_group_still_being_deleted_cannot_be_named()
+    {
+        var s = await NewSetup();
+        await using (var db = app.Db.NewContext())
+            await db.Conversations.Where(c => c.Id == s.Group).ExecuteUpdateAsync(x => x.SetProperty(c => c.ClosedAt, (DateTimeOffset?)app.Clock.Now), TestContext.Current.CancellationToken);
+        using var r = await Trim(Rule(app.Clock.Now, where: s.Group.ToString()), preview: true);
+        Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+    }
 }
