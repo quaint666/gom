@@ -101,6 +101,11 @@ notice, and fail when they read one. Roll forward instead.
 
 ## What's new
 
+### 4.2.0 (2 January 2027)
+
+Android chat bubbles: a chat can be kept as a floating bubble, chosen chat by chat with Android's own button (#890, #891). It
+shows the chat's picture, and Back closes it (#892). Hidden chats have none.
+
 ### 4.1.1 (1 January 2027)
 
 Fixes. On Android, senders' pictures are there on going back into a group (#887). A sticker or profile picture a proxy refuses

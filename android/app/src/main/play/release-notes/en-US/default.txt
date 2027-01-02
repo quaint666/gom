@@ -1,1 +1,1 @@
-Pictures of who sent a message now show at once when you go back into a group.
+Chat bubbles: keep a chat floating over other apps, from the bubble button on its notification.
