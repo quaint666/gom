@@ -11,10 +11,9 @@ import org.json.JSONException
 import org.json.JSONObject
 
 /**
- * What a notification may say of an encrypted message. [words]: empty for a sticker, or one that holds files alone. [direct]:
- * a one-to-one chat, the only kind this app can seal a reply for.
+ * What a notification may say of an encrypted message. [words]: empty for a sticker, or one that holds files alone.
  */
-data class SealedNotice(val words: String, val sticker: Boolean, val direct: Boolean)
+data class SealedNotice(val words: String, val sticker: Boolean)
 
 /**
  * The words of encrypted message [message] of [chat], number [seq], for its notification (`e2e/notice.ts`, E2E-62): only at the
@@ -29,7 +28,6 @@ fun sealedNotice(level: String, chat: String, message: String, seq: Long, chars:
     val row = rowOf(chat, list) ?: return null
     val group = row.text("id")?.takeIf { it != chat }
     group?.let { adopt(chat, it) }
-    val direct = group == null && row.text("kind") == "direct"
     val path = "/api/conversations/${chat.filter { it.isLetterOrDigit() || it == '-' }}/messages?before=${seq + 1}&limit=1"
     val answer = ask(path)
     if (!answer.ok) return null
@@ -38,8 +36,8 @@ fun sealedNotice(level: String, chat: String, message: String, seq: Long, chars:
         .firstOrNull { it.id == message && !it.deleted } ?: return null
     val opened = found.envelope?.let { open(found, it) }?.takeUnless { it.unchecked } ?: return null
     return when (val content = opened.content) {
-        is Content.Sticker -> SealedNotice("", true, direct)
-        is Content.Words -> SealedNotice(cut(content.text, chars), false, direct)
+        is Content.Sticker -> SealedNotice("", true)
+        is Content.Words -> SealedNotice(cut(content.text, chars), false)
     }
 }
 

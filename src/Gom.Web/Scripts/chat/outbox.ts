@@ -92,7 +92,8 @@ export function createOutbox(page: Page, chat: OutboxContext) {
         // The server wants a newer page: it waits, kept in the outbox, and goes once the page has reloaded.
         if (result.error === 'update_required' || result.error === 'app_update_required') { setPending(t, p.clientId, 'queued', result); note(id, p.clientId); return; }
 
-        const transient = result.error === 'network' || result.error === 'server' || result.error === 'too_many_messages';
+        // "keys_stale": another step of the chat's keys came first; it is sealed again under the newest.
+        const transient = result.error === 'network' || result.error === 'server' || result.error === 'too_many_messages' || result.error === 'keys_stale';
         const tries = (t.attempts.get(p.clientId) ?? 0) + (result.error === 'network' || AWAY.includes(result.status) ? 0 : 1);
         t.attempts.set(p.clientId, tries);
         if (transient && tries < MAX_SERVER_TRIES) {

@@ -301,7 +301,7 @@ shows them only at the level "words", never for a chat whose words are hidden, a
   answered in 5 seconds.
 - The released Android app says "Tin nhắn mới" and offers no Reply: it has no keys.
 - The native app (built 2026-12-27) takes the same push, fetches the message and opens it with the phone's keys, and offers a
-  sealed Reply in a one-to-one chat **[open: not tried on a phone]**.
+  sealed Reply in a one-to-one chat or a group **[open: not tried on a phone]**.
 
 **Cost of search, measured on the laptop in Node 26 [verified 2026-12-18]:** 100,000 messages of 234 bytes opened and matched in
 1.4 s. A phone, and the download of that much, are not measured.
@@ -468,7 +468,8 @@ be read. Anything else is a file as it is
 is asked for; it is then opened whole, held in memory under a `blob:` address whose type comes from its first bytes alone (MP4,
 a sound of the list, else bytes to save: `sniff.ts`), and played or saved from there (`Scripts/chat/sealedmedia.tsx`). It is let
 go as a picture is, also when the person is no longer in the chat; a new page holds nothing.
-The native Android app opens a message for its notification, and offers Reply on it in a one-to-one chat (E2E-53).
+The native Android app opens a message for its notification, and offers Reply on it, in a one-to-one chat, a group and a thread
+(E2E-53).
 
 ## 8. What changes
 
