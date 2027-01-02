@@ -253,12 +253,14 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   /** A conversation whose messages are words and stickers only, written once. */
   const sealedOnly = (id: string): boolean => deps.encrypted === true && (isDirect(home(id)) || deps.sealedChats?.isSealed(home(id)) === true);
   const isDirect = (id: string): boolean => chatOf(id)?.kind === 'direct';
+  /** Whether nothing said readably there may be changed (E2E-41): a group takes no readable words, with keys or not. */
+  const sealedChanges = (id: string): boolean => sealedOnly(id) || (deps.encrypted === true && chatOf(home(id))?.kind === 'group');
   deps.sealedChats?.listen(() => update());
   /** An element of a group's keys, which e2e.js draws in. */
   const keysOf = (id: string, part: 'bar' | 'members') => <div key={`${part}:${id}`} data-group-keys={part} ref={(el: HTMLElement | null) => { if (el) deps.sealedChats?.draw(el, id, part); }} />;
   deps.keyNews?.((id, news, name) => { void safety.load(id); state.notice = (news === 'changed' ? say.chat.keyChanged : say.chat.keysGiven)(name ?? chatOf(id)?.title ?? ''); });
   const composer = createComposer(page, {
-    sealedOnly, blocked: (id) => safety.blocked(id) || deps.sealedChats?.blocked(home(id)) === true,
+    sealedOnly, sealedChanges, blocked: (id) => safety.blocked(id) || deps.sealedChats?.blocked(home(id)) === true,
     me: () => state.me, openId: () => state.openId, thread: (id) => threadOf(id), memberName: (conversation, userId) => peopleIn(conversation)?.find((p) => p.id === userId)?.displayName,
     closeMenu: () => { state.menu = null; }, error: (failure) => { state.error = failure; }, keep: (id, words) => drafts?.save(id, words), kept: (id) => drafts?.load(id) ?? '',
     post: (id, what) => outbox.post(id, what), quoted: (reply) => messages.quoted(reply), mentions, picker, tray, typing, voice,
@@ -496,7 +498,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
                   : <MenuItem attr="pin" icon={icons.pin()} label={say.chat.pin} run={() => void setPin(m, true)} />}
                 {m.body === '' && !m.sticker && kept.length === 0 ? null : <MenuItem attr="forward" icon={icons.forward()} label={say.chat.forward} run={() => { state.menu = null; forward.start(m.body, kept, m.sticker ?? null); }} />}
                 {m.attachments?.length === 1 && kept.length === 1 ? saveItem(kept[0]!) : null}
-                {mine && !m.sticker && (!sealedOnly(m.conversationId) || m.sealed) ? <MenuItem attr="edit" icon={icons.pencil()} label={say.chat.edit} run={() => composer.startEdit(m)} /> : null}
+                {mine && !m.sticker && (!sealedChanges(m.conversationId) || m.sealed) ? <MenuItem attr="edit" icon={icons.pencil()} label={say.chat.edit} run={() => composer.startEdit(m)} /> : null}
                 {mine ? <MenuItem attr="recall" icon={icons.undo()} label={say.chat.removeMessage} run={() => { state.menu = { id: m.id, confirming: true }; }} danger />
                   : <MenuItem attr="hide" icon={icons.trash()} label={say.chat.deleteForMe} run={() => { state.menu = { id: m.id, confirming: false, hide: true }; }} />}
                 {!mine && deps.report !== undefined && chatIn !== undefined && chatIn.kind !== 'announce' ? <MenuItem attr="report" icon={icons.alert()} label={say.common.report} run={() => { state.menu = null; deps.report!({ name: m.sender.displayName, conversationId: m.conversationId, messageId: m.id, sealed: m.sealed,

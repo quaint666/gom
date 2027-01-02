@@ -94,6 +94,8 @@ sealed interface Sync {
     class Ready(val number: Long, val key: ByteArray, val changed: List<String>, val list: KeyList? = null) : Sync
     class Blocked(val people: List<String>) : Sync
     data object Refused : Sync
+    /** A group with no keys yet, asked about without making them (E2E-107): nothing is wrong there. */
+    data object Unkeyed : Sync
     data object NoAnswer : Sync
     class Waiting(val why: Why) : Sync
 

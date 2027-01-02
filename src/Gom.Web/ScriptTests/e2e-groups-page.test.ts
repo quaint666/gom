@@ -157,10 +157,9 @@ describe('a group’s keys on the page', () => {
   it('E2E-38: a group the list shows with encrypted words is held to have keys, though the server then says it has none', async () => {
     const api = { chatKeys: async () => ok({ number: 0, people: [] }) };
     const groups = createGroups({ api: api as unknown as Api, box: box(), userId: ALICE, deviceId: 'a', words: { safety: say.safety, keyChanged: say.chat.keyChanged, cancel: say.common.cancel } });
-    expect(await groups.hasKeys(CHAT)).toBe(false);
+    expect(groups.chats.isSealed(CHAT)).toBe(false);
     await groups.listed([{ ...chat(CHAT, 'Nhóm'), kind: 'group' as const, lastMessage: { ...msg(1, 'minh'), sealed: true } as never }]);
     expect(groups.chats.isSealed(CHAT)).toBe(true);
-    expect(await groups.hasKeys(CHAT)).toBe(true);
   });
 
   it('E2E-89: a stuck one-to-one chat offers the same, and sends again after it', async () => {
@@ -274,14 +273,14 @@ describe('a group’s keys on the page', () => {
     expect(a.bar.querySelector('[data-safety-approve]')).toBeNull();
   });
 
-  it('E2E-107: without this device’s keys a group with none still takes readable words, and one with keys does not', async () => {
+  it('E2E-107: without this device’s keys nothing is written to a group, with keys or not', async () => {
     const { group, readable, page } = world();
     const [a, locked] = [await page(ALICE), await page(BOB, { locked: true })];
-    expect((await locked.say('đọc được')).ok).toBe(true);
-    expect(readable).toEqual(['đọc được']);
+    expect(await locked.say('đọc được')).toMatchObject({ ok: false, error: 'chat_encrypted' });
     await a.say('mã hóa');
     expect(group.chat).not.toBeNull();
     expect(await locked.say('nữa')).toMatchObject({ ok: false, error: 'chat_encrypted' });
+    expect(readable).toEqual([]);
   });
 
   it('E2E-105: lists who the keys are for with each one’s safety number', async () => {
@@ -316,14 +315,22 @@ describe('edits, reactions and passing on in a group', () => {
     expect(JSON.stringify(a.plain.react.mock.calls)).not.toContain('👍');
   });
 
-  it('E2E-107: an edit and a reaction in a group without keys stay readable and make none', async () => {
-    const { group, page } = world();
+  it('E2E-38: neither an edit nor a reaction goes readably to a group before it has keys', async () => {
+    const { page } = world();
     const a = await page(ALICE);
     await page(BOB);
-    expect(await a.api.edit(CHAT, 'old', 'đã sửa')).toMatchObject({ ok: true });
-    expect(await a.api.react(CHAT, 'old', '👍')).toMatchObject({ ok: true });
-    expect(a.plain.react.mock.calls[0]![2]).toBe('👍');
-    expect(group.steps).toHaveLength(0);
+    await a.api.edit(CHAT, 'old', 'đã sửa');
+    await a.api.react(CHAT, 'old', '👍');
+    expect(JSON.stringify(a.plain.edit.mock.calls)).not.toContain('đã sửa');
+    expect(JSON.stringify(a.plain.react.mock.calls)).not.toContain('👍');
+  });
+
+  it('E2E-8: a search in a group without keys does not send the words to the server', async () => {
+    const { page } = world();
+    const a = await page(ALICE);
+    await a.api.conversations();
+    await a.api.search(CHAT, 'bí mật', () => true);
+    expect(a.plain.search).not.toHaveBeenCalled();
   });
 
   it('E2E-77: a sticker sent to a group goes sealed', async () => {

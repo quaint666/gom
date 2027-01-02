@@ -4,8 +4,6 @@ import io.github.quaint666.gom.core.Answer
 import io.github.quaint666.gom.core.Kept
 import io.github.quaint666.gom.core.chats.Conversation
 import io.github.quaint666.gom.core.e2e.ReadableWords
-import io.github.quaint666.gom.core.e2e.beginsKeys
-import io.github.quaint666.gom.core.e2e.orSealedBy
 import io.github.quaint666.gom.core.OutboxStore
 import io.github.quaint666.gom.core.e2e.Readable
 import io.github.quaint666.gom.core.e2e.FileKind
@@ -318,7 +316,7 @@ class OutboxTest {
     private fun sealingFirst(bodies: MutableList<String>) = Outbox("u1", "Minh", store, timers, { _, json ->
         bodies.add(json)
         Answer(200, "{}")
-    }, { _, _ -> }, {}, { "k${++ids}" }, { 1_000L }, { judged }, { true }) { _, _, _, _, _ ->
+    }, { _, _ -> }, {}, { "k${++ids}" }, { 1_000L }, keyedGroup()::judge) { _, _, _, _, _ ->
         Sealing.Done(1, "c2VhbGVk", "c2ln")
     }.also { it.resume() }
 
@@ -335,7 +333,7 @@ class OutboxTest {
 
     /** A group whose keys the server holds at step 3, judged as the app and a notification's reply judge it. */
     private fun keyedGroup() = ReadableWords(Kept(folder.newFolder()), { true },
-        { Conversation.of(JSONObject("""{"id":"c","kind":"group","title":"Family"}""")) }, { Answer(200, """{"number":3}""") })
+        { Conversation.of(JSONObject("""{"id":"c","kind":"group","title":"Family"}""")) })
 
     // Requirement: E2E-38, E2E-53
     @Test
@@ -365,18 +363,6 @@ class OutboxTest {
         sealingFirst(bodies).hold("c", "", files = listOf(Attached("image", "cat.webp", ref.id, sealed = ref)))()
 
         assertTrue(JSONObject(bodies.single()).has("sealed"))
-    }
-
-    // Requirement: E2E-107
-    @Test
-    fun only_a_group_and_only_a_phone_with_the_keys_begins_them() {
-        fun row(kind: String) = Conversation.of(JSONObject("""{"id":"c","kind":"$kind","title":"x"}"""))
-
-        assertEquals(Readable.NO, Readable.YES.orSealedBy { beginsKeys(row("group"), true) { true } })
-        assertEquals(Readable.YES, Readable.YES.orSealedBy { beginsKeys(row("group"), true) { false } })
-        assertEquals(Readable.YES, Readable.YES.orSealedBy { beginsKeys(row("group"), false) { true } })
-        assertEquals(Readable.YES, Readable.YES.orSealedBy { beginsKeys(row("announce"), true) { true } })
-        assertEquals(Readable.UNKNOWN, Readable.UNKNOWN.orSealedBy { true })
     }
 
     // Requirement: MSG-23

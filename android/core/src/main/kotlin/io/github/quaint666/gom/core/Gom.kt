@@ -18,8 +18,6 @@ import io.github.quaint666.gom.core.e2e.E2e
 import io.github.quaint666.gom.core.e2e.PhoneKeys
 import io.github.quaint666.gom.core.e2e.ReadableWords
 import io.github.quaint666.gom.core.e2e.WordStore
-import io.github.quaint666.gom.core.e2e.beginsKeys
-import io.github.quaint666.gom.core.e2e.orSealedBy
 import io.github.quaint666.gom.core.notify.NoNotices
 import io.github.quaint666.gom.core.notify.PhoneNotices
 import io.github.quaint666.gom.core.notify.Watching
@@ -146,14 +144,10 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
         return (0 until rows.length()).mapNotNull { at -> rows.optJSONObject(at)?.let(Conversation::of) }
     }
 
-    /** Whether what [me] sends to [chat] now makes a group's keys (E2E-107). */
-    fun begins(me: String, chat: Conversation?): Boolean =
-        beginsKeys(chat, client.kept()?.limits?.get("encryption") == true) { e2e?.holds(me) == true }
-
     init {
         // Nothing readable goes up to an encrypted chat (E2E-38): each upload asks first.
-        val readable = ReadableWords(kept, { client.kept()?.let { it.limits["encryption"] == true } }, ::keptRow, { http.get(it) })
-        tray.judge = { chat -> readable.judge(chat).orSealedBy { account.keptMe()?.let { begins(it.id, keptRow(chat)) } == true } }
+        val readable = ReadableWords(kept, { client.kept()?.let { it.limits["encryption"] == true } }, ::keptRow)
+        tray.judge = readable::judge
         tray.picture = { bytes, name -> preparePicture(bytes, name, client.kept()?.limits.orEmpty()) }
         tray.media = { file, name, still -> prepareMedia(file, name, still, client.kept()?.limits.orEmpty(), videos::facts) }
         // The server takes a sealed file only where there are keys: a group's are made now, if this is the first thing said.

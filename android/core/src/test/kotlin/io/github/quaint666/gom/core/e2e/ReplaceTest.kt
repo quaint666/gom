@@ -184,6 +184,32 @@ class ReplaceTest {
 
     // Requirement: E2E-86
     @Test
+    fun of_the_keys_handed_for_a_number_only_the_right_one_is_carried() {
+        val cases = JSONObject(File("../../tests/vectors/decisions.json").readText()).getJSONArray("handedKeys")
+        for (at in 0 until cases.length()) {
+            val case = cases.getJSONObject(at)
+            keys.wipe()
+            accountKey = b64(account)
+            listOf(handed, messages, sent).forEach { it.clear() }
+            holdingKeys()
+            newest = 1
+            val kinds = case.getJSONArray("handed")
+            for (kind in (0 until kinds.length()).map(kinds::getString)) handed.add(when (kind) {
+                "right" -> handedKey(1, contentKey(1))
+                "wrong" -> handedKey(1, sha256("no key of this chat".encodeToByteArray()))
+                else -> handedKey(1, contentKey(1)).put("sealed", b64(ByteArray(80) { 7 })).put("signature", b64(ByteArray(64) { 7 }))
+            })
+            messages.add(message(1))
+
+            assertTrue(replace() is Replaced.Done)
+
+            // Whether the person ends up with the key that opens the message.
+            assertEquals(case.getString("says"), case.getBoolean("kept"), carried()[1]?.contentEquals(contentKey(1)) == true)
+        }
+    }
+
+    // Requirement: E2E-86
+    @Test
     fun of_two_keys_handed_for_a_number_only_the_one_that_opens_a_message_is_carried() {
         newest = 1
         handed.add(handedKey(1, sha256("no key of this chat".encodeToByteArray())))

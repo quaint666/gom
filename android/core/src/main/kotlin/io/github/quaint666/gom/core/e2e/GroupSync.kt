@@ -95,7 +95,8 @@ internal class GroupSync(private val server: KeyServer, private val store: ChatK
                 val info = now.groupInfo
                 if (info == null) {
                     // It had keys, so a server saying there are none is not believed.
-                    if (saved != null || !make) return Sync.Refused
+                    if (saved != null) return Sync.Refused
+                    if (!make) return Sync.Unkeyed
                     val first = KeyList(0, now.people.associate { it.id to ListEntry(met.pins[it.id]?.key, 1) })
                     if (!listsMe(first)) return Sync.Refused
                     val people = first.people.keys.toList()

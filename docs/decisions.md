@@ -672,4 +672,5 @@ One line each: the decision, then the reason.
 - 2027-01-01 (H): CI fails a build that allows a new value in a column that already had a `CHECK` list, as the version production runs may not read it (OPS-10); every stored enum has such a list.
 - 2027-01-01 (H): friend requests are limited per person (FRD-19), as FRD-18 only stops repeats to one person (security review L1).
 - 2027-01-01 (H): Android chat bubbles, chosen chat by chat with Android's own button; none for hidden chats or below the "words" level (NOT-27 to NOT-30).
+- 2027-01-02 (H): encryption is on unless a server turns it off, and a group takes nothing readable before it has keys (E2E-38, E2E-107), so the server refuses readable words there at any time; the switch stays for the tests and a server with no encrypted message yet. A device without its person's keys cannot write in a group.
 - 2027-01-02 (H): a notification offers Reply on a group's encrypted message too, as on a one-to-one chat's (E2E-53): every group is sealed, and the app can seal for one. Replaces the one-to-one limit of 2026-12-27.

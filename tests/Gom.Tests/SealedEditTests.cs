@@ -131,8 +131,25 @@ public class SealedEditTests(EncryptionAppFixture app) : IClassFixture<Encryptio
 
         using var made = await app.Call(HttpMethod.Post, "/api/conversations/group", new { title = "Nhà", members = new[] { b.User.GomId } }, a.Cookie);
         var group = (await AppFixture.Json(made)).GetProperty("id").GetGuid();
-        using var said = await app.Call(HttpMethod.Post, $"/api/conversations/{group}/messages", new { clientId = Guid.NewGuid().ToString(), body = "chào" }, a.Cookie);
-        await Is(Edit(a, group, (await AppFixture.Json(said)).GetProperty("id").GetGuid(), 1), HttpStatusCode.BadRequest, "invalid_message");
+        // A group takes nothing readable before it has keys either: what it holds of that is from before.
+        var kept = new Message { Id = Guid.CreateVersion7(), ConversationId = group, Seq = 100, SenderId = a.User.Id, ClientId = Guid.NewGuid(), Body = "trước", CreatedAt = app.Clock.Now };
+        await using (var db = app.Db.NewContext())
+        {
+            db.Messages.Add(kept);
+            await db.Conversations.Where(c => c.Id == group).ExecuteUpdateAsync(s => s.SetProperty(c => c.LastSeq, 100), Ct);
+            await db.SaveChangesAsync(Ct);
+        }
+        await Is(Edit(a, group, kept.Id, 1), HttpStatusCode.BadRequest, "not_editable");
+
+        // The announcements stay readable.
+        var (_, owner) = await app.Owner();
+        await using (var db = app.Db.NewContext()) await Gom.Web.Chat.Announcements.EnsureAsync(db, app.Clock, Ct);
+        await using var read = app.Db.NewContext();
+        var channel = await read.Conversations.Where(c => c.Kind == ConversationKind.Announce).Select(c => c.Id).SingleAsync(Ct);
+        using var said = await app.Call(HttpMethod.Post, $"/api/conversations/{channel}/messages", new { clientId = Guid.NewGuid().ToString(), body = "chào" }, owner);
+        var announced = (await AppFixture.Json(said)).GetProperty("id").GetGuid();
+        await Is(app.Call(HttpMethod.Patch, $"/api/conversations/{channel}/messages/{announced}",
+            new { @sealed = new { keyNumber = 1, ciphertext = Keyed.B64(48, 4), signature = Keyed.B64(64, 4), revision = 1 } }, owner), HttpStatusCode.BadRequest, "invalid_message");
     }
 
     private static (Guid, int, Guid, string?, string?)[] Reactions(JsonElement message) =>
@@ -199,12 +216,15 @@ public class SealedEditTests(EncryptionAppFixture app) : IClassFixture<Encryptio
         await Is(React(await b.Another(app), chat, message), HttpStatusCode.Conflict, "keys_stale");
         await Is(React(b, chat, message, length: 43), HttpStatusCode.BadRequest, "invalid_reaction");
 
-        using var made = await app.Call(HttpMethod.Post, "/api/conversations/group", new { title = "Nhà", members = new[] { b.User.GomId } }, a.Cookie);
-        var group = (await AppFixture.Json(made)).GetProperty("id").GetGuid();
-        using var said = await app.Call(HttpMethod.Post, $"/api/conversations/{group}/messages", new { clientId = Guid.NewGuid().ToString(), body = "chào" }, a.Cookie);
-        await Is(React(b, group, (await AppFixture.Json(said)).GetProperty("id").GetGuid()), HttpStatusCode.BadRequest, "invalid_reaction");
+        // The announcements are the readable chat; only the owner writes there, and anyone may react.
+        var (_, owner) = await app.Owner();
+        await using (var ensure = app.Db.NewContext()) await Gom.Web.Chat.Announcements.EnsureAsync(ensure, app.Clock, Ct);
+        await using var read = app.Db.NewContext();
+        var channel = await read.Conversations.Where(c => c.Kind == ConversationKind.Announce).Select(c => c.Id).SingleAsync(Ct);
+        using var said = await app.Call(HttpMethod.Post, $"/api/conversations/{channel}/messages", new { clientId = Guid.NewGuid().ToString(), body = "chào" }, owner);
+        await Is(React(b, channel, (await AppFixture.Json(said)).GetProperty("id").GetGuid()), HttpStatusCode.BadRequest, "invalid_reaction");
         await using var db = app.Db.NewContext();
-        Assert.False(await db.SealedReactions.AnyAsync(r => db.Messages.Any(m => m.Id == r.MessageId && (m.ConversationId == chat || m.ConversationId == group)), Ct));
+        Assert.False(await db.SealedReactions.AnyAsync(r => db.Messages.Any(m => m.Id == r.MessageId && (m.ConversationId == chat || m.ConversationId == channel)), Ct));
     }
 
     // The version before this one deletes messages without knowing of sealed reactions: the database takes them along.

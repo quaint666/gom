@@ -1,0 +1,19 @@
+{
+ "about": "Decisions the web and the Android app must make alike (docs/encryption.md), with what the requirement asks for as the answer. Each side builds its own fake world from a case. `readable`, with encryption on (the web loads none of this with it off): may readable words go into this chat? `handedKeys`: keys handed to a person for one number, in this order; `right` opens its messages, `wrong` is signed and sealed as it should be but opens nothing, `junk` is random bytes of the right size, which is all the server checks. `kept`: whether the person ends up with the right one.",
+ "readable": [
+  { "says": "a one-to-one chat takes none", "chat": "direct", "goes": false },
+  { "says": "a group without keys takes none", "chat": "group", "goes": false },
+  { "says": "a thread takes what its group takes", "chat": "group", "thread": true, "goes": false },
+  { "says": "the announcements take them", "chat": "announcements", "goes": true },
+  { "says": "a chat not yet listed gets nothing", "chat": "unlisted", "goes": false },
+  { "says": "a chat once seen sealed takes none, whatever it is called later", "chat": "announcements", "seenSealed": true, "goes": false }
+ ],
+ "handedKeys": [
+  { "says": "the right one", "handed": ["right"], "kept": true },
+  { "says": "a wrong one before the right one", "handed": ["wrong", "right"], "kept": true },
+  { "says": "a wrong one after the right one", "handed": ["right", "wrong"], "kept": true },
+  { "says": "a junk one before the right one", "handed": ["junk", "right"], "kept": true },
+  { "says": "only a wrong one", "handed": ["wrong"], "kept": false },
+  { "says": "only a junk one", "handed": ["junk"], "kept": false }
+ ]
+}

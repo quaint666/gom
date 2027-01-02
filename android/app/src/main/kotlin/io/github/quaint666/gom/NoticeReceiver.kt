@@ -39,14 +39,13 @@ class NoticeReceiver : NoticeActions() {
         }
         var lifetime: Long? = null
         // As in the app: nothing readable goes into an encrypted chat (E2E-38).
-        val readable = ReadableWords(gom.kept, { gom.client.kept()?.let { it.limits["encryption"] == true } }, gom::keptRow,
-            { gom.http.get(it) })
+        val readable = ReadableWords(gom.kept, { gom.client.kept()?.let { it.limits["encryption"] == true } }, gom::keptRow)
         val outbox = Outbox(me.id, "", gom.chats, NoRetry,
             { chat, body -> gom.http.send("POST", "/api/conversations/$chat/messages", body) },
             sent = { chat, message ->
                 gom.chats.sent(chat, message)
                 lifetime = Expiry.lifetime(message.toString())
-            }, changed = {}, readable = readable::judge, begins = { gom.begins(me.id, gom.keptRow(it)) },
+            }, changed = {}, readable = readable::judge,
             // As in the app: a one-to-one chat's or a group's keys, never the announcements, and no chat of a kind not known.
             seal = { chat, clientId, content, replyTo, files ->
                 val row = gom.keptRow(chat)?.takeUnless { it.announcements }

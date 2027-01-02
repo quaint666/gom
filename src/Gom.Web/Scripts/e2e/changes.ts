@@ -7,10 +7,8 @@ export interface ChangesDeps {
   api: Api;
   /** Null while the person is without their keys. */
   session: Session | null;
-  /** A failure where nothing says what kind of chat it is. */
-  isDirect(conversation: string): Promise<boolean | Failure>;
-  /** A group that has keys, asked of the server where this device has not seen any; false without this device's keys. */
-  hasKeys(conversation: string): Promise<boolean>;
+  /** Whether what is written there is sealed; a failure where nothing says what kind of chat it is. */
+  isSealed(conversation: string): Promise<boolean | Failure>;
   content(conversation: string, sender: string, clientId: string, sealed: NonNullable<ChatMessage['sealed']>): Promise<Read | null>;
   /** The sealed message as the server last gave it. */
   shown(messageId: string): ChatMessage | undefined;
@@ -32,12 +30,11 @@ export function createChanges(deps: ChangesDeps) {
   /** The new words go sealed under the next revision, with the same files sealed again beside them. */
   const edit: Api['edit'] = async (conversation, message, body, mentions) => {
     const m = deps.shown(message);
-    // In a group the message itself says: one sent sealed is edited sealed, and one sent before the group had keys as it was.
     if (typeof body !== 'string') return api.edit(conversation, message, body, mentions);
     if (!m?.sealed) {
-      const one = await deps.isDirect(conversation);
-      if (typeof one !== 'boolean') return one;
-      if (!one) return api.edit(conversation, message, body, mentions);
+      const seals = await deps.isSealed(conversation);
+      if (typeof seals !== 'boolean') return seals;
+      if (!seals) return api.edit(conversation, message, body, mentions);
     }
     if (session === null) return refused('chat_encrypted');
     if (!m?.sealed) return refused('not_editable');
@@ -50,10 +47,10 @@ export function createChanges(deps: ChangesDeps) {
   };
 
   const react: Api['react'] = async (conversation, message, emoji) => {
-    // A reaction never makes a group's keys: in one without any it stays readable.
     if (typeof emoji !== 'string') return api.react(conversation, message, emoji);
-    const one = await deps.isDirect(conversation);
-    if (one !== true && !await deps.hasKeys(conversation)) return typeof one === 'boolean' ? api.react(conversation, message, emoji) : one;
+    const seals = await deps.isSealed(conversation);
+    if (typeof seals !== 'boolean') return seals;
+    if (!seals) return api.react(conversation, message, emoji);
     if (session === null) return refused('chat_encrypted');
     const out = await session.sealReaction(conversation, message, emoji);
     return out.ok ? api.react(conversation, message, out.sealed) : unsealed(conversation, out);

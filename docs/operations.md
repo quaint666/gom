@@ -17,9 +17,10 @@ The image built from the `Dockerfile` holds the site and the migration bundle (`
 - **Copy the uploads folder as a mirror, so deletions reach the backup.** Gom deletes files when a message is taken back or disappears, a group ends, an account is deleted, a profile picture or cover changes, an upload is never sent, and when the owner trims. The owner's stickers are in the same folder, so a backup needs them too. A copy that only ever adds files keeps all of these for good, and the owner's promise that a trim is gone for good would not hold. Guard the mirror so a missing or empty source folder is never copied over the backup. A trimmed picture or file keeps its row with `removed_at` set and has no file on purpose: a restore check must skip those rows. Database dumps and whole-machine snapshots keep deleted data until they age out; say how long to the people who use Gom.
 - **Stopping and being away show as the proxy's statuses.** On a stop the app closes its sockets at once (close code 1012) and then lets requests finish (up to 30 seconds, Kestrel's default); open pages show their "Reconnecting" bar within a second, and the web, the Linux app and the Android app each show their own "no connection" screen when the proxy answers a page with 502, 503, 504 or 530 (a Cloudflare tunnel with the app down says 530, a proxy with no app behind it 502). Keep it so: a proxy that answers an outage with 200 and a page of its own, or a status outside those four, tells the clients nothing, and they show the proxy's page. A first visit with nothing cached always does.
 
-## Switching end-to-end encryption on
+## End-to-end encryption
 
-`Encryption__Enabled=true`, then a restart. It is off by default (`docs/encryption.md`). On, it
+It is on unless `Encryption__Enabled` is `false` (`docs/encryption.md`). A server that never set it has it on from the first
+start of this build, with everything below; set `false` before upgrading if that is not wanted yet. On, it
 covers one-to-one chats, and groups with their threads: words, stickers, pictures, videos, voice messages, files and reactions.
 The announcement channel and the names of groups, threads and rooms stay readable to the server.
 
@@ -28,8 +29,8 @@ the version a rollback puts back can read them. Back up the database and the upl
 
 **What changes, at once, for everybody:**
 
-- Every one-to-one chat takes only what is encrypted, one that has no keys yet too; a group does from its first encrypted
-  message, which makes its keys. Readable words, stickers, files and reactions are refused there, forwarded ones too, and so
+- Every one-to-one chat and group takes only what is encrypted, one that has no keys yet too; a group's keys are made by the
+  first message sent there from a device with its person's keys. Readable words, stickers, files and reactions are refused there, forwarded ones too, and so
   is every readable edit, of an older message as well.
 - Each person is shown the recovery-key screen on opening Chats and cannot get past it until it is done.
 - A notification of an encrypted message carries no words from the server: the client opens them itself. The native Android

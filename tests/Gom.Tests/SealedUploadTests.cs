@@ -58,6 +58,13 @@ public class SealedUploadTests(EncryptionAppFixture app) : IClassFixture<Encrypt
         return await db.Attachments.CountAsync(a => a.ConversationId == chat, Ct);
     }
 
+    private async Task<Guid> Announcements()
+    {
+        await using var db = app.Db.NewContext();
+        await Gom.Web.Chat.Announcements.EnsureAsync(db, app.Clock, Ct);
+        return await db.Conversations.Where(c => c.Kind == ConversationKind.Announce).Select(c => c.Id).SingleAsync(Ct);
+    }
+
     private async Task<Guid> Group(Keyed leader, Keyed friend)
     {
         using var r = await app.Call(HttpMethod.Post, "/api/conversations/group", new { title = "Nhà", members = new[] { friend.User.GomId } }, leader.Cookie);
@@ -85,12 +92,14 @@ public class SealedUploadTests(EncryptionAppFixture app) : IClassFixture<Encrypt
     public async Task A_sealed_upload_is_taken_only_into_an_encrypted_chat_with_a_kind_and_bytes()
     {
         var (a, b, chat) = await Encrypted();
-        var group = await Group(a, b);
-        await Is(Upload(a, group, Bytes(100)), HttpStatusCode.BadRequest, "invalid_attachment");
+        // The announcements are the chat that is not encrypted; only the owner writes there.
+        var (_, owner) = await app.Owner();
+        var channel = await Announcements();
+        await Is(app.CallBytes(HttpMethod.Post, $"/api/conversations/{channel}/attachments?sealed=true&kind=file", Bytes(100), owner), HttpStatusCode.BadRequest, "invalid_attachment");
         await Is(Upload(a, chat, Bytes(100), "sticker"), HttpStatusCode.BadRequest, "invalid_kind");
         // A tag and nothing under it: an empty file.
         await Is(Upload(a, chat, Bytes(16)), HttpStatusCode.BadRequest, "empty_upload");
-        Assert.Equal((0, 0), (await Kept(chat), await Kept(group)));
+        Assert.Equal((0, 0), (await Kept(chat), await Kept(channel)));
     }
 
     [Theory]
@@ -193,7 +202,7 @@ public class SealedUploadTests(EncryptionAppFixture app) : IClassFixture<Encrypt
         var file = await Uploaded(a, chat);
         await Sent(a, chat, file);
         var group = await Group(a, b);
-        await Is(app.Call(HttpMethod.Post, $"/api/conversations/{group}/attachments/copy", new { from = file }, a.Cookie), HttpStatusCode.BadRequest, "invalid_attachment");
+        await Is(app.Call(HttpMethod.Post, $"/api/conversations/{group}/attachments/copy", new { from = file }, a.Cookie), HttpStatusCode.Conflict, "chat_encrypted");
         Assert.Equal(0, await Kept(group));
     }
 

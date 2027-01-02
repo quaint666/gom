@@ -147,7 +147,7 @@ describe('an edit or a reaction that cannot be sealed', () => {
   async function answering(sealing: object) {
     const { p, id } = await said();
     const waits = vi.fn();
-    const device = { open: async () => ({ text: 'chào' }), sync: async () => undefined, seal: async () => sealing, sealReaction: async () => sealing };
+    const device = { sealedHere: async () => false, open: async () => ({ text: 'chào' }), sync: async () => undefined, seal: async () => sealing, sealReaction: async () => sealing };
     const page = wrap(p.a.plain as unknown as Api, device as never, UNREADABLE, waits);
     await page.api.history('c');
     return { p, page, waits, tries: () => Promise.all([page.api.edit('c', id, 'khác'), page.api.react('c', id, '👍')]) };
@@ -180,7 +180,7 @@ describe('an edit or a reaction that cannot be sealed', () => {
     const { p, id } = await said();
     delete p.stored[0]!.sealed;
     const seal = vi.fn();
-    const page = wrap(p.a.plain as unknown as Api, { seal, sync: async () => undefined } as never, UNREADABLE);
+    const page = wrap(p.a.plain as unknown as Api, { seal, sealedHere: async () => false, sync: async () => undefined } as never, UNREADABLE);
     await page.api.history('c');
     expect(await page.api.edit('c', id, 'khác')).toMatchObject({ ok: false, error: 'not_editable' });
     expect(seal).not.toHaveBeenCalled();
@@ -234,7 +234,7 @@ describe('a sticker in an encrypted chat', () => {
 describe('passing a file on from or into an encrypted chat', () => {
   const readable: Attachment = { id: '88888888-8888-4888-8888-888888888888', kind: 'file', name: 'sổ.pdf', size: 13, width: null, height: null };
   const PDF = new TextEncoder().encode('%PDF-1.7 ....');
-  /** The pages also hold a group, which is not encrypted. */
+  /** The pages also hold the announcements, which are not encrypted. */
   async function withGroup() {
     const p = pages({ group: true });
     await p.start();
