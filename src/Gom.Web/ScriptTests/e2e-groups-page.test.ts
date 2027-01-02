@@ -329,7 +329,7 @@ describe('edits, reactions and passing on in a group', () => {
     const { page } = world();
     const a = await page(ALICE);
     await a.api.conversations();
-    await a.api.search(CHAT, 'bí mật', () => undefined);
+    await a.api.search(CHAT, 'bí mật', () => true);
     expect(a.plain.search).not.toHaveBeenCalled();
   });
 
