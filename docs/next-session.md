@@ -1,6 +1,6 @@
 # Next session: where things stand and what comes next
 
-Last checked 2027-01-02 (older parts of this file 2026-12-24). 4.2.0 is the release being made; 4.1.1 is the one before it.
+Last checked 2027-01-02 (older parts of this file 2026-12-24). 4.2.0 is the release out now; 4.1.1 is the one before it.
 What each release brought is in `docs/releases.md`, and the reasons are in `docs/decisions.md`. This file is only the present: where things stand, what is next, what is limited and what nobody
 has seen yet. Claims are marked **[verified]** (seen in the code or real output), **[stated]** (someone said so; who is given), or **[inferred]** (reasoned, not tried).
 
@@ -29,7 +29,9 @@ the messages readable.
 scan), what the Linux app gains from kept server settings, and iPhone.
 
 **Next:**
-- **The client audit** (`docs/test-audit.md`) and the server audit's gaps.
+- **The client audit** (`docs/test-audit.md`) is started, not finished: the Android breaks that no test caught are still to be
+  sorted and tested, and the web, rooms, share and owner parts are still to be broken. The server audit's tests went in on
+  2027-01-02 (#894 to #897) **[verified]**.
 - **`KeyScreensTest`, the new key copied as a secret,** failed on the build VM's emulator (the clipboard read back empty). On
   2027-01-01 the class passed on the Gradle-managed emulator there **[verified]**; the setup it failed in was not tried again.
 
@@ -309,12 +311,11 @@ packs; the background names; videos from another phone.
   WebKit has no `MediaRecorder`, so Gom rightly shows no microphone there.
 - `autocomplete="one-time-code"` offering the two-step code from a notification.
 
-- **Dependabot's security alerts for npm in `desktop/`** (21 on 2026-12-17: `tar` 18, `minimatch` 2, `glob` 1; all development-only, nested in
-  `electron-builder` 26, which runs when the packages are built and is not in the app). `tar` is forced to 8.1.9 by an `overrides` entry in
-  `desktop/package.json` (H, 2026-12-17): electron-builder uses it only to unpack tool archives of targets Gom does not build, and the deb
-  built and every test passed with it. The other three stay: `minimatch` 10 and `glob` 7 cannot be forced, as `@electron/asar` calls their old
-  interfaces and breaks packaging (tried). Wait for electron-builder 27 (alpha now), then drop the override, bump it and run the container
-  checks again. `@types/node` was bumped to 26 by Dependabot although the decision (2026-12-15) is types matching Electron's Node (24).
+- **`desktop/`'s npm overrides** (`desktop/package.json`): `tar` and `minimatch` are forced past what `electron-builder` 26 asks
+  for; both are build tools, not in the app. No Dependabot alert is open (2027-01-02) **[verified: `gh api`]**. `npm audit` still
+  names a moderate one in `semver` under `electron-builder` **[verified]**. When electron-builder 27 is out, try without the
+  overrides and run the container checks again.
+  `@types/node` is on 26 (Dependabot) although the decision (2026-12-15) is types matching Electron's Node (24).
 - **The Linux desktop app:** Wayland (the window, the portal's screen share), the tray on GNOME, a click on a real notification, typing
   Vietnamese, the keyring, the Wayland screen share and sound in it, and a package installed on a real Debian, Ubuntu, Fedora or Arch desktop (CI installs each in a clean container).
   Seen: the window on X11 under a virtual display, the real shell against a stand-in server (`desktop/tests/launch.test.ts`), and a
