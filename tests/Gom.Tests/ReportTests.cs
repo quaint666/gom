@@ -1,3 +1,4 @@
+using Gom.Web.Chat;
 using System.Net;
 using System.Text.Json;
 using Gom.Web.Data;
@@ -267,5 +268,58 @@ public class ReportTests(AppFixture app) : IClassFixture<AppFixture>
         var message = await db.Messages.SingleAsync(m => m.Id == bad, TestContext.Current.CancellationToken);
         Assert.Equal(("", (Guid?)owner.Id), (message.Body, message.RemovedBy));
         Assert.False((await Listed(a)).Single().GetProperty("canRemove").GetBoolean());
+    }
+
+    // no requirement: only what a person said to others can be reported, and only by one who could read it
+    [Fact]
+    public async Task An_announcement_a_message_from_before_joining_and_a_one_to_one_chat_as_a_group_cannot_be_reported()
+    {
+        var t = await NewTeam();
+        var early = await Say(t.CB, t.Chat, "trước khi vào");
+        var (late, lateCookie) = await app.Member();
+        await app.Befriend(t.A, late);
+        using (var added = await app.Call(Post, $"/api/conversations/{t.Chat}/members", new { gomId = late.GomId }, t.CA)) Assert.Equal(HttpStatusCode.NoContent, added.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, await Sent(lateCookie, new { conversationId = t.Chat, messageId = early }));
+
+        var (_, owner) = await app.Owner();
+        Guid channel;
+        await using (var db = app.Db.NewContext())
+        {
+            await Announcements.EnsureAsync(db, app.Clock, default);
+            channel = await db.Conversations.Where(c => c.Kind == ConversationKind.Announce).Select(c => c.Id).SingleAsync(TestContext.Current.CancellationToken);
+        }
+        var news = await Say(owner, channel, "thông báo");
+        Assert.Equal(HttpStatusCode.NotFound, await Sent(t.CA, new { conversationId = channel, messageId = news }));
+
+        var direct = await app.OpenChat(t.CA, t.B.GomId);
+        Assert.Equal(HttpStatusCode.NotFound, await Sent(t.CA, new { conversationId = direct }));
+        Assert.Empty(await From(late));
+        Assert.Empty(await From(t.A));
+    }
+
+    [Fact]
+    [Trait("Requirement", "RPT-4")]
+    public async Task Block_with_a_report_leaves_a_request_still_waiting_and_blocks_nobody()
+    {
+        var t = await NewTeam();
+        using (var asked = await app.Call(Post, "/api/friends/requests", new { gomId = t.C.GomId }, t.CB)) Assert.True(asked.IsSuccessStatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, await Sent(t.CB, new { userId = t.C.Id, block = true }));
+        await using var db = app.Db.NewContext();
+        Assert.False(await db.Blocks.AnyAsync(b => b.BlockerId == t.B.Id, TestContext.Current.CancellationToken));
+        Assert.True(await db.Friendships.AnyAsync(f => f.RequestedBy == t.B.Id, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    [Trait("Requirement", "RPT-7")]
+    public async Task A_report_past_180_days_is_not_listed_even_before_it_is_deleted()
+    {
+        var t = await NewTeam();
+        await Sent(t.CA, new { userId = t.B.Id });
+        // The report is made old, not the clock moved on: that would sign the owner out.
+        var old = app.Clock.Now - TimeSpan.FromDays(180) - TimeSpan.FromHours(1);
+        await using (var db = app.Db.NewContext())
+            await db.Reports.Where(r => r.ReporterId == t.A.Id).ExecuteUpdateAsync(x => x.SetProperty(r => r.CreatedAt, old), TestContext.Current.CancellationToken);
+        Assert.Empty(await Listed(t.A));
+        Assert.Single(await From(t.A));
     }
 }
