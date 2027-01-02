@@ -315,6 +315,7 @@ packs; the background names; videos from another phone.
   for; both are build tools, not in the app. No Dependabot alert is open (2027-01-02) **[verified: `gh api`]**. `npm audit` still
   names a moderate one in `semver` under `electron-builder` **[verified]**. When electron-builder 27 is out, try without the
   overrides and run the container checks again.
+  `@types/node` is on 26 (Dependabot) although the decision (2026-12-15) is types matching Electron's Node (24).
 - **The Linux desktop app:** Wayland (the window, the portal's screen share), the tray on GNOME, a click on a real notification, typing
   Vietnamese, the keyring, the Wayland screen share and sound in it, and a package installed on a real Debian, Ubuntu, Fedora or Arch desktop (CI installs each in a clean container).
   Seen: the window on X11 under a virtual display, the real shell against a stand-in server (`desktop/tests/launch.test.ts`), and a
