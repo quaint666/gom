@@ -180,4 +180,15 @@ public class EncryptionBackupTests(EncryptionAppFixture app) : IClassFixture<Enc
         Assert.False(await db.ContentKeys.AnyAsync(k => k.UserId == a.Id, Ct));
         Assert.False(await db.Devices.AnyAsync(d => d.UserId == a.Id, Ct));
     }
+
+    // no requirement: the most one request adds
+    [Fact]
+    public async Task A_request_takes_100_content_keys_and_no_more()
+    {
+        var (_, cookieA, _, _, chat) = await Pair();
+        object Rows(int count) => new { accountKey = B64(32, 1), keys = Enumerable.Range(1, count).Select(number => new { conversation = chat, number, @sealed = B64(60, 3) }) };
+        await Expect(HttpStatusCode.BadRequest, "invalid_key_data", HttpMethod.Post, "/api/keys/content", Rows(101), cookieA);
+        await Expect(HttpStatusCode.NoContent, null, HttpMethod.Post, "/api/keys/content", Rows(100), cookieA);
+        Assert.Equal(100, (await Held(chat, cookieA)).Count);
+    }
 }
