@@ -505,26 +505,31 @@ public sealed class EncryptionAppNoticeFixture : CallFixture
     }
 }
 
-/// <summary>What the Android app is told of a group's message once the group has keys (docs/requirements.md, E2E).</summary>
+/// <summary>What the Android app is told of a group's message (docs/requirements.md, E2E).</summary>
 public class EncryptionGroupNoticeTests(EncryptionAppNoticeFixture app) : IClassFixture<EncryptionAppNoticeFixture>
 {
     [Fact]
     // no requirement: the server's flag for the released web-view app, which can seal nothing
-    public async Task A_notification_of_a_group_offers_no_reply_once_the_group_has_keys()
+    public async Task A_notification_of_a_group_offers_no_reply_keys_or_not()
     {
         var a = await Keyed.Make(app);
         var (b, cb) = await app.Member();
         await app.Befriend(a.User, b);
         using var made = await app.Call(HttpMethod.Post, "/api/conversations/group", new { title = "Nhà", members = new[] { b.GomId } }, a.Cookie);
         var group = (await AppFixture.Json(made)).GetProperty("id").GetGuid();
-        using var said = await app.Call(HttpMethod.Post, $"/api/conversations/{group}/messages", new { clientId = Guid.NewGuid().ToString(), body = "trước" }, a.Cookie);
-        var message = (await AppFixture.Json(said)).GetProperty("id").GetGuid();
+        // Said before groups took nothing readable.
+        var message = Guid.NewGuid();
+        await using var db = app.Db.NewContext();
+        var seq = await db.Conversations.Where(x => x.Id == group).Select(x => x.LastSeq).SingleAsync(TestContext.Current.CancellationToken) + 1;
+        await db.Conversations.Where(x => x.Id == group).ExecuteUpdateAsync(x => x.SetProperty(g => g.LastSeq, seq), TestContext.Current.CancellationToken);
+        db.Messages.Add(new Message { Id = message, ConversationId = group, Seq = seq, SenderId = a.User.Id, ClientId = Guid.NewGuid(), Body = "trước", CreatedAt = app.Clock.Now });
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         async Task<bool> NoReply()
         {
             using var r = await app.Call(HttpMethod.Get, $"/api/push/notice?c={group}&m={message}", cookie: cb);
             return (await AppFixture.Json(r)).GetProperty("noReply").GetBoolean();
         }
-        Assert.False(await NoReply());
+        Assert.True(await NoReply());
         using (var step = await a.Step(app, group, 1, [a.Device], people: [a.User.Id])) Assert.Equal(HttpStatusCode.NoContent, step.StatusCode);
         Assert.True(await NoReply());
     }
