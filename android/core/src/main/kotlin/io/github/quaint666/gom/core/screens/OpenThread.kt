@@ -1,5 +1,6 @@
 package io.github.quaint666.gom.core.screens
 
+import io.github.quaint666.gom.core.chats.trims
 import io.github.quaint666.gom.core.chats.Conversation
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -109,7 +110,8 @@ class OpenThread(private val gom: Gom, val chat: String, me: String, was: Reads 
             typers = typers.filterNot { it.id in wrote }
             reads = reads.take(frame)
         }
-        thread.reread()
+        // After a trim the copies are gone (`CatchUp`): the newest page is asked for again.
+        if (events.any(::trims)) thread.load(0) else thread.reread()
         // Someone pinned or unpinned, or a pinned message was changed, taken back or deleted for this person.
         val kind = frame.optJSONObject("event")?.text("kind")
         if (frame.text("t") == "pins" || (pins.isNotEmpty() && (frame.text("t") == "hidden" || kind == "deleted" || kind == "updated"))) {

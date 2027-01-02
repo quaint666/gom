@@ -709,6 +709,21 @@ describe('chat: live updates', () => {
     expect(root.querySelector('[data-msg="id2"] .txt')!.textContent).toHaveLength(1000);
   });
 
+  it('DLV-1, MSG-15: what was deleted for you elsewhere while this page was away goes when it connects again', async () => {
+    const history = vi.fn(async () => ok({ messages: [msg(1, 'minh', 'một'), msg(2, 'minh', 'hai')], hasMore: false, lastSeq: 2 }));
+    const h = start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh', { lastSeq: 2, lastReadSeq: 2 })], api: { history } });
+    await flush();
+    expect(root.querySelector(".msgs")!.textContent).toContain("một");
+
+    history.mockImplementation(async () => ok({ messages: [msg(2, 'minh', 'hai')], hasMore: false, lastSeq: 2 }));
+    h.handlers().state(false);
+    h.handlers().state(true);
+    await flush();
+
+    expect(root.querySelector(".msgs")!.textContent).not.toContain('một');
+    expect(root.querySelector(".msgs")!.textContent).toContain('hai');
+  });
+
   it('DLV-1: counts a repeated event only once', async () => {
     const h = start({ chats, history: {} });
     await flush();
